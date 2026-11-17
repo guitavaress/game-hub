@@ -33,13 +33,13 @@ Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
 | **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita) |
-| **V4** Amigos | Encontrar e visitar os amigos | 🔜 [Visitar amigos](#4-visitar-amigos), adiada em 2026-11-12 |
+| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos), em andamento na Fase 21 (começa por um estudo) |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | [Horizonte](#horizonte-sem-compromisso) |
 
 ## Próximas fases
 
-Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 20), com o plano aprovado em `plans/fase-N.md`.
+Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 22), com o plano aprovado em `plans/fase-N.md`.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -100,6 +100,8 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e não como base. O **REA** (engenharia reversa) só no que existir apenas compilado; as regras estão no [AGENTS.md](../AGENTS.md#modelos-e-esforço).
 
 **Pronto quando:** o plano da fase sai do estudo, com o menor encontro definido.
+
+**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). Começa pela 21.1, o estudo; o resto do plano sai dele.
 
 ### 5. A janela de verdade
 **Objetivo:** a janela da casa deixa de ser uma foto da cidade e passa a mostrar a cidade ao vivo: a chuva caindo, o céu mudando, as luzes acendendo, com a profundidade certa quando você anda pela sala.
@@ -238,6 +240,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
   - as conferências pendentes viram um dia só.
   Detalhes no [AGENTS.md](../AGENTS.md) e na [revisão](revisao-roadmap-2026-11-02.md).
 - **2026-11-16:** a Fase 20 é "Primeira e terceira pessoa" (o item 8), por escolha do dono: dá mudança visível logo, e o corpo que anda serve depois aos amigos andando. Os itens 4 a 7 seguem na mesma ordem.
+- **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.
 - **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).
 
 As regras de arquitetura (dados de mundo em perfis, plataforma isolada etc.) estão no [AGENTS.md](../AGENTS.md#regras-de-arquitetura).
