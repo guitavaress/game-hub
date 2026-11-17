@@ -144,6 +144,16 @@ ocultos=""
 ultimos=""
 """
 
+## Seção do encontro (Fase 21.3), acrescentada do mesmo jeito.
+const MEETING_SECTION_TEXT: String = """
+[meeting]
+
+; Visitar amigos: a porta da rede onde a sua casa recebe visita (de 1024 a
+; 65535). Quem visita usa o endereço e a porta que aparecem em Esc › Encontro.
+; Troque só se outro programa já usar esta porta.
+port=47630
+"""
+
 ## Seções novas e o texto de cada uma: se o arquivo não tiver alguma, ela é
 ## acrescentada no fim.
 const ADDED_SECTIONS: Dictionary[String, String] = {
@@ -155,6 +165,7 @@ const ADDED_SECTIONS: Dictionary[String, String] = {
 	"home": HOME_SECTION_TEXT,
 	"avatar": AVATAR_SECTION_TEXT,
 	"apps": APPS_SECTION_TEXT,
+	"meeting": MEETING_SECTION_TEXT,
 }
 
 ## Valores aceitos para as opções de vídeo.
@@ -483,6 +494,28 @@ func _read_id_list(key: String) -> Array[String]:
 		if clean != "" and not clean in result:
 			result.append(clean)
 	return result
+
+
+## A porta do encontro (seção [meeting], Fase 21.3). Fora da faixa ou
+## inválida: a padrão.
+const DEFAULT_MEETING_PORT: int = 47630
+const MEETING_PORT_RANGE: Vector2i = Vector2i(1024, 65535)
+
+
+func get_meeting_port() -> int:
+	return clean_meeting_port(_config.get_value("meeting", "port", DEFAULT_MEETING_PORT))
+
+
+## A porta lida sem confiar no arquivo: só inteiro (ou texto de inteiro) na faixa.
+static func clean_meeting_port(value: Variant) -> int:
+	var port := -1
+	if typeof(value) == TYPE_INT:
+		port = value
+	elif typeof(value) == TYPE_STRING and (value as String).strip_edges().is_valid_int():
+		port = (value as String).strip_edges().to_int()
+	if port < MEETING_PORT_RANGE.x or port > MEETING_PORT_RANGE.y:
+		return DEFAULT_MEETING_PORT
+	return port
 
 
 ## Monitor onde os jogos abrem no Hyprland ("" = o que estiver em foco).

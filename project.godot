@@ -32,6 +32,7 @@ AppSessions="*res://autoload/app_sessions.gd"
 AppLauncher="*res://autoload/app_launcher.gd"
 SystemStatus="*res://autoload/system_status.gd"
 FriendsService="*res://autoload/friends_service.gd"
+Meeting="*res://autoload/meeting.gd"
 ScreenFade="*res://ui/screen_fade.gd"
 DebugMenu="*res://addons/debug_menu/debug_menu.tscn"
 
