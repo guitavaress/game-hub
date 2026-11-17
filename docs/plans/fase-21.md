@@ -6,7 +6,7 @@
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** você abre a sua casa para visita, um amigo entra com o endereço e um código, e cada um vê o avatar do outro andando pela sala (e no espelho). Com o microfone ligado, um ouve o outro, mais baixo quanto mais longe.
 - **Ordem:** o encontro por dentro (nada na tela) e o avatar do visitante → a casa recebe visita e a aba "Encontro" no menu → a voz por proximidade → a decisão da internet → medida e fechamento.
-- **Agora:** a 21.3 (o encontro por dentro) e a 21.4 (o avatar do visitante), em paralelo. Ainda nada para testar.
+- **Agora:** a 21.3 (o encontro por dentro) e a 21.4 (o avatar do visitante) estão feitas; a revisão de risco não achou nada grave. As próximas: a 21.3.1 (correções da revisão), a 21.5 (a casa recebe visita) e a 21.6 (a aba "Encontro"). Ainda nada para testar.
 - **Para testar:** o primeiro teste é depois da 21.6: duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede.
 - **Decisões que esperam você:** (1) a permissão para baixar o TwoVoIP, pedida na 21.7; (2) o caminho da internet (app ID na Steam, Epic ou servidor nosso), só depois de testar a voz.
 
@@ -80,19 +80,35 @@ Um contrato só muda combinado com a trilha A.
   - Entregue: este plano, com as respostas do dono.
 
 **Passo 1: dois avatares na casa**
-- [ ] **21.3 O contrato do encontro** (tamanho: grande, arquitetura · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: um segundo Opus, só de leitura, porque é a porta por onde entra dado de fora)
+- [x] **21.3 O contrato do encontro** — `800e66e`, 2026-11-17 (tamanho: grande, arquitetura · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: um segundo Opus, só de leitura, porque é a porta por onde entra dado de fora)
   - Faz: `Meeting`, `MeetingSession`, o protocolo (entrada com código e versão, avatar, sala, pose, saída, limite de 4, tempo esgotado) e o transporte ENet. Nada muda na tela.
   - Arquivos: `autoload/meeting.gd`, `autoload/meeting/meeting_session.gd`, `autoload/meeting/meeting_protocol.gd`, `autoload/meeting/meeting_transport.gd`, `autoload/meeting/meeting_transport_enet.gd` (novos); `project.godot` (o autoload); `autoload/app_config.gd` (`[meeting] port`).
   - Teste: `tests/check_meeting.gd` (novo): duas e quatro sessões em `127.0.0.1`; código errado e versão errada são recusados; o quinto não entra; pacote malformado ou grande demais é descartado; sair avisa os outros. O `check_platform` continua ok. Bateria completa.
   - Manual: nada na tela.
   - Commit: `Fase 21.3: o contrato do encontro`
-- [ ] **21.4 O avatar remoto** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, em paralelo com a 21.3)
+  - **Entregue:** a API bate com o contrato. O ENet é usado direto, com dois canais (com garantia: entrada, sala e saída; sem garantia: poses). Defesas: pacote até 4096 bytes, lido sem objetos, cada campo conferido; 5 pacotes ruins desligam; 5 s para se apresentar; 5 códigos errados trancam por 1 minuto; no máximo 40 poses por segundo por pessoa. A "sala" só aceita tipos simples (até 1024 bytes, 64 itens, fundura 4; cor vai como "#rrggbb"). `send_pose` pode ser chamado a cada quadro (sai uma a cada 50 ms). O `Meeting` segue rodando com o hub pausado. Ids: quem convida é o 1; as visitas, 2, 3, 4...
+  - **Revisão de risco (2026-11-17): nada grave.** Dois médios, sete leves e três lacunas no teste; as correções são a 21.3.1.
+- [ ] **21.3.1 Correções da revisão de risco** (tamanho: pequena · quem: Opus, worker · esforço: medium · trilha B, num worktree, em paralelo com a 21.5)
+  - Faz:
+    - M1: escutar só em IPv4 (`"0.0.0.0"`), para a casa não ficar alcançável pelo IPv6 público;
+    - M2: o tempo da tranca dobra a cada tranca, e a casa fecha com um aviso depois de 3 trancas;
+    - L1: fechar antes de avisar (ou sair da função se o estado virou OFF depois de um sinal), para um `leave()` dentro de um sinal não dar erro nem sinal em dobro;
+    - L3: desligar a conexão quando o número da visita passar do `MAX_ID`;
+    - L4: recusar conexões novas enquanto a casa está trancada;
+    - L5: corrigir o comentário do "sem objetos";
+    - testes: uma casa mal-intencionada (T1), as duas checagens fracas (T2) e os casos que faltam (T3: `leave()` dentro de um sinal e durante a entrada, abrir e fechar de novo, o limite de poses, o `MAX_ID`).
+  - Arquivos: `autoload/meeting/*.gd`, `tests/check_meeting.gd`. A API pública não muda.
+  - Teste: `check_meeting`, `check_platform`.
+  - Commit: `Fase 21.3.1: correções da revisão de risco`
+- [x] **21.4 O avatar remoto** — `0014a3c`, juntada em `b11dc02`, 2026-11-17 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, em paralelo com a 21.3)
   - Faz: `RemoteAvatar` recebe poses, suaviza e anima; pinta pelo dicionário do avatar (cor inválida vira a cor padrão); some com um fade quando as poses param.
   - Arquivos: `components/remote_avatar/remote_avatar.gd`, `tests/check_remote_avatar.gd` (novos).
   - Teste: `check_remote_avatar`, `check_avatar`. Uma captura do avatar andando.
   - Commit: `Fase 21.4: o avatar remoto`
+  - **Entregue:** `setup(avatar)`, `push_pose(pose)`, `set_render_layers(layers)` e `step(delta)`. Mostra 0,1 s atrás da última pose e nunca extrapola; some em 0,6 s depois de 3 s sem pose. Revisada pela coordenadora. Para a 21.5 conferir: o fade só foi testado na lógica (se a transparência não aparecer na casa, o avatar some de uma vez), e a cópia "só sombra" do corpo não entra no fade.
 - [ ] **21.5 A casa recebe visita** (tamanho: grande, integração · quem: Opus, worker novo · esforço: high · trilha A · depois da 21.3 e da 21.4)
   - Faz: a casa manda a pose, cria e remove os `RemoteAvatar` (na camada 20 e na do espelho), publica a "sala" (`set_room`) e, em quem visita, veste a sala de quem convida e depois devolve a sua. A porta mostra o estado ("Casa aberta · 1 visita").
+  - Da revisão de risco (L7): a casa só aceita nomes do catálogo na sala recebida (nunca monta um caminho para `load()`), e junta os `room_changed` (veste a sala no máximo uma vez por quadro).
   - Arquivos: `worlds/home/home.gd` (as escolhas passam a poder vir de um dicionário), `worlds/home/home_visit.gd` (novo, para o `home.gd` não crescer), `worlds/home/home_mirror.gd` (só se o reflexo pedir).
   - Teste: `tests/check_home_visit.gd` (novo): o visitante aparece na sala e some ao sair; a sala de quem visita troca e volta; o `config.cfg` não muda. `check_home`, `check_mirror`. Bateria completa. Capturas: a sala com um visitante, o espelho com os dois.
   - Commit: `Fase 21.5: a casa recebe visita`
@@ -127,6 +143,7 @@ Um contrato só muda combinado com a trilha A.
 - **A sala de quem convida, com as coisas de quem visita:** nesta fase, o visitante vê o tema, a disposição e as cores de quem convida, mas a estante, o mural e as estatísticas continuam mostrando os dados dele.
 - **O TwoVoIP não rodar na 4.7.2:** o spike (21.7) vem antes de qualquer integração; a reserva é a voz da Steam, que depende do portão 21.9.
 - **Privacidade:** endereço, código, SteamID e nome de amigo nunca vão para log, doc, teste ou prompt da trilha grátis.
+- **Limites conhecidos do ENet na mesma rede** (revisão da 21.3): ele monta pacotes de até 32 MB antes da nossa conferência de tamanho (L2; não confirmamos se a Godot deixa baixar esse limite); pacote malformado imprime um ERROR no log (L6); o código de visita passa sem criptografia. Aceitos para a mesma rede; o caminho da internet (21.9) pede um transporte com criptografia.
 - **Conteúdo de outra pessoa** é não confiável: nunca passa por `load()` direto (achado do estudo de 15/10, seção 2).
 
 ## Fora do escopo
@@ -141,6 +158,8 @@ Um contrato só muda combinado com a trilha A.
 - 2026-11-16 (21.1): a pedido do dono, o estudo olhou também outras alternativas, com a voz por proximidade como requisito (voz da Steam, Epic/EOSG, LiveKit, godot-voip, GD-Sync, WebRTC). Achados: a proximidade vem da Godot (`AudioStreamPlayer3D` no avatar), e a peça de fora só entrega a voz; o primeiro encontro não pede nenhuma peça de fora (ENet); a decisão cara é o caminho da internet. Nenhuma peça foi rodada na 4.7.2: isso é do spike. Preços e termos dos serviços ficam a conferir.
 - 2026-11-16 (respostas do dono ao estudo): (1) o primeiro encontro são dois avatares na casa, na mesma rede, sem voz; (2) a sala é a casa de quem convida; (3) a voz por proximidade entra nesta fase; (4) o caminho da internet fica sem decisão: o dono perguntou o que o app ID na Steam implica (taxa de US$ 100 por app, conta de parceiro com dados fiscais, e o hub passa a ser um produto na Steam) e decide depois de testar a voz; (5) começar com 2 pessoas, desenhado para até 4.
 - 2026-11-17 (21.2): o plano das subetapas foi aprovado pelo dono.
+- 2026-11-17 (21.3): o `check_look_card` ("clique toca quando o alvo muda") falhou uma vez na bateria completa do worker; a triagem repetiu só ele, passou, e o classificou como instável, sem ligação com o diff. As duas baterias seguintes (a do worker e a do merge da 21.4, 106 testes) deram TUDO OK. Fica de olho: se oscilar de novo, vira correção.
+- 2026-11-17 (21.3): o avatar só vai na entrada; mudar de cor no meio da visita não chega aos outros (o contrato não tem sinal para isso). Aceito por enquanto.
 
 ## Checklist de teste manual (fim da fase)
 1. Abrir dois hubs (duas janelas, ou o desktop e o notebook na mesma rede).
