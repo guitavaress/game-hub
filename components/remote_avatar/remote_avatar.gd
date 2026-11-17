@@ -1,0 +1,144 @@
+class_name RemoteAvatar
+extends Node3D
+## O AVATAR DE OUTRA PESSOA (Fase 21.4): mostra o corpo de quem está num encontro.
+## Não conhece a casa, a cidade nem o Meeting: só recebe dicionários.
+##
+## Uso:
+##   var remoto := RemoteAvatar.new()
+##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict()
+##   casa.add_child(remoto)
+##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool})
+##
+## A pose é a do contrato: "p" = posição local (relativa ao pai, nos pés), "y" =
+## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão.
+## Os dados vêm da rede e não são de confiança: dado inválido vira o padrão (no
+## setup) ou é ignorado (na pose), e nada daqui carrega arquivo por causa dele.
+##
+## O avatar mostra o passado: fica INTERP_DELAY atrás da última pose, para sempre
+## haver duas amostras entre as quais misturar (o movimento sai liso mesmo com
+## poucos pacotes por segundo). Sem pose por IDLE_TIMEOUT, some com um fade; ao
+## chegar pose de novo, volta.
+
+## Atraso (s) entre a pose recebida e a mostrada.
+const INTERP_DELAY: float = 0.1
+## Sem pose por este tempo (s), o avatar começa a sumir.
+const IDLE_TIMEOUT: float = 3.0
+## Quanto dura o fade (s), para sumir ou voltar.
+const FADE_TIME: float = 0.6
+## Quantas amostras guardar (mais velhas que o necessário são descartadas).
+const MAX_SAMPLES: int = 32
+
+var _body: AvatarBody
+## Relógio próprio (s), somado a cada quadro: o teste o avança por step().
+var _clock: float = 0.0
+## Amostras {"t": s, "p": Vector3, "y": float, "v": float, "f": bool}, em ordem de tempo.
+var _samples: Array[Dictionary] = []
+var _last_pose_at: float = -1.0
+## 1 = visível, 0 = sumiu.
+var _alpha: float = 0.0
+var _shown_speed: float = 0.0
+var _shown_floor: bool = true
+
+
+func _init() -> void:
+	_body = AvatarBody.new()
+	_body.cast_shadows = true
+	add_child(_body)
+	visible = false
+
+
+func _process(delta: float) -> void:
+	step(delta)
+
+
+## Pinta pelo dicionário do avatar (o formato do AvatarSpec.to_dict()). O
+## AvatarSpec.from_dict já trata tudo que é inválido (corpo, cor, tipo errado).
+func setup(avatar: Dictionary) -> void:
+	var spec := AvatarSpec.from_dict(avatar)
+	if _body.is_node_ready():
+		_body.apply_spec(spec)
+	else:
+		_body.spec = spec
+
+
+## Recebe uma pose. Campo faltando, de tipo errado ou número inválido: ignora.
+func push_pose(pose: Dictionary) -> void:
+	var p: Variant = pose.get("p")
+	var y: Variant = pose.get("y")
+	var v: Variant = pose.get("v")
+	var f: Variant = pose.get("f")
+	if not (p is Vector3 and (y is float or y is int) and (v is float or v is int) and f is bool):
+		return
+	var pos: Vector3 = p
+	if not (pos.is_finite() and is_finite(float(y)) and is_finite(float(v))):
+		return
+	_samples.append({"t": _clock, "p": pos, "y": float(y), "v": maxf(float(v), 0.0), "f": f})
+	if _samples.size() > MAX_SAMPLES:
+		_samples.remove_at(0)
+	_last_pose_at = _clock
+
+
+## As camadas de desenho do corpo (a casa usa).
+func set_render_layers(layers: int) -> void:
+	if _body.is_node_ready():
+		_body.set_render_layers(layers)
+	else:
+		_body.ready.connect(_body.set_render_layers.bind(layers), CONNECT_ONE_SHOT)
+
+
+## Avança o relógio e atualiza o corpo (o _process chama; o teste também).
+func step(delta: float) -> void:
+	_clock += delta
+	if _samples.is_empty():
+		return
+	_apply_sample(_clock - INTERP_DELAY)
+	var silent := _clock - _last_pose_at > IDLE_TIMEOUT
+	var target := 0.0 if silent else 1.0
+	_alpha = move_toward(_alpha, target, delta / FADE_TIME)
+	_apply_alpha()
+	if _alpha > 0.0:
+		_body.animate(_shown_speed, _shown_floor)
+
+
+## A opacidade atual (0 a 1), para o teste.
+func get_alpha() -> float:
+	return _alpha
+
+
+## O corpo (para o teste conferir cores e animação).
+func get_body() -> AvatarBody:
+	return _body
+
+
+## Mistura as duas amostras ao redor de "time" (antes da primeira ou depois da
+## última, fica na mais próxima: nunca extrapola).
+func _apply_sample(time: float) -> void:
+	var after := 0
+	while after < _samples.size() and _samples[after]["t"] <= time:
+		after += 1
+	var a: Dictionary
+	var b: Dictionary
+	var weight := 0.0
+	if after == 0:
+		a = _samples[0]
+		b = a
+	elif after >= _samples.size():
+		a = _samples[_samples.size() - 1]
+		b = a
+	else:
+		a = _samples[after - 1]
+		b = _samples[after]
+		var span: float = b["t"] - a["t"]
+		weight = (time - float(a["t"])) / span if span > 0.0001 else 1.0
+	position = (a["p"] as Vector3).lerp(b["p"], weight)
+	rotation.y = lerp_angle(float(a["y"]), float(b["y"]), weight)
+	_shown_speed = lerpf(float(a["v"]), float(b["v"]), weight)
+	_shown_floor = bool(a["f"]) if weight < 0.5 else bool(b["f"])
+
+
+func _apply_alpha() -> void:
+	visible = _alpha > 0.0
+	if not _body.is_node_ready():
+		return
+	for mesh in _body.get_meshes():
+		mesh.transparency = 1.0 - _alpha
