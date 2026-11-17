@@ -6,8 +6,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 
 ## Agora
 - **Fase atual:** [Fase 21, Visitar amigos](plans/fase-21.md), aprovada em 2026-11-16, na branch `fase-21`. O encontro com os amigos passa a acontecer dentro do hub.
-  - **Próxima:** 21.1, o estudo do menor encontro (só texto, nada instalado): que funções queremos, que peças estão vivas e servem, e qual é o menor encontro que dá para testar.
-  - **Espera você:** depois do estudo, escolher as funções do primeiro encontro, as peças (cada download pede a sua permissão) e se pode haver servidor.
+  - **Feita:** 21.1 (2026-11-16), o [estudo do menor encontro](design/estudo-visitar-amigos-2026-11-16.md). O primeiro encontro não pede nenhuma peça de fora: dois hubs na mesma rede se veem numa sala. A voz por proximidade vem quase toda da Godot (a voz toca no avatar do amigo); a peça candidata para captar e comprimir é o TwoVoIP. A decisão cara é como os amigos se acham pela internet (Steam, Epic ou um servidor nosso).
+  - **Espera você:** as cinco perguntas da seção 8 do estudo. Com elas, a 21.2 monta as subetapas.
 - **Fase anterior:** [Fase 20, Primeira e terceira pessoa](plans/fase-20.md), aprovada e **fechada em 2026-11-16**, e **na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia. A tecla V (R3 no controle) alterna a visão: na terceira pessoa você vê o seu avatar por trás; na primeira, vê o próprio corpo ao olhar para baixo. Bateria completa ok; a primeira pessoa não custou FPS, e a terceira fica ~2% abaixo dela (medido junto com o código do começo da fase).
   - **Feita:** 20.1 (2026-11-16, `aee6ef2`): o corpo do avatar anda, corre e pula pela velocidade (ainda sem mudança na tela).
   - **Feita:** 20.2 (2026-11-16, `f3e3b44`): Esc › Controles tem a linha "Visão" (primeira ou terceira pessoa), e a tecla V (R3 no controle) aparece na lista de teclas e no cartão "COMO JOGAR". Apertar V ainda não faz nada: a câmera chega na 20.4.

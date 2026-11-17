@@ -5,9 +5,9 @@
 
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** você e um amigo, cada um no seu hub, se encontram no mesmo lugar e veem o avatar um do outro andando. O tamanho exato do encontro (voz, avatar próprio, sala) sai do estudo.
-- **Agora:** a 21.1, um estudo. É só texto: nada é baixado nem instalado.
-- **Para testar:** nada ainda. O estudo termina com uma recomendação e as perguntas para você.
-- **Decisões que esperam você, depois da 21.1:** as funções do primeiro encontro; as peças (cada download pede a sua permissão); se pode haver servidor.
+- **Agora:** a 21.1 (o [estudo](../design/estudo-visitar-amigos-2026-11-16.md)) está feita. A próxima é a 21.2: com as suas respostas, o plano ganha as subetapas de verdade.
+- **Para testar:** nada ainda. Leia o resumo e a seção 8 do estudo.
+- **Decisões que esperam você** (seção 8 do estudo): (1) o primeiro encontro é dois avatares na sua casa, na mesma rede, sem voz? (2) a sala é a casa de quem convida? (3) a voz por proximidade entra nesta fase? (4) o caminho da internet: app ID na Steam, Epic ou servidor nosso (pode ficar para depois); (5) quantas pessoas por encontro.
 
 ## Contexto
 É a fase [4. Visitar amigos](../ROADMAP.md#4-visitar-amigos), escolhida pelo dono em 2026-11-16 para ser a Fase 21. O encontro com os amigos passa a acontecer **dentro do hub**: avatar próprio, espelho, voz, sala de encontro e uma rede simples.
@@ -31,7 +31,8 @@ O que o hub já tem e serve ao encontro:
   - toda adoção começa com um spike numa branch.
 
 ## Subetapas
-- [ ] **21.1 Estudo: o menor encontro** (tamanho: só de docs · quem: a sessão coordenadora · sem bateria)
+- [x] **21.1 Estudo: o menor encontro** (feita em 2026-11-16: [estudo](../design/estudo-visitar-amigos-2026-11-16.md))
+  - Cabeçalho original: (tamanho: só de docs · quem: a sessão coordenadora · sem bateria)
   - Faz: escreve `docs/design/estudo-visitar-amigos-2026-11-16.md`, que responde às três perguntas da ROADMAP:
     1. **Que funções queremos** (avatar próprio, espelho, voz, sala de encontro, rede) e quais cabem no primeiro encontro.
     2. **Para cada peça candidata:** a licença; se o projeto está vivo (commits **de código** por ano, não de robô); se roda na Godot 4.7.2 oficial, com binários de Windows e Linux x86_64; se pede servidor. Candidatas: a rede da própria Godot (ENet e WebRTC, sem addon), netfox (com o noray), GodotSteam (lobby e relay da Steam; pesa o app ID próprio), TwoVoIP (voz), godot-vrm (avatar próprio) e Nakama (só se houver servidor).
@@ -61,6 +62,7 @@ O que o hub já tem e serve ao encontro:
 
 ## Decisões tomadas durante a fase
 - 2026-11-16: o item 4 da ROADMAP vira a Fase 21, por escolha do dono. A fase começa pelo estudo, e o resto do plano sai dele.
+- 2026-11-16 (21.1): a pedido do dono, o estudo olhou também outras alternativas, com a voz por proximidade como requisito (voz da Steam, Epic/EOSG, LiveKit, godot-voip, GD-Sync, WebRTC). Achados: a proximidade vem da Godot (`AudioStreamPlayer3D` no avatar), e a peça de fora só entrega a voz; o primeiro encontro não pede nenhuma peça de fora (ENet); a decisão cara é o caminho da internet. Nenhuma peça foi rodada na 4.7.2: isso é do spike. Preços e termos dos serviços ficam a conferir.
 
 ## Checklist de teste manual (fim da fase)
 Entra depois da 21.2, quando o menor encontro estiver definido.
