@@ -44,6 +44,8 @@ var _visitors: Dictionary[int, RemoteAvatar] = {}
 var _dressed: Dictionary = {}
 ## Chegou room_changed (ou state_changed) desde o último quadro.
 var _room_dirty: bool = false
+## Em visita: o jogador já esteve dentro da casa (depois disso, sair encerra).
+var _was_inside: bool = false
 
 
 func _ready() -> void:
@@ -84,6 +86,7 @@ func _process(_delta: float) -> void:
 		var pose: Dictionary = pose_source.call() if pose_source.is_valid() else _player_pose()
 		if not pose.is_empty():
 			_meeting.call("send_pose", pose)
+	_check_left_house()
 
 
 ## O RemoteAvatar de quem está presente (null se não estiver), para o teste.
@@ -131,6 +134,22 @@ static func _is_hex_color(text: String) -> bool:
 		if not "0123456789abcdefABCDEF".contains(text[i]):
 			return false
 	return true
+
+
+## Sair pela porta de casa durante uma visita encerra a visita (Fase 21.6). Só
+## vale depois de o jogador ter estado dentro: a viagem até a casa começa de fora.
+func _check_left_house() -> void:
+	if _state() != MeetingSession.State.VISITING:
+		_was_inside = false
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or not player.has_method("is_indoors"):
+		return
+	if bool(player.call("is_indoors")):
+		_was_inside = true
+	elif _was_inside:
+		_was_inside = false
+		_meeting.call("leave")
 
 
 # --- A sala ---------------------------------------------------------------------
