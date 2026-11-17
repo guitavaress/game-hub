@@ -4,9 +4,11 @@ extends RefCounted
 ## de tudo o que chega pela rede.
 ##
 ## Cada pacote é um Array pequeno, [tipo, campo, campo...], gravado com
-## var_to_bytes e lido com bytes_to_var, que NÃO cria objetos (nada de script,
-## recurso ou nó vindo de fora). Mesmo assim, o que chega é de outra pessoa:
-## por isso o parse() confere cada campo (tipo exato, tamanho e faixa) e devolve
+## var_to_bytes e lido com bytes_to_var. O bytes_to_var não monta objeto de
+## verdade (nada de script, recurso ou nó vindo de fora), mas ainda monta um
+## EncodedObjectAsID quando o pacote traz um objeto "por número". Quem barra
+## isso é a conferência de tipo: o parse() confere cada campo (tipo exato,
+## tamanho e faixa; a sala e o avatar só aceitam tipos simples) e devolve
 ## um dicionário NOVO, montado por nós. Qualquer coisa estranha vira {} e o
 ## pacote é descartado. Nada daqui é carregado como recurso ou arquivo.
 ##
@@ -129,7 +131,8 @@ static func parse(data: PackedByteArray) -> Dictionary:
 	# Logo depois vem quantos campos o Array diz ter: nenhum pacote tem mais que MAX_FIELDS.
 	if data.decode_u32(4) & 0x7FFFFFFF > MAX_FIELDS:
 		return {}
-	var value: Variant = bytes_to_var(data)  # sem objetos, nunca
+	# Sem objetos de verdade; um EncodedObjectAsID pode vir, e a conferência de tipo abaixo o recusa.
+	var value: Variant = bytes_to_var(data)
 	if not value is Array:
 		return {}
 	var message: Array = value

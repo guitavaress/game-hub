@@ -69,6 +69,12 @@ func close() -> void:
 	pass
 
 
+## Liga ou desliga a recusa de conexões novas (as que já existem seguem). Com
+## a casa trancada, quem chega nem consegue conectar.
+func refuse_new_connections(_refuse: bool) -> void:
+	pass
+
+
 ## A porta onde a casa está aberta (0 se não estiver).
 func get_local_port() -> int:
 	return 0

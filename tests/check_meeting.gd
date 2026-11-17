@@ -12,6 +12,9 @@ extends SceneTree
 ##     avisa os outros; fechar a casa encerra as visitas;
 ##   - quem manda lixo perde o pacote e, insistindo, é desligado;
 ##   - tempo esgotado: quem não se apresenta cai; quem não acha a casa desiste;
+##   - uma casa mal-intencionada não quebra quem visita (conta falta);
+##   - leave() dentro de um sinal, durante a entrada e duas vezes; abrir de novo;
+##   - o limite de poses, o maior número de visita e a tranca que dobra;
 ##   - o autoload Meeting tem a API do contrato e a porta vem do config.cfg.
 ## Nenhum endereço, código ou nome é impresso.
 
@@ -49,6 +52,13 @@ func _run() -> void:
 	await _check_four()
 	await _check_garbage()
 	await _check_timeouts()
+	await _check_evil_host()
+	await _check_evil_host_crowd()
+	await _check_leave_in_signals()
+	await _check_reopen()
+	await _check_pose_limit()
+	await _check_max_id()
+	await _check_lock_doubles()
 	_check_autoload()
 	_check_sources()
 
@@ -79,7 +89,16 @@ func _check_protocol() -> void:
 	_check("lista de tipo fixo vira {}", Protocol.parse(var_to_bytes(typed)).is_empty())
 	_check("tipo desconhecido vira {}", Protocol.parse(var_to_bytes([99])).is_empty())
 	_check("um texto solto vira {}", Protocol.parse(var_to_bytes("oi, tudo bem?")).is_empty())
-	_check("objeto não é lido (sem objetos)", Protocol.parse(var_to_bytes_with_objects([Protocol.Kind.ROOM, RefCounted.new()])).is_empty())
+	_check("objeto completo nem é decodificado", Protocol.parse(var_to_bytes_with_objects([Protocol.Kind.ROOM, RefCounted.new()])).is_empty())
+	# Um objeto "por número" é decodificado (vira EncodedObjectAsID): quem barra é a conferência de tipo.
+	var as_id := var_to_bytes([Protocol.Kind.ROOM, {"theme": RefCounted.new()}])
+	var decoded: Variant = bytes_to_var(as_id)
+	_check("o objeto por número chega decodificado (é o caso de verdade)", decoded is Array
+			and (decoded as Array).size() == 2 and (decoded[1] as Dictionary).get("theme") is EncodedObjectAsID)
+	_check("e a conferência de tipo recusa a sala com ele", Protocol.parse(as_id).is_empty())
+	_check("avatar com objeto por número vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.PEER_JOINED, 2,
+			{"version": 1, "body": "human", "colors": {"skin": RefCounted.new()}}])).is_empty())
+	_check("pose com objeto por número vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, RefCounted.new(), 0.0, 0.0, true])).is_empty())
 	_check("o giro volta normalizado", is_equal_approx(Protocol.clean_pose({"p": Vector3.ZERO, "y": TAU + 0.25, "v": 0, "f": false}).get("y", 99.0), 0.25))
 	_check("Array com campos demais vira {} (já no cabeçalho)", Protocol.parse(var_to_bytes([Protocol.Kind.BYE, 1, 2, 3, 4, 5, 6, 7])).is_empty())
 	var huge_count := PackedByteArray([0x1c, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f])
@@ -202,17 +221,29 @@ func _check_refusals() -> void:
 
 	# Cinco códigos errados trancam a casa (até o código certo é recusado).
 	var host_log := _listen(host)
+	var waiting := await _raw_client(host.get_port())  # conecta antes da tranca
 	for i in Session.MAX_WRONG_CODES - 1:  # já houve um erro lá em cima
 		var tryer := _new_session()
 		tryer.join(address, wrong, 1, AVATAR_B)
 		await _pump(func() -> bool: return tryer.get_state() == Session.State.OFF)
 		_drop(tryer)
 	_check("errar 5 vezes avisa quem convida", _said(host_log, "errou o código"))
+	_check("errar 5 vezes avisa 1 minuto", _said(host_log, "por 1 minuto"))
+	# Quem já estava conectado (sem se apresentar) ouve que a casa está trancada.
+	waiting["transport"].send(1, Protocol.hello(right, AVATAR_B), true)
+	await _pump(func() -> bool: return not waiting["messages"].is_empty())
+	var locked_reply: Dictionary = waiting["messages"][0] if not waiting["messages"].is_empty() else {}
+	_check("com a casa trancada, nem o código certo entra", locked_reply.get("reason") == Protocol.Refusal.LOCKED and host.get_peers().is_empty())
+	_close_raw(waiting)
+	# E quem chega depois nem chega a se apresentar: a conexão cai na hora.
 	var late := _new_session()
 	var late_log := _listen(late)
+	var hellos_before: int = host.get("_wrong_codes")
 	late.join(address, right, 1, AVATAR_B)
 	await _pump(func() -> bool: return late.get_state() == Session.State.OFF)
-	_check("com a casa trancada, nem o código certo entra", late.get_state() == Session.State.OFF and _said(late_log, "não aceita"))
+	_check("com a casa trancada, ninguém novo conecta", late.get_state() == Session.State.OFF
+			and host.get_peers().is_empty() and _said(late_log, "não aceitou a entrada")
+			and not _said(late_log, "não aceita entradas agora") and host.get("_wrong_codes") == hellos_before)
 	_drop(late)
 	host.clock_offset_ms += Session.LOCK_MS + 1000
 	var again := _new_session()
@@ -357,11 +388,283 @@ func _check_timeouts() -> void:
 	var lost_log := _listen(lost)
 	lost.join("%s:%d" % [LOCAL, free_port], "1234", 1, AVATAR_B)
 	await _pump(func() -> bool: return false, 100)
-	_check("ainda procurando a casa", lost.get_state() == Session.State.JOINING or _said(lost_log, "não achei"))
+	_check("ainda procurando a casa", lost.get_state() == Session.State.JOINING and lost_log["problems"].is_empty())
 	lost.clock_offset_ms += Session.JOIN_TIMEOUT_MS + 100
 	await _pump(func() -> bool: return lost.get_state() == Session.State.OFF)
 	_check("sem casa, quem visita desiste", lost.get_state() == Session.State.OFF and _said(lost_log, "não achei"))
 	_drop(lost)
+
+
+# --- Casa mal-intencionada ---------------------------------------------------
+
+## Uma "casa" crua (só o transporte) manda a quem visita o que uma casa honesta
+## não manda. Quem visita não quebra: cada coisa fora de hora conta uma falta, e
+## a quinta encerra a visita.
+func _check_evil_host() -> void:
+	print("== casa mal-intencionada ==")
+	var evil := _raw_host()
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.join("%s:%d" % [LOCAL, evil["port"]], "1234", 1, AVATAR_B)
+	await _pump(func() -> bool: return not evil["messages"].is_empty())
+	_check("a casa falsa recebeu a apresentação", not evil["messages"].is_empty()
+			and evil["messages"][0].get("kind") == Protocol.Kind.HELLO)
+	if evil["ids"].is_empty():
+		_close_raw(evil)
+		_drop(guest)
+		return
+	var id: int = evil["ids"][0]
+	var transport: RefCounted = evil["transport"]
+
+	transport.send(id, Protocol.welcome(2, {}, [[3, AVATAR_A]]), true)
+	await _pump(func() -> bool: return _strikes(guest) == 1)
+	_check("WELCOME sem quem convida: falta, e segue entrando", _strikes(guest) == 1 and guest.get_state() == Session.State.JOINING)
+	transport.send(id, Protocol.welcome(Protocol.HOST_ID, {}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	await _pump(func() -> bool: return _strikes(guest) == 2)
+	_check("WELCOME com o número de quem convida: falta", _strikes(guest) == 2 and guest.get_state() == Session.State.JOINING)
+	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A], [2, AVATAR_A]]), true)
+	await _pump(func() -> bool: return _strikes(guest) == 3)
+	_check("WELCOME com o número da própria visita: falta", _strikes(guest) == 3 and guest.get_state() == Session.State.JOINING)
+	_check("nada disso virou presença", glog["joined"].is_empty() and guest.get_peers().is_empty())
+
+	transport.send(id, Protocol.welcome(2, {"theme": "loft"}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
+	_check("um WELCOME certo ainda entra", guest.get_state() == Session.State.VISITING and guest.get_peers() == [Protocol.HOST_ID])
+	transport.send(id, Protocol.peer_joined(3, AVATAR_A), true)
+	transport.send(id, Protocol.peer_joined(3, AVATAR_A), true)
+	await _pump(func() -> bool: return _strikes(guest) == 4)
+	_check("PEER_JOINED repetido: falta, e só um peer_joined", _strikes(guest) == 4 and glog["joined"] == [Protocol.HOST_ID, 3])
+
+	transport.send(id, Protocol.peer_left(Protocol.HOST_ID), true)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.OFF)
+	_check("PEER_LEFT de quem convida: a quinta falta encerra a visita", guest.get_state() == Session.State.OFF
+			and _said(glog, "dados estranhos"))
+	_check("e todos saem da lista uma vez só", glog["left"].size() == 2 and glog["left"].has(Protocol.HOST_ID) and glog["left"].has(3))
+	# O "tchau" pode se perder junto com a desconexão; o motivo vai junto dela.
+	await _pump(func() -> bool: return evil["closed"][0])
+	_check("quem visita fecha avisando que saiu", evil["closed"][0] and evil["reason"][0] == TransportEnet.CLOSED_BY_THEM)
+	_close_raw(evil)
+	_drop(guest)
+
+
+## A casa falsa com a lista cheia: mais gente que cabe e REFUSE fora de hora.
+func _check_evil_host_crowd() -> void:
+	print("== casa mal-intencionada (cheia) ==")
+	var evil := _raw_host()
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.join("%s:%d" % [LOCAL, evil["port"]], "1234", 1, AVATAR_B)
+	await _pump(func() -> bool: return not evil["ids"].is_empty() and not evil["messages"].is_empty())
+	if evil["ids"].is_empty():
+		_check("a casa falsa recebeu a visita", false)
+		_close_raw(evil)
+		_drop(guest)
+		return
+	var id: int = evil["ids"][0]
+	var transport: RefCounted = evil["transport"]
+	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A], [3, AVATAR_A], [4, AVATAR_A]]), true)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
+	_check("entrou numa casa cheia (3 pessoas)", guest.get_peers().size() == 3)
+	transport.send(id, Protocol.peer_joined(5, AVATAR_A), true)
+	await _pump(func() -> bool: return _strikes(guest) == 1)
+	_check("PEER_JOINED além do limite: falta, e ninguém entra", _strikes(guest) == 1 and guest.get_peers().size() == 3
+			and not glog["joined"].has(5))
+	transport.send(id, Protocol.refuse(Protocol.Refusal.FULL), true)
+	await _pump(func() -> bool: return _strikes(guest) == 2)
+	_check("REFUSE fora de hora: falta, e a visita segue", _strikes(guest) == 2 and guest.get_state() == Session.State.VISITING
+			and glog["problems"].is_empty())
+	guest.leave()
+	_close_raw(evil)
+	_drop(guest)
+
+
+# --- leave() dentro de um sinal ----------------------------------------------
+
+func _check_leave_in_signals() -> void:
+	print("== leave() dentro de um sinal ==")
+	var host := _new_session()
+	var host_log := _listen(host)
+	host.host(0, AVATAR_A)
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+
+	# Quem visita sai no primeiro peer_joined (são dois: quem convida e a outra visita).
+	var first := _new_session()
+	first.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return first.get_state() == Session.State.VISITING)
+	var second := _new_session()
+	var second_log := _listen(second)
+	second.peer_joined.connect(func(_id: int) -> void: second.leave(), CONNECT_ONE_SHOT)
+	second.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return second.get_state() == Session.State.OFF)
+	_check("sair no peer_joined: desliga", second.get_state() == Session.State.OFF and second.get_peers().is_empty())
+	_check("e só um peer_joined saiu (nenhum depois do peer_left)", second_log["joined"].size() == 1
+			and _no_join_after_leave(second_log))
+	_check("e o estado mudou 3 vezes (entrando, visitando, desligado)", second_log["states"] == [
+			Session.State.JOINING, Session.State.VISITING, Session.State.OFF])
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	_check("quem convida vê a saída", host.get_peers().size() == 1)
+	_drop(second)
+
+	# Quem visita sai no state_changed da chegada: nenhum peer_joined sai.
+	var third := _new_session()
+	var third_log := _listen(third)
+	third.state_changed.connect(func() -> void:
+		if third.get_state() == Session.State.VISITING:
+			third.leave())
+	third.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return third.get_state() == Session.State.OFF)
+	_check("sair no state_changed da chegada: nenhum peer_joined", third.get_state() == Session.State.OFF
+			and third_log["joined"].is_empty() and _no_join_after_leave(third_log))
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	_drop(third)
+
+	# Quem visita sai no aviso de recusa: nada de sinal em dobro.
+	var refused := _new_session()
+	var refused_log := _listen(refused)
+	refused.problem.connect(func(_message: String) -> void: refused.leave())
+	refused.join(address, "%04d" % ((host.get_code().to_int() + 1) % 10000), 1, AVATAR_B)
+	await _pump(func() -> bool: return refused.get_state() == Session.State.OFF)
+	_check("sair no aviso: um aviso e um desligado só", refused_log["problems"].size() == 1
+			and refused_log["states"] == [Session.State.JOINING, Session.State.OFF])
+	_drop(refused)
+
+	# Quem convida fecha a casa no peer_left (a visita disse tchau).
+	var first_id: int = host.get_peers()[0] if not host.get_peers().is_empty() else -1
+	host.peer_left.connect(func(_id: int) -> void: host.leave(), CONNECT_ONE_SHOT)
+	first.leave()
+	await _pump(func() -> bool: return host.get_state() == Session.State.OFF)
+	_check("fechar a casa no peer_left: desliga", host.get_state() == Session.State.OFF)
+	_check("e o peer_left da visita saiu uma vez só", host_log["left"].count(first_id) == 1)
+
+	# leave() duas vezes: a segunda não faz nada.
+	var states_before: int = host_log["states"].size()
+	host.leave()
+	_check("leave() de novo não avisa nada", host_log["states"].size() == states_before)
+	_drop(first)
+	_drop(host)
+
+
+# --- Abrir de novo e sair durante a entrada ----------------------------------
+
+func _check_reopen() -> void:
+	print("== abrir, fechar e abrir de novo ==")
+	var host := _new_session()
+	_check("abrir", host.host(0, AVATAR_A) == OK)
+	host.leave()
+	_check("fechar e abrir de novo", host.host(0, AVATAR_A) == OK and host.get_state() == Session.State.HOSTING
+			and Protocol.is_valid_code(host.get_code()))
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+
+	var guest := _new_session()
+	var guest_log := _listen(guest)
+	guest.join(address, host.get_code(), 1, AVATAR_B)
+	guest.leave()  # ainda entrando
+	_check("sair durante a entrada desliga na hora", guest.get_state() == Session.State.OFF and guest_log["problems"].is_empty())
+	await _pump(func() -> bool: return false, 300)
+	_check("e quem convida não fica com a visita", host.get_peers().is_empty() and guest_log["joined"].is_empty())
+	guest.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
+	_check("depois, entrar de novo funciona", guest.get_state() == Session.State.VISITING and host.get_peers().size() == 1)
+	guest.leave()
+	await _pump(func() -> bool: return host.get_peers().is_empty())
+	guest.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
+	_check("sair e entrar de novo funciona", guest.get_state() == Session.State.VISITING and host.get_peers().size() == 1)
+	guest.leave()
+	host.leave()
+	_drop(guest)
+	_drop(host)
+
+
+# --- O limite de poses -------------------------------------------------------
+
+func _check_pose_limit() -> void:
+	print("== limite de poses ==")
+	var host := _new_session()
+	var host_log := _listen(host)
+	host.host(0, AVATAR_A)
+	var raw := await _raw_client(host.get_port())
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_B), true)
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	var pose := Protocol.pose(Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": 1.0, "f": true}))
+	for i in Session.MAX_POSES_PER_SECOND * 3:
+		raw["transport"].send(1, pose, true)  # com garantia: chegam todas, de uma vez
+	await _pump(func() -> bool: return false, 400)
+	_check("num segundo, só %d poses valem" % Session.MAX_POSES_PER_SECOND, host_log["poses"].size() == Session.MAX_POSES_PER_SECOND)
+	_check("e quem manda demais não é desligado (só perde as poses)", host.get_peers().size() == 1)
+	host.clock_offset_ms += 1100
+	raw["transport"].send(1, pose, true)
+	await _pump(func() -> bool: return host_log["poses"].size() > Session.MAX_POSES_PER_SECOND)
+	_check("no segundo seguinte, a pose volta a valer", host_log["poses"].size() == Session.MAX_POSES_PER_SECOND + 1)
+	_close_raw(raw)
+	host.leave()
+	_drop(host)
+
+
+# --- O maior número de visita ------------------------------------------------
+
+func _check_max_id() -> void:
+	print("== o maior número de visita ==")
+	var made: Array = []
+	var host: RefCounted = Session.new(func() -> RefCounted:
+		var transport: RefCounted = TransportEnet.new()
+		made.append(transport)
+		return transport)
+	_pollers.append(host)
+	host.host(0, AVATAR_A)
+	made[0].set("_next_id", Protocol.MAX_ID)  # finge que a casa já recebeu muita gente
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+	var last := _new_session()
+	last.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return last.get_state() == Session.State.VISITING)
+	_check("o MAX_ID ainda entra", last.get_state() == Session.State.VISITING and host.get_peers() == [Protocol.MAX_ID])
+	var over := _new_session()
+	var over_log := _listen(over)
+	over.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return over.get_state() == Session.State.OFF)
+	_check("depois do MAX_ID, a conexão é desligada", over.get_state() == Session.State.OFF and over_log["joined"].is_empty())
+	_check("e quem já estava segue lá", host.get_peers() == [Protocol.MAX_ID] and last.get_state() == Session.State.VISITING)
+	last.leave()
+	host.leave()
+	_drop(last)
+	_drop(over)
+	_drop(host)
+
+
+# --- A tranca que dobra ------------------------------------------------------
+
+func _check_lock_doubles() -> void:
+	print("== a tranca que dobra ==")
+	var host := _new_session()
+	var host_log := _listen(host)
+	host.host(0, AVATAR_A)
+	var port: int = host.get_port()
+	var code: String = host.get_code()
+	var address := "%s:%d" % [LOCAL, port]
+	var wrong := "%04d" % ((code.to_int() + 1) % 10000)
+	for lap in Session.MAX_LOCKS + 1:
+		for i in Session.MAX_WRONG_CODES:
+			var tryer := _new_session()
+			tryer.join(address, wrong, 1, AVATAR_B)
+			await _pump(func() -> bool: return tryer.get_state() == Session.State.OFF)
+			_drop(tryer)
+		if lap == Session.MAX_LOCKS:
+			break
+		var minutes := 1 << lap
+		var left_ms: int = host.get("_locked_until_ms") - (Time.get_ticks_msec() + host.clock_offset_ms)
+		_check("a tranca %d dura %d min" % [lap + 1, minutes], left_ms > Session.LOCK_MS * minutes - 10000
+				and left_ms <= Session.LOCK_MS * minutes and _said(host_log, "por %d minuto" % minutes))
+		host.clock_offset_ms += Session.LOCK_MS * minutes + 1000
+		await _pump(func() -> bool: return host.get("_locked_until_ms") == -1)
+	_check("depois de %d trancas, a casa fecha" % Session.MAX_LOCKS, host.get_state() == Session.State.OFF
+			and _said(host_log, "fechou por segurança"))
+	var private_ok := true
+	for message: String in host_log["problems"]:
+		private_ok = private_ok and not message.contains(code) and not message.contains(str(port)) and not message.contains(LOCAL)
+	_check("nenhum aviso leva o código ou o endereço", private_ok)
+	_check("abrir de novo funciona (com tranca zerada)", host.host(0, AVATAR_A) == OK and host.get("_locks") == 0)
+	host.leave()
+	_drop(host)
 
 
 # --- O autoload e o código ---------------------------------------------------
@@ -417,9 +720,15 @@ func _drop(poller: RefCounted) -> void:
 
 ## Grava o que a sessão avisa (para o teste olhar depois).
 func _listen(session: RefCounted) -> Dictionary:
-	var record := {"joined": [], "left": [], "poses": [], "problems": []}
-	session.peer_joined.connect(func(id: int) -> void: record["joined"].append(id))
-	session.peer_left.connect(func(id: int) -> void: record["left"].append(id))
+	# events: "j<id>" e "l<id>" na ordem em que saíram; states: o estado a cada state_changed.
+	var record := {"joined": [], "left": [], "poses": [], "problems": [], "events": [], "states": []}
+	session.peer_joined.connect(func(id: int) -> void:
+		record["joined"].append(id)
+		record["events"].append("j%d" % id))
+	session.peer_left.connect(func(id: int) -> void:
+		record["left"].append(id)
+		record["events"].append("l%d" % id))
+	session.state_changed.connect(func() -> void: record["states"].append(session.get_state()))
 	session.peer_pose.connect(func(id: int, pose: Dictionary) -> void: record["poses"].append([id, pose]))
 	session.problem.connect(func(message: String) -> void: record["problems"].append(message))
 	return record
@@ -448,6 +757,40 @@ func _raw_client(port: int) -> Dictionary:
 	_pollers.append(transport)
 	await _pump(func() -> bool: return raw["connected"][0])
 	return raw
+
+
+## Uma casa crua (só o transporte), para mandar a quem visita o que uma casa
+## honesta não manda. ids: as conexões que chegaram; messages: o que elas mandaram.
+func _raw_host() -> Dictionary:
+	var transport: RefCounted = TransportEnet.new()
+	var raw := {"transport": transport, "messages": [], "ids": [], "closed": [false], "reason": [-1], "port": 0}
+	transport.peer_connected.connect(func(id: int) -> void: raw["ids"].append(id))
+	transport.peer_disconnected.connect(func(_id: int, reason: int) -> void:
+		raw["closed"][0] = true
+		raw["reason"][0] = reason)
+	transport.packet_received.connect(func(_id: int, data: PackedByteArray) -> void: raw["messages"].append(Protocol.parse(data)))
+	transport.listen(0, 4)
+	raw["port"] = transport.get_local_port()
+	_pollers.append(transport)
+	return raw
+
+
+## As faltas da conexão com quem convida (do lado de quem visita), ou -1.
+func _strikes(session: RefCounted) -> int:
+	var links: Dictionary = session.get("_links")
+	var link: RefCounted = links.get(1)
+	return link.get("strikes") if link != null else -1
+
+
+## Depois do primeiro peer_left, nenhum peer_joined.
+func _no_join_after_leave(record: Dictionary) -> bool:
+	var left := false
+	for event: String in record["events"]:
+		if event.begins_with("l"):
+			left = true
+		elif left:
+			return false
+	return true
 
 
 func _close_raw(raw: Dictionary) -> void:

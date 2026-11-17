@@ -16,10 +16,15 @@ extends RefCounted
 ##     fora e vale uma "falta". Com MAX_STRIKES faltas, a conexão é fechada;
 ##   - cada pacote só vale no momento certo (ex.: a pose só depois da entrada);
 ##   - o código de visita confere a entrada; errou MAX_WRONG_CODES vezes, a casa
-##     recusa entradas por LOCK_MS;
+##     tranca: recusa conexões novas por LOCK_MS, e o tempo dobra a cada nova
+##     tranca (1, 2, 4 minutos). Depois de MAX_LOCKS trancas, a próxima fecha a casa;
 ##   - quem conecta e não se apresenta em HELLO_TIMEOUT_MS é desligado;
 ##   - poses demais por segundo são jogadas fora (não são repassadas).
 ## Mensagens de problema nunca levam endereço nem código.
+##
+## Quem ouve um sinal pode chamar leave() (ou abrir de novo) ali dentro: por
+## isso a sessão fecha antes de avisar e, depois de cada sinal que pode fechar,
+## confere se ainda é a mesma sessão (o _epoch) antes de seguir.
 ##
 ## Nada aqui roda sozinho: quem usa chama poll() a cada quadro.
 
@@ -52,7 +57,10 @@ const CLOSING_GRACE_MS: int = 2000
 const MAX_STRIKES: int = 5
 ## Códigos errados até a casa recusar entradas por um tempo.
 const MAX_WRONG_CODES: int = 5
+## A primeira tranca; cada nova tranca dura o dobro da anterior.
 const LOCK_MS: int = 60000
+## Trancas até a casa fechar (na próxima vez que errarem o código demais).
+const MAX_LOCKS: int = 3
 ## Vagas a mais no ENet, além das visitas: para quem chega com a casa cheia
 ## ouvir "a casa está cheia" (em vez de ficar sem resposta).
 const SPARE_SLOTS: int = 2
@@ -87,7 +95,9 @@ var _pending_pose: Dictionary = {}
 var _last_pose_ms: int = -1000000
 var _join_deadline_ms: int = 0
 var _wrong_codes: int = 0
-var _locked_until_ms: int = -1
+var _locked_until_ms: int = -1    # >= 0: a casa está trancada até esse momento
+var _locks: int = 0               # quantas vezes a casa já trancou desde que abriu
+var _epoch: int = 0               # muda a cada _close(): "ainda é a mesma sessão?"
 
 
 ## make_transport: uma função que cria um MeetingTransport novo a cada
@@ -119,6 +129,7 @@ func host(port: int, avatar: Dictionary) -> Error:
 	_lan_address = MeetingProtocol.pick_lan_address(IP.get_local_addresses())
 	_wrong_codes = 0
 	_locked_until_ms = -1
+	_locks = 0
 	_set_state(State.HOSTING)
 	return OK
 
@@ -262,10 +273,16 @@ func _on_disconnected(id: int, reason: int) -> void:
 				_remove_guest(id)
 		State.JOINING:
 			if id == MeetingTransport.HOST_LINK:
-				_report_not_found()
 				_close(false)
+				if reason == MeetingTransport.DROPPED_BY_THEM:
+					# A casa existe, mas desligou a conexão antes de responder (trancada).
+					_report("Encontro: a casa não aceitou a entrada agora\nTente de novo daqui a alguns minutos.")
+				else:
+					_report_not_found()
 		State.VISITING:
 			if id == MeetingTransport.HOST_LINK:
+				# Fecha antes de avisar: quem ouve o aviso pode chamar leave().
+				_close(false)
 				match reason:
 					MeetingTransport.CLOSED_BY_THEM:
 						_report_host_closed()
@@ -273,7 +290,6 @@ func _on_disconnected(id: int, reason: int) -> void:
 						_report("Encontro: quem convidou encerrou a sua visita\nPara voltar, peça para entrar de novo.")
 					_:
 						_report("Encontro: a conexão com a casa caiu\nConfira a rede e entre de novo.")
-				_close(false)
 
 
 func _on_packet(id: int, data: PackedByteArray) -> void:
@@ -307,8 +323,9 @@ func _host_receive(id: int, link: Link, message: Dictionary) -> void:
 				peer_pose.emit(id, pose)
 				_broadcast(MeetingProtocol.peer_pose(id, pose), false, id)
 		MeetingProtocol.Kind.BYE:
-			_remove_guest(id)
+			# Fecha antes de avisar (o peer_left pode chamar leave()).
 			_begin_closing(id, link)
+			_remove_guest(id)
 		_:
 			_strike(id, link)
 
@@ -321,12 +338,11 @@ func _on_hello(id: int, link: Link, message: Dictionary) -> void:
 		_refuse(id, link, MeetingProtocol.Refusal.LOCKED)
 		return
 	if message["code"] != _code:
+		_refuse(id, link, MeetingProtocol.Refusal.CODE)
 		_wrong_codes += 1
 		if _wrong_codes >= MAX_WRONG_CODES:
 			_wrong_codes = 0
-			_locked_until_ms = _now() + LOCK_MS
-			_report("Encontro: alguém errou o código %d vezes\nA casa não aceita entradas por 1 minuto." % MAX_WRONG_CODES)
-		_refuse(id, link, MeetingProtocol.Refusal.CODE)
+			_lock()
 		return
 	if _present.size() >= MeetingProtocol.MAX_PEOPLE - 1:
 		_refuse(id, link, MeetingProtocol.Refusal.FULL)
@@ -343,8 +359,26 @@ func _on_hello(id: int, link: Link, message: Dictionary) -> void:
 
 
 func _refuse(id: int, link: Link, reason: MeetingProtocol.Refusal) -> void:
+	if _transport == null:
+		return
 	_transport.send(id, MeetingProtocol.refuse(reason), true)
 	_begin_closing(id, link)
+
+
+## Erraram o código demais: tranca a casa (o dobro da vez anterior) ou, depois de
+## MAX_LOCKS trancas, fecha a casa. O aviso é fixo (sem endereço nem código).
+func _lock() -> void:
+	if _locks >= MAX_LOCKS:
+		_close(true)
+		_report("Encontro: a casa fechou por segurança\n"
+				+ "Erraram o código muitas vezes. Para receber visitas, abra a casa de novo (o código muda).")
+		return
+	var minutes := 1 << _locks  # 1, 2, 4...
+	_locks += 1
+	_locked_until_ms = _now() + LOCK_MS * minutes
+	_transport.refuse_new_connections(true)
+	_report("Encontro: alguém errou o código %d vezes\nA casa não aceita entradas por %d %s."
+			% [MAX_WRONG_CODES, minutes, "minuto" if minutes == 1 else "minutos"])
 
 
 ## Tira uma visita da lista e avisa as outras.
@@ -361,6 +395,8 @@ func _remove_guest(id: int) -> void:
 
 ## Fecha com calma (o que está na fila sai antes); cai à força depois de CLOSING_GRACE_MS.
 func _begin_closing(id: int, link: Link) -> void:
+	if _transport == null:
+		return
 	link.closing_until_ms = _now() + CLOSING_GRACE_MS
 	_transport.disconnect_peer(id, false)
 
@@ -368,12 +404,15 @@ func _begin_closing(id: int, link: Link) -> void:
 ## Fecha na hora (quem insistiu em pacote inválido ou não se apresentou).
 func _kick(id: int) -> void:
 	_links.erase(id)
-	_transport.disconnect_peer(id, true)
+	if _transport != null:
+		_transport.disconnect_peer(id, true)
 	_remove_guest(id)
 
 
 ## Manda para todas as visitas que já entraram, menos except_id.
 func _broadcast(data: PackedByteArray, reliable: bool, except_id: int) -> void:
+	if _transport == null:
+		return
 	for id in _links:
 		var link := _links[id]
 		if link.welcomed and link.closing_until_ms < 0 and id != except_id:
@@ -387,8 +426,8 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 	var host_link := MeetingTransport.HOST_LINK
 	match kind:
 		MeetingProtocol.Kind.REFUSE when _state == State.JOINING:
-			_report_refusal(message["reason"])
 			_close(false)
+			_report_refusal(message["reason"])
 		MeetingProtocol.Kind.WELCOME when _state == State.JOINING:
 			_on_welcome(link, message)
 		MeetingProtocol.Kind.PEER_JOINED when _state == State.VISITING:
@@ -415,8 +454,8 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 			if _state == State.VISITING and _present.has(id) and _pose_allowed(link, MeetingProtocol.MAX_PEOPLE - 1):
 				peer_pose.emit(id, message["pose"])
 		MeetingProtocol.Kind.BYE:
-			_report_host_closed()
 			_close(false)
+			_report_host_closed()
 		_:
 			_strike(host_link, link)
 
@@ -432,9 +471,16 @@ func _on_welcome(link: Link, message: Dictionary) -> void:
 	_visit_room = message["room"]
 	for id: int in peers:
 		_present[id] = peers[id]
+	# Cada sinal pode chamar leave(): se a sessão mudou, para aqui (nada de
+	# peer_joined depois do peer_left).
+	var epoch := _epoch
 	_set_state(State.VISITING)
+	if epoch != _epoch:
+		return
 	room_changed.emit()
 	for id in get_peers():
+		if epoch != _epoch:
+			return
 		peer_joined.emit(id)
 
 
@@ -447,7 +493,7 @@ func _report_refusal(reason: int) -> void:
 		MeetingProtocol.Refusal.FULL:
 			_report("Encontro: a casa está cheia\nCabem %d pessoas por vez." % MeetingProtocol.MAX_PEOPLE)
 		MeetingProtocol.Refusal.LOCKED:
-			_report("Encontro: a casa não aceita entradas agora\nTente de novo daqui a 1 minuto.")
+			_report("Encontro: a casa não aceita entradas agora\nTente de novo daqui a alguns minutos.")
 
 
 func _report_host_closed() -> void:
@@ -469,8 +515,8 @@ func _strike(id: int, link: Link) -> void:
 	if _state == State.HOSTING:
 		_kick(id)
 	else:
-		_report("Encontro: a casa mandou dados estranhos\nA visita foi encerrada por segurança.")
 		_close(true)
+		_report("Encontro: a casa mandou dados estranhos\nA visita foi encerrada por segurança.")
 
 
 ## Conta as poses de uma conexão numa janela de um segundo. people: quantas
@@ -489,10 +535,17 @@ func _check_timeouts() -> void:
 	match _state:
 		State.JOINING:
 			if now >= _join_deadline_ms:
-				_report_not_found()
 				_close(false)
+				_report_not_found()
 		State.HOSTING:
+			if _locked_until_ms >= 0 and now >= _locked_until_ms:
+				_locked_until_ms = -1
+				_transport.refuse_new_connections(false)
+			var epoch := _epoch
 			for id: int in _links.keys():
+				# O _kick avisa (peer_left), e quem ouve pode ter fechado a casa.
+				if epoch != _epoch:
+					return
 				var link := _links[id]
 				if link.closing_until_ms >= 0:
 					if now >= link.closing_until_ms:
@@ -518,6 +571,7 @@ func _flush_pose() -> void:
 
 ## Fecha tudo e volta ao desligado. say_bye = true avisa os outros antes.
 func _close(say_bye: bool) -> void:
+	_epoch += 1
 	var transport := _transport
 	_transport = null
 	if transport != null:
@@ -537,6 +591,7 @@ func _close(say_bye: bool) -> void:
 	_join_code = ""
 	_my_id = 0
 	_pending_pose = {}
+	_locked_until_ms = -1
 	_state = State.OFF
 	for id in gone:
 		peer_left.emit(id)
