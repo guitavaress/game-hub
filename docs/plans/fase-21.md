@@ -6,7 +6,7 @@
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** você abre a sua casa para visita, um amigo entra com o endereço e um código, e cada um vê o avatar do outro andando pela sala (e no espelho). Com o microfone ligado, um ouve o outro, mais baixo quanto mais longe.
 - **Ordem:** o encontro por dentro (nada na tela) e o avatar do visitante → a casa recebe visita e a aba "Encontro" no menu → a voz por proximidade → a decisão da internet → medida e fechamento.
-- **Agora:** a 21.3 (o encontro por dentro) e a 21.4 (o avatar do visitante) estão feitas; a revisão de risco não achou nada grave. As próximas: a 21.3.1 (correções da revisão), a 21.5 (a casa recebe visita) e a 21.6 (a aba "Encontro"). Ainda nada para testar.
+- **Agora:** a 21.3, a 21.3.1, a 21.4 e a 21.5 estão feitas: por dentro, a casa já recebe visita (o visitante anda pela sala e aparece no espelho). Falta a 21.6, a aba "Encontro" no menu, para dar para testar.
 - **Para testar:** o primeiro teste é depois da 21.6: duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede.
 - **Decisões que esperam você:** (1) a permissão para baixar o TwoVoIP, pedida na 21.7; (2) o caminho da internet (app ID na Steam, Epic ou servidor nosso), só depois de testar a voz.
 
@@ -88,7 +88,7 @@ Um contrato só muda combinado com a trilha A.
   - Commit: `Fase 21.3: o contrato do encontro`
   - **Entregue:** a API bate com o contrato. O ENet é usado direto, com dois canais (com garantia: entrada, sala e saída; sem garantia: poses). Defesas: pacote até 4096 bytes, lido sem objetos, cada campo conferido; 5 pacotes ruins desligam; 5 s para se apresentar; 5 códigos errados trancam por 1 minuto; no máximo 40 poses por segundo por pessoa. A "sala" só aceita tipos simples (até 1024 bytes, 64 itens, fundura 4; cor vai como "#rrggbb"). `send_pose` pode ser chamado a cada quadro (sai uma a cada 50 ms). O `Meeting` segue rodando com o hub pausado. Ids: quem convida é o 1; as visitas, 2, 3, 4...
   - **Revisão de risco (2026-11-17): nada grave.** Dois médios, sete leves e três lacunas no teste; as correções são a 21.3.1.
-- [ ] **21.3.1 Correções da revisão de risco** (tamanho: pequena · quem: Opus, worker · esforço: medium · trilha B, num worktree, em paralelo com a 21.5)
+- [x] **21.3.1 Correções da revisão de risco** — `b32cfa9`, juntada em `fd9dca2`, 2026-11-17 (tamanho: pequena · quem: Opus, worker · esforço: medium · trilha B, num worktree, em paralelo com a 21.5)
   - Faz:
     - M1: escutar só em IPv4 (`"0.0.0.0"`), para a casa não ficar alcançável pelo IPv6 público;
     - M2: o tempo da tranca dobra a cada tranca, e a casa fecha com um aviso depois de 3 trancas;
@@ -100,18 +100,21 @@ Um contrato só muda combinado com a trilha A.
   - Arquivos: `autoload/meeting/*.gd`, `tests/check_meeting.gd`. A API pública não muda.
   - Teste: `check_meeting`, `check_platform`.
   - Commit: `Fase 21.3.1: correções da revisão de risco`
+  - **Entregue:** todos os achados (M1, M2, L1, L3, L4, L5) e os testes T1 a T3. O ENet só recusa conexão nova com DTLS, então a tranca desliga na hora quem chega; o visitante ouve "a casa não aceitou a entrada agora". Mudanças de comportamento: os avisos `problem` saem depois do `state_changed` para OFF, e pode vir um `peer_left` de alguém cujo `peer_joined` nunca saiu (a casa aguenta os dois). Pendência para a 21.9: quem visita só entra por IPv4.
 - [x] **21.4 O avatar remoto** — `0014a3c`, juntada em `b11dc02`, 2026-11-17 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, em paralelo com a 21.3)
   - Faz: `RemoteAvatar` recebe poses, suaviza e anima; pinta pelo dicionário do avatar (cor inválida vira a cor padrão); some com um fade quando as poses param.
   - Arquivos: `components/remote_avatar/remote_avatar.gd`, `tests/check_remote_avatar.gd` (novos).
   - Teste: `check_remote_avatar`, `check_avatar`. Uma captura do avatar andando.
   - Commit: `Fase 21.4: o avatar remoto`
   - **Entregue:** `setup(avatar)`, `push_pose(pose)`, `set_render_layers(layers)` e `step(delta)`. Mostra 0,1 s atrás da última pose e nunca extrapola; some em 0,6 s depois de 3 s sem pose. Revisada pela coordenadora. Para a 21.5 conferir: o fade só foi testado na lógica (se a transparência não aparecer na casa, o avatar some de uma vez), e a cópia "só sombra" do corpo não entra no fade.
-- [ ] **21.5 A casa recebe visita** (tamanho: grande, integração · quem: Opus, worker novo · esforço: high · trilha A · depois da 21.3 e da 21.4)
+- [x] **21.5 A casa recebe visita** — `012e0d3`, 2026-11-17 (tamanho: grande, integração · quem: Opus, worker novo · esforço: high · trilha A · depois da 21.3 e da 21.4)
   - Faz: a casa manda a pose, cria e remove os `RemoteAvatar` (na camada 20 e na do espelho), publica a "sala" (`set_room`) e, em quem visita, veste a sala de quem convida e depois devolve a sua. A porta mostra o estado ("Casa aberta · 1 visita").
   - Da revisão de risco (L7): a casa só aceita nomes do catálogo na sala recebida (nunca monta um caminho para `load()`), e junta os `room_changed` (veste a sala no máximo uma vez por quadro).
   - Arquivos: `worlds/home/home.gd` (as escolhas passam a poder vir de um dicionário), `worlds/home/home_visit.gd` (novo, para o `home.gd` não crescer), `worlds/home/home_mirror.gd` (só se o reflexo pedir).
   - Teste: `tests/check_home_visit.gd` (novo): o visitante aparece na sala e some ao sair; a sala de quem visita troca e volta; o `config.cfg` não muda. `check_home`, `check_mirror`. Bateria completa. Capturas: a sala com um visitante, o espelho com os dois.
   - Commit: `Fase 21.5: a casa recebe visita`
+  - **Entregue:** `worlds/home/home_visit.gd` liga a casa ao `Meeting`; a casa ganhou `set_visit_status()` (a placa mostra a visita em cima e o recado do mundo embaixo, para a cidade não apagar o estado); a sala recebida só aceita nomes do catálogo e cores "#rrggbb", e campo inválido fica com a escolha própria; várias mudanças de sala no mesmo quadro vestem a casa uma vez. O espelho não precisou mudar. O fade aparece na casa; a sombra some de uma vez na metade dele (a Godot não faz sombra transparente). Bateria completa do worker e a do merge (107 testes): TUDO OK. Capturas conferidas pela coordenadora (a sala com o visitante, o espelho com os dois, a placa da porta), fora do repositório.
+  - Pendências: a pose do jogador de verdade só foi vista nas capturas (o teste usa uma pose fixa); o reflexo no espelho sai mais escuro que a sala (já era assim); quem visita pode mudar o tema pelo computador, mas só vê depois da visita.
 - [ ] **21.6 Convidar e visitar** (tamanho: pequena, UI localizada · quem: Sonnet, worker · esforço: medium · trilha B, em paralelo com a 21.5)
   - Faz: a aba "Encontro" no menu de pausa: "Abrir a casa para visita" (mostra o endereço e o código), "Visitar" (endereço e código), o estado, quem está presente e "Encerrar". Avisos "Um amigo chegou" e "saiu". Quem visita é levado para dentro de casa (`travel_to`); sair pela porta encerra a visita.
   - Arquivos: `ui/meeting_view.gd` (novo), `ui/pause_menu.gd`; `tests/check_meeting_view.gd` (novo).
