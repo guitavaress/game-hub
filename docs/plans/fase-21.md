@@ -6,7 +6,7 @@
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** você abre a sua casa para visita, um amigo entra com o endereço e um código, e cada um vê o avatar do outro andando pela sala (e no espelho). Com o microfone ligado, um ouve o outro, mais baixo quanto mais longe.
 - **Ordem:** o encontro por dentro (nada na tela) e o avatar do visitante → a casa recebe visita e a aba "Encontro" no menu → a voz por proximidade → a decisão da internet → medida e fechamento.
-- **Agora:** a 21.3, a 21.3.1, a 21.4 e a 21.5 estão feitas: por dentro, a casa já recebe visita (o visitante anda pela sala e aparece no espelho). Falta a 21.6, a aba "Encontro" no menu, para dar para testar.
+- **Agora:** o passo 1 está pronto (21.3 a 21.6): dá para abrir a casa, visitar com endereço e código e ver o outro andando pela sala e no espelho. **É a sua vez de testar** (checklist da 21.6 no Início). Depois vem a voz (21.7, que pede a sua permissão para baixar o TwoVoIP).
 - **Para testar:** o primeiro teste é depois da 21.6: duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede.
 - **Decisões que esperam você:** (1) a permissão para baixar o TwoVoIP, pedida na 21.7; (2) o caminho da internet (app ID na Steam, Epic ou servidor nosso), só depois de testar a voz.
 
@@ -115,12 +115,14 @@ Um contrato só muda combinado com a trilha A.
   - Commit: `Fase 21.5: a casa recebe visita`
   - **Entregue:** `worlds/home/home_visit.gd` liga a casa ao `Meeting`; a casa ganhou `set_visit_status()` (a placa mostra a visita em cima e o recado do mundo embaixo, para a cidade não apagar o estado); a sala recebida só aceita nomes do catálogo e cores "#rrggbb", e campo inválido fica com a escolha própria; várias mudanças de sala no mesmo quadro vestem a casa uma vez. O espelho não precisou mudar. O fade aparece na casa; a sombra some de uma vez na metade dele (a Godot não faz sombra transparente). Bateria completa do worker e a do merge (107 testes): TUDO OK. Capturas conferidas pela coordenadora (a sala com o visitante, o espelho com os dois, a placa da porta), fora do repositório.
   - Pendências: a pose do jogador de verdade só foi vista nas capturas (o teste usa uma pose fixa); o reflexo no espelho sai mais escuro que a sala (já era assim); quem visita pode mudar o tema pelo computador, mas só vê depois da visita.
-- [ ] **21.6 Convidar e visitar** (tamanho: pequena, UI localizada · quem: Sonnet, worker · esforço: medium · trilha B, em paralelo com a 21.5)
+- [x] **21.6 Convidar e visitar** — `2f08d6c`, juntada em `36d0a11`, 2026-11-17 (tamanho: pequena, UI localizada · quem: Sonnet, worker · esforço: medium · trilha B, em paralelo com a 21.5)
   - Faz: a aba "Encontro" no menu de pausa: "Abrir a casa para visita" (mostra o endereço e o código), "Visitar" (endereço e código), o estado, quem está presente e "Encerrar". Avisos "Um amigo chegou" e "saiu". Quem visita é levado para dentro de casa (`travel_to`); sair pela porta encerra a visita.
   - Arquivos: `ui/meeting_view.gd` (novo), `ui/pause_menu.gd`; `tests/check_meeting_view.gd` (novo).
   - Teste: `check_meeting_view`, `check_menu_keyboard`, `check_gamepad`. Captura da aba.
   - Manual (o primeiro teste do dono): duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede. Um roteiro em `tools/` abre a segunda janela com um config de teste (outra cor de avatar), sem tocar no seu.
   - Commit: `Fase 21.6: convidar e visitar`
+  - **Entregue:** a aba "Encontro" (depois de "Casa"), com "Abrir a casa para visita" (endereço e código grandes), "Visitar" (endereço, código, "Entrar"), o estado, quantas pessoas estão na casa e "Encerrar"; os avisos "Um amigo chegou" e "Um amigo saiu"; quem entra é levado para dentro da casa. Sair de casa durante a visita a encerra (qualquer saída, não só a porta, porque usa o `is_indoors()`). A segunda janela: `bash tools/abrir_segunda_janela.sh` abre outro hub com um config de teste só de leitura (o argumento `--config-so-leitura=<arquivo>`, lido pelo `AppConfig`, que nesse modo nunca grava em disco), com avatar de camiseta verde e a porta 47631. Bateria completa do merge (108 testes): TUDO OK. Capturas da aba conferidas pela coordenadora (endereço e código falsos), fora do repositório.
+  - Pendências: duas janelas de verdade ainda não foram abertas juntas (é o teste do dono); as duas dividem o cache do `user://`. Na mesma máquina, o endereço é `127.0.0.1:47630`.
 
 **Passo 2: voz por proximidade**
 - [ ] **21.7 Spike da voz** (tamanho: grande, adoção de addon · quem: Opus · esforço: high · trilha A · branch `spike-voz`)

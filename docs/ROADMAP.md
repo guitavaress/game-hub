@@ -101,7 +101,7 @@ O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e n
 
 **Pronto quando:** o plano da fase sai do estudo, com o menor encontro definido.
 
-**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a próxima é a 21.6 (a aba "Encontro").
+**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a 21.6 (a aba "Encontro") também: o passo 1 (dois avatares na casa, na mesma rede) está pronto para o teste do dono. Depois vem a voz (21.7).
 
 ### 5. A janela de verdade
 **Objetivo:** a janela da casa deixa de ser uma foto da cidade e passa a mostrar a cidade ao vivo: a chuva caindo, o céu mudando, as luzes acendendo, com a profundidade certa quando você anda pela sala.
