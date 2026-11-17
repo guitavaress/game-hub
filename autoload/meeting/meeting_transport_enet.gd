@@ -25,17 +25,21 @@ var _connection: ENetConnection
 var _peers: Dictionary[int, ENetPacketPeer] = {}
 var _ids: Dictionary[ENetPacketPeer, int] = {}
 var _next_id: int = HOST_LINK + 1
+var _refusing: bool = false  # a casa está trancada: quem conecta é desligado na hora
 
 
 func listen(port: int, max_connections: int) -> Error:
 	close()
 	var connection := ENetConnection.new()
-	# "*" = todas as placas de rede desta máquina (a rede de casa e a própria máquina).
-	var error := connection.create_host_bound("*", port, max_connections, CHANNELS, 0, 0)
+	# "0.0.0.0" = todas as placas de rede desta máquina, só pelo IPv4 (a rede de
+	# casa e a própria máquina, 127.0.0.1). O IPv6 fica de fora de propósito: ele
+	# costuma ter endereço público, e a casa ficaria alcançável pela internet.
+	var error := connection.create_host_bound("0.0.0.0", port, max_connections, CHANNELS, 0, 0)
 	if error != OK:
 		return error
 	_connection = connection
 	_next_id = HOST_LINK + 1
+	_refusing = false
 	return OK
 
 
@@ -68,7 +72,12 @@ func poll() -> void:
 			ENetConnection.EVENT_CONNECT:
 				var id: int = _ids.get(peer, 0)
 				if id == 0:
-					# Do lado de quem convida: uma visita nova.
+					# Do lado de quem convida: uma visita nova. Com a casa trancada,
+					# ou se os números acabaram (passaria do maior id que o protocolo
+					# aceita), desliga na hora, sem avisar a sessão.
+					if _refusing or _next_id > MeetingProtocol.MAX_ID:
+						peer.peer_disconnect_now(DROPPED_BY_THEM)
+						continue
 					id = _next_id
 					_next_id += 1
 					_register(peer, id)
@@ -129,6 +138,13 @@ func close() -> void:
 	connection.destroy()
 	_peers.clear()
 	_ids.clear()
+
+
+## O refuse_new_connections do próprio ENetConnection só vale com DTLS; aqui a
+## recusa é feita à mão, no poll(): quem conecta é desligado na hora
+## (DROPPED_BY_THEM), sem chegar à sessão.
+func refuse_new_connections(refuse: bool) -> void:
+	_refusing = refuse
 
 
 func get_local_port() -> int:
