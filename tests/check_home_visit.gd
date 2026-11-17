@@ -1,0 +1,241 @@
+extends SceneTree
+## Teste da casa que recebe visita (Fase 21.5): o HomeVisit liga a casa ao
+## encontro. Monta duas casas soltas (sem a cidade), cada uma ligada a uma
+## MeetingSession (quem convida e quem visita), por 127.0.0.1, numa porta livre.
+## Confere:
+##   - sem encontro, a casa publica a própria sala no Meeting (o autoload);
+##   - quem convida publica a sala (tema, disposição e cores, só textos);
+##   - o visitante aparece na sala de quem convida (e quem convida, na do
+##     visitante), com as cores dele, na pose relativa à sala, nas camadas do
+##     interior e do reflexo (o espelho vê);
+##   - a placa da porta mostra o estado, sem endereço nem código;
+##   - a sala de quem visita troca para a de quem convida e volta ao sair;
+##   - room_changed em rajada veste a casa uma vez só por quadro;
+##   - nome fora do catálogo e cor fora do "#rrggbb" são ignorados;
+##   - o config.cfg não muda.
+## Guarda o config.cfg no começo e devolve no fim. Nenhum endereço ou código é impresso.
+
+const Session := preload("res://autoload/meeting/meeting_session.gd")
+const CONFIG := "user://config.cfg"
+## As camadas do interior (20) e do reflexo (19). A Home e o HomeVisit usam
+## autoloads e não podem ser citados pelo nome aqui (tests/README.md).
+const INTERIOR_MASK := 1 << 19
+const REFLECTION_MASK := 1 << 18
+const LOCAL := "127.0.0.1"
+const AVATAR_A := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14", "hair": "#3b2a20", "shirt": "#aa0000", "pants": "#2f3b52"}}
+const AVATAR_B := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14", "hair": "#3b2a20", "shirt": "#00aa00", "pants": "#2f3b52"}}
+## A "casa de quem convida" (no lugar do config.cfg dele).
+const HOST_CHOICES := {"theme": "cabana", "layout": "espelhada", "wall": "#336699", "neon": "#ff00aa"}
+## As poses fixas de cada um (relativas à sala).
+const HOST_POSE := {"p": Vector3(1.5, 0.0, -1.0), "y": 0.5, "v": 2.0, "f": true}
+const GUEST_POSE := {"p": Vector3(-2.0, 0.0, 1.0), "y": -1.0, "v": 0.0, "f": true}
+
+var failures := 0
+var _sessions: Array = []
+var _visit_script: GDScript
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	_visit_script = load("res://worlds/home/home_visit.gd")
+	var app := root.get_node("AppConfig")
+	var had_config := FileAccess.file_exists(CONFIG)
+	var backup := FileAccess.get_file_as_bytes(CONFIG) if had_config else PackedByteArray()
+	for setter in ["set_home_theme", "set_home_layout", "set_home_wall_color", "set_home_neon_color"]:
+		app.call(setter, "")
+	var config_before := FileAccess.get_file_as_bytes(CONFIG)
+
+	print("== montagem ==")
+	var host_home: Node3D = load("res://worlds/home/home.gd").new()
+	host_home.position = Vector3(200.0, 0.0, 0.0)
+	var guest_home: Node3D = load("res://worlds/home/home.gd").new()
+	# Girada: a pose é relativa à sala, e a conta tem de valer assim também.
+	guest_home.position = Vector3(-200.0, 0.0, 50.0)
+	guest_home.rotation.y = 0.4
+	root.add_child(host_home)
+	root.add_child(guest_home)
+	await process_frame
+	var host_visit: Node3D = host_home.get_visit()
+	var guest_visit: Node3D = guest_home.get_visit()
+	_check("a casa tem a visita, na origem dela", host_visit != null and host_visit.get_parent() == host_home
+			and host_visit.transform.is_equal_approx(Transform3D.IDENTITY))
+	_check("sem encontro, a casa publica a sala no Meeting", root.get_node("Meeting").get_room().get("theme") == "loft")
+	_check("sem encontro, a placa fica vazia", guest_home.get_door_status() == "")
+
+	host_home.set_choices(HOST_CHOICES)
+	var host = _new_session()
+	var guest = _new_session()
+	host_visit.use_meeting(host)
+	guest_visit.use_meeting(guest)
+	host_visit.pose_source = func() -> Dictionary: return HOST_POSE
+	guest_visit.pose_source = func() -> Dictionary: return GUEST_POSE
+	await _pump(func() -> bool: return true)
+	_check("quem visita começa com a própria sala", guest_home.get_profile().id == "loft")
+
+	print("== abrir a casa ==")
+	_check("abrir a casa dá OK", host.host(0, AVATAR_A) == OK)
+	await _pump(func() -> bool: return true)
+	var room: Dictionary = host.get_room()
+	_check("quem convida publica a sala", room == HOST_CHOICES)
+	_check("a sala é só de textos", room.values().all(func(value: Variant) -> bool: return value is String))
+	_check("a placa: casa aberta, sem visitas", host_home.get_door_status() == "Casa aberta · sem visitas")
+	_check("a placa não mostra endereço nem código", _door_is_private(host_home, host))
+
+	print("== a visita entra ==")
+	guest.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool:
+		return (guest.get_state() == Session.State.VISITING and host_visit.get_visitor_count() == 1
+				and guest_visit.get_visitor_count() == 1 and guest_home.get_profile().id == "cabana"))
+	var guest_id: int = host.get_peers()[0] if not host.get_peers().is_empty() else -1
+	_check("a visita entrou", guest_id >= 2 and guest.get_state() == Session.State.VISITING)
+	var visitor: Node3D = host_visit.get_visitor(guest_id)
+	var host_seen: Node3D = guest_visit.get_visitor(1)
+	_check("a visita aparece na sala de quem convida", visitor != null)
+	_check("quem convida aparece na sala da visita", host_seen != null)
+	await _pump(func() -> bool:
+		return (visitor != null and host_seen != null and visitor.visible and host_seen.visible
+				and visitor.position.distance_to(GUEST_POSE["p"]) < 0.01 and host_seen.position.distance_to(HOST_POSE["p"]) < 0.01))
+	if visitor != null and host_seen != null:
+		_check("a visita está na pose dela, relativa à sala", visitor.visible
+				and visitor.global_position.distance_to(host_home.to_global(GUEST_POSE["p"])) < 0.01)
+		_check("quem convida está na pose dele, na sala girada", host_seen.visible
+				and host_seen.global_position.distance_to(guest_home.to_global(HOST_POSE["p"])) < 0.01)
+		_check("o giro chega", is_equal_approx(visitor.rotation.y, GUEST_POSE["y"]))
+		var palette: ShaderMaterial = visitor.get_body().get_palette()
+		_check("a visita tem as cores dela", palette.get_shader_parameter("shirt_color") == Color("#00aa00"))
+		_check("quem convida tem as cores dele", host_seen.get_body().get_palette().get_shader_parameter("shirt_color") == Color("#aa0000"))
+		var layers: int = visitor.get_body().get_meshes()[0].layers
+		_check("o corpo da visita fica no interior e no reflexo", layers == INTERIOR_MASK | REFLECTION_MASK)
+		var mirror_camera: Camera3D = host_home.get_furniture("espelho").get_mirror_camera()
+		_check("o espelho vê a visita", mirror_camera.cull_mask & layers != 0)
+		_check("a visita está dentro da casa (filha da visita)", visitor.get_parent() == host_visit)
+	_check("a placa de quem convida: 1 visita", host_home.get_door_status() == "Casa aberta · 1 visita")
+	_check("a placa de quem visita: de visita", guest_home.get_door_status() == "De visita")
+	_check("a placa não mostra endereço nem código (de visita)", _door_is_private(guest_home, host))
+
+	print("== a sala de quem visita ==")
+	_check("quem visita veste o tema de quem convida", guest_home.get_profile().id == "cabana")
+	_check("e a disposição", guest_home.get_layout().id == "espelhada")
+	_check("e as cores", guest_home.get_choices() == HOST_CHOICES)
+	_check("o config.cfg não mudou (de visita)", FileAccess.get_file_as_bytes(CONFIG) == config_before)
+	_check("o config.cfg continua com a escolha própria", app.get_home_theme() == "" and app.get_home_wall_color() == "")
+
+	# Quem convida troca a casa: a visita acompanha.
+	host_home.set_choices({"theme": "loft", "layout": "estante_na_entrada", "wall": "", "neon": "#00ffcc"})
+	await _pump(func() -> bool: return guest_home.get_layout().id == "estante_na_entrada")
+	_check("quem convida troca a casa, a visita acompanha", guest_home.get_profile().id == "loft"
+			and guest_home.get_layout().id == "estante_na_entrada" and guest_home.get_choices()["neon"] == "#00ffcc")
+
+	# Uma rajada de room_changed no mesmo quadro: a casa se veste uma vez só, com a última.
+	var dressings := [0]
+	guest_home.choices_changed.connect(func() -> void: dressings[0] += 1)
+	for theme in ["cabana", "loft", "cabana"]:
+		guest._visit_room = {"theme": theme, "layout": "padrao", "wall": "", "neon": ""}
+		guest.room_changed.emit()
+	await process_frame
+	await process_frame
+	_check("rajada de salas: veste uma vez só", dressings[0] == 1)
+	_check("rajada de salas: vale a última", guest_home.get_profile().id == "cabana")
+
+	print("== nomes fora do catálogo ==")
+	var clean: Dictionary = _visit_script.clean_room({"theme": "../../etc/x", "layout": "res://profiles/homes/loft.tres",
+			"wall": "red", "neon": "#12345", "extra": "x"})
+	_check("tema, disposição e cores fora do catálogo são ignorados", clean.is_empty())
+	clean = _visit_script.clean_room({"theme": "cabana", "layout": 7, "wall": "#A1b2C3", "neon": ""})
+	_check("o que vale fica, o resto sai", clean == {"theme": "cabana", "wall": "#A1b2C3", "neon": ""})
+	guest._visit_room = {"theme": "res://profiles/homes/cabana.tres", "layout": "nao_existe", "wall": "#zzzzzz", "neon": 3}
+	guest.room_changed.emit()
+	await process_frame
+	await process_frame
+	_check("sala só com nomes inválidos: a casa volta à própria", guest_home.get_profile().id == "loft"
+			and guest_home.get_layout().id == "padrao" and guest_visit.get_dressed_room().is_empty())
+	guest._visit_room = {"theme": "cabana", "layout": "nao_existe"}
+	guest.room_changed.emit()
+	await process_frame
+	await process_frame
+	_check("tema válido e disposição inválida: só o tema troca", guest_home.get_profile().id == "cabana"
+			and guest_home.get_layout().id == "padrao")
+	_check("o config.cfg não mudou (nomes inválidos)", FileAccess.get_file_as_bytes(CONFIG) == config_before)
+
+	print("== a visita sai ==")
+	guest.leave()
+	await _pump(func() -> bool: return host_visit.get_visitor_count() == 0 and guest_home.get_profile().id == "loft")
+	_check("a visita some da sala de quem convida", host_visit.get_visitor_count() == 0 and host_visit.get_visitor(guest_id) == null)
+	_check("quem convida some da sala da visita", guest_visit.get_visitor_count() == 0)
+	_check("a casa de quem visitou volta a ser a dela", guest_home.get_profile().id == "loft"
+			and guest_home.get_layout().id == "padrao" and guest_home.get_choices()["wall"] == ""
+			and guest_visit.get_dressed_room().is_empty())
+	_check("a placa de quem visitou fica vazia", guest_home.get_door_status() == "")
+	_check("a placa de quem convida volta a: sem visitas", host_home.get_door_status() == "Casa aberta · sem visitas")
+	_check("a casa de quem convida continua a dele", host_home.get_profile().id == "loft"
+			and host_home.get_layout().id == "estante_na_entrada")
+	host.leave()
+	await _pump(func() -> bool: return true)
+	_check("fechar a casa limpa a placa", host_home.get_door_status() == "")
+	_check("a placa do mundo continua com o mundo", _world_line_survives(host_home))
+	_check("o config.cfg não mudou (no fim)", FileAccess.get_file_as_bytes(CONFIG) == config_before)
+
+	for session in _sessions:
+		session.leave()
+	host_home.free()
+	guest_home.free()
+	if had_config:
+		var file := FileAccess.open(CONFIG, FileAccess.WRITE)
+		file.store_buffer(backup)
+		file.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CONFIG))
+
+	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
+	quit(1 if failures > 0 else 0)
+
+
+func _new_session() -> Variant:
+	var session := Session.new()
+	_sessions.append(session)
+	return session
+
+
+## Roda a rede e os quadros até "done" dar true (ou 5 s), e mais alguns quadros.
+func _pump(done: Callable) -> void:
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
+		for session in _sessions:
+			session.poll()
+		await process_frame
+		if done.call():
+			break
+	for i in 3:
+		for session in _sessions:
+			session.poll()
+		await process_frame
+
+
+## A placa não tem o endereço, a porta nem o código de quem convida.
+func _door_is_private(home: Node3D, host: Variant) -> bool:
+	var text: String = home.get_door_status()
+	var port := str(host.get_port())
+	var code: String = host.get_code()
+	return not text.contains(LOCAL) and (port == "0" or not text.contains(port)) \
+			and (code.is_empty() or not text.contains(code))
+
+
+## A linha do mundo (set_door_status) e a da visita não se apagam.
+func _world_line_survives(home: Node3D) -> bool:
+	home.set_door_status("Montando a cidade… 40%")
+	home.set_visit_status("Casa aberta · 1 visita")
+	var both: bool = home.get_door_status() == "Casa aberta · 1 visita\nMontando a cidade… 40%"
+	home.set_visit_status("")
+	var world_only: bool = home.get_door_status() == "Montando a cidade… 40%"
+	home.set_door_status("")
+	return both and world_only and home.get_door_status() == ""
+
+
+func _check(label: String, ok: bool) -> void:
+	print("  [%s] %s" % ["ok" if ok else "FALHOU", label])
+	if not ok:
+		failures += 1

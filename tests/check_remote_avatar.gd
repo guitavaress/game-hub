@@ -97,11 +97,20 @@ func _check_fade() -> void:
 	r.push_pose({"p": Vector3.ZERO, "y": 0.0, "v": 0.0, "f": true})
 	r.step(1.0)
 	_check("com pose, aparece", r.visible and r.get_alpha() > 0.99)
+	_check("visível, faz sombra", _casts_shadow(r))
+	_check("opaco, sem transparência", r.get_body().get_meshes()[0].transparency < 0.01)
 	var t := 0.0
 	while t < RemoteAvatar.IDLE_TIMEOUT - 1.5:
 		r.step(0.25)
 		t += 0.25
 	_check("antes do tempo, continua visível", r.get_alpha() > 0.99)
+	# 21.5: no meio do fade, o corpo fica transparente e a sombra já sumiu.
+	var steps := 0
+	while r.get_alpha() > 0.4 and steps < 400:
+		r.step(0.02)
+		steps += 1
+	_check("no meio do fade, transparente", r.visible and r.get_body().get_meshes()[0].transparency > 0.5)
+	_check("no meio do fade, a sombra já sumiu", not _casts_shadow(r))
 	t = 0.0
 	while t < RemoteAvatar.IDLE_TIMEOUT:
 		r.step(0.25)
@@ -111,7 +120,15 @@ func _check_fade() -> void:
 	r.push_pose({"p": Vector3.ZERO, "y": 0.0, "v": 0.0, "f": true})
 	r.step(RemoteAvatar.FADE_TIME + 0.1)
 	_check("com pose de novo, volta", r.visible and r.get_alpha() > 0.99)
+	_check("de volta, faz sombra de novo", _casts_shadow(r))
 	r.queue_free()
+
+
+func _casts_shadow(r: RemoteAvatar) -> bool:
+	for mesh in r.get_body().get_meshes():
+		if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			return false
+	return true
 
 
 func _check(label: String, ok: bool) -> void:

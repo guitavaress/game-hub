@@ -27,6 +27,8 @@ const IDLE_TIMEOUT: float = 3.0
 const FADE_TIME: float = 0.6
 ## Quantas amostras guardar (mais velhas que o necessário são descartadas).
 const MAX_SAMPLES: int = 32
+## Abaixo desta opacidade o corpo não faz sombra (a sombra não tem meio-termo).
+const SHADOW_MIN_ALPHA: float = 0.5
 
 var _body: AvatarBody
 ## Relógio próprio (s), somado a cada quadro: o teste o avança por step().
@@ -38,6 +40,8 @@ var _last_pose_at: float = -1.0
 var _alpha: float = 0.0
 var _shown_speed: float = 0.0
 var _shown_floor: bool = true
+## O corpo faz sombra agora (muda na metade do fade).
+var _shadow_on: bool = true
 
 
 func _init() -> void:
@@ -136,9 +140,19 @@ func _apply_sample(time: float) -> void:
 	_shown_floor = bool(a["f"]) if weight < 0.5 else bool(b["f"])
 
 
+## A transparência do corpo (a GeometryInstance3D.transparency vira o ALPHA da
+## paleta). A sombra não fica transparente na Godot: ela some na metade do fade
+## (e volta na metade da volta), junto com a das cópias "só sombra", se houver.
 func _apply_alpha() -> void:
 	visible = _alpha > 0.0
 	if not _body.is_node_ready():
 		return
 	for mesh in _body.get_meshes():
 		mesh.transparency = 1.0 - _alpha
+	var shadow := _alpha >= SHADOW_MIN_ALPHA
+	if shadow != _shadow_on:
+		_shadow_on = shadow
+		_body.set_shadow_mode(AvatarBody.ShadowMode.NORMAL if shadow else AvatarBody.ShadowMode.OFF)
+		for twin in _body.get_shadow_twins():
+			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow \
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
