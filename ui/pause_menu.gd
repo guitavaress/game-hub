@@ -2,7 +2,7 @@ class_name PauseMenu
 extends CanvasLayer
 ## Menu de pausa (Esc): um painel de 460 px à esquerda, com a cidade atrás
 ## desfocada e escurecida. O título "PAUSA" e o rodapé são daqui; as abas (Som e
-## vídeo, Controles, Amigos, Casa e, onde dá, Sistema) são do SettingsView, que
+## vídeo, Controles, Amigos, Casa, Encontro e, onde dá, Sistema) são do SettingsView, que
 ## fica no meio. A Casa e o Sistema vieram do monitor do computador (Fase 14.25).
 ##
 ## Com o menu aberto o mundo fica pausado. Ele não abre durante a espera na
@@ -19,6 +19,8 @@ const BACKDROP_SHADER: Shader = preload("res://ui/pause_backdrop.gdshader")
 var _settings: SettingsView
 var _home_view: HomeSettingsView
 var _system_view: SystemSettingsView
+## A aba "Encontro": convidar e visitar amigos (Fase 21.6).
+var _meeting_view: MeetingView
 var _quit_button: Button
 ## "Contar o que achei" (Fase 18.5): a tela de feedback troca de lugar com as abas.
 var _feedback_button: Button
@@ -58,6 +60,11 @@ func _ready() -> void:
 	# A aba "Casa": tema, móveis e cores (Fase 13.8).
 	_home_view = HomeSettingsView.new()
 	_settings.add_page("Casa", _home_view)
+	# A aba "Encontro": abrir a casa para visita ou visitar um amigo (Fase 21.6).
+	_meeting_view = MeetingView.new()
+	_meeting_view.close_requested.connect(close)
+	_meeting_view.layout_changed.connect(_settings.refresh)
+	_settings.add_page("Encontro", _meeting_view)
 	# A aba "Sistema": abrir o hub ao entrar e o atalho. Só onde dá (Linux).
 	_system_view = SystemSettingsView.new()
 	if _system_view.autostart.supported():
@@ -146,6 +153,11 @@ func get_settings() -> SettingsView:
 ## A aba "Casa" (tema, móveis e cores).
 func get_home_view() -> HomeSettingsView:
 	return _home_view
+
+
+## A aba "Encontro" (convidar e visitar).
+func get_meeting_view() -> MeetingView:
+	return _meeting_view
 
 
 ## A aba "Sistema" (null onde o sistema não sabe abrir o hub ao entrar).

@@ -18,6 +18,11 @@ extends Node
 signal settings_changed(section: String, key: String)
 
 const CONFIG_PATH: String = "user://config.cfg"
+## Segunda janela de teste (Fase 21.6): com este argumento de usuário (depois do
+## "--" na linha da Godot), o hub lê ESTE arquivo no lugar do config.cfg e NUNCA
+## grava nele nem no config.cfg: as mudanças ficam só na memória. Serve para
+## abrir um segundo hub na mesma máquina sem tocar no seu (tools/abrir_segunda_janela.sh).
+const READ_ONLY_ARG: String = "--config-so-leitura="
 
 ## Seção dos amigos (fase 5). Fica separada para poder ser acrescentada em
 ## arquivos criados antes dela existir.
@@ -214,26 +219,46 @@ overrides={}
 var load_problem: String = ""
 
 var _config := ConfigFile.new()
+## De onde o config é lido (o config.cfg, ou o arquivo de teste da segunda janela).
+var _path: String = CONFIG_PATH
+## true na segunda janela: nada é gravado em disco.
+var _read_only: bool = false
 
 
 func _ready() -> void:
-	if not FileAccess.file_exists(CONFIG_PATH):
-		_write_default_file()
-	else:
-		var current_text := FileAccess.get_file_as_string(CONFIG_PATH)
-		for section in ADDED_SECTIONS:
-			if not current_text.contains("[%s]" % section):
-				_append_to_file(ADDED_SECTIONS[section])
+	_read_only_path_from_args(OS.get_cmdline_user_args())
+	if not _read_only:
+		if not FileAccess.file_exists(CONFIG_PATH):
+			_write_default_file()
+		else:
+			var current_text := FileAccess.get_file_as_string(CONFIG_PATH)
+			for section in ADDED_SECTIONS:
+				if not current_text.contains("[%s]" % section):
+					_append_to_file(ADDED_SECTIONS[section])
 
-	var error := _config.load(CONFIG_PATH)
+	var error := _config.load(_path)
 	if error != OK:
-		push_warning("Não consegui ler %s (erro %d). Usando valores padrão." % [CONFIG_PATH, error])
+		push_warning("Não consegui ler %s (erro %d). Usando valores padrão." % [_path, error])
 		# Primeira linha = título do aviso; o resto = o que fazer.
 		load_problem = "O config.cfg tem um erro de digitação\n" \
 				+ "Confira aspas e colchetes. Por enquanto, uso as opções padrão."
 		_config.parse(DEFAULT_CONFIG_TEXT)
 	_apply_volumes()
 	GraphicsQuality.apply_to_viewport(get_tree().root, get_quality())
+
+
+## Acha o argumento da segunda janela e passa a ler só dele (veja READ_ONLY_ARG).
+func _read_only_path_from_args(args: PackedStringArray) -> void:
+	for arg in args:
+		if arg.begins_with(READ_ONLY_ARG) and arg.length() > READ_ONLY_ARG.length():
+			_path = arg.substr(READ_ONLY_ARG.length())
+			_read_only = true
+			return
+
+
+## true na segunda janela de teste (o config é só de leitura).
+func is_read_only() -> bool:
+	return _read_only
 
 
 ## Aplica os volumes do config.cfg nos canais de áudio.
@@ -575,7 +600,8 @@ func get_category_override(app_id: int) -> String:
 ## Muda uma opção: na memória, no arquivo (só a linha dela) e avisa.
 func _set_option(section: String, key: String, value: Variant, notify: bool = true) -> void:
 	_config.set_value(section, key, value)
-	_write_option_to_file(section, key, value)
+	if not _read_only:
+		_write_option_to_file(section, key, value)
 	if notify:
 		settings_changed.emit(section, key)
 
