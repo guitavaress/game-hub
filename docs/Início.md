@@ -16,7 +16,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
     3. Na outra: Esc › Encontro, endereço `127.0.0.1:47630`, o código que apareceu, "Entrar". Ela vai para dentro da casa, com o tema e as cores da primeira.
     4. Ande, corra e pule nas duas: cada uma vê o avatar da outra, e o espelho mostra os dois. A porta diz "Casa aberta · 1 visita".
     5. Saia pela porta na segunda janela: a visita acaba e a primeira avisa "Um amigo saiu". Depois, teste o "Encerrar" e a aba só com o teclado ou o controle.
-  - **Rodando:** 21.7, o spike da voz (download do TwoVoIP autorizado em 2026-11-20), num worktree à parte.
+  - **Feita:** 21.7 (`c8ca17e`, na branch `spike-voz`), o spike da voz: o TwoVoIP funciona na 4.7.2, custa pouco e a fala chega em ~90 ms. Recomendação: seguir com ele na 21.8. Para se ouvir, abra `tools/spike_voz/spike_voz.tscn` na branch `spike-voz` (F6; V abre o microfone, T toca um tom). O checklist está em `C:\Projetos\game-hub-referencias\fase-21\21.7\entrega.md`.
+  - **Rodando:** 21.6.1, o menu em lista (o Esc abre só Continuar, Casa, Encontro, Configurações e Sair).
   - **Espera você:** testar o passo 1 (acima). Sem amigos por enquanto, a fase segue com o que se testa sozinho; o caminho da internet (21.9) espera.
 - **Fase anterior:** [Fase 20, Primeira e terceira pessoa](plans/fase-20.md), aprovada e **fechada em 2026-11-16**, e **na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia. A tecla V (R3 no controle) alterna a visão: na terceira pessoa você vê o seu avatar por trás; na primeira, vê o próprio corpo ao olhar para baixo. Bateria completa ok; a primeira pessoa não custou FPS, e a terceira fica ~2% abaixo dela (medido junto com o código do começo da fase).
   - **Feita:** 20.1 (2026-11-16, `aee6ef2`): o corpo do avatar anda, corre e pula pela velocidade (ainda sem mudança na tela).

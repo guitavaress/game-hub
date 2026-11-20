@@ -131,9 +131,15 @@ Um contrato só muda combinado com a trilha A.
   - Commit: `Fase 21.6.1: o menu em lista`
 
 **Passo 2: voz por proximidade**
-- [ ] **21.7 Spike da voz** (tamanho: grande, adoção de addon · quem: Opus · esforço: high · trilha A · branch `spike-voz`)
-  - Antes: **pedir permissão ao dono** para baixar o TwoVoIP (nome, origem, versão, tamanho, e as licenças do Opus, do RNNoise e do SpeexDSP).
+- [x] **21.7 Spike da voz** — `c8ca17e`, na branch `spike-voz` (não juntada: a 21.8 junta só o addon), 2026-11-20 (tamanho: grande, adoção de addon · quem: Opus, worker · esforço: high · worktree `spike-voz`)
+  - Antes: **pedir permissão ao dono** para baixar o TwoVoIP (nome, origem, versão, tamanho, e as licenças do Opus, do RNNoise e do SpeexDSP). Autorizado em 2026-11-20.
   - Faz: prova que ele carrega na Godot 4.7.2, no Windows e no Linux; capta o microfone, comprime e toca num `AudioStreamPlayer3D`; mede o atraso e o custo. O resultado e a decisão (segue ou troca de peça) vêm para este plano.
+  - **Resultado: seguir com o TwoVoIP na 21.8.** O TwoVoIP v6.6.2 (TwoVoIP.zip, 119.648.653 bytes, SHA-256 igual ao publicado) carrega na 4.7.2 no Windows, com e sem janela, sem erro. Entram no repositório só os binários de Windows e Linux x86_64 (~25 MiB), o LICENSE (MIT) e as licenças do Opus, RNNoise e SpeexDSP (BSD-3) e do godot-cpp (MIT); os exemplos do addon ficaram de fora. O `project.godot` ganha só `audio/driver/enable_input=true` (sozinho não abre o microfone).
+  - Medidas (desktop, som gerado, Opus a 16 kbit/s): codificar com RNNoise custa 0,64 ms por quadro de 20 ms (roda numa `Thread`); decodificar uma voz, 0,03 ms; 3 vozes juntas, 0,72 ms por quadro de áudio. Uns 2 KB/s por voz (~4 KB/s no fio). Da fala ao ouvido, ~90 ms com a fila de 3 pacotes. O microfone abriu no desktop (48 kHz); nada foi gravado.
+  - Achados para a 21.8: o RNNoise abafa tom constante (com fala, é o que se quer); o tocador começa pausado e o nosso código decide quando soltar; a fila cresce depois de uma travada (jogar fora o excesso); parar o tocador antes de sair; o TwoVoIP não liga o FEC do Opus. A voz vai num terceiro canal sem garantia do ENet (`VERSION` 2), com tipos `VOICE` e `PEER_VOICE`, até 512 bytes e 60 pacotes por segundo por pessoa; o ponto único fica em `autoload/voice/`.
+  - Fora da lista combinada: `tools/pacote/licencas.txt` (as 5 licenças, exigidas pelo `check_package`); conferido pela coordenadora.
+  - Testes: `check_voice_spike` (novo) e a bateria completa no worktree, 109 testes, TUDO OK (na terceira rodada: a 1ª pegou as licenças no pacote; a 2ª, o `check_look_card` instável).
+  - Pendências: o teste do dono (a cena `tools/spike_voz/spike_voz.tscn` na branch `spike-voz`; checklist em `C:\Projetos\game-hub-referencias\fase-21\21.7\entrega.md`) e o notebook (Linux). Os 26 MB de binários pesam no histórico a cada versão nova; usar só os de release corta à metade, com teste próprio.
 - [ ] **21.8 A voz no encontro** (tamanho: grande, integração e dados salvos · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: um segundo Opus, por causa do microfone e da privacidade)
   - Faz: a voz de cada visitante sai do avatar dele (o volume cai com a distância). Microfone desligado por padrão; uma tecla de mudo; um sinal claro no HUD quando ele está aberto; o volume da voz em Esc › Som e vídeo; nada é gravado.
   - Arquivos: `autoload/voice/` (o ponto único do TwoVoIP), `components/remote_avatar/remote_avatar.gd`, `autoload/meeting/` (o canal da voz), `ui/hud.gd`, `ui/settings_view.gd`, `autoload/app_config.gd`, `default_bus_layout.tres` (um barramento "Voz", gerado pelo editor ou por script), `README.md` (crédito e licença).
@@ -172,6 +178,7 @@ Um contrato só muda combinado com a trilha A.
 - 2026-11-17 (21.3): o `check_look_card` ("clique toca quando o alvo muda") falhou uma vez na bateria completa do worker; a triagem repetiu só ele, passou, e o classificou como instável, sem ligação com o diff. As duas baterias seguintes (a do worker e a do merge da 21.4, 106 testes) deram TUDO OK. Fica de olho: se oscilar de novo, vira correção.
 - 2026-11-17 (21.3): o avatar só vai na entrada; mudar de cor no meio da visita não chega aos outros (o contrato não tem sinal para isso). Aceito por enquanto.
 - 2026-11-20: o dono autorizou o download do TwoVoIP v6.6.2 (TwoVoIP.zip, ~114 MB, MIT) e a 21.7 foi disparada num worktree (`spike-voz`). O dono não terá amigos para testar por um tempo: a fase segue com o que se testa sozinho (duas janelas, desktop e notebook, visitantes simulados na medida da 21.10); a 21.9 (internet) fica para quando houver amigos.
+- 2026-11-20 (21.7): o `check_look_card` ("clique toca quando o alvo muda") oscilou pela terceira vez registrada (Fase 17, 21.3 e agora); passou 5 de 5 sozinho. Na próxima oscilação, vira correção.
 
 ## Checklist de teste manual (fim da fase)
 1. Abrir dois hubs (duas janelas, ou o desktop e o notebook na mesma rede).
