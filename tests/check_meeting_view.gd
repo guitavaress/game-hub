@@ -1,6 +1,6 @@
 extends SceneTree
-## Teste da aba "Encontro" (Fase 21.6). Confere:
-##   - a aba existe no menu de pausa, abre e tem o foco por teclado;
+## Teste da tela "Encontro" (Fase 21.6; tela própria do menu desde a 21.6.1). Confere:
+##   - a tela existe no menu de pausa, abre e tem o foco por teclado;
 ##   - com um encontro falso: "Abrir a casa" muda o estado e mostra um endereço e
 ##     um código; "Encerrar" volta ao desligado; os campos de "Visitar" são
 ##     conferidos antes de entrar; "Entrar" chama o join;
@@ -13,6 +13,9 @@ extends SceneTree
 ##     nunca grava (nem nele, nem no config.cfg).
 ## Guarda o config.cfg no começo e devolve no fim. Endereço e código nunca são
 ## impressos; os de teste aqui são falsos.
+
+## As telas do menu (PauseMenu.Screen). A classe não pode ser citada num teste (usa autoload).
+const SCREEN := {"LIST": 0, "SETTINGS": 1, "HOME": 2, "MEETING": 3}
 
 const CONFIG := "user://config.cfg"
 const FAKE_ADDRESS := "10.9.8.7:47630"
@@ -87,9 +90,10 @@ func _run() -> void:
 	var player = city.get_node("Player")
 	var menu = player.get_pause_menu()
 	var settings = menu.get_settings()
-	_check("o menu tem a aba Encontro", settings.show_tab("Encontro") or _has_tab(settings, "Encontro"))
-	_check("o menu entrega a aba", menu.get_meeting_view() != null)
-	_check("a aba usa o Meeting de verdade", menu.get_meeting_view().meeting == root.get_node("Meeting"))
+	_check("o menu tem a linha Encontro, que não é aba das Configurações",
+			menu.get_row(SCREEN.MEETING) != null and not _has_tab(settings, "Encontro"))
+	_check("o menu entrega a tela", menu.get_meeting_view() != null)
+	_check("a tela usa o Meeting de verdade", menu.get_meeting_view().meeting == root.get_node("Meeting"))
 	var key := InputEventKey.new()
 	key.keycode = KEY_ESCAPE
 	key.physical_keycode = KEY_ESCAPE
@@ -97,7 +101,12 @@ func _run() -> void:
 	root.push_input(key)
 	await process_frame
 	_check("o Esc abre o menu", menu.is_open())
-	_check("a aba abre", settings.show_tab("Encontro") and menu.get_meeting_view().is_visible_in_tree())
+	_check("a lista abre primeiro, com a tela escondida", menu.get_screen() == SCREEN.LIST
+			and not menu.get_meeting_view().is_visible_in_tree())
+	menu.get_row(SCREEN.MEETING).pressed.emit()
+	await process_frame
+	_check("a linha Encontro abre a tela", menu.get_screen() == SCREEN.MEETING
+			and menu.get_meeting_view().is_visible_in_tree())
 	_check("o estado de partida é Desligado", menu.get_meeting_view().get_status_text() == "Desligado")
 	menu.close()
 	city.queue_free()

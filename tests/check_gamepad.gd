@@ -7,9 +7,12 @@ extends SceneTree
 ##   - com o menu aberto (ou sem foco no jogo), o analógico não gira a câmera;
 ##   - (12.6) os painéis pelo controle: Y abre a busca, o direcional desce até o
 ##     12º resultado (de 30), X viaja e B fecha; View abre o mapa; Menu abre a
-##     pausa, RB troca de aba; no computador da casa, o direcional navega, A
+##     pausa (lista; A abre as Configurações, onde RB troca de aba, e B volta); no computador da casa, o direcional navega, A
 ##     aperta e B sai do foco.
 ## Guarda o config.cfg antes e devolve no fim.
+
+## As telas do menu (PauseMenu.Screen). A classe não pode ser citada num teste (usa autoload).
+const SCREEN := {"LIST": 0, "SETTINGS": 1, "HOME": 2, "MEETING": 3}
 
 const CONFIG := "user://config.cfg"
 
@@ -237,12 +240,23 @@ func _check_panels(city: Node, player, app) -> void:
 	_check("B fecha o mapa", not map.is_open())
 	await _pad(JOY_BUTTON_START)
 	_check("Menu abre a pausa", menu.is_open())
+	_check("a pausa abre na lista, com o foco no Continuar", menu.get_screen() == SCREEN.LIST
+			and root.gui_get_focus_owner() == menu.get_resume_button())
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("na lista, RB não faz nada", menu.get_screen() == SCREEN.LIST and menu.get_settings().get_page() == 0)
+	for i in 3:
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("o direcional desce até as Configurações", root.gui_get_focus_owner() == menu.get_row(SCREEN.SETTINGS))
+	await _pad(JOY_BUTTON_A)
+	_check("A abre as Configurações", menu.get_screen() == SCREEN.SETTINGS)
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check("RB troca para a aba Controles", menu.get_settings().get_page() == 1)
 	await _pad(JOY_BUTTON_LEFT_SHOULDER)
 	_check("LB volta para a aba Som e vídeo", menu.get_settings().get_page() == 0)
 	await _pad(JOY_BUTTON_B)
-	_check("B fecha a pausa", not menu.is_open())
+	_check("B volta à lista, sem fechar a pausa", menu.is_open() and menu.get_screen() == SCREEN.LIST)
+	await _pad(JOY_BUTTON_B)
+	_check("B na lista fecha a pausa", not menu.is_open())
 	await _pad(JOY_BUTTON_START)
 	await _pad(JOY_BUTTON_START)
 	_check("Menu abre e fecha a pausa", not menu.is_open())

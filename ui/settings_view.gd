@@ -5,9 +5,10 @@ extends VBoxContainer
 ## teclas e a chave da Steam Web API. Cada mudança vale na hora e é gravada no
 ## config.cfg pelo AppConfig.
 ##
-## É só a parte de dentro: quem decide onde ela aparece é quem a usa (hoje o
-## menu de pausa; depois, a tela do computador da casa). Chame `refresh()` ao
-## mostrar e `save_pending()` ao esconder. Montado por código.
+## É só a parte de dentro: quem decide onde ela aparece é quem a usa (hoje a
+## tela "Configurações" do menu de pausa). Chame `refresh()` ao mostrar e
+## `save_pending()` ao esconder. Cada página rola quando não cabe na altura
+## (Fase 21.6.1), e o foco do teclado e do controle desce junto. Montado por código.
 ##
 ## Cores, fontes e caixas vêm do tema do hub (HubTheme, Fase 12): aqui só se
 ## escolhe a variação de cada peça.
@@ -15,6 +16,8 @@ extends VBoxContainer
 const API_KEY_URL: String = "https://steamcommunity.com/dev/apikey"
 ## Espera (s) depois de mexer num volume antes de gravar no arquivo.
 const VOLUME_SAVE_DELAY: float = 0.4
+## Folga (px) à direita de cada página, para a barra de rolagem.
+const SCROLL_GAP: int = 14
 
 const TAB_NAMES: Array[String] = ["Som e vídeo", "Controles", "Amigos"]
 ## Os 3 passos para ligar os amigos (o mural da casa mostra os mesmos).
@@ -53,7 +56,10 @@ const KEYBOARD_ONLY_TIP: String = "F8 adianta o relógio · F11 tela cheia · L3
 ## A visão do jogador (Fase 20): [valor no AppConfig, texto].
 const VIEW_OPTIONS: Array[Array] = [["first", "Primeira pessoa"], ["third", "Terceira pessoa"]]
 
+## Cada página fica dentro de uma rolagem (ScrollContainer): _pages são as
+## rolagens (o que aparece e some) e _contents são as páginas de dentro.
 var _pages: Array[Control] = []
+var _contents: Array[Control] = []
 var _current_page: int = 0
 var _footer_controls: Array[Control] = []
 var _tab_buttons: Array[Button] = []
@@ -105,9 +111,7 @@ func _ready() -> void:
 	_pages_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_pages_holder)
 	for page in [_build_sound_page(), _build_controls_page(), _build_friends_page()]:
-		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_pages_holder.add_child(page)
-		_pages.append(page)
+		_put_page(page)
 	for extra in _pending_pages:
 		_add_page_now(extra[0], extra[1])
 	_pending_pages.clear()
@@ -165,11 +169,37 @@ func add_page(tab_name: String, page: Control) -> void:
 
 func _add_page_now(tab_name: String, page: Control) -> void:
 	_add_tab(tab_name)
-	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_pages_holder.add_child(page)
-	page.visible = false
-	_pages.append(page)
+	_put_page(page).visible = false
 	_link_focus()
+
+
+## Põe a página dentro de uma rolagem que ocupa a área toda. A página estica
+## na largura (sem rolagem para o lado) e a rolagem segue o foco: o item com
+## foco nunca fica escondido. Devolve a rolagem.
+func _put_page(page: Control) -> ScrollContainer:
+	var scroll := make_scroll(page)
+	_pages_holder.add_child(scroll)
+	_pages.append(scroll)
+	_contents.append(page)
+	return scroll
+
+
+## Uma rolagem que ocupa a área toda e leva a página dentro, esticada na
+## largura (sem rolagem para o lado). Segue o foco: o item com foco nunca fica
+## escondido. O menu de pausa usa a mesma para as telas Casa e Encontro.
+static func make_scroll(page: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Uma folga à direita: a barra de rolagem não cobre os valores nem os botões.
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", SCROLL_GAP)
+	margin.add_child(page)
+	scroll.add_child(margin)
+	return scroll
 
 
 func _show_page(index: int) -> void:
@@ -217,6 +247,14 @@ func get_page() -> int:
 	return _current_page
 
 
+## Existe uma aba com esse nome?
+func has_tab(tab_name: String) -> bool:
+	for tab in _tab_buttons:
+		if tab.text == tab_name:
+			return true
+	return false
+
+
 ## Vai para a aba de nome "tab_name" (ex.: "Amigos"). Devolve false se não existe.
 func show_tab(tab_name: String) -> bool:
 	for i in _tab_buttons.size():
@@ -231,9 +269,9 @@ func _go_to_page(index: int) -> void:
 	_tab_buttons[index].grab_focus()
 
 
-## Controles que ficam logo abaixo da última linha (o rodapé do menu de
-## pausa: Continuar e Sair). O ↓ da última linha vai para o primeiro deles, e
-## o ↑ deles volta para a última linha.
+## Controles que ficam logo abaixo da última linha (o "‹ Voltar" do menu de
+## pausa). O ↓ da última linha vai para o primeiro deles, e o ↑ deles volta
+## para a última linha.
 func set_footer_controls(controls: Array[Control]) -> void:
 	_footer_controls = controls
 	_link_focus()
@@ -249,8 +287,8 @@ func _link_focus() -> void:
 		return
 	var tab := _tab_buttons[_current_page]
 	var rows: Array[Array] = []  # cada linha: as peças focáveis dela, da esquerda para a direita
-	for row in _pages[_current_page].get_children():
-		var controls := _focusable_in(row)
+	for row in _contents[_current_page].get_children():
+		var controls := focusable_in(row)
 		if not controls.is_empty():
 			rows.append(controls)
 	var footer: Array[Control] = []
@@ -262,22 +300,30 @@ func _link_focus() -> void:
 	chain.append_array(rows)
 	if not footer.is_empty():
 		chain.append(footer)
+	link_chain(chain)
+
+
+## Liga a ordem do foco de uma lista de linhas (cada uma com as peças dela,
+## da esquerda para a direita): ↓ e ↑ andam de linha em linha, dando a volta
+## nas pontas; ←/→ andam dentro da linha e param nas pontas. Serve também às
+## telas do menu de pausa (Casa, Encontro).
+static func link_chain(chain: Array[Array]) -> void:
 	for i in chain.size():
-		var above: Control = chain[maxi(i - 1, 0) if i > 0 else chain.size() - 1][0]
+		var above: Control = chain[i - 1 if i > 0 else chain.size() - 1][0]
 		var below: Control = chain[i + 1][0] if i + 1 < chain.size() else chain[0][0]
 		var line: Array = chain[i]
 		for j in line.size():
 			var control: Control = line[j]
 			control.focus_neighbor_top = control.get_path_to(above)
 			control.focus_neighbor_bottom = control.get_path_to(below)
-			if line.size() > 1 and i > 0:
+			if line.size() > 1:
 				# Botões lado a lado: ←/→ param nas pontas (não saem da linha).
 				control.focus_neighbor_left = control.get_path_to(line[maxi(j - 1, 0)])
 				control.focus_neighbor_right = control.get_path_to(line[mini(j + 1, line.size() - 1)])
 
 
 ## As peças que aceitam foco debaixo de "node" (só as visíveis), em ordem.
-func _focusable_in(node: Node) -> Array[Control]:
+static func focusable_in(node: Node) -> Array[Control]:
 	var found: Array[Control] = []
 	var control := node as Control
 	if control != null:
@@ -286,7 +332,7 @@ func _focusable_in(node: Node) -> Array[Control]:
 		if control.focus_mode != Control.FOCUS_NONE:
 			found.append(control)
 	for child in node.get_children():
-		found.append_array(_focusable_in(child))
+		found.append_array(focusable_in(child))
 	return found
 
 
@@ -648,8 +694,8 @@ func refresh() -> void:
 	_refresh_friends_fields()
 	_update_friends_status()
 	for i in range(TAB_NAMES.size(), _pages.size()):
-		if _pages[i].has_method("refresh"):
-			_pages[i].call("refresh")
+		if _contents[i].has_method("refresh"):
+			_contents[i].call("refresh")
 	_refreshing = false
 	_link_focus()
 

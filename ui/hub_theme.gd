@@ -24,7 +24,9 @@ extends RefCounted
 ##                   HubFsBrand, HubFsName, HubFsPlaying, HubFsNumber e
 ##                   HubFsStatus (os textos enormes das telas cheias);
 ##   Button:         (padrão: botão secundário), HubButtonPrimary, HubTab,
-##                   HubSegment (botões lado a lado: Leve | Média | Alta);
+##                   HubSegment (botões lado a lado: Leve | Média | Alta),
+##                   HubListRow (a linha grande do menu de pausa), HubFootLink
+##                   (o link pequeno do pé do menu);
 ##   PanelContainer: HubPanel (HUD, avisos, cartões), HubPanelStrong (menus),
 ##                   HubSidePanel (menu de pausa, encostado na borda),
 ##                   HubCard (cartão do que se olha), HubPlate (plaquinha
@@ -56,6 +58,9 @@ const TOAST_COLORS: Array[Color] = [Color("F2C14E"), Color("E5534B"), Color("5FE
 const TOAST_KINDS: Array[String] = ["Info", "Error", "Session"]
 ## Fundo da linha escolhida numa lista (busca, metrô).
 const ROW_SELECTED_COLOR: Color = Color(1.0, 1.0, 1.0, 0.1)
+## A barra de rolagem: o trilho some quase todo e a alça é clara.
+const SCROLL_GRABBER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.28)
+const SCROLL_GRABBER_HOVER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.5)
 ## As duas cores de painel: a leve (HUD, avisos, cartões) e a forte (menus).
 const PANEL_COLOR: Color = Color(9.0 / 255.0, 10.0 / 255.0, 13.0 / 255.0, 0.85)
 const PANEL_STRONG_COLOR: Color = Color(9.0 / 255.0, 10.0 / 255.0, 13.0 / 255.0, 0.94)
@@ -178,6 +183,7 @@ static func _build() -> Theme:
 	_build_labels(theme)
 	_build_buttons(theme)
 	_build_fields(theme)
+	_build_scroll(theme)
 	_build_panels(theme)
 	return theme
 
@@ -257,6 +263,23 @@ static func _build_buttons(theme: Theme) -> void:
 	_set_button(theme, &"HubSegment", segment, segment_hover, segment_chosen, segment_chosen, focus,
 			TEXT_COLOR, TEXT_COLOR, DARK_TEXT_COLOR)
 
+	# A linha grande do menu de pausa: escura, com borda, letra de destaque,
+	# alta o bastante para ler de longe e acertar com o controle.
+	var list_row := box(FIELD_COLOR, RADIUS, FIELD_BORDER, 1, Vector4(20, 14, 20, 15))
+	var list_row_hover := list_row.duplicate() as StyleBoxFlat
+	list_row_hover.bg_color = FIELD_HOVER_COLOR
+	theme.set_type_variation(&"HubListRow", &"Button")
+	_set_button(theme, &"HubListRow", list_row, list_row_hover, list_row_hover, list_row_hover, focus,
+			TEXT_COLOR, TEXT_COLOR, TEXT_COLOR)
+	theme.set_font_size("font_size", &"HubListRow", SIZE_LEAD)
+
+	# O link pequeno do pé do menu ("Contar o que achei"): só texto, apagado.
+	var foot := box(Color.TRANSPARENT, RADIUS, Color.TRANSPARENT, 0, Vector4(4, 2, 4, 2))
+	theme.set_type_variation(&"HubFootLink", &"Button")
+	_set_button(theme, &"HubFootLink", foot, foot, foot, foot, focus, HINT_COLOR, TEXT_COLOR, TEXT_COLOR)
+	theme.set_font("font", &"HubFootLink", HubFonts.LIGHT)
+	theme.set_font_size("font_size", &"HubFootLink", SIZE_CAPTION)
+
 	# Interruptor (CheckButton): fica com as caixas vazias do tema padrão da
 	# Godot. Sem isto, ele herdaria a caixa com borda do Button acima.
 	var defaults := ThemeDB.get_default_theme()
@@ -323,6 +346,18 @@ static func _build_fields(theme: Theme) -> void:
 	# Com o foco (ou o mouse em cima), a parte cheia fica branca: é o sinal de
 	# foco do deslizador, que não tem borda.
 	theme.set_stylebox("grabber_area_highlight", "HSlider", box(Color.WHITE, 2, Color.TRANSPARENT, 0, Vector4(0, 2, 0, 2)))
+
+
+## A barra de rolagem fininha (páginas que não cabem na altura).
+static func _build_scroll(theme: Theme) -> void:
+	var grabber := box(SCROLL_GRABBER_COLOR, 3, Color.TRANSPARENT, 0, Vector4(4, 0, 4, 0))
+	var grabber_hover := box(SCROLL_GRABBER_HOVER_COLOR, 3, Color.TRANSPARENT, 0, Vector4(4, 0, 4, 0))
+	var track := box(LINE_COLOR, 3, Color.TRANSPARENT, 0, Vector4(4, 0, 4, 0))
+	theme.set_stylebox("scroll", "VScrollBar", track)
+	theme.set_stylebox("scroll_focus", "VScrollBar", track)
+	theme.set_stylebox("grabber", "VScrollBar", grabber)
+	theme.set_stylebox("grabber_highlight", "VScrollBar", grabber_hover)
+	theme.set_stylebox("grabber_pressed", "VScrollBar", grabber_hover)
 
 
 static func _build_panels(theme: Theme) -> void:
