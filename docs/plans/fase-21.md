@@ -123,6 +123,12 @@ Um contrato só muda combinado com a trilha A.
   - Commit: `Fase 21.6: convidar e visitar`
   - **Entregue:** a aba "Encontro" (depois de "Casa"), com "Abrir a casa para visita" (endereço e código grandes), "Visitar" (endereço, código, "Entrar"), o estado, quantas pessoas estão na casa e "Encerrar"; os avisos "Um amigo chegou" e "Um amigo saiu"; quem entra é levado para dentro da casa. Sair de casa durante a visita a encerra (qualquer saída, não só a porta, porque usa o `is_indoors()`). A segunda janela: `bash tools/abrir_segunda_janela.sh` abre outro hub com um config de teste só de leitura (o argumento `--config-so-leitura=<arquivo>`, lido pelo `AppConfig`, que nesse modo nunca grava em disco), com avatar de camiseta verde e a porta 47631. Bateria completa do merge (108 testes): TUDO OK. Capturas da aba conferidas pela coordenadora (endereço e código falsos), fora do repositório.
   - Pendências: duas janelas de verdade ainda não foram abertas juntas (é o teste do dono); as duas dividem o cache do `user://`. Na mesma máquina, o endereço é `127.0.0.1:47630`.
+- [ ] **21.6.1 O menu em lista** (pedido do dono em 2026-11-20: "o menu está horrível, muito cheio de opções" · tamanho: pequena, UI localizada · quem: Sonnet, worker · esforço: medium · trilha B, worktree `menu`, em paralelo com a 21.7)
+  - Por quê: o menu de pausa tinha 5 abas num painel de 460 px, e a aba Controles passava por baixo do rodapé (a "Sensibilidade do mouse" sumia atrás do "Continuar"; captura da coordenadora, fora do repositório).
+  - Faz (forma escolhida pelo dono, "Lista curta"): o Esc abre só uma lista grande (Continuar, Casa, Encontro, Configurações, Sair do hub); cada linha abre a sua tela, e Voltar (Esc/B) volta à lista. Som e vídeo, Controles, Amigos (e Sistema, no Linux) ficam dentro de Configurações, com rolagem onde não cabe. "Contar o que achei" vira uma linha pequena no pé, junto da versão.
+  - Arquivos: `ui/pause_menu.gd`, `ui/settings_view.gd` (só tirar as páginas de fora e a rolagem); os testes do menu.
+  - Teste: `check_pause_menu`, `check_settings_view`, `check_menu_keyboard`, `check_gamepad`, `check_meeting_view`, `check_home_view`, `check_friends_wall`, `check_autostart`. Capturas de cada tela.
+  - Commit: `Fase 21.6.1: o menu em lista`
 
 **Passo 2: voz por proximidade**
 - [ ] **21.7 Spike da voz** (tamanho: grande, adoção de addon · quem: Opus · esforço: high · trilha A · branch `spike-voz`)
