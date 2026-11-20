@@ -2,6 +2,9 @@ extends SceneTree
 ## Teste do menu de pausa (P2.12). Guarda o config.cfg antes e devolve no fim.
 ## NUNCA salva uma chave de API (só testa a recusa de uma chave inválida).
 
+## As telas do menu (PauseMenu.Screen). A classe não pode ser citada num teste (usa autoload).
+const SCREEN := {"LIST": 0, "SETTINGS": 1, "HOME": 2, "MEETING": 3}
+
 const CONFIG := "user://config.cfg"
 
 var failures := 0
@@ -44,16 +47,19 @@ func _run() -> void:
 	_check("continua fechado", not menu.is_open())
 	fade.set_door_charge(0.0)
 
-	print("\n== abas da casa e do sistema (Fase 14.25) ==")
+	print("\n== Configurações, Casa e Sistema (Fase 14.25, 21.6.1) ==")
 	var tabs: Array = menu.get_settings()._tab_buttons.map(func(b: Button) -> String: return b.text)
-	_check("o menu tem Som e vídeo, Controles, Amigos e Casa (%s)" % str(tabs), tabs.size() >= 4 and tabs[3] == "Casa")
-	_check("a aba Casa tem tema, móveis, paredes e néon", menu.get_home_view() != null
+	_check("as Configurações têm Som e vídeo, Controles e Amigos (%s)" % str(tabs),
+			tabs.size() >= 3 and tabs.slice(0, 3) == ["Som e vídeo", "Controles", "Amigos"])
+	_check("a Casa e o Encontro não são abas: são telas do menu", not tabs.has("Casa") and not tabs.has("Encontro"))
+	_check("a tela Casa tem tema, móveis, paredes e néon", menu.get_home_view() != null
 			and not menu.get_home_view()._theme_buttons.is_empty() and not menu.get_home_view()._neon_buttons.is_empty())
 	var system_view = menu.get_system_view()
-	_check("o Sistema só existe onde o hub abre ao entrar", (system_view != null) == (tabs.size() == 5 and tabs[4] == "Sistema"))
+	_check("o Sistema só existe onde o hub abre ao entrar", (system_view != null) == (tabs.size() == 4 and tabs[3] == "Sistema"))
 
 	print("\n== volume ==")
 	menu.open()
+	menu.get_row(SCREEN.SETTINGS).pressed.emit()
 	var old_effects: float = app.get_volume("Efeitos")
 	menu._settings._volume_sliders["Efeitos"].value = 37.0
 	var bus := AudioServer.get_bus_index("Efeitos")
@@ -123,11 +129,11 @@ func _run() -> void:
 	menu._disarm_quit()
 	_check("fechar o menu desarma o aviso", quit_button.text == "Sair do hub" and not menu._quit_armed)
 
-	print("\n== versão no rodapé (Fase 18.1) ==")
+	print("\n== versão no pé (Fase 18.1, 21.6.1) ==")
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
 	var version_label := menu.find_child("VersionLabel", true, false) as Label
 	_check("a versão existe no project.godot", version != "")
-	_check("o rodapé mostra 'Game Hub ' + a versão", version_label != null
+	_check("o pé mostra 'Game Hub ' + a versão", version_label != null
 			and version_label.text == "Game Hub " + version)
 	_check("o rótulo da versão não pega foco", version_label != null
 			and version_label.focus_mode == Control.FOCUS_NONE)
@@ -140,10 +146,11 @@ func _run() -> void:
 	_check("pausa aberta", menu.is_open() and paused)
 	fb_button.pressed.emit()
 	await process_frame
-	_check("o botão abre a tela e esconde as abas", fb_view.visible and not menu.get_settings().visible)
+	_check("o botão abre a tela e esconde a lista, o topo e o pé", fb_view.visible and not menu._list.visible
+			and not menu._foot.visible and not menu._header.visible)
 	await _esc()
 	_check("o Esc fecha só a tela, não a pausa", not fb_view.visible and menu.is_open() and paused
-			and menu.get_settings().visible)
+			and menu._list.visible and menu._foot.visible)
 	_check("o foco volta para o botão", fb_button.has_focus())
 	fb_button.pressed.emit()
 	await process_frame

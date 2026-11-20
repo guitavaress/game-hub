@@ -4,6 +4,9 @@ extends SceneTree
 ##   - o cartão vazio sem amigos;
 ##   - E leva à porta do jogo (virado para ela) ou à praça, se o jogo não é da biblioteca.
 
+## As telas do menu (PauseMenu.Screen). A classe não pode ser citada num teste (usa autoload).
+const SCREEN := {"LIST": 0, "SETTINGS": 1, "HOME": 2, "MEETING": 3}
+
 const BALATRO := 2379780
 const SUMMARIES_JSON := """{"response":{"players":[
  {"steamid":"76561190000000001","personaname":"Duda","personastate":1},
@@ -72,8 +75,8 @@ func _run() -> void:
 	await _frames(3)
 	invite.interact(player)
 	await _frames(2)
-	_check("E no convite abre a pausa na aba Amigos", pause_menu.is_open()
-			and pause_menu.get_settings().get_page() == 2)
+	_check("E no convite abre a pausa nas Configurações, na aba Amigos", pause_menu.is_open()
+			and pause_menu.get_screen() == SCREEN.SETTINGS and pause_menu.get_settings().get_page() == 2)
 	pause_menu.close()
 	fs._needs_key = false
 	wall.refresh()
