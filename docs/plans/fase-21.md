@@ -6,9 +6,9 @@
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** você abre a sua casa para visita, um amigo entra com o endereço e um código, e cada um vê o avatar do outro andando pela sala (e no espelho). Com o microfone ligado, um ouve o outro, mais baixo quanto mais longe.
 - **Ordem:** o encontro por dentro (nada na tela) e o avatar do visitante → a casa recebe visita e a aba "Encontro" no menu → a voz por proximidade → a decisão da internet → medida e fechamento.
-- **Agora:** o passo 1 está pronto (21.3 a 21.6): dá para abrir a casa, visitar com endereço e código e ver o outro andando pela sala e no espelho. **É a sua vez de testar** (checklist da 21.6 no Início). Depois vem a voz (21.7, que pede a sua permissão para baixar o TwoVoIP).
-- **Para testar:** o primeiro teste é depois da 21.6: duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede.
-- **Decisões que esperam você:** (1) a permissão para baixar o TwoVoIP, pedida na 21.7; (2) o caminho da internet (app ID na Steam, Epic ou servidor nosso), só depois de testar a voz.
+- **Agora:** o passo 1 está pronto (21.3 a 21.6) e espera o seu teste (checklist da 21.6 no Início). A 21.7 (spike da voz) está rodando: você autorizou o download do TwoVoIP em 2026-11-20.
+- **Para testar:** tudo dá para testar sem amigos: duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede.
+- **Sem amigos por enquanto (2026-11-20):** a fase segue com o que você testa sozinho (21.7, 21.8 e 21.10). O caminho da internet (21.9) espera até haver amigos para testar.
 
 ## Contexto
 É a fase [4. Visitar amigos](../ROADMAP.md#4-visitar-amigos), escolhida pelo dono em 2026-11-16 para ser a Fase 21. O encontro com os amigos passa a acontecer **dentro do hub**.
@@ -165,6 +165,7 @@ Um contrato só muda combinado com a trilha A.
 - 2026-11-17 (21.2): o plano das subetapas foi aprovado pelo dono.
 - 2026-11-17 (21.3): o `check_look_card` ("clique toca quando o alvo muda") falhou uma vez na bateria completa do worker; a triagem repetiu só ele, passou, e o classificou como instável, sem ligação com o diff. As duas baterias seguintes (a do worker e a do merge da 21.4, 106 testes) deram TUDO OK. Fica de olho: se oscilar de novo, vira correção.
 - 2026-11-17 (21.3): o avatar só vai na entrada; mudar de cor no meio da visita não chega aos outros (o contrato não tem sinal para isso). Aceito por enquanto.
+- 2026-11-20: o dono autorizou o download do TwoVoIP v6.6.2 (TwoVoIP.zip, ~114 MB, MIT) e a 21.7 foi disparada num worktree (`spike-voz`). O dono não terá amigos para testar por um tempo: a fase segue com o que se testa sozinho (duas janelas, desktop e notebook, visitantes simulados na medida da 21.10); a 21.9 (internet) fica para quando houver amigos.
 
 ## Checklist de teste manual (fim da fase)
 1. Abrir dois hubs (duas janelas, ou o desktop e o notebook na mesma rede).

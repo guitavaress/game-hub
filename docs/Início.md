@@ -16,8 +16,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
     3. Na outra: Esc › Encontro, endereço `127.0.0.1:47630`, o código que apareceu, "Entrar". Ela vai para dentro da casa, com o tema e as cores da primeira.
     4. Ande, corra e pule nas duas: cada uma vê o avatar da outra, e o espelho mostra os dois. A porta diz "Casa aberta · 1 visita".
     5. Saia pela porta na segunda janela: a visita acaba e a primeira avisa "Um amigo saiu". Depois, teste o "Encerrar" e a aba só com o teclado ou o controle.
-  - **Próxima:** 21.7, o spike da voz. Antes dele, peço a sua permissão para baixar o TwoVoIP (nome, origem, versão, tamanho e licenças).
-  - **Espera você:** o "pode disparar" das próximas. Mais à frente: a permissão para baixar o TwoVoIP (21.7) e o caminho da internet (21.9).
+  - **Rodando:** 21.7, o spike da voz (download do TwoVoIP autorizado em 2026-11-20), num worktree à parte.
+  - **Espera você:** testar o passo 1 (acima). Sem amigos por enquanto, a fase segue com o que se testa sozinho; o caminho da internet (21.9) espera.
 - **Fase anterior:** [Fase 20, Primeira e terceira pessoa](plans/fase-20.md), aprovada e **fechada em 2026-11-16**, e **na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia. A tecla V (R3 no controle) alterna a visão: na terceira pessoa você vê o seu avatar por trás; na primeira, vê o próprio corpo ao olhar para baixo. Bateria completa ok; a primeira pessoa não custou FPS, e a terceira fica ~2% abaixo dela (medido junto com o código do começo da fase).
   - **Feita:** 20.1 (2026-11-16, `aee6ef2`): o corpo do avatar anda, corre e pula pela velocidade (ainda sem mudança na tela).
   - **Feita:** 20.2 (2026-11-16, `f3e3b44`): Esc › Controles tem a linha "Visão" (primeira ou terceira pessoa), e a tecla V (R3 no controle) aparece na lista de teclas e no cartão "COMO JOGAR". Apertar V ainda não faz nada: a câmera chega na 20.4.
