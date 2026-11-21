@@ -43,6 +43,7 @@ const VOICE_FILES: Array[String] = ["res://autoload/voice.gd", "res://autoload/v
 		"res://autoload/voice/voice_speaker.gd"]
 
 var failures := 0
+var HubThemeScript: GDScript
 ## O aviso do microfone cita o autoload Voice: só carrega em tempo de execução, não com preload.
 var MicBadgeScript: GDScript
 var _pollers: Array = []
@@ -58,6 +59,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	MicBadgeScript = load("res://ui/mic_badge.gd")
+	HubThemeScript = load("res://ui/hub_theme.gd")
 	var voice := root.get_node("Voice")
 	_check("o microfone começa fechado ao abrir o hub", not voice.is_mic_open())
 	_check("sem encontro, o microfone não abre", not voice.set_mic_open(true) and not voice.is_mic_open())
@@ -766,6 +768,8 @@ func _check_mic_in_player() -> void:
 	player.set("_focus_screen", null)
 	player._unhandled_input(key)
 	_check("sem foco, a tecla T abre o microfone", voice.is_mic_open() and badge.is_shown())
+	var badge_label := badge.find_children("*", "Label", true, false)[0] as Label
+	_check("o texto do aviso tem o vermelho do tema", badge_label.get_theme_color("font_color") == HubThemeScript.ERROR_COLOR)
 	# O aviso não depende do HUD: menu aberto e foco de tela, e ele continua.
 	player.get_pause_menu().open()
 	player.set("_focus_screen", Node3D.new())

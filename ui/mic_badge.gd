@@ -20,6 +20,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_plate = PanelContainer.new()
 	_plate.name = "MicBadge"
+	# Um CanvasLayer não herda tema: sem este, a placa e o texto vermelho caem no padrão.
+	_plate.theme = HubTheme.get_theme()
 	_plate.theme_type_variation = &"HubPlate"
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
