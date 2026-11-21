@@ -54,7 +54,7 @@ effects_volume=1.0
 ambience_volume=0.8
 ; Jingles (a faixa "cidade pronta" e as próximas).
 music_volume=0.7
-; As vozes dos amigos no encontro (Esc › Encontro).
+; As vozes dos amigos no encontro (Esc › Configurações › Som e vídeo).
 voice_volume=1.0
 """
 

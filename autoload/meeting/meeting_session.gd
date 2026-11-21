@@ -501,6 +501,7 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 				_strike(host_link, link)
 				return
 			_present.erase(id)
+			_voice_rates.erase(id)
 			peer_left.emit(id)
 		MeetingProtocol.Kind.ROOM when _state == State.VISITING:
 			_visit_room = message["room"]

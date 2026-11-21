@@ -43,6 +43,8 @@ const VOICE_FILES: Array[String] = ["res://autoload/voice.gd", "res://autoload/v
 		"res://autoload/voice/voice_speaker.gd"]
 
 var failures := 0
+## O aviso do microfone cita o autoload Voice: só carrega em tempo de execução, não com preload.
+var MicBadgeScript: GDScript
 var _pollers: Array = []
 var _phase: float = 0.0
 ## Pacotes de tom prontos (sem limpeza), para os testes do alto-falante.
@@ -55,6 +57,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	MicBadgeScript = load("res://ui/mic_badge.gd")
 	var voice := root.get_node("Voice")
 	_check("o microfone começa fechado ao abrir o hub", not voice.is_mic_open())
 	_check("sem encontro, o microfone não abre", not voice.set_mic_open(true) and not voice.is_mic_open())
@@ -69,6 +72,8 @@ func _run() -> void:
 	await _check_defenses()
 	await _check_evil_host_voice()
 	await _check_version_one()
+	await _check_two_channel_guest()
+	await _check_mic_in_player()
 	# Solta o que é do addon antes de sair (o mixer segura o tocador até a próxima mistura).
 	_tone_packets.clear()
 	var stop_ms := Time.get_ticks_msec()
@@ -458,7 +463,7 @@ func _check_remote_avatar() -> void:
 func _check_meeting_voice() -> void:
 	print("== a voz no encontro (três sessões) ==")
 	var voice := root.get_node("Voice")
-	var hud: CanvasLayer = load("res://ui/hud.gd").new()
+	var hud: CanvasLayer = MicBadgeScript.new()
 	root.add_child(hud)
 	await process_frame
 	var host := _new_session()
@@ -480,9 +485,9 @@ func _check_meeting_voice() -> void:
 	fake.clean = false
 	voice.use_meeting(guest)
 	voice.use_capture(fake)
-	_check("o encontro novo começa com o microfone fechado", not voice.is_mic_open() and not hud.is_mic_badge_shown())
+	_check("o encontro novo começa com o microfone fechado", not voice.is_mic_open() and not hud.is_shown())
 	_check("com o encontro, o microfone abre", voice.set_mic_open(true) and voice.is_mic_open())
-	_check("o HUD mostra o microfone aberto", hud.is_mic_badge_shown())
+	_check("o HUD mostra o microfone aberto", hud.is_shown())
 	var guest_id: int = guest.get("_my_id")
 	var sent_before: int = voice.get_sent_count()
 	for i in 10:
@@ -495,13 +500,22 @@ func _check_meeting_voice() -> void:
 	_check("a voz não volta a quem mandou", guest_log["voices"].is_empty())
 
 	voice.set_mic_open(false)
-	_check("mudo: o microfone fecha e o HUD apaga", not voice.is_mic_open() and not hud.is_mic_badge_shown())
+	_check("mudo: o microfone fecha e o HUD apaga", not voice.is_mic_open() and not hud.is_shown())
 	var sent_muted: int = voice.get_sent_count()
 	for i in 5:
 		fake.feed(_tone(CHUNK))
 		await _pump_frames(1)
 	await _pump(func() -> bool: return false, 300)
 	_check("mudo, nenhum pacote sai", voice.get_sent_count() == sent_muted and _voices_from(host_log, guest_id) == 10)
+
+	# O hub dormindo (um jogo ou app abriu, pelo hub ou por fora): o microfone fecha sozinho.
+	var hub_window := root.get_node("HubWindow")
+	voice.set_mic_open(true)
+	hub_window.is_sleeping = true
+	await process_frame
+	_check("hub dormindo: o microfone fechou e o aviso sumiu", not voice.is_mic_open() and not hud.is_shown())
+	_check("e não abre enquanto ele dorme", not voice.set_mic_open(true))
+	hub_window.is_sleeping = false
 
 	# A voz de quem convida chega às duas visitas, com o id dele.
 	host.send_voice(7, _tone_packets[0])
@@ -521,7 +535,7 @@ func _check_meeting_voice() -> void:
 	voice.set_mic_open(true)
 	host.leave()
 	await _pump(func() -> bool: return guest.get_state() == Session.State.OFF)
-	_check("o encontro acabou: o microfone fechou sozinho", not voice.is_mic_open() and not hud.is_mic_badge_shown())
+	_check("o encontro acabou: o microfone fechou sozinho", not voice.is_mic_open() and not hud.is_shown())
 	_check("e os alto-falantes saíram", voice.get_speaker_count() == 0)
 	_check("depois do encontro, a tecla não abre", not voice.set_mic_open(true))
 	await process_frame
@@ -680,6 +694,98 @@ func _check_version_one() -> void:
 	connection.destroy()
 	host.leave()
 	_drop(host)
+
+
+## Uma visita crua de 2 canais (HELLO da versão 2, código certo): entra, mas a casa
+## não manda voz para ela (o canal 2 não existe) e segue de pé.
+func _check_two_channel_guest() -> void:
+	print("== visita de dois canais ==")
+	var host := _new_session()
+	host.host(0, AVATAR_A)
+	var connection := ENetConnection.new()
+	connection.create_host(1, 2, 0, 0)
+	var peer := connection.connect_to_host(LOCAL, host.get_port(), 2, 0)
+	var received := 0
+	var welcomed := false
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 3000 and not welcomed:
+		host.poll()
+		var event: Array = connection.service(0)
+		if event[0] == ENetConnection.EVENT_CONNECT:
+			peer.send(0, Protocol.hello(host.get_code(), AVATAR_B), ENetPacketPeer.FLAG_RELIABLE)
+		elif event[0] == ENetConnection.EVENT_RECEIVE:
+			if Protocol.parse(peer.get_packet()).get("kind") == Protocol.Kind.WELCOME:
+				welcomed = true
+		await process_frame
+	_check("a visita de dois canais entra", welcomed and host.get_peers().size() == 1)
+	for i in 50:
+		host.send_voice(7, _tone_packets[0])
+		host.poll()
+		var event: Array = connection.service(0)
+		if event[0] == ENetConnection.EVENT_RECEIVE:
+			received += 1
+		await process_frame
+	_check("a casa não manda voz a quem tem dois canais", received == 0)
+	_check("e segue de pé, com a visita", host.get_state() == Session.State.HOSTING and host.get_peers().size() == 1)
+	connection.destroy()
+	host.leave()
+	_drop(host)
+
+
+## A tecla do microfone e o aviso, com o jogador de verdade (Fase 21.8.1).
+func _check_mic_in_player() -> void:
+	print("== a tecla e o aviso no jogador ==")
+	var voice := root.get_node("Voice")
+	var config_path := "user://config.cfg"
+	var config_backup := FileAccess.get_file_as_string(config_path)
+	var city: Node = load("res://worlds/city/city.tscn").instantiate()
+	root.add_child(city)
+	while not city.is_city_ready():
+		await process_frame
+	for i in 30:
+		await process_frame
+	var player: Node = city.get_node("Player")
+	var badge: Node = null
+	for child: Node in player.get_children():
+		if child is CanvasLayer and child.get_script() == MicBadgeScript:
+			badge = child
+	_check("o jogador cria o aviso do microfone", badge != null)
+	var host := _new_session()
+	host.host(0, AVATAR_A)
+	var fake: RefCounted = Capture.new()
+	fake.use_microphone = false
+	voice.use_meeting(host)
+	voice.use_capture(fake)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_T
+	key.pressed = true
+	_check("a janela está em foco (o teste conta com isso)", DisplayServer.window_is_focused())
+	player.set("_focus_screen", Node3D.new())
+	player._unhandled_input(key)
+	_check("com foco numa tela, a tecla T não abre o microfone", not voice.is_mic_open())
+	player.set("_focus_screen", null)
+	player._unhandled_input(key)
+	_check("sem foco, a tecla T abre o microfone", voice.is_mic_open() and badge.is_shown())
+	# O aviso não depende do HUD: menu aberto e foco de tela, e ele continua.
+	player.get_pause_menu().open()
+	player.set("_focus_screen", Node3D.new())
+	await process_frame
+	_check("com o HUD escondido, o aviso continua", not player.get_hud().visible and badge.is_shown())
+	_check("e fica acima do menu e abaixo da cortina", badge.layer > player.get_pause_menu().layer
+			and badge.layer < root.get_node("ScreenFade").layer)
+	player.set("_focus_screen", null)
+	player.get_pause_menu().close()
+	voice.set_mic_open(false)
+	_check("fechou: o aviso some", not badge.is_shown())
+	voice.use_capture(Capture.new())
+	voice.use_meeting(root.get_node("Meeting"))
+	host.leave()
+	_drop(host)
+	city.queue_free()
+	await process_frame
+	var file := FileAccess.open(config_path, FileAccess.WRITE)
+	file.store_string(config_backup)
+	file.close()
 
 
 # --- Ajudantes ---------------------------------------------------------------

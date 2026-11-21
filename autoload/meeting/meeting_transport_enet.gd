@@ -118,7 +118,8 @@ func send(id: int, data: PackedByteArray, reliable: bool) -> void:
 
 func send_voice(id: int, data: PackedByteArray) -> void:
 	var peer: ENetPacketPeer = _peers.get(id)
-	if peer == null or not peer.is_active():
+	# Quem conectou com menos de 3 canais não tem o da voz: o ENet recusaria cada pacote.
+	if peer == null or not peer.is_active() or peer.get_channels() <= VOICE_CHANNEL:
 		return
 	peer.send(VOICE_CHANNEL, data, ENetPacketPeer.FLAG_UNSEQUENCED)
 

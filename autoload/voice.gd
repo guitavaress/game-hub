@@ -4,8 +4,9 @@ extends Node
 ## O microfone: começa FECHADO, sempre (em toda abertura do hub e em todo
 ## encontro novo: o estado dele nunca vai para o config.cfg). Só abre com um
 ## encontro ativo (a casa aberta ou de visita) e fecha sozinho quando o encontro
-## acaba, quando um jogo abre e quando o hub fecha. A tecla da ação "voice_mic"
-## (T, ou ↑ no controle) liga e desliga; fora do encontro ela não faz nada.
+## acaba, quando o hub dorme (um jogo ou app abre) e quando o hub fecha. A tecla
+## da ação "voice_mic" (T, ou ↑ no controle) é tratada pelo jogador (Player), que
+## chama toggle_mic; fora do encontro ela não faz nada.
 ## Enquanto ele está aberto, sai um pacote a cada 20 ms de fala (o silêncio não
 ## manda nada) pelo Meeting.send_voice.
 ##
@@ -48,8 +49,6 @@ func _ready() -> void:
 	ensure_bus()
 	AppConfig.apply_volumes()
 	use_meeting(get_node_or_null("/root/Meeting"))
-	# Um jogo abrindo esconde o hub (e o aviso do microfone): fecha antes.
-	GameLauncher.launch_started.connect(func(_app_id: int, _source: Node) -> void: set_mic_open(false))
 
 
 ## Fechar o hub fecha o microfone (e espera a linha da captura acabar).
@@ -99,9 +98,12 @@ func is_mic_open() -> bool:
 	return _mic_open
 
 
-## Há encontro (a casa aberta ou de visita): o microfone pode abrir.
+## Há encontro (a casa aberta ou de visita) e o hub está acordado: o microfone
+## pode abrir. Com o hub dormindo (um jogo ou um app aberto, pelo hub ou por
+## fora), o _process fecha o microfone, porque o aviso não está à vista.
 func can_open_mic() -> bool:
-	return _meeting != null and int(_meeting.call("get_state")) in LIVE_STATES
+	return _meeting != null and int(_meeting.call("get_state")) in LIVE_STATES \
+			and not HubWindow.is_sleeping
 
 
 ## Abre ou fecha o microfone. Devolve false se não deu para abrir (sem encontro,
@@ -147,19 +149,6 @@ func _process(_delta: float) -> void:
 	for packet: Array in _capture.take_packets():
 		_meeting.call("send_voice", packet[0], packet[1])
 		_sent += 1
-
-
-## A tecla do microfone: só com encontro e com o jogo andando (no menu, o botão
-## da tela Encontro faz o mesmo). Com uma tela de botões ou um campo de texto
-## em foco, ela não vale: o ↑ do controle também anda nas listas, e uma lista
-## no topo não pode abrir o microfone sem querer.
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_echo() or not InputMap.has_action(MIC_ACTION) or not event.is_action_pressed(MIC_ACTION):
-		return
-	if get_tree().paused or not can_open_mic() or get_viewport().gui_get_focus_owner() != null:
-		return
-	toggle_mic()
-	get_viewport().set_input_as_handled()
 
 
 # --- A voz dos outros ----------------------------------------------------------
