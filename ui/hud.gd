@@ -10,6 +10,9 @@ extends CanvasLayer
 ## - AVISOS no topo (Toast): título + frase de ação, com uma barrinha de cor
 ##   (amarela = info, vermelha = erro, verde = sessão). Até 3 empilhados; um
 ##   quarto aviso tira o mais antigo. Somem sozinhos;
+## - MICROFONE ABERTO (Fase 21.8): no canto de baixo, à esquerda, enquanto o
+##   microfone do encontro está aberto ("●  Microfone aberto  [T] fecha"). Fechado,
+##   não aparece nada;
 ## - TÍTULO DO BAIRRO numa faixa própria, abaixo do espaço de 2 avisos; se a
 ##   pilha passar disso, o título cede a vez: os dois nunca se cruzam (Fase 16.2).
 ## Cores, fontes e caixas vêm do tema do hub (HubTheme).
@@ -24,6 +27,8 @@ const MAX_TOASTS: int = 3
 ## O aviso de volta do jogo fica pelo menos isto (s) antes de sumir ao andar.
 const SESSION_MIN_SECONDS: float = 1.5
 const TOASTS_TOP: float = 12.0
+## O aviso do microfone aberto: distância dos cantos de baixo e da esquerda (px).
+const MIC_BADGE_MARGIN: float = 16.0
 ## Minimapa no canto superior direito.
 const MINIMAP_SIZE: Vector2 = Vector2(168.0, 168.0)
 const TOASTS_GAP: int = 8
@@ -72,6 +77,8 @@ var _waiting_messages: Array[Array] = []
 ## O cartão de controles da primeira vez (null = fechado).
 var _controls_hint: ControlsHint
 var _district_title: DistrictTitle
+## "●  Microfone aberto" (só aparece com o microfone do encontro aberto).
+var _mic_badge: PanelContainer
 var _sound: AudioStreamPlayer
 var _click: AudioStreamPlayer
 ## A medida do PC fraco (start_quality_check): segundos e quadros contados na
@@ -93,6 +100,7 @@ func _ready() -> void:
 	_district_title.name = "DistrictTitle"
 	add_child(_district_title)
 	_apply_map_visibility()  # já com o título: ele ganha a faixa dele
+	_build_mic_badge()
 	visibility_changed.connect(_show_waiting_messages)
 	InputDevice.device_changed.connect(func(_gamepad: bool) -> void:
 		_set_line(_look_action, InputDevice.fill(_look_action_raw)))
@@ -112,6 +120,10 @@ func _ready() -> void:
 	GameLauncher.session_ended.connect(_on_session_ended)
 	AppLauncher.app_session_ended.connect(_on_app_session_ended)
 	HubWindow.woke_up.connect(_play_sound.bind(WELCOME_BACK_SOUND))
+	# O microfone do encontro (Fase 21.8): o aviso enquanto ele está aberto.
+	Voice.mic_changed.connect(_show_mic_badge)
+	Voice.problem.connect(show_report.bind(Toast.Kind.ERROR, -1.0))
+	_show_mic_badge(Voice.is_mic_open())
 	# Avisos de amigos: cada um aparece uma vez só por execução do hub.
 	FriendsService.problem.connect(show_report_once)
 	if not FriendsService.get_problem().is_empty():
@@ -310,6 +322,11 @@ func get_messages() -> PackedStringArray:
 	return result
 
 
+## O aviso do microfone aberto está na tela?
+func is_mic_badge_shown() -> bool:
+	return _mic_badge.visible
+
+
 ## Tira todos os avisos da tela na hora (usado nos prints de teste).
 func clear_messages() -> void:
 	for toast in _toasts.get_children():
@@ -505,6 +522,34 @@ func _build_toasts() -> void:
 	_toasts.offset_right = Toast.WIDTH / 2.0
 	_toasts.offset_top = TOASTS_TOP
 	add_child(_toasts)
+
+
+## O aviso do microfone aberto, no canto de baixo à esquerda: uma bolinha e o
+## texto em vermelho e a tecla que fecha (troca com o aparelho).
+func _build_mic_badge() -> void:
+	_mic_badge = PanelContainer.new()
+	_mic_badge.name = "MicBadge"
+	_mic_badge.theme_type_variation = &"HubPlate"
+	_mic_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mic_badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_mic_badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_mic_badge.offset_left = MIC_BADGE_MARGIN
+	_mic_badge.offset_bottom = -MIC_BADGE_MARGIN
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(HubTheme.label("●  Microfone aberto", &"HubAlert"))
+	row.add_child(KeyHint.create("mic"))
+	var close_word := HubTheme.label("fecha", &"HubCaption")
+	close_word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(close_word)
+	_mic_badge.add_child(row)
+	_mic_badge.visible = false
+	add_child(_mic_badge)
+
+
+func _show_mic_badge(open: bool) -> void:
+	_mic_badge.visible = open
 
 
 ## A bússola no topo; os avisos descem para ficar abaixo dela.

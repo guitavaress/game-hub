@@ -203,6 +203,8 @@ static func _build_labels(theme: Theme) -> void:
 		[&"HubKeyLabel", HubFonts.TEXT, SIZE_CAPTION, TEXT_COLOR],
 		[&"HubStatusOk", HubFonts.LIGHT, SIZE_CAPTION, OK_COLOR],
 		[&"HubStatusError", HubFonts.LIGHT, SIZE_CAPTION, ERROR_COLOR],
+		# O microfone aberto (Fase 21.8): o vermelho de erro, no tamanho do texto.
+		[&"HubAlert", HubFonts.TEXT, SIZE_BODY, ERROR_COLOR],
 		[&"HubHeading", HubFonts.TEXT, SIZE_TITLE, Color("F7F7FA")],
 		[&"HubTitleSmall", spaced_font(2), SIZE_BODY, Color.WHITE],
 		[&"HubDisplay", spaced_font(4), SIZE_DISPLAY, Color.WHITE],

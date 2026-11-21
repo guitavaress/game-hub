@@ -4,16 +4,21 @@ extends MeetingTransport
 ## Godot. Usa o ENetConnection direto: sem o MultiplayerAPI, sem RPC e sem nada
 ## preso à árvore de cenas.
 ##
-## Dois canais: o 0 com garantia de entrega (entrada, sala, saída) e o 1 sem
-## garantia (as poses). Sem compressão e sem limite de banda (os pacotes são
-## pequenos).
+## Três canais: o 0 com garantia de entrega (entrada, sala, saída), o 1 sem
+## garantia (as poses) e o 2 sem garantia e sem ordem (a voz, Fase 21.8: assim
+## ela não disputa a ordem com as poses, e quem toca reordena). Sem compressão
+## e sem limite de banda (os pacotes são pequenos).
+##
+## Um hub da versão 1 (dois canais) ainda conecta: o ENet fica com o menor
+## número de canais, e o HELLO (canal 0) leva a recusa de versão.
 ##
 ## Sem criptografia: na mesma rede, o código de visita passa às claras. O
 ## caminho da internet (21.9) vai pedir um transporte com criptografia.
 
-const CHANNELS: int = 2
+const CHANNELS: int = 3
 const RELIABLE_CHANNEL: int = 0
 const UNRELIABLE_CHANNEL: int = 1
+const VOICE_CHANNEL: int = 2
 ## Quanto tempo uma conexão muda leva para cair (o ENet confere sozinho, com
 ## "pings"). Os números são os do enet_peer_timeout: o fator, o mínimo e o
 ## máximo, em milissegundos.
@@ -109,6 +114,13 @@ func send(id: int, data: PackedByteArray, reliable: bool) -> void:
 	else:
 		# Sem bandeira = sem garantia, mas em ordem (o ENet joga fora o atrasado).
 		peer.send(UNRELIABLE_CHANNEL, data, 0)
+
+
+func send_voice(id: int, data: PackedByteArray) -> void:
+	var peer: ENetPacketPeer = _peers.get(id)
+	if peer == null or not peer.is_active():
+		return
+	peer.send(VOICE_CHANNEL, data, ENetPacketPeer.FLAG_UNSEQUENCED)
 
 
 func disconnect_peer(id: int, now: bool) -> void:

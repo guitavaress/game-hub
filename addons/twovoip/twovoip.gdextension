@@ -1,0 +1,27 @@
+; TwoVoIP v6.6.2 (MIT), de https://github.com/goatchurchprime/two-voip-godot-4
+; Game Hub (Fase 21.7): só os binários de Windows x86_64 e Linux x86_64 entram
+; no repositório; as outras plataformas do arquivo original foram tiradas daqui.
+; O resto é igual ao original da versão 6.6.2.
+
+[configuration]
+
+entry_symbol = "two_voip_library_init"
+compatibility_minimum = "4.6.0"
+reloadable = false
+
+[dependencies]
+
+windows.x86_64 = { }
+linux.x86_64 = { }
+windows.template_release.x86_64 = { }
+linux.template_release.x86_64 = { }
+
+[libraries]
+
+; debug (editor e godot -s)
+windows.x86_64 = "libs/libtwovoip.windows.template_debug.x86_64.dll"
+linux.x86_64 = "libs/libtwovoip.linux.template_debug.x86_64.so"
+
+; release (o hub exportado)
+windows.template_release.x86_64 = "libs/libtwovoip.windows.template_release.x86_64.dll"
+linux.template_release.x86_64 = "libs/libtwovoip.linux.template_release.x86_64.so"

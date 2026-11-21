@@ -5,7 +5,9 @@ extends VBoxContainer
 ##   - "Abrir a casa para visita": liga o encontro (Meeting.host) e mostra o
 ##     endereço e o código, grandes, para você ditar ao amigo;
 ##   - "Visitar": o endereço e o código que o amigo ditou, e "Entrar";
-##   - o estado em palavras, quem está na casa e "Encerrar".
+##   - o estado em palavras, quem está na casa e "Encerrar";
+##   - com o encontro ligado, o microfone (Fase 21.8): "Microfone fechado" ou
+##     "●  Microfone aberto" e o botão que abre e fecha (a mesma tecla do jogo).
 ##
 ## Também cuida do que o encontro pede de fora do menu (a aba existe mesmo com o
 ## menu fechado): os avisos "Um amigo chegou" e "Um amigo saiu", os problemas do
@@ -34,6 +36,8 @@ const STATE_NAMES: Dictionary[int, String] = {
 ## O encontro (o autoload Meeting, achado no _ready). Use o do teste antes de
 ## entrar na árvore para trocá-lo.
 var meeting: Object
+## A voz (o autoload Voice, achado no _ready). O teste pode trocar antes.
+var voice: Object
 ## Como mostrar um aviso: (título, texto, erro). Vazio = o HUD do jogador.
 var notify: Callable = Callable()
 
@@ -50,6 +54,9 @@ var _address_field: LineEdit
 var _code_field: LineEdit
 var _join_button: Button
 var _end_button: Button
+var _mic_row: HBoxContainer
+var _mic_label: Label
+var _mic_button: Button
 ## O estado do último refresh (para levar à casa só na virada para VISITING).
 var _last_state: int = 0
 
@@ -66,6 +73,10 @@ func _ready() -> void:
 		meeting.connect("peer_left", _on_peer_left)
 		meeting.connect("problem", _on_problem)
 		_last_state = _state()
+	if voice == null:
+		voice = get_node_or_null("/root/Voice")
+	if voice != null:
+		voice.connect("mic_changed", func(_open: bool) -> void: refresh())
 	refresh()
 
 
@@ -87,6 +98,21 @@ func _build() -> void:
 	_end_button = HubTheme.button("Encerrar")
 	_end_button.pressed.connect(_on_end_pressed)
 	add_child(_end_button)
+
+	# O microfone (só com o encontro ligado): o estado e o botão, na mesma linha.
+	_mic_row = HBoxContainer.new()
+	_mic_row.add_theme_constant_override("separation", 10)
+	_mic_label = HubTheme.label("", &"HubBodyLight")
+	_mic_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_mic_row.add_child(_mic_label)
+	_mic_row.add_child(HubTheme.expander())
+	var mic_key := KeyHint.create("mic")
+	mic_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_mic_row.add_child(mic_key)
+	_mic_button = HubTheme.button("")
+	_mic_button.pressed.connect(_on_mic_pressed)
+	_mic_row.add_child(_mic_button)
+	add_child(_mic_row)
 
 	# Convidar.
 	_host_section = VBoxContainer.new()
@@ -162,6 +188,16 @@ func refresh() -> void:
 	_people.visible = not _people.text.is_empty()
 	if state != 0:
 		_set_problem("")
+	_refresh_mic(state == 1 or state == 3)
+
+
+## A linha do microfone: só com o encontro ligado.
+func _refresh_mic(live: bool) -> void:
+	_mic_row.visible = live and voice != null
+	var open := voice != null and bool(voice.call("is_mic_open"))
+	_mic_label.text = "●  Microfone aberto" if open else "Microfone fechado"
+	_mic_label.theme_type_variation = &"HubAlert" if open else &"HubBodyLight"
+	_mic_button.text = "Fechar o microfone" if open else "Abrir o microfone"
 
 
 ## Quantos estão na casa, contando você.
@@ -202,6 +238,12 @@ func _on_join_pressed() -> void:
 		_set_problem("Não consegui procurar essa casa. Confira o endereço.")
 	refresh()
 	layout_changed.emit()
+
+
+func _on_mic_pressed() -> void:
+	if voice != null:
+		voice.call("toggle_mic")
+	refresh()
 
 
 func _on_end_pressed() -> void:
@@ -311,6 +353,14 @@ func get_join_button() -> Button:
 
 func get_end_button() -> Button:
 	return _end_button
+
+
+func get_mic_button() -> Button:
+	return _mic_button
+
+
+func get_mic_text() -> String:
+	return _mic_label.text if _mic_row.visible else ""
 
 
 func get_address_field() -> LineEdit:

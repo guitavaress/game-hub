@@ -56,6 +56,12 @@ func send(_id: int, _data: PackedByteArray, _reliable: bool) -> void:
 	pass
 
 
+## A voz (Fase 21.8): sem garantia, num caminho separado das poses, e sem
+## jogar fora o que chega fora de ordem (quem toca reordena pelo número do quadro).
+func send_voice(_id: int, _data: PackedByteArray) -> void:
+	pass
+
+
 ## Fecha uma conexão (o outro lado ouve DROPPED_BY_THEM). now = false espera o
 ## que está na fila sair antes (ex.: o pacote de recusa) e depois avisa com
 ## peer_disconnected; now = true fecha na hora, sem aviso.

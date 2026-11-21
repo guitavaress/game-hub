@@ -8,6 +8,7 @@ extends Node3D
 ##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict()
 ##   casa.add_child(remoto)
 ##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool})
+##   remoto.attach_voice(alto_falante)  # opcional (Fase 21.8): a voz sai da cabeça
 ##
 ## A pose é a do contrato: "p" = posição local (relativa ao pai, nos pés), "y" =
 ## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão.
@@ -29,6 +30,8 @@ const FADE_TIME: float = 0.6
 const MAX_SAMPLES: int = 32
 ## Abaixo desta opacidade o corpo não faz sombra (a sombra não tem meio-termo).
 const SHADOW_MIN_ALPHA: float = 0.5
+## A altura da boca, acima dos pés (m): onde a voz sai (o corpo tem 1,7 m).
+const VOICE_HEIGHT: float = 1.55
 
 var _body: AvatarBody
 ## Relógio próprio (s), somado a cada quadro: o teste o avança por step().
@@ -80,6 +83,26 @@ func push_pose(pose: Dictionary) -> void:
 	if _samples.size() > MAX_SAMPLES:
 		_samples.remove_at(0)
 	_last_pose_at = _clock
+
+
+## Prende o alto-falante da voz desta pessoa (Fase 21.8) na altura da boca. O
+## alto-falante vem pronto (do autoload Voice): o avatar não sabe como ele toca,
+## só o leva junto. Ele para de tocar sozinho quando o avatar sai da árvore.
+func attach_voice(speaker: Node3D) -> void:
+	if speaker == null or speaker.get_parent() == self:
+		return
+	if speaker.get_parent() != null:
+		speaker.get_parent().remove_child(speaker)
+	speaker.position = Vector3(0.0, VOICE_HEIGHT, 0.0)
+	add_child(speaker)
+
+
+## O alto-falante preso agora (null sem voz), para o teste.
+func get_voice() -> Node3D:
+	for child in get_children():
+		if child != _body and child is Node3D:
+			return child
+	return null
 
 
 ## As camadas de desenho do corpo (a casa usa).

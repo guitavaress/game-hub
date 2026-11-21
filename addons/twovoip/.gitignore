@@ -1,0 +1,2 @@
+# a Godot copia a DLL para "~nome.dll" ao carregar no Windows: a cópia fica fora do git
+libs/~*
