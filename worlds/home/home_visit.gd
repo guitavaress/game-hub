@@ -18,6 +18,8 @@ extends Node3D
 ##     nomes que existem no catálogo (HomeCatalog) e cores "#rrggbb": o que vem
 ##     da rede nunca vira caminho de arquivo. Os room_changed são juntados: a
 ##     casa se veste no máximo uma vez por quadro;
+##   - entrega a cada visitante o alto-falante da voz dele (Voice.speaker_for,
+##     Fase 21.8): a voz sai da cabeça do avatar;
 ##   - escreve o estado na placa da porta (Home.set_visit_status), sem endereço,
 ##     código nem nome de ninguém.
 ##
@@ -245,6 +247,9 @@ func _on_peer_joined(id: int) -> void:
 	visitor.setup(_meeting.call("get_peer_avatar", id))
 	add_child(visitor)
 	visitor.set_render_layers(VISITOR_LAYERS)
+	var voice := get_node_or_null("/root/Voice")
+	if voice != null:
+		visitor.attach_voice(voice.call("speaker_for", id))
 	_visitors[id] = visitor
 	_update_door()
 

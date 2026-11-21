@@ -54,6 +54,8 @@ effects_volume=1.0
 ambience_volume=0.8
 ; Jingles (a faixa "cidade pronta" e as próximas).
 music_volume=0.7
+; As vozes dos amigos no encontro (Esc › Configurações › Som e vídeo).
+voice_volume=1.0
 """
 
 ## Seção de vídeo (P2: menu de pausa), acrescentada do mesmo jeito.
@@ -184,11 +186,13 @@ const SKY_MODES: Array[String] = ["fotos", "sky3d"]
 const WEATHER_MODES: Array[String] = ["dinamico", "limpo", "nublado", "chuva_fraca", "chuva_forte"]
 
 ## Canais de áudio (default_bus_layout.tres) e a opção de volume de cada um.
+## O "Voz" (Fase 21.8) não está no .tres: o autoload Voice o cria em código.
 const VOLUME_KEYS: Dictionary[String, String] = {
 	"Master": "master_volume",
 	"Efeitos": "effects_volume",
 	"Ambiente": "ambience_volume",
 	"Música": "music_volume",
+	"Voz": "voice_volume",
 }
 
 ## Volume de quem não tem a linha no arquivo (padrão 1.0). Vale também para
@@ -261,7 +265,12 @@ func is_read_only() -> bool:
 	return _read_only
 
 
-## Aplica os volumes do config.cfg nos canais de áudio.
+## Aplica os volumes do config.cfg nos canais de áudio. Quem cria um canal
+## depois (o Voice cria o "Voz") chama de novo.
+func apply_volumes() -> void:
+	_apply_volumes()
+
+
 func _apply_volumes() -> void:
 	for bus_name in VOLUME_KEYS:
 		var bus := AudioServer.get_bus_index(bus_name)
@@ -274,10 +283,21 @@ func _apply_volumes() -> void:
 
 # --- Som e vídeo -------------------------------------------------------------
 
-## Volume de um canal ("Master", "Efeitos", "Ambiente" ou "Música"), de 0.0 a 1.0.
+## Volume de um canal ("Master", "Efeitos", "Ambiente", "Música" ou "Voz"), de 0.0 a 1.0.
+## Valor estranho no arquivo (texto, lista, NaN ou fora de 0.0 a 1.0) vira o padrão.
 func get_volume(bus_name: String) -> float:
 	var fallback: float = DEFAULT_VOLUMES.get(bus_name, 1.0)
-	return clampf(float(_config.get_value("audio", VOLUME_KEYS.get(bus_name, ""), fallback)), 0.0, 1.0)
+	return clean_volume(_config.get_value("audio", VOLUME_KEYS.get(bus_name, ""), fallback), fallback)
+
+
+## Um volume lido do arquivo: um número de 0.0 a 1.0, ou o padrão.
+static func clean_volume(value: Variant, fallback: float) -> float:
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return fallback
+	var volume := float(value)
+	if not is_finite(volume) or volume < 0.0 or volume > 1.0:
+		return fallback
+	return volume
 
 
 ## Muda o volume na hora. save = false só aplica (enquanto o controle está

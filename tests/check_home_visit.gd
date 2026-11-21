@@ -108,6 +108,12 @@ func _run() -> void:
 		var palette: ShaderMaterial = visitor.get_body().get_palette()
 		_check("a visita tem as cores dela", palette.get_shader_parameter("shirt_color") == Color("#00aa00"))
 		_check("quem convida tem as cores dele", host_seen.get_body().get_palette().get_shader_parameter("shirt_color") == Color("#aa0000"))
+		# A voz (21.8): cada visitante leva o alto-falante dele, na altura da boca.
+		var speaker: Node3D = visitor.get_voice()
+		_check("a visita leva o alto-falante da voz (na cabeça)", speaker != null
+				and speaker.get_parent() == visitor and speaker.position.y > 1.4)
+		_check("o alto-falante é o do Voice para essa pessoa",
+				speaker != null and root.get_node("Voice").speaker_for(guest_id) == speaker)
 		var layers: int = visitor.get_body().get_meshes()[0].layers
 		_check("o corpo da visita fica no interior e no reflexo", layers == INTERIOR_MASK | REFLECTION_MASK)
 		var mirror_camera: Camera3D = host_home.get_furniture("espelho").get_mirror_camera()

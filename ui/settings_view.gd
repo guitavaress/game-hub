@@ -27,7 +27,9 @@ const FRIENDS_STEPS: Array[String] = [
 	"3. Clique em Salvar e conectar.",
 ]
 ## [canal de áudio, nome na tela]
-const VOLUME_ROWS: Array[Array] = [["Master", "Geral"], ["Efeitos", "Efeitos"], ["Ambiente", "Ambiente"], ["Música", "Música"]]
+## O "Voz" (Fase 21.8) é o volume dos amigos no encontro.
+const VOLUME_ROWS: Array[Array] = [["Master", "Geral"], ["Efeitos", "Efeitos"], ["Ambiente", "Ambiente"], ["Música", "Música"],
+		["Voz", "Voz"]]
 ## [valor no config.cfg, nome na tela]
 const QUALITY_OPTIONS: Array[Array] = [["leve", "Leve"], ["media", "Média"], ["alta", "Alta"]]
 const TIME_OPTIONS: Array[Array] = [["relogio", "Relógio"], ["dia", "Dia"], ["noite", "Noite"]]
@@ -47,6 +49,7 @@ const CONTROL_ROWS: Array[Array] = [
 	[["Tab"], ["Y"], "achar um jogo"],
 	[["M"], ["View"], "mapa da cidade"],
 	[["V"], ["R3"], "trocar a visão"],
+	[["T"], ["↑"], "microfone (no encontro)"],
 	[["Shift+Enter"], ["X"], "na busca: ir até a porta"],
 	[["←→"], ["LB", "RB"], "trocar de aba"],
 	[["Esc"], ["Menu"], "pausa (este menu)"],

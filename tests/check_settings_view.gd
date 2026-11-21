@@ -22,12 +22,25 @@ func _run() -> void:
 	await process_frame
 
 	print("\n== montagem ==")
-	_check("três abas e três páginas, quatro volumes", view._tab_buttons.size() == 3 and view._pages.size() == 3
-		and view._volume_sliders.size() == 4 and view._volume_sliders.has("Música"))
+	_check("três abas e três páginas, cinco volumes (com a Voz, 21.8)", view._tab_buttons.size() == 3 and view._pages.size() == 3
+		and view._volume_sliders.size() == 5 and view._volume_sliders.has("Música") and view._volume_sliders.has("Voz"))
 	_check("só a primeira página aparece", view._pages[0].visible and not view._pages[1].visible)
 	view.refresh()
 	var shown: bool = app.get_show_map()
 	_check("refresh() traz o valor do config", view._map_check.button_pressed == shown)
+
+	print("\n== o volume da voz (21.8) ==")
+	var voice_bus := AudioServer.get_bus_index("Voz")
+	_check("o barramento Voz existe (o Voice cria)", voice_bus >= 0 and AudioServer.get_bus_send(voice_bus) == &"Master")
+	var old_voice: float = app.get_volume("Voz")
+	view._volume_sliders["Voz"].value = 40.0
+	_check("vale na hora (memória e canal)", is_equal_approx(app.get_volume("Voz"), 0.4)
+		and absf(AudioServer.get_bus_volume_db(voice_bus) - linear_to_db(0.4)) < 0.01)
+	view.save_pending()
+	_check("gravou voice_volume no config.cfg", "voice_volume=0.4" in FileAccess.get_file_as_string(CONFIG))
+	app.set_volume("Voz", old_voice)
+	view.refresh()
+	_check("refresh() traz o volume da voz", is_equal_approx(view._volume_sliders["Voz"].value, roundf(old_voice * 100.0)))
 
 	print("\n== qualidade ==")
 	var old_quality: String = app.get_quality()
@@ -74,6 +87,11 @@ func _run() -> void:
 		if row[0] == ["E"] and row[1] == ["X"]:
 			has_interact = true
 	_check("linha nova do E (interagir)", has_interact)
+	var has_mic := false
+	for row in view_script.CONTROL_ROWS:
+		if row[0] == ["T"] and row[1] == ["↑"]:
+			has_mic = true
+	_check("linha do microfone (T e ↑, 21.8)", has_mic)
 
 	print("\n== aba Amigos: os 3 passos (Fase 18.4) ==")
 	_check("show_tab vai para Amigos", view.show_tab("Amigos") and view.get_page() == 2 and view._pages[2].visible)

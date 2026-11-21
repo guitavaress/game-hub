@@ -676,9 +676,9 @@ func _check_autoload() -> void:
 	if meeting == null:
 		return
 	for method in ["host", "join", "leave", "get_state", "get_address", "get_code", "get_peers",
-			"get_peer_avatar", "set_room", "get_room", "send_pose"]:
+			"get_peer_avatar", "set_room", "get_room", "send_pose", "send_voice"]:
 		_check("Meeting.%s() existe" % method, meeting.has_method(method))
-	for signal_name in ["state_changed", "peer_joined", "peer_left", "peer_pose", "room_changed", "problem"]:
+	for signal_name in ["state_changed", "peer_joined", "peer_left", "peer_pose", "peer_voice", "room_changed", "problem"]:
 		_check("sinal Meeting.%s existe" % signal_name, meeting.has_signal(signal_name))
 	_check("começa desligado", meeting.get_state() == 0 and meeting.get_address() == "" and meeting.get_code() == "")
 	_check("o estado tem os 4 nomes do contrato", meeting.State.keys() == ["OFF", "HOSTING", "JOINING", "VISITING"])

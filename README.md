@@ -93,6 +93,7 @@ O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigo
 | **Tab** | Buscar um jogo; **Enter** traça a rota, **Shift + Enter** vai até a porta |
 | **M** | Abrir ou fechar o mapa da cidade |
 | **V** | Alternar entre primeira e terceira pessoa |
+| **T** | Abrir ou fechar o microfone, durante um encontro (começa sempre fechado) |
 | **Esc** | Pausa e configurações; voltar ou fechar painéis; cancelar a espera de um jogo |
 | **Setas / Enter** | Navegar e escolher nos menus |
 | **F11** | Alternar tela cheia |
@@ -109,6 +110,7 @@ O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigo
 | **Y** / **View** / **Menu** | Busca / mapa / pausa |
 | **B** | Voltar; fechar painéis; cancelar a espera do jogo |
 | Direcional / **LB e RB** | Navegar / trocar de aba nos menus |
+| Direcional **↑** | Abrir ou fechar o microfone, durante um encontro (fora dos menus) |
 
 As dicas da tela mudam automaticamente entre teclado e controle.
 
@@ -116,7 +118,7 @@ As dicas da tela mudam automaticamente entre teclado e controle.
 
 Em **Esc › Som e vídeo › Qualidade**, escolha **Alta**, **Média** ou **Leve**. A Leve reduz efeitos, sombras e a resolução do 3D, mantendo a interface nítida. Para notebook com gráfico integrado, comece por ela.
 
-Em **Esc › Controles**, ajuste a sensibilidade do mouse e do controle, o campo de visão, o balanço da câmera e a **visão** (primeira ou terceira pessoa). Em **Som e vídeo**, ajuste os volumes e a hora da cidade.
+Em **Esc › Controles**, ajuste a sensibilidade do mouse e do controle, o campo de visão, o balanço da câmera e a **visão** (primeira ou terceira pessoa). Em **Som e vídeo**, ajuste os volumes (o **Voz** é o dos amigos no encontro) e a hora da cidade.
 
 ## Amigos da Steam (opcional)
 
@@ -278,6 +280,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - **Modelos e sons:** pacotes da [Kenney](https://kenney.nl), todos **CC0**. A licença de cada pacote está em `assets/kenney/<pacote>/License.txt`. Em uso: Nature Kit (arbustos), Impact Sounds (inclusive os passos na neve, `footstep_snow_000` a `004`, e na grama, `footstep_grass_000` a `004`, desde a 19.7), Interface Sounds, Sci-Fi Sounds, Casino Audio, RPG Audio e Music Jingles. City Kit Roads e Mini Characters vieram da primeira versão visual e continuam na pasta, sem uso no momento.
 - **Menu de depuração (F3):** [Debug Menu](https://github.com/godot-extended-libraries/godot-debug-menu) v1.2.0, de Calinou, licença **MIT** (`addons/debug_menu/LICENSE.md`). F3 alterna entre FPS, tempos de quadro e hardware.
 - **Céu Sky3D (opção Céu = Sky3D):** [Sky3D](https://github.com/TokisanGames/Sky3D) v2.1.0, de Cory Petkovsek, J. Cuéllar e colaboradores, licença **MIT** (`addons/sky_3d/LICENSE.txt`); o mapa da Lua (`MoonMap.png`) é de GPoSM, também **MIT**. A Via Láctea original do addon (CC BY 4.0) ficou de fora: as estrelas são geradas por [`tools/gerar_estrelas.gd`](tools/gerar_estrelas.gd) (CC0).
+- **Voz no encontro (Fase 21.8):** [TwoVoIP](https://github.com/goatchurchprime/two-voip-godot-4) v6.6.2, de Julian Todd e colaboradores, licença **MIT** (`addons/twovoip/LICENSE`), só com os binários de Windows e Linux x86_64. Dentro dele vêm o [Opus](https://opus-codec.org), o [RNNoise](https://github.com/xiph/rnnoise) e o [SpeexDSP](https://github.com/xiph/speexdsp), da Xiph.Org e outros, licença **BSD de 3 cláusulas** (`addons/twovoip/licencas/COPYING.opus`, `COPYING.rnnoise`, `COPYING.speexdsp`), e o [godot-cpp](https://github.com/godotengine/godot-cpp), licença **MIT** (`addons/twovoip/licencas/LICENSE.godot-cpp`). Só `autoload/voice/` fala com ele.
 - O estalo da lareira da cabana (`fire_crackle.wav`) é gerado por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), CC0. As toras, o tapete e a vista da floresta são shaders feitos por código (nada baixado).
 - **A fogueira, o terraço de pedra, os bancos e o monte de pedras da trilha** (Fase 17.7.1) são modelos feitos no [Blender](https://www.blender.org) só por script, por [`tools/blender/`](tools/blender/README.md) (os scripts são GPL-3.0, porque usam a API do Blender; os `.glb` gerados, em `assets/models/trail/`, são nossos, MIT). Nada baixado: a textura da lenha e da brasa é assada no próprio Blender, e os bancos usam a madeira feita por código da casa.
 - O som da chuva (`rain_loop.wav`), junto com o resto dos sons gerados, também sai de [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py) (Fase 19.5), CC0. A chuva, os riscos, o respingo e o vidro molhado da janela são shaders e partículas feitos por código (nada baixado).

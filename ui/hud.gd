@@ -10,6 +10,9 @@ extends CanvasLayer
 ## - AVISOS no topo (Toast): título + frase de ação, com uma barrinha de cor
 ##   (amarela = info, vermelha = erro, verde = sessão). Até 3 empilhados; um
 ##   quarto aviso tira o mais antigo. Somem sozinhos;
+## - MICROFONE ABERTO (Fase 21.8): no canto de baixo, à esquerda, enquanto o
+##   microfone do encontro está aberto ("●  Microfone aberto  [T] fecha"). Fechado,
+##   não aparece nada;
 ## - TÍTULO DO BAIRRO numa faixa própria, abaixo do espaço de 2 avisos; se a
 ##   pilha passar disso, o título cede a vez: os dois nunca se cruzam (Fase 16.2).
 ## Cores, fontes e caixas vêm do tema do hub (HubTheme).
@@ -112,6 +115,8 @@ func _ready() -> void:
 	GameLauncher.session_ended.connect(_on_session_ended)
 	AppLauncher.app_session_ended.connect(_on_app_session_ended)
 	HubWindow.woke_up.connect(_play_sound.bind(WELCOME_BACK_SOUND))
+	# O problema do microfone do encontro (o aviso de "aberto" é o MicBadge, fora do HUD).
+	Voice.problem.connect(show_report.bind(Toast.Kind.ERROR, -1.0))
 	# Avisos de amigos: cada um aparece uma vez só por execução do hub.
 	FriendsService.problem.connect(show_report_once)
 	if not FriendsService.get_problem().is_empty():

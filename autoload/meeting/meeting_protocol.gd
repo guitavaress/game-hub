@@ -22,11 +22,17 @@ extends RefCounted
 ##   POSE         visita -> casa    [7, posição, giro, velocidade, no_chão]
 ##   PEER_POSE    casa -> visitas   [8, id, posição, giro, velocidade, no_chão]
 ##   BYE          os dois lados     [9]
+##   VOICE        visita -> casa    [10, quadro, bytes]      (Fase 21.8)
+##   PEER_VOICE   casa -> visitas   [11, id, quadro, bytes]  (Fase 21.8)
+## A voz: "quadro" é o número do pedaço de 20 ms (0 a 65535, dá a volta) e
+## "bytes" é o pacote Opus, que quem convida repassa sem abrir. Quem toca é o
+## autoload Voice; aqui só se confere o tamanho e a faixa.
 ## O HELLO e o REFUSE nunca mudam de forma (só ganham campos no fim): é por eles
 ## que duas versões diferentes do hub se entendem o bastante para recusar.
 
 ## Versão do protocolo. Mude quando um pacote mudar de forma.
-const VERSION: int = 1
+## 2 (Fase 21.8): a voz (VOICE e PEER_VOICE) e o terceiro canal do ENet.
+const VERSION: int = 2
 ## Quantas pessoas cabem num encontro (quem convida + 3 visitas).
 const MAX_PEOPLE: int = 4
 ## O número de quem convida. As visitas recebem 2, 3, 4... (sem repetir).
@@ -44,6 +50,11 @@ const MAX_ROOM_BYTES: int = 1024
 const MAX_AVATAR_BYTES: int = 640
 ## O pacote com mais campos é o PEER_POSE (6).
 const MAX_FIELDS: int = 6
+
+## A voz: o maior pacote Opus aceito (o normal é de 40 a 75 bytes) e o maior
+## número de quadro (2 bytes: dá a volta em 65535).
+const MAX_VOICE_BYTES: int = 512
+const MAX_VOICE_FRAME: int = 65535
 
 ## A pose é relativa à sala: nenhum eixo passa disso (metros).
 const POSE_LIMIT: float = 64.0
@@ -64,7 +75,8 @@ const MAX_COLORS: int = 8
 const MAX_COLOR_TEXT: int = 16
 
 ## Os tipos de pacote (o primeiro campo).
-enum Kind { HELLO = 1, REFUSE = 2, WELCOME = 3, PEER_JOINED = 4, PEER_LEFT = 5, ROOM = 6, POSE = 7, PEER_POSE = 8, BYE = 9 }
+enum Kind { HELLO = 1, REFUSE = 2, WELCOME = 3, PEER_JOINED = 4, PEER_LEFT = 5, ROOM = 6, POSE = 7, PEER_POSE = 8, BYE = 9,
+		VOICE = 10, PEER_VOICE = 11 }
 ## Por que a casa recusou a entrada.
 enum Refusal { CODE = 1, VERSION = 2, FULL = 3, LOCKED = 4 }
 
@@ -109,6 +121,15 @@ static func bye() -> PackedByteArray:
 	return _encode([Kind.BYE])
 
 
+## frame e bytes: já conferidos por is_valid_voice().
+static func voice(frame: int, bytes: PackedByteArray) -> PackedByteArray:
+	return _encode([Kind.VOICE, frame, bytes])
+
+
+static func peer_voice(id: int, frame: int, bytes: PackedByteArray) -> PackedByteArray:
+	return _encode([Kind.PEER_VOICE, id, frame, bytes])
+
+
 static func _encode(message: Array) -> PackedByteArray:
 	return var_to_bytes(message)
 
@@ -120,7 +141,7 @@ static func _encode(message: Array) -> PackedByteArray:
 ## Campos de cada tipo: HELLO {version, code, avatar} (com versão diferente, só
 ## {version}); REFUSE {reason}; WELCOME {your_id, room, peers: {id: avatar}};
 ## PEER_JOINED {id, avatar}; PEER_LEFT {id}; ROOM {room}; POSE {pose};
-## PEER_POSE {id, pose}; BYE nenhum.
+## PEER_POSE {id, pose}; BYE nenhum; VOICE {frame, bytes}; PEER_VOICE {id, frame, bytes}.
 static func parse(data: PackedByteArray) -> Dictionary:
 	if data.size() < 8 or data.size() > MAX_PACKET_BYTES:
 		return {}
@@ -171,6 +192,12 @@ static func parse(data: PackedByteArray) -> Dictionary:
 		Kind.BYE:
 			if message.size() == 1:
 				return {"kind": kind}
+		Kind.VOICE:
+			if message.size() == 3 and is_valid_voice(message[1], message[2]):
+				return {"kind": kind, "frame": message[1], "bytes": message[2]}
+		Kind.PEER_VOICE:
+			if message.size() == 4 and is_valid_id(message[1]) and is_valid_voice(message[2], message[3]):
+				return {"kind": kind, "id": message[1], "frame": message[2], "bytes": message[3]}
 	return {}
 
 
@@ -329,6 +356,17 @@ static func _count_plain(value: Variant, depth: int) -> int:
 				total += inner
 			return total
 	return -1
+
+
+## Um pedaço de voz: o quadro é um inteiro de 0 a MAX_VOICE_FRAME e os bytes
+## são um PackedByteArray de 1 a MAX_VOICE_BYTES (tipo exato: lista comum não vale).
+static func is_valid_voice(frame: Variant, bytes: Variant) -> bool:
+	if typeof(frame) != TYPE_INT or frame < 0 or frame > MAX_VOICE_FRAME:
+		return false
+	if typeof(bytes) != TYPE_PACKED_BYTE_ARRAY:
+		return false
+	var size: int = (bytes as PackedByteArray).size()
+	return size >= 1 and size <= MAX_VOICE_BYTES
 
 
 ## 4 dígitos, de 0 a 9 (sem sinal, espaço nem letra).

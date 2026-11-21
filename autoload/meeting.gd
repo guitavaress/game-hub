@@ -24,6 +24,9 @@ signal state_changed
 signal peer_joined(id: int)
 signal peer_left(id: int)
 signal peer_pose(id: int, pose: Dictionary)
+## Um pedaço da voz de alguém (Fase 21.8): o número do quadro de 20 ms e o
+## pacote Opus, conferidos no tamanho e na faixa. Quem toca é o autoload Voice.
+signal peer_voice(id: int, frame: int, bytes: PackedByteArray)
 signal room_changed
 ## Algo deu errado (1ª linha = título do aviso, o resto = o que fazer).
 signal problem(message: String)
@@ -37,6 +40,7 @@ func _ready() -> void:
 	_session.peer_joined.connect(peer_joined.emit)
 	_session.peer_left.connect(peer_left.emit)
 	_session.peer_pose.connect(peer_pose.emit)
+	_session.peer_voice.connect(peer_voice.emit)
 	_session.room_changed.connect(room_changed.emit)
 	_session.problem.connect(_on_problem)
 
@@ -100,6 +104,12 @@ func get_room() -> Dictionary:
 
 func send_pose(pose: Dictionary) -> void:
 	_session.send_pose(pose)
+
+
+## Um pedaço da minha voz (Fase 21.8; quem chama é o Voice): o número do quadro
+## (0 a 65535) e o pacote Opus (1 a 512 bytes). Sem encontro, não sai nada.
+func send_voice(frame: int, bytes: PackedByteArray) -> void:
+	_session.send_voice(frame, bytes)
 
 
 ## O seu avatar como vai para a rede: passa pelo AvatarSpec, para sair sempre

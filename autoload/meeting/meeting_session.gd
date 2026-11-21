@@ -19,7 +19,11 @@ extends RefCounted
 ##     tranca: recusa conexões novas por LOCK_MS, e o tempo dobra a cada nova
 ##     tranca (1, 2, 4 minutos). Depois de MAX_LOCKS trancas, a próxima fecha a casa;
 ##   - quem conecta e não se apresenta em HELLO_TIMEOUT_MS é desligado;
-##   - poses demais por segundo são jogadas fora (não são repassadas).
+##   - poses demais por segundo são jogadas fora (não são repassadas);
+##   - a voz (Fase 21.8): cada pedaço é conferido (quadro de 0 a 65535, de 1 a
+##     512 bytes); no máximo MAX_VOICE_PER_SECOND por pessoa (o resto é jogado
+##     fora, como as poses); quem convida repassa só o que passou e nunca
+##     devolve a voz a quem a mandou. Os bytes não são abertos aqui.
 ## Mensagens de problema nunca levam endereço nem código.
 ##
 ## Quem ouve um sinal pode chamar leave() (ou abrir de novo) ali dentro: por
@@ -36,6 +40,9 @@ signal peer_joined(id: int)
 signal peer_left(id: int)
 ## A pose de alguém: {"p": Vector3, "y": float, "v": float, "f": bool}.
 signal peer_pose(id: int, pose: Dictionary)
+## Um pedaço da voz de alguém (Fase 21.8): o número do quadro (0 a 65535) e o
+## pacote Opus, já conferidos (o tamanho e a faixa, não o som).
+signal peer_voice(id: int, frame: int, bytes: PackedByteArray)
 ## A sala mudou (do lado de quem visita: chegou, mudou ou acabou a de quem convida).
 signal room_changed
 ## Algo deu errado (1ª linha = título do aviso, o resto = o que fazer).
@@ -47,6 +54,9 @@ enum State { OFF, HOSTING, JOINING, VISITING }
 const POSE_INTERVAL_MS: int = 50
 ## Poses aceitas por segundo de cada pessoa (o dobro do normal: folga para atraso).
 const MAX_POSES_PER_SECOND: int = 40
+## Pedaços de voz aceitos por segundo de cada pessoa (50 normais, um de 20 ms
+## cada, e uma folga). O que passa disso é jogado fora.
+const MAX_VOICE_PER_SECOND: int = 60
 ## Quem conecta tem esse tempo para se apresentar (com o código).
 const HELLO_TIMEOUT_MS: int = 5000
 ## Quem visita desiste de procurar a casa depois disso.
@@ -67,6 +77,19 @@ const SPARE_SLOTS: int = 2
 
 const HOST_ID: int = MeetingProtocol.HOST_ID
 
+## Conta quantas coisas chegaram no último segundo (a voz de uma pessoa).
+class RateWindow:
+	var window_ms: int = 0
+	var count: int = 0
+
+	## Mais uma agora (now em ms). true = ainda cabe no limite.
+	func allow(now: int, limit: int) -> bool:
+		if now - window_ms >= 1000:
+			window_ms = now
+			count = 0
+		count += 1
+		return count <= limit
+
 ## Uma conexão do transporte. Quem convida tem várias; quem visita, só a de quem convida.
 class Link:
 	var welcomed: bool = false          # já se apresentou e entrou
@@ -75,6 +98,8 @@ class Link:
 	var closing_until_ms: int = -1      # >= 0: está sendo fechada (ignora o que chega)
 	var window_ms: int = 0              # a janela de um segundo das poses
 	var window_count: int = 0
+	var voice := RateWindow.new()       # a janela de um segundo da voz (quem convida conta por conexão)
+
 
 ## Somado ao relógio (só para os testes fingirem que o tempo passou).
 var clock_offset_ms: int = 0
@@ -98,6 +123,8 @@ var _wrong_codes: int = 0
 var _locked_until_ms: int = -1    # >= 0: a casa está trancada até esse momento
 var _locks: int = 0               # quantas vezes a casa já trancou desde que abriu
 var _epoch: int = 0               # muda a cada _close(): "ainda é a mesma sessão?"
+## Quem visita: a janela da voz de cada pessoa (tudo chega pela mesma conexão).
+var _voice_rates: Dictionary[int, RateWindow] = {}
 
 
 ## make_transport: uma função que cria um MeetingTransport novo a cada
@@ -247,6 +274,19 @@ func send_pose(pose: Dictionary) -> void:
 	_flush_pose()
 
 
+## Um pedaço da minha voz (Fase 21.8): frame = o número do quadro de 20 ms
+## (0 a 65535) e bytes = o pacote Opus (1 a 512 bytes). Só sai com o encontro
+## ligado; fora da faixa, é ignorado. Quem convida manda a todas as visitas;
+## quem visita manda a quem convida, que repassa.
+func send_voice(frame: int, bytes: PackedByteArray) -> void:
+	if _transport == null or not MeetingProtocol.is_valid_voice(frame, bytes):
+		return
+	if _state == State.HOSTING:
+		_broadcast_voice(MeetingProtocol.peer_voice(HOST_ID, frame, bytes), 0)
+	elif _state == State.VISITING:
+		_transport.send_voice(MeetingTransport.HOST_LINK, MeetingProtocol.voice(frame, bytes))
+
+
 # --- O transporte ------------------------------------------------------------
 
 func _attach(transport: MeetingTransport) -> void:
@@ -322,6 +362,14 @@ func _host_receive(id: int, link: Link, message: Dictionary) -> void:
 				var pose: Dictionary = message["pose"]
 				peer_pose.emit(id, pose)
 				_broadcast(MeetingProtocol.peer_pose(id, pose), false, id)
+		MeetingProtocol.Kind.VOICE:
+			# Voz demais por segundo é jogada fora (sem falta: uma travada do
+			# outro lado manda vários juntos). Repassa a todos, menos a quem mandou.
+			if link.voice.allow(_now(), MAX_VOICE_PER_SECOND):
+				var frame: int = message["frame"]
+				var bytes: PackedByteArray = message["bytes"]
+				_broadcast_voice(MeetingProtocol.peer_voice(id, frame, bytes), id)
+				peer_voice.emit(id, frame, bytes)
 		MeetingProtocol.Kind.BYE:
 			# Fecha antes de avisar (o peer_left pode chamar leave()).
 			_begin_closing(id, link)
@@ -409,6 +457,16 @@ func _kick(id: int) -> void:
 	_remove_guest(id)
 
 
+## A voz para todas as visitas que já entraram, menos except_id (quem a mandou).
+func _broadcast_voice(data: PackedByteArray, except_id: int) -> void:
+	if _transport == null:
+		return
+	for id in _links:
+		var link := _links[id]
+		if link.welcomed and link.closing_until_ms < 0 and id != except_id:
+			_transport.send_voice(id, data)
+
+
 ## Manda para todas as visitas que já entraram, menos except_id.
 func _broadcast(data: PackedByteArray, reliable: bool, except_id: int) -> void:
 	if _transport == null:
@@ -443,6 +501,7 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 				_strike(host_link, link)
 				return
 			_present.erase(id)
+			_voice_rates.erase(id)
 			peer_left.emit(id)
 		MeetingProtocol.Kind.ROOM when _state == State.VISITING:
 			_visit_room = message["room"]
@@ -453,6 +512,23 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 			var id: int = message["id"]
 			if _state == State.VISITING and _present.has(id) and _pose_allowed(link, MeetingProtocol.MAX_PEOPLE - 1):
 				peer_pose.emit(id, message["pose"])
+		MeetingProtocol.Kind.PEER_VOICE:
+			# Como a pose: a voz é sem garantia, num canal sem ordem, e pode chegar
+			# antes da minha entrada (antes do WELCOME) ou antes da entrada ou
+			# depois da saída de alguém: aí só é ignorada. A minha própria voz de
+			# volta é coisa que uma casa honesta não faz: vale falta.
+			if _state != State.VISITING:
+				return
+			var id: int = message["id"]
+			if id == _my_id:
+				_strike(host_link, link)
+				return
+			if not _present.has(id):
+				return
+			if not _voice_rates.has(id):
+				_voice_rates[id] = RateWindow.new()
+			if _voice_rates[id].allow(_now(), MAX_VOICE_PER_SECOND):
+				peer_voice.emit(id, message["frame"], message["bytes"])
 		MeetingProtocol.Kind.BYE:
 			_close(false)
 			_report_host_closed()
@@ -591,6 +667,7 @@ func _close(say_bye: bool) -> void:
 	_join_code = ""
 	_my_id = 0
 	_pending_pose = {}
+	_voice_rates.clear()
 	_locked_until_ms = -1
 	_state = State.OFF
 	for id in gone:

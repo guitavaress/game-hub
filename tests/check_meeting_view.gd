@@ -7,6 +7,8 @@ extends SceneTree
 ##   - peer_joined e peer_left viram os avisos "Um amigo chegou" e "Um amigo
 ##     saiu"; um problema aparece na aba e como aviso;
 ##   - quem começa uma visita é levado à casa (travel_to) e o menu pede para fechar;
+##   - a linha do microfone (21.8): só com o encontro ligado; mostra fechado ou
+##     aberto, e o botão abre e fecha (com uma voz falsa);
 ##   - com o encontro de verdade (autoload Meeting): abrir e encerrar (pulado se a
 ##     porta estiver ocupada);
 ##   - o AppConfig, com o argumento da segunda janela, lê o arquivo de teste e
@@ -50,6 +52,18 @@ func get_code() -> String:
 	return "4321" if state == 1 else ""
 func get_peers() -> Array[int]:
 	return peers
+"""
+## Uma voz de mentira (a do autoload Voice tem o mesmo sinal e as mesmas perguntas).
+const FAKE_VOICE_SOURCE := """
+extends Node
+signal mic_changed(open: bool)
+var open: bool = false
+func is_mic_open() -> bool:
+	return open
+func toggle_mic() -> bool:
+	open = not open
+	mic_changed.emit(open)
+	return true
 """
 ## Uma "casa" e um "jogador" de mentira, nos grupos que a aba procura.
 const FAKE_PLAYER_SOURCE := """
@@ -125,6 +139,9 @@ func _run() -> void:
 	holder.add_child(home_node)
 	var view = load("res://ui/meeting_view.gd").new()
 	view.meeting = fake
+	var fake_voice = _make_node(FAKE_VOICE_SOURCE)
+	root.add_child(fake_voice)
+	view.voice = fake_voice
 	view.notify = func(title: String, text: String, is_error: bool) -> void:
 		_notices.append([title, text, is_error])
 	var closes := [0]
@@ -136,6 +153,7 @@ func _run() -> void:
 	_check("desligado: os campos de visitar aparecem", view.get_join_button().is_visible_in_tree())
 	_check("desligado: sem Encerrar", not view.get_end_button().visible)
 	_check("desligado: sem endereço na tela", view.get_address_text() == "")
+	_check("desligado: sem a linha do microfone", view.get_mic_text() == "" and not view.get_mic_button().is_visible_in_tree())
 
 	view.get_open_button().pressed.emit()
 	_check("abrir a casa muda o estado", fake.get_state() == 1)
@@ -146,6 +164,16 @@ func _run() -> void:
 			not view.get_open_button().visible and view.get_end_button().visible)
 	_check("sem os campos de visitar", not view.get_join_button().is_visible_in_tree())
 	_check("conta quem está na casa (você)", view.get_people_text() == "1 pessoa na casa")
+	_check("casa aberta: o microfone aparece fechado", view.get_mic_text() == "Microfone fechado"
+			and view.get_mic_button().is_visible_in_tree() and view.get_mic_button().text == "Abrir o microfone")
+	view.get_mic_button().pressed.emit()
+	_check("o botão abre o microfone", fake_voice.open and view.get_mic_text() == "●  Microfone aberto"
+			and view.get_mic_button().text == "Fechar o microfone")
+	view.get_mic_button().pressed.emit()
+	_check("e fecha de novo", not fake_voice.open and view.get_mic_text() == "Microfone fechado")
+	fake_voice.toggle_mic()
+	_check("a tecla do jogo (mic_changed) também muda a linha", view.get_mic_text() == "●  Microfone aberto")
+	fake_voice.toggle_mic()
 
 	fake.peers.append(2)
 	fake.peer_joined.emit(2)
@@ -164,6 +192,7 @@ func _run() -> void:
 	_check("Encerrar volta ao desligado", fake.get_state() == 0 and view.get_status_text() == "Desligado")
 	_check("sem endereço depois de encerrar", view.get_address_text() == "" and view.get_code_text() == "")
 	_check("o botão de abrir volta", view.get_open_button().visible and not view.get_end_button().visible)
+	_check("encerrado: a linha do microfone some", view.get_mic_text() == "")
 
 	print("== Visitar ==")
 	view.get_address_field().text = ""
@@ -198,6 +227,7 @@ func _run() -> void:
 	_check("e não leva a lugar nenhum", player_node.traveled.is_empty())
 	holder.queue_free()
 	fake.queue_free()
+	fake_voice.queue_free()
 	await process_frame
 
 	print("== Com o Meeting de verdade ==")

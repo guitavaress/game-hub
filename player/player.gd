@@ -279,6 +279,8 @@ func _ready() -> void:
 	add_child(_world_map)
 	_transit_panel = TransitPanel.new()
 	add_child(_transit_panel)
+	# O aviso do microfone aberto: camada própria, que o HUD não esconde.
+	add_child(MicBadge.new())
 	# Com um painel aberto, o HUD sai de baixo dele (Fase 16.2).
 	for panel: Node in [_pause_menu, _game_search, _world_map, _transit_panel]:
 		panel.opened.connect(_update_hud_visibility)
@@ -315,6 +317,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("toggle_view") and not event.is_echo():
 		if toggle_view():
+			get_viewport().set_input_as_handled()
+		return
+	# O microfone do encontro: só com o aviso à vista (a mesma trava do V) e com a
+	# janela em foco (o controle chega mesmo com o hub atrás de outro programa).
+	if event.is_action_pressed(&"voice_mic") and not event.is_echo():
+		if DisplayServer.window_is_focused() and Voice.toggle_mic():
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
