@@ -1,12 +1,12 @@
 # Fase 21: Visitar amigos
 
-**Status:** aprovado em 2026-11-16 (o estudo) e em 2026-11-17 (as subetapas); em andamento
+**Status:** aprovado em 2026-11-16 (o estudo) e em 2026-11-17 (as subetapas); **fechada em 2026-11-29** (na branch `fase-21`; vai para a `main` quando o dono pedir)
 **Branch:** `fase-21`, criada da `main` depois do Release 0.20.0.
 
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** você abre a sua casa para visita, um amigo entra com o endereço e um código, e cada um vê o avatar do outro andando pela sala (e no espelho). Com o microfone ligado, um ouve o outro, mais baixo quanto mais longe.
 - **Ordem:** o encontro por dentro (nada na tela) e o avatar do visitante → a casa recebe visita e a aba "Encontro" no menu → a voz por proximidade → a decisão da internet → medida e fechamento.
-- **Agora:** o passo 1 (21.3 a 21.6) e o passo 2, a voz (21.7, 21.8 e 21.8.1), estão prontos e esperam o seu teste (checklists no Início). Falta só a 21.9 (espera amigos) e a 21.10.
+- **Agora:** a fase está feita. Você testou sozinho, com duas janelas, e funcionou (2026-11-29). A casa com 3 visitas custa ~2% (meta: 3%). A internet (21.9) virou o item 9 da ROADMAP.
 - **Para testar:** tudo dá para testar sem amigos: duas janelas do hub na mesma máquina e, depois, o desktop e o notebook na mesma rede.
 - **Sem amigos por enquanto (2026-11-20):** a fase segue com o que você testa sozinho (21.7, 21.8 e 21.10). O caminho da internet (21.9) espera até haver amigos para testar.
 
@@ -156,11 +156,15 @@ Um contrato só muda combinado com a trilha A.
   - Commit: `Fase 21.8: a voz no encontro`
 
 **Passo 3: pela internet**
-- [ ] **21.9 Portão: o caminho da internet** (decisão do dono, depois de testar a 21.8)
+- [x] **21.9 Portão: o caminho da internet** — decidido em 2026-11-29: sai da fase e vira o [item 9 da ROADMAP](../ROADMAP.md#9-visitar-amigos-pela-internet) (o dono não tem amigos para testar por enquanto) (decisão do dono, depois de testar a 21.8)
   - A coordenadora propõe um spike com o app de teste da Valve (480) pelo GodotSteam, que não custa nada, para ver o convite pela lista de amigos funcionando. Se o dono aprovar, vira subetapas novas (volta ao modo plano). Se não, a fase fecha com o encontro na mesma rede, e o passo 3 vira uma fase própria na ROADMAP.
 
-- [ ] **21.10 Medida e fechamento** (tamanho: grande · quem: coordenadora)
+- [x] **21.10 Medida e fechamento** — 2026-11-29 (tamanho: grande · quem: coordenadora)
   - Faz: bateria completa; a medida no desktop (Alta), casa vazia e casa com 3 visitantes; README, ROADMAP e `Início.md`; versão 0.21.0 só se o dono pedir o Release.
+  - **Teste do dono (2026-11-29):** "funcionou tudo certo", sozinho, com duas janelas na mesma máquina (o visitante de teste proposto como 21.8.2 não foi preciso).
+  - **Medida** (`tools/medir_encontro_casa.gd`, novo; desktop, Alta, vsync desligado na medida, 15 s por trecho): três `MeetingSession` entram por 127.0.0.1, andam em círculo pela sala e falam sem parar (50 pacotes por segundo cada), e a casa manda a própria pose e a própria voz (captura com som gerado). Em 4 rodadas com tudo: **+1,7%, +2,0%, +1,8% e +1,9%** no quadro médio (1,79 → 1,82 ms; ~558 → ~549 fps): dentro da meta de 3%. Separado: só os avatares, +1,2% e +1,7%; só a voz, +0,5%. A rede das 4 pontas custa ~0,12 ms por quadro, mas a parte das 3 visitas não existe na máquina de quem convida (num encontro de verdade, cada visita é outra máquina): a conta real é um pouco menor. Duas rodadas fugiram da curva e foram descartadas: a primeira (a casa vazia já estava em 2,87 ms, contra 1,79 nas outras: a máquina estava ocupada com outra coisa; deu +12,6%) e a primeira só de avatares (uma travada de 83 ms, a primeira compilação dos materiais dos avatares; deu +49%). A janela da medida abriu em 1278x1360.
+  - **Bateria completa:** 111 testes, RESULTADO GERAL: TUDO OK (2026-11-29, no checkout da `fase-21`).
+  - README (o encontro e a voz no passeio, os caminhos novos do menu), ROADMAP (a fase feita, o item 9) e `Início.md`. Versão: continua 0.20.0 (o Release 0.21.0 só com o pedido do dono).
 
 ## Riscos
 - **O firewall do Windows** pergunta na primeira vez que a casa abre. O checklist avisa.
@@ -189,6 +193,7 @@ Um contrato só muda combinado com a trilha A.
 - 2026-11-20 (21.7): o `check_look_card` ("clique toca quando o alvo muda") oscilou pela terceira vez registrada (Fase 17, 21.3 e agora); passou 5 de 5 sozinho. Na próxima oscilação, vira correção.
 - 2026-11-21 (21.8): o dono disse "pode disparar a 21.8". Defesas da voz mudadas pelo worker e aceitas pela revisão: ritmo acima de 60 por segundo é jogado fora **sem falta** (depois de uma travada os pacotes chegam juntos); voz de id ausente ou antes do WELCOME é ignorada sem falta; a própria voz de volta vale falta. Volume salvo fora da faixa (todos os volumes) volta ao padrão, em vez de ser cortado.
 - 2026-11-21 (21.8): o `check_daynight` ("às 16h15 o sol é dourado", Sky3D) oscilou uma vez na bateria do worker (triagem: instável, sem ligação). Primeira vez registrada.
+- 2026-11-29: o dono não consegue ter 2 usuários testando; testou sozinho com duas janelas e disse "funcionou tudo certo". A fase fecha com o encontro na mesma rede, e a 21.9 vira o item 9 da ROADMAP ("Visitar amigos pela internet").
 - 2026-11-21 (21.8.1): com o hub acordado mas atrás de outra janela, o microfone continua aberto (como no Discord). Fica assim até o dono decidir; fechar ao perder o foco é uma condição a mais no `can_open_mic()`.
 
 ## Checklist de teste manual (fim da fase)

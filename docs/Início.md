@@ -5,7 +5,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Fase atual:** [Fase 21, Visitar amigos](plans/fase-21.md), aprovada em 2026-11-16, na branch `fase-21`. O encontro com os amigos passa a acontecer dentro do hub.
+- **Fase atual:** [Fase 21, Visitar amigos](plans/fase-21.md), aprovada em 2026-11-16 e **fechada em 2026-11-29**, na branch `fase-21` (vai para a `main` quando você pedir; o Release 0.21.0 também só com o seu pedido). O encontro com os amigos acontece dentro do hub, na mesma rede, com voz por proximidade.
   - **Feita:** 21.1 (2026-11-16), o [estudo do menor encontro](design/estudo-visitar-amigos-2026-11-16.md). O primeiro encontro não pede nenhuma peça de fora: dois hubs na mesma rede se veem numa sala. A voz por proximidade vem quase toda da Godot (a voz toca no avatar do amigo); a peça candidata para captar e comprimir é o TwoVoIP. A decisão cara é como os amigos se acham pela internet (Steam, Epic ou um servidor nosso).
   - **Feita:** 21.2 (2026-11-17): o plano das subetapas, com as suas respostas. Três passos: dois avatares na casa de quem convida, na mesma rede (21.3 a 21.6); a voz por proximidade (21.7 e 21.8); e a decisão da internet (21.9).
   - **Feitas:** 21.3 (2026-11-17, `800e66e`), o encontro por dentro: abrir a casa, entrar com o código, sair, até 4 pessoas, com as defesas contra dados de fora; e 21.4 (`0014a3c`), o avatar do visitante, que anda suave e some quando as poses param. Nada muda na tela ainda. A revisão de risco da 21.3 não achou nada grave (dois médios: a casa escutava também pelo IPv6, e o código de 4 dígitos aguentava tentativa sem fim).
@@ -27,8 +27,9 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
     6. Com o microfone aberto, Encerrar o encontro, abrir um jogo ou fechar o hub: o ícone do microfone some.
     7. Com o hub atrás de outra janela (Alt+Tab), aperte ↑ no controle: o microfone não pode mudar.
     8. No notebook (Linux): visite o desktop pela rede, um em cada cômodo; com o microfone fechado, `pactl list short source-outputs` não mostra a Godot. O checklist inteiro está em `C:\Projetos\game-hub-referencias\fase-21\21.8\entrega.md`.
-  - **Próxima:** 21.10, a medida e o fechamento, depois dos seus testes. A 21.9 (a internet) espera amigos.
-  - **Espera você:** testar o passo 1 e a voz (acima) e o menu em lista; dizer se o microfone deve fechar quando o hub fica atrás de outra janela (hoje fica aberto, como no Discord).
+  - **Testado por você (2026-11-29):** "funcionou tudo certo", sozinho, com duas janelas.
+  - **Feita:** 21.10 (2026-11-29), a medida e o fechamento: no desktop (Alta), a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%; `tools/medir_encontro_casa.gd`). Bateria completa ok; README e ROADMAP atualizados. A 21.9 (a internet) virou o [item 9 da ROADMAP](ROADMAP.md#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
+  - **Espera você:** pedir a ida para a `main` (e o Release, se quiser); dizer se o microfone deve fechar quando o hub fica atrás de outra janela (hoje fica aberto, como no Discord); dizer se a branch `spike-voz` pode ser apagada.
 - **Fase anterior:** [Fase 20, Primeira e terceira pessoa](plans/fase-20.md), aprovada e **fechada em 2026-11-16**, e **na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia. A tecla V (R3 no controle) alterna a visão: na terceira pessoa você vê o seu avatar por trás; na primeira, vê o próprio corpo ao olhar para baixo. Bateria completa ok; a primeira pessoa não custou FPS, e a terceira fica ~2% abaixo dela (medido junto com o código do começo da fase).
   - **Feita:** 20.1 (2026-11-16, `aee6ef2`): o corpo do avatar anda, corre e pula pela velocidade (ainda sem mudança na tela).
   - **Feita:** 20.2 (2026-11-16, `f3e3b44`): Esc › Controles tem a linha "Visão" (primeira ou terceira pessoa), e a tecla V (R3 no controle) aparece na lista de teclas e no cartão "COMO JOGAR". Apertar V ainda não faz nada: a câmera chega na 20.4.
@@ -51,7 +52,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **Teste do modelo grátis (OpenCode):** o `free-coding` reprovou na 19.11 (ela passa ao Sonnet). O `free-reasoning` foi aprovado para pesquisa e texto com revisão: escreveu a ideia do [fork da NVIDIA](ideias/godot-fork-nvidia.md).
 - **Esperando os amigos:** [Fase 18, Mostrar para amigos](plans/fase-18.md). O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12 (PR #4 na `main`, tag `v0.18.0`, zip de 74 MB com o `.exe`, o `LEIA-ME.txt` e as 22 licenças).
   - **Falta:** 2 ou 3 amigos usarem e mandarem o resumo do botão "Contar o que achei". Cole o resumo (sem o nome) para um agente registrar no plano; aí a fase fecha.
-- **Depois da Fase 21:** os itens 5 a 7 da [ROADMAP](ROADMAP.md#próximas-fases): a janela de verdade, os amigos andando pela cidade e instalar jogos pelo hub.
+- **Depois da Fase 21:** os itens 5 a 7 e 9 da [ROADMAP](ROADMAP.md#próximas-fases): a janela de verdade, os amigos andando pela cidade, instalar jogos pelo hub e visitar amigos pela internet. A escolha da próxima é sua.
 - **Para fazer num dia só:** [Dia de conferência no desktop](plans/conferencia-desktop.md).
 - **Última fase feita:** [Fase 17, O momento uau](plans/fase-17.md), já na `main` (PR #3). As capturas de antes e depois ficam em `C:\Projetos\game-hub-referencias\uau\` (fora do repositório).
 - **Decidido em 2026-11-02:** a [revisão da ROADMAP](revisao-roadmap-2026-11-02.md#decisões) e a [revisão de design](design/revisao-2026-11-02.md).
@@ -118,7 +119,7 @@ gantt
     Fase 20 Primeira e terceira pessoa :done, f20, 2026-11-16, 1d
 
     section Encontro
-    Fase 21 Visitar amigos           :active, f21, 2026-11-16, 7d
+    Fase 21 Visitar amigos           :done, f21, 2026-11-16, 2026-11-29
 
     section Próximas, sem data
     A janela de verdade              :u5, after f21, 7d
