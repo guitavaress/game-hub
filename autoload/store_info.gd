@@ -41,10 +41,19 @@ var _http: HTTPRequest
 ## Volta a zero quando uma busca nova começa.
 var _asked_count: int = 0
 var _done_count: int = 0
+## Com a Steam de teste (a bateria, Fase Ambiente E.9): as tags vêm de um
+## arquivo fixo da pasta de teste (loja.json, no formato do cache), nada é
+## salvo no cache de verdade e a loja de verdade nunca é chamada (um teste que
+## troca o api_url, como o check_first_run, ainda faz o pedido dele).
+var _offline: bool = false
 
 
 func _ready() -> void:
-	_load_cache()
+	if SteamClient.uses_test_library():
+		_offline = true
+		_load_cache(SteamClient.test_library_root() + "/loja.json")
+	else:
+		_load_cache()
 	_http = HTTPRequest.new()
 	_http.timeout = REQUEST_TIMEOUT
 	_http.request_completed.connect(_on_request_completed)
@@ -54,6 +63,8 @@ func _ready() -> void:
 ## Pede à loja as informações que faltam (ou estão velhas) desses jogos.
 ## Se não faltar nada, não faz nada (e is_fetching() continua false).
 func fetch(app_ids: Array[int]) -> void:
+	if _offline and api_url == API_URL:
+		return  # bateria: sem a loja de verdade (o que falta fica sem tags)
 	if not _fetching:
 		_asked_count = 0
 		_done_count = 0
@@ -212,15 +223,17 @@ func _asset_url(item: Dictionary, asset_name: String) -> String:
 	return ASSET_BASE_URL + url_format.replace("${FILENAME}", file_name)
 
 
-func _load_cache() -> void:
-	if not FileAccess.file_exists(CACHE_PATH):
+func _load_cache(path: String = CACHE_PATH) -> void:
+	if not FileAccess.file_exists(path):
 		return
-	var json: Variant = JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH))
+	var json: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if json is Dictionary:
 		_cache = json
 
 
 func _save_cache() -> void:
+	if _offline:
+		return  # bateria: o cache de verdade (user://) não é tocado
 	DirAccess.make_dir_recursive_absolute(CACHE_PATH.get_base_dir())
 	var file := FileAccess.open(CACHE_PATH, FileAccess.WRITE)
 	if file == null:
