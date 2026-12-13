@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Barreira do commit (Fase Ambiente, E.1).
+# Recusa o commit quando uma regra do AGENTS.md seria quebrada. Rápido: não abre a Godot.
+# Instalar: bash tools/instalar_ganchos.sh
+set -u
+
+EMAIL_OK="32810557+guitavaress@users.noreply.github.com"
+# Pastas onde o repositório já guarda imagens (prints com capas de jogos NUNCA entram).
+PASTAS_IMAGEM=("addons/" "assets/" "painel/public/" "tests/fixtures/")
+
+erros=()
+erro() { erros+=("$1"); }
+
+# 1. E-mail do autor
+ident=$(git var GIT_AUTHOR_IDENT 2>/dev/null || true)
+email=${ident#*<}; email=${email%%>*}
+if [ "$email" != "$EMAIL_OK" ]; then
+  erro "O e-mail do autor é '${email:-vazio}'. Só vale o noreply do GitHub.
+    Corrija com: bash tools/instalar_ganchos.sh (ou git config user.email $EMAIL_OK)"
+fi
+
+# Arquivos preparados (sem os apagados), separados por NUL.
+mapfile -d '' preparados < <(git diff --cached --name-only --diff-filter=ACMR -z)
+mapfile -d '' novos < <(git diff --cached --name-only --diff-filter=ACR -z)
+mapfile -d '' apagados < <(git diff --cached --name-only --diff-filter=D -z)
+
+# 2. Arquivos de segredo ou de ferramenta
+for f in "${preparados[@]}"; do
+  case "${f##*/}" in
+    config.cfg|opencode.json|.env)
+      erro "O arquivo '$f' não pode entrar no commit (segredo ou arquivo de ferramenta).
+    Tire do commit com: git restore --staged -- '$f'" ;;
+  esac
+done
+
+# 3. Chave da Steam (32 hex MAIÚSCULOS) ou SteamID64 numa linha adicionada.
+#    Só caminho e número da linha são mostrados, nunca o valor.
+arq=""; n=0
+while IFS= read -r linha; do
+  case "$linha" in
+    "+++ b/"*) arq=${linha#+++ b/}; continue ;;
+    "+++ "*|"--- "*) continue ;;
+    "@@ "*) n=$(echo "$linha" | sed -E 's/^@@ -[0-9,]+ \+([0-9]+).*/\1/'); continue ;;
+    "+"*) ;;
+    *) continue ;;
+  esac
+  txt=${linha#+}
+  if echo "$txt" | grep -qE '(^|[^0-9A-Za-z])[0-9A-F]{32}($|[^0-9A-Za-z])'; then
+    erro "$arq:$n parece uma chave da Steam Web API (32 hexadecimais maiúsculos).
+    A chave fica só em user://config.cfg. Tire a linha do commit."
+  fi
+  if echo "$txt" | grep -qE '7656119[0-9]{10}'; then
+    # Exceções estreitas: os testes usam SteamIDs falsos de propósito, e o
+    # autoload/steam_library.gd guarda a constante-base da conversão (não é de uma pessoa).
+    case "$arq" in
+      tests/*) ;;
+      autoload/steam_library.gd)
+        echo "$txt" | grep -q 'STEAM_ID64_BASE' || erro "$arq:$n tem um SteamID64. Só a constante STEAM_ID64_BASE é permitida aqui." ;;
+      *) erro "$arq:$n parece um SteamID64 (7656119 + 10 dígitos).
+    SteamID real é dado pessoal. Em testes (tests/) use um falso." ;;
+    esac
+  fi
+  n=$((n + 1))
+done < <(git diff --cached -U0 --no-color --no-ext-diff)
+
+# 4. Imagem nova fora das pastas permitidas
+for f in "${novos[@]}"; do
+  case "${f,,}" in
+    *.png|*.jpg|*.jpeg|*.webp)
+      ok=0
+      for p in "${PASTAS_IMAGEM[@]}"; do case "$f" in "$p"*) ok=1 ;; esac; done
+      [ $ok -eq 1 ] || erro "A imagem nova '$f' está fora das pastas de imagens (${PASTAS_IMAGEM[*]}).
+    Prints com capas de jogos nunca vão para o repositório (é público). Deixe na pasta temporária." ;;
+  esac
+done
+
+# 5. Arquivo novo solto na raiz
+for f in "${novos[@]}"; do
+  case "$f" in
+    */*) ;;
+    *) erro "O arquivo novo '$f' está solto na raiz do repositório.
+    Mova para a pasta certa (tools/, docs/, tests/...) ou tire do commit: git restore --staged -- '$f'" ;;
+  esac
+done
+
+# 6. Par .gd / .gd.uid
+# Pastas com .gdignore (ex.: tools/jev/): a Godot não vê o script e não gera .uid.
+ignorado() { local d; d=$(dirname "$1"); while [ "$d" != "." ] && [ "$d" != "/" ]; do [ -f "$d/.gdignore" ] && return 0; d=$(dirname "$d"); done; return 1; }
+for f in "${novos[@]}"; do
+  case "$f" in
+    *.gd) ignorado "$f" && continue
+      [ -n "$(git ls-files -- "$f.uid")" ] || erro "O script novo '$f' não tem o '$f.uid'.
+    Abra o projeto na Godot (ou rode --headless --import) e faça git add do .uid." ;;
+  esac
+done
+for f in "${apagados[@]}"; do
+  case "$f" in
+    *.gd) [ -z "$(git ls-files -- "$f.uid")" ] || erro "O script '$f' foi apagado, mas o '$f.uid' ficou órfão.
+    Apague também: git rm -- '$f.uid'" ;;
+  esac
+done
+
+if [ ${#erros[@]} -gt 0 ]; then
+  echo "COMMIT RECUSADO pela barreira (.githooks/pre-commit):" >&2
+  for e in "${erros[@]}"; do echo "  - $e" >&2; done
+  exit 1
+fi
+exit 0
