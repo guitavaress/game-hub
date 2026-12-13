@@ -36,26 +36,31 @@ done
 # 3. Chave da Steam (32 hex MAIÚSCULOS) ou SteamID64 numa linha adicionada.
 #    Só caminho e número da linha são mostrados, nunca o valor.
 arq=""; n=0
+# Expressões em variáveis e testadas com [[ =~ ]]: sem abrir um processo por
+# linha (no Git Bash do Windows, um grep por linha deixava commits grandes lentos).
+re_hunk='^@@ -[0-9,]+ \+([0-9]+)'
+re_chave='(^|[^0-9A-Za-z])[0123456789ABCDEF]{32}($|[^0-9A-Za-z])'
+re_steamid='7656119[0-9]{10}'
 while IFS= read -r linha; do
   case "$linha" in
     "+++ b/"*) arq=${linha#+++ b/}; continue ;;
     "+++ "*|"--- "*) continue ;;
-    "@@ "*) n=$(echo "$linha" | sed -E 's/^@@ -[0-9,]+ \+([0-9]+).*/\1/'); continue ;;
+    "@@ "*) [[ $linha =~ $re_hunk ]] && n=${BASH_REMATCH[1]}; continue ;;
     "+"*) ;;
     *) continue ;;
   esac
   txt=${linha#+}
-  if echo "$txt" | grep -qE '(^|[^0-9A-Za-z])[0-9A-F]{32}($|[^0-9A-Za-z])'; then
+  if [[ $txt =~ $re_chave ]]; then
     erro "$arq:$n parece uma chave da Steam Web API (32 hexadecimais maiúsculos).
     A chave fica só em user://config.cfg. Tire a linha do commit."
   fi
-  if echo "$txt" | grep -qE '7656119[0-9]{10}'; then
+  if [[ $txt =~ $re_steamid ]]; then
     # Exceções estreitas: os testes usam SteamIDs falsos de propósito, e o
     # autoload/steam_library.gd guarda a constante-base da conversão (não é de uma pessoa).
     case "$arq" in
       tests/*) ;;
       autoload/steam_library.gd)
-        echo "$txt" | grep -q 'STEAM_ID64_BASE' || erro "$arq:$n tem um SteamID64. Só a constante STEAM_ID64_BASE é permitida aqui." ;;
+        [[ $txt == *STEAM_ID64_BASE* ]] || erro "$arq:$n tem um SteamID64. Só a constante STEAM_ID64_BASE é permitida aqui." ;;
       *) erro "$arq:$n parece um SteamID64 (7656119 + 10 dígitos).
     SteamID real é dado pessoal. Em testes (tests/) use um falso." ;;
     esac

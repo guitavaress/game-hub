@@ -8,7 +8,7 @@
   - o git recusa sozinho o commit errado: e-mail pessoal, `config.cfg`, chave, print, `.gd` sem `.uid`;
   - a bateria acha erro de digitação em segundos, repete sozinha o teste instável e nunca mais toca no seu `config.cfg`;
   - o AGENTS.md fica curto.
-- **Agora:** a onda 1 (E.1, E.2 e E.3, em paralelo no Orca).
+- **Agora:** a onda 1 está feita e juntada (E.1, E.2, E.3); a onda 2 (E.9, a biblioteca de teste fixa, e E.6, o tema em toda UI) está rodando no Orca.
 - **Para testar:** no fim, `bash tools/status.sh` mostra o estado de tudo. Um commit com o e-mail pessoal é recusado.
 - **Decisões que esperam você:** nenhuma. A fase vale como aprovada pela sua mensagem de 2026-12-13 ("vamos tocar todos os lotes").
 
@@ -38,17 +38,17 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
 ## Subetapas
 
 **Onda 1 (em paralelo)**
-- [ ] **E.1 A barreira do commit** (pequena · Sonnet, worker, medium · worktree `barreira`)
+- [x] **E.1 A barreira do commit** — `b60b2e0`, 2026-12-13 (pequena · Sonnet, worker, medium · worktree `barreira`)
   - Faz: o gancho `pre-commit`, o instalador e um teste dos ganchos.
   - Arquivos: `.githooks/pre-commit`, `tools/instalar_ganchos.sh`, `tools/testar_ganchos.sh` (novos); o `.uid` que falta (`tools/jev/capturas/gerar_capturas.gd.uid`).
   - Teste: `bash tools/testar_ganchos.sh` monta um repositório temporário e prova cada recusa e um commit bom.
   - Commit: `Ambiente E.1: o git recusa o commit errado`
-- [ ] **E.2 A bateria mais esperta** (pequena · Sonnet, worker, medium · worktree `bateria`)
+- [x] **E.2 A bateria mais esperta** — `6e74e1f`, 2026-12-13 (pequena · Sonnet, worker, medium · worktree `bateria`)
   - Faz: `tools/checar_scripts.sh`, que confere só os `.gd` alterados ou os passados. A bateria repete uma vez o teste que falhou, marca `INSTÁVEL`, guarda a conta e falha na 3ª vez.
   - Arquivos: `tools/checar_scripts.sh` (novo), `tests/run_tests.sh`, `tests/README.md` (a seção da bateria).
   - Teste: um `.gd` com erro de propósito, num worktree descartável, é acusado. `bash tests/run_tests.sh check_theme check_home` continua ok.
   - Commit: `Ambiente E.2: conferência rápida e os testes instáveis`
-- [ ] **E.3 As ferramentas do coordenador** (pequena · Sonnet, worker, medium · worktree `ferramentas`)
+- [x] **E.3 As ferramentas do coordenador** — `f2e7a43`, 2026-12-13 (pequena · Sonnet, worker, medium · worktree `ferramentas`)
   - Faz:
     - `tools/status.sh`: branch, worktrees com à frente/atrás, Godot rodando e abas do Orca;
     - `tools/marcar_subetapa.sh`: marca `[x]` com o hash;
@@ -60,19 +60,25 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - Commit: `Ambiente E.3: as ferramentas do coordenador`
 
 **Onda 2 (depois do merge da E.2)**
+- [ ] **E.9 Uma biblioteca de teste fixa** (grande: integração · Opus, worker, high · worktree `biblioteca` · antes da E.4)
+  - Por quê: em 2026-12-13 o PC do dono ficou só com o Skyrim dos 4 jogos que a bateria exige (Balatro, Stardew e Valheim saíram numa limpeza). A bateria dependia do PC de quem roda, e a retro já pedia isso (achado 3).
+  - Faz: uma pasta da Steam de mentira em `tests/fixtures/` (com `.gdignore`), com os `appmanifest` dos 4 jogos e dos que os testes usam, e as capas falsas que precisarem. Só no processo de teste, o `SteamClient` lê essa pasta, por um ponto único em `autoload/platform/` (variável de ambiente ou argumento), nunca no hub de verdade. O `run_tests.sh` liga isso por padrão; `--biblioteca-real` volta ao comportamento antigo.
+  - Arquivos: `autoload/platform/steam_client*.gd` (o ponto único), `tests/fixtures/steam_bateria/` (novo), `tests/run_tests.sh`, `tests/README.md` ("A biblioteca de verdade importa" muda); testes só se algum fixar coisa que a pasta falsa não tenha.
+  - Teste: bateria completa sem os jogos instalados dá `TUDO OK`; `check_platform` continua ok; o hub aberto à mão continua lendo a Steam de verdade.
+**Onda 3 (depois do merge da E.9)**
 - [ ] **E.4 A bateria isolada da configuração do dono** (grande: dados salvos · Opus, worker, high · worktree `isolada` · revisão de risco: segundo Opus, só leitura)
   - Faz: cada teste roda com um `user://` temporário, semeado por `tests/config_da_bateria.cfg` (sem chave). A bateria acusa o teste que mudou a configuração. O `tests/visao_da_bateria.gd` sai, se não for mais preciso.
   - Arquivos: `tests/run_tests.sh`, `tests/config_da_bateria.cfg` (novo), os testes que dependiam do `user://` real (a E.4 lista quais).
   - Teste: bateria completa duas vezes; o hash do `config.cfg` do dono é igual antes e depois.
-- [ ] **E.6 O tema em toda camada de UI** (pequena · Sonnet, worker, medium · worktree `tema`; em paralelo com a E.4)
+- [ ] **E.6 O tema em toda camada de UI** (pequena · Sonnet, worker, medium · worktree `tema`; na onda 2, em paralelo com a E.9)
   - Faz: o `check_theme` procura toda `CanvasLayer` e todo `ui/*.gd`, em vez de uma lista mantida à mão. O que ele achar sem tema é corrigido.
   - Arquivos: `tests/check_theme.gd`; os `ui/*.gd` que ele acusar.
 
-**Onda 3 (depois do merge da E.4)**
+**Onda 4 (depois do merge da E.4)**
 - [ ] **E.5 A matriz** (grande · Opus, worker, medium · worktree `matriz`)
   - Faz: `bash tests/run_tests.sh --matriz` roda o grupo da montanha, das árvores, da qualidade e da 3ª pessoa nas 8 combinações (Leve/Alta × sem/com horas × 1ª/3ª pessoa), com a configuração isolada da E.4.
 
-**Onda 4 (depois de tudo)**
+**Onda 5 (depois de tudo)**
 - [ ] **E.7 O AGENTS.md enxuto** (só de docs · Opus, worker, medium · worktree `agents`)
   - Faz:
     - AGENTS.md com cerca de 100 linhas, escrito pela skill `writing-for-agents`: a regra da orquestradora no topo, as invariantes de segurança e ponteiros;
@@ -103,4 +109,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   7. o gasto à toa: 14 erros de aspas, `sleep` bloqueado, capturas relidas e 130 commits "Docs:";
   8. sem um comando de estado.
 - 2026-12-13: os arquivos soltos do dono saíram do `git status` por `.git/info/exclude` (local, fora do repositório).
+- 2026-12-13: o dono avisou que Balatro, Stardew e Valheim saíram do PC. Em vez de reinstalar, entra a E.9 (biblioteca de teste fixa), antes da E.4. Por isso a E.4 vai para a onda 3, a E.5 para a onda 4 e a E.7 para a onda 5. Até a E.9 entrar, as falhas por falta de jogo são de ambiente: cada worker compara com a base antes de culpar a própria mudança.
+- 2026-12-13 (onda 1): o `--check-only` da Godot não serve para conferir scripts do projeto (não enxerga os autoloads e dá erro falso); a E.2 usa `tools/checar_scripts.gd`, que carrega cada script e força a compilação (9 s para acusar um erro). Na junção, a coordenadora trocou os `grep` por linha do gancho por expressões do próprio bash (commit grande ficava lento no Windows) e limitou a folha de capturas também na altura (1600 x 1600).
+- 2026-12-13 (onda 1): o primeiro `--import` num worktree novo (sem `.godot/`) reescreve o `project.godot` (o UID do DebugMenu e a ordem das seções). Os workers restauram o arquivo antes do commit; normalizar o `project.godot` uma vez fica para a E.9, que já mexe na bateria.
 - 2026-12-13: a trilha grátis não entra nesta fase. A 19.11 reprovou o modelo, e a retro não achou uso depois.

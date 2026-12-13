@@ -5,11 +5,13 @@ extends SceneTree
 ## Uso (pela fila da Godot):
 ##   bash tools/com_trava.sh <godot> --headless --path . -s tools/folha_capturas.gd -- saida.png a.png b.png ...
 ##
-## A largura da folha é de no máximo 1600 px. Cada captura é reduzida por igual
+## A folha tem no máximo 1600 x 1600 px. Cada captura é reduzida por igual
 ## (mesma escala para todas, pela maior delas). A saída NUNCA pode ficar dentro
 ## do repositório: capturas (com capas de jogos) não vão para o git.
 
 const LARGURA_MAX := 1600
+## A altura também (uma folha alta demais é tão cara de ler quanto as capturas soltas).
+const ALTURA_MAX := 1600
 const MARGEM := 4
 
 
@@ -47,6 +49,13 @@ func _initialize() -> void:
 	quit(0)
 
 
+## A escala que faz a grade caber em LARGURA_MAX x ALTURA_MAX (nunca aumenta).
+func _escala(colunas: int, linhas: int, maior_l: int, maior_a: int) -> float:
+	var pela_largura: float = float(LARGURA_MAX - MARGEM * (colunas + 1)) / float(colunas * maior_l)
+	var pela_altura: float = float(ALTURA_MAX - MARGEM * (linhas + 1)) / float(linhas * maior_a)
+	return minf(1.0, minf(pela_largura, pela_altura))
+
+
 ## Monta a grade. Escolhe o número de colunas que dá a maior escala dentro dos 1600 px.
 func montar(imagens: Array[Image]) -> Image:
 	var maior_l := 1
@@ -56,20 +65,16 @@ func montar(imagens: Array[Image]) -> Image:
 		maior_a = maxi(maior_a, img.get_height())
 
 	var melhor_col := 1
-	var melhor_escala := 0.0
+	var melhor_escala := -1.0
 	for col in range(1, imagens.size() + 1):
-		var disponivel: float = float(LARGURA_MAX - MARGEM * (col + 1))
-		var escala: float = minf(1.0, disponivel / float(col * maior_l))
-		# Prefere a grade que deixa as capturas maiores; no empate, a mais larga que quadrada.
-		var linhas: int = ceili(float(imagens.size()) / float(col))
-		var altura_total: float = linhas * maior_a * escala
-		var pontos: float = escala - altura_total * 0.00001
-		if pontos > melhor_escala:
-			melhor_escala = pontos
+		var escala: float = _escala(col, ceili(float(imagens.size()) / float(col)), maior_l, maior_a)
+		# Prefere a grade que deixa as capturas maiores (cabendo na largura e na altura).
+		if escala > melhor_escala + 0.0001:
+			melhor_escala = escala
 			melhor_col = col
 	var colunas: int = melhor_col
 	var linhas_n: int = ceili(float(imagens.size()) / float(colunas))
-	var escala_final: float = minf(1.0, float(LARGURA_MAX - MARGEM * (colunas + 1)) / float(colunas * maior_l))
+	var escala_final: float = _escala(colunas, linhas_n, maior_l, maior_a)
 	var cel_l: int = maxi(1, int(maior_l * escala_final))
 	var cel_a: int = maxi(1, int(maior_a * escala_final))
 
