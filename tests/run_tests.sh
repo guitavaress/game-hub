@@ -63,9 +63,21 @@ trap 'exit 130' INT TERM
 timeout 60 "$GODOT" --headless --path . -s res://tests/visao_da_bateria.gd -- guardar >/dev/null 2>&1
 
 # 3. Roda cada teste. Cada um imprime "RESULTADO: TUDO OK" (ou as falhas).
-failed=0
-for t in $TESTS; do
-	args=()
+#
+#    Instáveis (Fase Ambiente, E.2): se um teste dá FALHOU, ele roda de novo UMA
+#    vez. Se passar, conta como ok, mas aparece como "INSTÁVEL (passou na 2ª)",
+#    entra na lista do fim e vira uma linha no registro
+#    <git-common-dir>/game-hub-instaveis.tsv (um só para todos os worktrees, fora
+#    do repositório). A conta de um teste vale desde o último commit que mudou
+#    tests/<teste>.gd (consertar o teste zera a conta); na 3ª instabilidade dentro
+#    dela, o teste falha de vez. ERRO DE SCRIPT nunca é repetido nem é instável.
+REGISTRO="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/game-hub-instaveis.tsv"
+MAX_INSTAVEIS=3
+instaveis=()
+
+# Roda um teste uma vez e deixa o resultado em $out e $status.
+rodar_teste() {
+	local t="$1" args=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
 	out=$(timeout 240 "$GODOT" --headless --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
@@ -79,7 +91,41 @@ for t in $TESTS; do
 	else
 		status="FALHOU"
 	fi
-	if [ "$status" != "ok" ]; then
+}
+
+# Quantas vezes o teste foi instável desde o último commit que mudou o .gd dele
+# (datas em UTC no formato ISO, que se comparam como texto).
+contar_instaveis() {
+	local t="$1" desde="" ct
+	ct=$(git log -1 --format=%ct -- "tests/$t.gd" 2>/dev/null)
+	[ -n "$ct" ] && desde=$(date -u -d "@$ct" +%Y-%m-%dT%H:%M:%SZ)
+	[ -f "$REGISTRO" ] || { echo 0; return; }
+	awk -F'\t' -v t="$t" -v d="$desde" '$2 == t && $1 >= d { n++ } END { print n + 0 }' "$REGISTRO"
+}
+
+failed=0
+for t in $TESTS; do
+	rodar_teste "$t"
+	if [ "$status" = "FALHOU" ]; then
+		primeira="$out"
+		rodar_teste "$t"
+		if [ "$status" = "ok" ]; then
+			printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$t" \
+				"$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+				"$(git rev-parse --short HEAD 2>/dev/null)" >>"$REGISTRO"
+			vezes=$(contar_instaveis "$t")
+			if [ "$vezes" -ge "$MAX_INSTAVEIS" ]; then
+				status="FALHOU (instável pela ${vezes}ª vez: vira correção)"
+			else
+				status="INSTÁVEL (passou na 2ª)"
+				instaveis+=("$t")
+			fi
+			out="$primeira"
+		fi
+	fi
+	if [ "$status" = "INSTÁVEL (passou na 2ª)" ]; then
+		echo "$t: $status"
+	elif [ "$status" != "ok" ]; then
 		failed=$((failed + 1))
 		echo "$t: $status"
 		echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO" | head -8 | sed 's/^/    /'
@@ -114,6 +160,10 @@ if [ $# -eq 0 ]; then
 fi
 
 echo
+if [ ${#instaveis[@]} -gt 0 ]; then
+	echo "Instáveis desta rodada (passaram na 2ª; registro em $REGISTRO):"
+	for t in "${instaveis[@]}"; do echo "    $t"; done
+fi
 if [ $failed -eq 0 ]; then
 	echo "RESULTADO GERAL: TUDO OK"
 else
