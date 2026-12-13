@@ -32,6 +32,10 @@ bash tools/com_trava.sh "$GODOT" --path . -s tools/capturar_pontos.gd -- ...
 
 O `com_trava.sh` roda qualquer comando dentro da trava e devolve o código de saída dele. Chamar o `run_tests.sh` por dentro dele funciona (não trava duas vezes).
 
+**Conferência rápida dos scripts.** `bash tools/checar_scripts.sh` confere em segundos (sem rodar a bateria) se os `.gd` compilam, com os autoloads e os `class_name` no lugar. Sem argumentos, pega os `.gd` novos ou alterados contra o `HEAD`; `BASE=fase-N` inclui os commits desde o merge-base com essa ref; ou passe os arquivos. Imprime `ok` ou os erros com arquivo e linha, e sai com 1 se houver erro. Entra na fila da Godot como a bateria. (O `godot --check-only` não serve: não enxerga autoloads nem arquivos importados e acusa erro falso.)
+
+**Testes instáveis.** Se um teste dá `FALHOU`, a bateria o roda de novo uma vez. Se passar, conta como ok, mas sai como `INSTÁVEL (passou na 2ª)`, aparece na lista do fim e vira uma linha em `game-hub-instaveis.tsv` (dentro do `.git` comum, um só para todos os worktrees, fora do repositório). A conta vale desde o último commit que mudou `tests/<teste>.gd`; na **3ª** instabilidade o teste falha de vez (`instável pela 3ª vez: vira correção`). `ERRO DE SCRIPT` nunca é repetido.
+
 ## Escrever um teste novo
 
 Um teste por recurso: `tests/check_<recurso>.gd`, que o `run_tests.sh` encontra sozinho.
