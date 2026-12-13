@@ -9,8 +9,20 @@ extends SceneTree
 ##     (o neon do bairro), marcada por HubTheme.tint;
 ##   - (12.3) o HUD (cartão do que se olha, bússola), o título do bairro, a
 ##     carga da porta, a tela "Abrindo"/"Jogando", o splash e a mensagem da
-##     cortina também.
+##     cortina também;
+##   - (Ambiente E.6) toda raiz de UI é descoberta sozinha, sem lista à mão: os
+##     scripts `extends CanvasLayer` de ui/, player/, components/ e worlds/ são
+##     criados e varridos, e os que criam `CanvasLayer.new()` são lidos como
+##     texto. Uma CanvasLayer não herda tema (o caso do aviso do microfone,
+##     21.8.1): todo nó com texto precisa ter, acima dele, um Control com o
+##     tema do hub.
 ## Os espaçamentos ("separation") podem ficar no nó: são arrumação, não estilo.
+
+## Pastas varridas atrás de raízes de UI (CanvasLayer).
+const UI_DIRS: Array[String] = ["res://ui", "res://player", "res://components", "res://worlds"]
+## Sem lista de exceções: uma camada sem texto (o ColorRect do fade, o campo da
+## luneta) passa pela própria regra, que só olha nós com texto. Se um dia
+## precisar de exceção, escreva aqui o nome e o motivo.
 
 const SIZES: Array[int] = [14, 16, 20, 28, 46]
 const VARIATIONS: Dictionary = {
@@ -93,11 +105,78 @@ func _run() -> void:
 	_check("são três monitores", desk.get_screens().size() == 3)
 	desk.queue_free()
 
+	await _check_ui_roots(theme)
 	await _check_panels(theme)
 	await _check_hud_and_fullscreen(theme)
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
+
+
+## Descobre sozinho as raízes de UI (E.6): caminho estático e dinâmico juntos.
+func _check_ui_roots(theme: Theme) -> void:
+	print("== Raízes de UI descobertas ==")
+	var layer_scripts: Array[String] = []
+	var creators: Array[String] = []
+	for dir in UI_DIRS:
+		_scan_scripts(dir, layer_scripts, creators)
+	print("   scripts que são CanvasLayer: ", layer_scripts.size(), "; que criam CanvasLayer.new(): ", creators)
+	_check("a descoberta achou as camadas conhecidas (%d)" % layer_scripts.size(), layer_scripts.size() >= 8)
+
+	# Estático: quem cria uma CanvasLayer por código tem que pôr o tema do hub.
+	for path in creators:
+		var text := FileAccess.get_file_as_string(path)
+		_check("%s cria CanvasLayer e põe o tema do hub" % path, text.contains("get_theme()"))
+
+	# Dinâmico: cria cada camada, deixa montar e varre.
+	for path in layer_scripts:
+		var script: GDScript = load(path)
+		var layer = script.new() if script.can_instantiate() else null
+		if layer == null:
+			_check("%s pôde ser criado sem argumentos" % path, false)
+			continue
+		root.add_child(layer)
+		await process_frame
+		await process_frame
+		_check_layer_theme(path, layer, theme)
+		layer.queue_free()
+	# A camada global do fade (autoload) e as peças que ela guarda.
+	_check_layer_theme("ScreenFade (autoload)", root.get_node("ScreenFade"), theme)
+
+
+## Todo nó com texto debaixo da camada precisa de um Control com o tema do hub acima.
+func _check_layer_theme(what: String, layer: Node, theme: Theme) -> void:
+	var bad: Array[String] = []
+	for child in layer.get_children():
+		_find_unthemed(child, false, theme, bad)
+	if not bad.is_empty():
+		print("   sem o tema do hub: ", bad.slice(0, 12))
+	_check("%s: todo texto tem o tema do hub (%d sem)" % [what, bad.size()], bad.is_empty())
+
+
+func _find_unthemed(node: Node, themed: bool, theme: Theme, bad: Array[String]) -> void:
+	var control := node as Control
+	if control != null and control.theme == theme:
+		themed = true
+	if not themed and (node is Label or node is BaseButton or node is LineEdit or node is TextEdit
+			or node is RichTextLabel or node is ItemList or node is Tree):
+		bad.append(str(node.get_path()) if node.is_inside_tree() else str(node.name))
+	for child in node.get_children():
+		_find_unthemed(child, themed, theme, bad)
+
+
+func _scan_scripts(dir: String, layer_scripts: Array[String], creators: Array[String]) -> void:
+	for sub in DirAccess.get_directories_at(dir):
+		_scan_scripts(dir + "/" + sub, layer_scripts, creators)
+	for file in DirAccess.get_files_at(dir):
+		if not file.ends_with(".gd"):
+			continue
+		var path := dir + "/" + file
+		var text := FileAccess.get_file_as_string(path)
+		if text.contains("\nextends CanvasLayer") or text.begins_with("extends CanvasLayer"):
+			layer_scripts.append(path)
+		if text.contains("CanvasLayer.new()"):
+			creators.append(path)
 
 
 ## A busca, o metrô, o mapa, os avisos e o cartão de controles (Fase 12.2).
