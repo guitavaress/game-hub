@@ -71,11 +71,18 @@ func _run() -> void:
 		_check("néon de todos os prédios falhando", flicker_ok)
 		_check("névoa (FogVolume)", terror.has_node("GroundMist") and terror.get_node("GroundMist") is FogVolume)
 		var broken = terror.get_broken_light()
+		# Um bairro grande ocupa mais de um quarteirão, e cada quarteirão do
+		# Terror apaga um poste dele (E.9: a biblioteca de teste tem 5 jogos
+		# de Sobrevivência, em 2 quarteirões).
+		var all_broken: Array = []
+		for child in city.get_children():
+			if child.name.begins_with("DistrictProps_sobrevivencia") and child.get_broken_light() != null:
+				all_broken.append(child.get_broken_light())
 		city._on_night_changed(1.0)
 		_check("um poste apagado à noite", broken != null and not broken._light.visible)
 		var others_on := true
 		for node in city.get_children():
-			if node is StreetLight and node != broken and not node._light.visible:
+			if node is StreetLight and not node in all_broken and not node._light.visible:
 				others_on = false
 		_check("os outros postes acesos", others_on)
 		city._on_night_changed(0.0)

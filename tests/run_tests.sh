@@ -4,6 +4,14 @@
 # Uso, a partir de qualquer pasta (no Windows, pelo Git Bash):
 #   bash tests/run_tests.sh              # todos os testes
 #   bash tests/run_tests.sh check_gates  # só os testes com esses nomes
+#   bash tests/run_tests.sh --biblioteca-real [check_...]  # com a Steam deste PC
+#
+# A Steam da bateria (Fase Ambiente, E.9): por padrão, os testes enxergam uma
+# Steam de MENTIRA, fixa, em tests/fixtures/steam_bateria (jogos, horas, capas
+# e tags), pela variável GAME_HUB_STEAM_ROOT, e não usam a rede para capas e
+# tags. Assim a bateria dá o mesmo resultado em qualquer PC, com ou sem jogos.
+# --biblioteca-real (só como PRIMEIRO argumento) volta ao jeito antigo: a Steam
+# instalada neste PC (os testes que procuram jogos pedem os da fixture).
 #
 # A Godot padrão é a de C:\Godot; para usar outra:
 #   GODOT=/caminho/da/godot bash tests/run_tests.sh
@@ -35,6 +43,22 @@ fi
 # com_trava.sh (GODOT_HUB_TRAVA), não trava de novo.
 if [ -z "$GODOT_HUB_TRAVA" ]; then
 	exec bash tools/com_trava.sh bash "tests/$(basename "$0")" "$@"
+fi
+
+# A Steam da bateria: a de mentira (padrão) ou a deste PC (--biblioteca-real).
+# O caminho é absoluto (no Git Bash, "pwd -W" dá C:/...; no Linux, o pwd).
+if [ "$1" = "--biblioteca-real" ]; then
+	shift
+	unset GAME_HUB_STEAM_ROOT
+	echo "== biblioteca: a Steam deste PC (--biblioteca-real) =="
+else
+	GAME_HUB_STEAM_ROOT="$(pwd -W 2>/dev/null || pwd)/tests/fixtures/steam_bateria"
+	export GAME_HUB_STEAM_ROOT
+	if [ ! -d "$GAME_HUB_STEAM_ROOT/steamapps" ]; then
+		echo "A Steam de teste não está em $GAME_HUB_STEAM_ROOT (rode tools/gerar_steam_bateria.gd)."
+		exit 1
+	fi
+	echo "== biblioteca: a de teste (tests/fixtures/steam_bateria) =="
 fi
 
 if [ $# -gt 0 ]; then
