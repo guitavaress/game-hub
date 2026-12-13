@@ -8,7 +8,7 @@
   - o git recusa sozinho o commit errado: e-mail pessoal, `config.cfg`, chave, print, `.gd` sem `.uid`;
   - a bateria acha erro de digitação em segundos, repete sozinha o teste instável e nunca mais toca no seu `config.cfg`;
   - o AGENTS.md fica curto.
-- **Agora:** a onda 1 está feita e juntada (E.1, E.2, E.3); a onda 2 (E.9, a biblioteca de teste fixa, e E.6, o tema em toda UI) está rodando no Orca.
+- **Agora:** as ondas 1 e 2 estão feitas e juntadas (E.1, E.2, E.3, E.6, E.9). A onda 3 (E.4, a bateria num `user://` só dela) está rodando no Orca.
 - **Para testar:** no fim, `bash tools/status.sh` mostra o estado de tudo. Um commit com o e-mail pessoal é recusado.
 - **Decisões que esperam você:** nenhuma. A fase vale como aprovada pela sua mensagem de 2026-12-13 ("vamos tocar todos os lotes").
 
@@ -60,7 +60,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - Commit: `Ambiente E.3: as ferramentas do coordenador`
 
 **Onda 2 (depois do merge da E.2)**
-- [ ] **E.9 Uma biblioteca de teste fixa** (grande: integração · Opus, worker, high · worktree `biblioteca` · antes da E.4)
+- [x] **E.9 Uma biblioteca de teste fixa** — `0cb051e`, 2026-12-13 (grande: integração · Opus, worker, high · worktree `biblioteca` · antes da E.4)
   - Por quê: em 2026-12-13 o PC do dono ficou só com o Skyrim dos 4 jogos que a bateria exige (Balatro, Stardew e Valheim saíram numa limpeza). A bateria dependia do PC de quem roda, e a retro já pedia isso (achado 3).
   - Faz: uma pasta da Steam de mentira em `tests/fixtures/` (com `.gdignore`), com os `appmanifest` dos 4 jogos e dos que os testes usam, e as capas falsas que precisarem. Só no processo de teste, o `SteamClient` lê essa pasta, por um ponto único em `autoload/platform/` (variável de ambiente ou argumento), nunca no hub de verdade. O `run_tests.sh` liga isso por padrão; `--biblioteca-real` volta ao comportamento antigo.
   - Arquivos: `autoload/platform/steam_client*.gd` (o ponto único), `tests/fixtures/steam_bateria/` (novo), `tests/run_tests.sh`, `tests/README.md` ("A biblioteca de verdade importa" muda); testes só se algum fixar coisa que a pasta falsa não tenha.
@@ -70,7 +70,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - Faz: cada teste roda com um `user://` temporário, semeado por `tests/config_da_bateria.cfg` (sem chave). A bateria acusa o teste que mudou a configuração. O `tests/visao_da_bateria.gd` sai, se não for mais preciso.
   - Arquivos: `tests/run_tests.sh`, `tests/config_da_bateria.cfg` (novo), os testes que dependiam do `user://` real (a E.4 lista quais).
   - Teste: bateria completa duas vezes; o hash do `config.cfg` do dono é igual antes e depois.
-- [ ] **E.6 O tema em toda camada de UI** (pequena · Sonnet, worker, medium · worktree `tema`; na onda 2, em paralelo com a E.9)
+- [x] **E.6 O tema em toda camada de UI** — `24ac522`, 2026-12-13 (pequena · Sonnet, worker, medium · worktree `tema`; na onda 2, em paralelo com a E.9)
   - Faz: o `check_theme` procura toda `CanvasLayer` e todo `ui/*.gd`, em vez de uma lista mantida à mão. O que ele achar sem tema é corrigido.
   - Arquivos: `tests/check_theme.gd`; os `ui/*.gd` que ele acusar.
 
@@ -112,4 +112,6 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
 - 2026-12-13: o dono avisou que Balatro, Stardew e Valheim saíram do PC. Em vez de reinstalar, entra a E.9 (biblioteca de teste fixa), antes da E.4. Por isso a E.4 vai para a onda 3, a E.5 para a onda 4 e a E.7 para a onda 5. Até a E.9 entrar, as falhas por falta de jogo são de ambiente: cada worker compara com a base antes de culpar a própria mudança.
 - 2026-12-13 (onda 1): o `--check-only` da Godot não serve para conferir scripts do projeto (não enxerga os autoloads e dá erro falso); a E.2 usa `tools/checar_scripts.gd`, que carrega cada script e força a compilação (9 s para acusar um erro). Na junção, a coordenadora trocou os `grep` por linha do gancho por expressões do próprio bash (commit grande ficava lento no Windows) e limitou a folha de capturas também na altura (1600 x 1600).
 - 2026-12-13 (onda 1): o primeiro `--import` num worktree novo (sem `.godot/`) reescreve o `project.godot` (o UID do DebugMenu e a ordem das seções). Os workers restauram o arquivo antes do commit; normalizar o `project.godot` uma vez fica para a E.9, que já mexe na bateria.
+- 2026-12-13 (onda 2): a E.9 entrou com 33 jogos públicos na Steam de teste (capas de cor lisa, uma conta inventada, 609 KB). Dois testes foram corrigidos de passagem (`check_district_props` supunha um quarteirão por bairro). A reescrita do `project.godot` não se repetiu no worktree dela; a hipótese é o `addons/debug_menu/plugin.gd`, que salva o projeto ao carregar. Ela fica anotada e só volta se reaparecer. Pendências passadas à E.4: o `FriendsService` ainda usa a chave do dono durante a bateria, o `GameArt` ainda lê o `user://cache/art` dele, e a triagem (`tools/jev/triar_falhas.py`) roda de novo o teste sem a Steam de teste.
+- 2026-12-13 (onda 1): a bateria completa do merge, ainda com a biblioteca real, deu 2 falhas de ambiente (`check_variants` e `check_night_life` precisam de uma cidade cheia, e o PC tinha 6 jogos). Com a E.9, elas passam.
 - 2026-12-13: a trilha grátis não entra nesta fase. A 19.11 reprovou o modelo, e a retro não achou uso depois.
