@@ -1,6 +1,6 @@
 # Fase Ambiente: o que a retro das fases 1 a 21 pediu
 
-**Status:** em andamento
+**Status:** concluída (2026-12-13)
 **Branch:** `fase-ambiente` (criada da `fase-21`)
 
 ## Para o dono (até 10 linhas)
@@ -8,9 +8,9 @@
   - o git recusa sozinho o commit errado: e-mail pessoal, `config.cfg`, chave, print, `.gd` sem `.uid`;
   - a bateria acha erro de digitação em segundos, repete sozinha o teste instável e nunca mais toca no seu `config.cfg`;
   - o AGENTS.md fica curto.
-- **Agora:** as ondas 1 e 2 estão feitas e juntadas (E.1, E.2, E.3, E.6, E.9). A E.7 (o AGENTS.md enxuto) e a E.4 (a bateria num `user://` só dela) também estão juntadas. A onda 4 (E.5, a matriz) está rodando no Orca.
-- **Para testar:** no fim, `bash tools/status.sh` mostra o estado de tudo. Um commit com o e-mail pessoal é recusado.
-- **Decisões que esperam você:** nenhuma. A fase vale como aprovada pela sua mensagem de 2026-12-13 ("vamos tocar todos os lotes").
+- **Agora:** a fase está feita (E.1 a E.9), na branch `fase-ambiente`. Ela vai para a `main` junto com a `fase-21`, quando você pedir.
+- **Para testar:** no notebook, `bash tools/instalar_ganchos.sh` uma vez e `bash tests/run_tests.sh check_test_library` (prova o `user://` isolado no Linux). Em qualquer PC, `bash tools/status.sh` mostra o estado de tudo.
+- **Decisões que esperam você:** a próxima fase de produto (ROADMAP: 5, 6, 7 ou 9).
 
 ## Contexto
 A retro de 2026-12-13 leu o git (569 commits), os planos, as revisões, o OpenCode e cerca de 60 conversas do Claude. O resultado foi um só: **as regras são texto no AGENTS.md, e as que se repetem são as que dependem de o agente lembrar**. A única que virou ferramenta, a fila da Godot (`tools/com_trava.sh`), parou de dar problema. Esta fase transforma as regras repetidas em conferências de máquina e enxuga o AGENTS.md.
@@ -75,7 +75,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - Arquivos: `tests/check_theme.gd`; os `ui/*.gd` que ele acusar.
 
 **Onda 4 (depois do merge da E.4)**
-- [ ] **E.5 A matriz** (grande · Opus, worker, medium · worktree `matriz`)
+- [x] **E.5 A matriz** — `d2dabd2`, 2026-12-13 (grande · Opus, worker, medium · worktree `matriz`)
   - Faz: `bash tests/run_tests.sh --matriz` roda o grupo da montanha, das árvores, da qualidade e da 3ª pessoa nas 8 combinações (Leve/Alta × sem/com horas × 1ª/3ª pessoa), com a configuração isolada da E.4.
 
 **Onda 5 (depois de tudo)**
@@ -87,7 +87,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
     - fora as linhas velhas (fluxo congelado, teste do Haiku, trilha grátis, Jev, Astra/Sol/Terra, "Windows 10", a conferência à mão da Godot, a permissão de download repetida);
     - as regras novas: mensagem de commit por arquivo (`git commit -F`), espera em segundo plano em vez de `sleep`, as ferramentas da E.1 a E.6;
     - os prompts de revisão partem de `docs/INVARIANTES.md`.
-- [ ] **E.8 Fechamento** (coordenadora): bateria completa, ROADMAP e `Início.md`.
+- [x] **E.8 Fechamento** — `52ebe5d`, 2026-12-13 (coordenadora): bateria completa, ROADMAP e `Início.md`. Bateria final: 113 testes, TUDO OK.
 
 ## Riscos
 - **A Godot não respeitar `APPDATA`/`XDG_DATA_HOME`:** a E.4 começa provando isso num teste de uma linha. A reserva é `application/config/use_custom_user_dir` só no processo de teste, via `--` argumento lido por um autoload de teste.
@@ -118,4 +118,6 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - **L2, de propósito:** a pasta da bateria (`.git/game-hub-bateria-dados/`) é estável entre rodadas, e não temporária. Ela guarda os caches (shaders, capas da Steam de teste), e a bateria não fica mais lenta (920 s antes, 912 e 922 s depois). O `config.cfg` dela é recopiado antes de cada teste.
   - **Pendências que ficam:** L3 (um teste instável que também mudou o `config.cfg` deixa uma linha no registro de instáveis); L4 (a triagem de uma rodada `--biblioteca-real` roda o teste de novo com a Steam de teste); L5 (`tools/jev/provocar_falhas.py` ainda usa o `user://` do dono, mas o Jev está parado); a triagem ainda não reconhece "user:// da bateria não isolado"; o `XDG_DATA_HOME` falta provar no notebook (Linux). A bateria para sozinha se a troca não pegar.
 - 2026-12-13: a E.7 (`1cb51b8`) deixou o AGENTS.md com 97 linhas. O fluxo foi para `docs/FLUXO.md` e a lista do revisor para `docs/INVARIANTES.md`. A coordenadora acrescentou que a orquestradora segue sozinha quando o dono aprovou o lote inteiro.
+- 2026-12-13 (onda 4): a E.5 (`d2dabd2`) juntada. `bash tests/run_tests.sh --matriz` roda 15 testes nas 8 combinações, em cerca de 20 minutos. "Sem horas" é uma cópia da Steam de teste sem o `localconfig.vdf`. A prova: recolocar o erro da 19.3 (as árvores sempre na distância da Alta) faz as 4 colunas Leve falharem. Ficaram fora pelo tempo 9 testes que passam numa rodada comum, e a qualidade Média também ficou fora. Os testes com a `FakeLibrary` montam as próprias horas: para eles, só a qualidade e a vista variam.
+- 2026-12-13 (E.8): o primeiro `--import` num worktree novo continuou reescrevendo o `project.godot` (a E.5 viu de novo). A hipótese é o `addons/debug_menu/plugin.gd`, e normalizar o arquivo fica como pendência para uma fase futura. Os workers restauram o arquivo antes do commit, como está no `docs/FLUXO.md`.
 - 2026-12-13: a trilha grátis não entra nesta fase. A 19.11 reprovou o modelo, e a retro não achou uso depois.

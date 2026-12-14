@@ -73,6 +73,7 @@ Você é um worker do Game Hub, num worktree do Orca. Subetapa **<id> <nome>** d
 ## Antes de tudo
 - Confira a base. Os ganchos de commit estão ligados.
 - Os seus arquivos, incluindo os testes: <lista>. O resto é de outra trilha.
+- O primeiro `--import` num worktree novo reescreve o `project.godot`: `git restore project.godot` antes do commit.
 
 ## O que fazer
 <o que muda, o contrato com a trilha A, os critérios de pronto>
