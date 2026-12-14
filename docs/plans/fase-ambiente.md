@@ -8,7 +8,7 @@
   - o git recusa sozinho o commit errado: e-mail pessoal, `config.cfg`, chave, print, `.gd` sem `.uid`;
   - a bateria acha erro de digitação em segundos, repete sozinha o teste instável e nunca mais toca no seu `config.cfg`;
   - o AGENTS.md fica curto.
-- **Agora:** as ondas 1 e 2 estão feitas e juntadas (E.1, E.2, E.3, E.6, E.9). A onda 3 (E.4, a bateria num `user://` só dela) está rodando no Orca.
+- **Agora:** as ondas 1 e 2 estão feitas e juntadas (E.1, E.2, E.3, E.6, E.9). A E.7 (o AGENTS.md enxuto) e a E.4 (a bateria num `user://` só dela) também estão juntadas. A onda 4 (E.5, a matriz) está rodando no Orca.
 - **Para testar:** no fim, `bash tools/status.sh` mostra o estado de tudo. Um commit com o e-mail pessoal é recusado.
 - **Decisões que esperam você:** nenhuma. A fase vale como aprovada pela sua mensagem de 2026-12-13 ("vamos tocar todos os lotes").
 
@@ -66,7 +66,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - Arquivos: `autoload/platform/steam_client*.gd` (o ponto único), `tests/fixtures/steam_bateria/` (novo), `tests/run_tests.sh`, `tests/README.md` ("A biblioteca de verdade importa" muda); testes só se algum fixar coisa que a pasta falsa não tenha.
   - Teste: bateria completa sem os jogos instalados dá `TUDO OK`; `check_platform` continua ok; o hub aberto à mão continua lendo a Steam de verdade.
 **Onda 3 (depois do merge da E.9)**
-- [ ] **E.4 A bateria isolada da configuração do dono** (grande: dados salvos · Opus, worker, high · worktree `isolada` · revisão de risco: segundo Opus, só leitura)
+- [x] **E.4 A bateria isolada da configuração do dono** — `e129524`, 2026-12-13 (grande: dados salvos · Opus, worker, high · worktree `isolada` · revisão de risco: segundo Opus, só leitura)
   - Faz: cada teste roda com um `user://` temporário, semeado por `tests/config_da_bateria.cfg` (sem chave). A bateria acusa o teste que mudou a configuração. O `tests/visao_da_bateria.gd` sai, se não for mais preciso.
   - Arquivos: `tests/run_tests.sh`, `tests/config_da_bateria.cfg` (novo), os testes que dependiam do `user://` real (a E.4 lista quais).
   - Teste: bateria completa duas vezes; o hash do `config.cfg` do dono é igual antes e depois.
@@ -114,4 +114,8 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
 - 2026-12-13 (onda 1): o primeiro `--import` num worktree novo (sem `.godot/`) reescreve o `project.godot` (o UID do DebugMenu e a ordem das seções). Os workers restauram o arquivo antes do commit; normalizar o `project.godot` uma vez fica para a E.9, que já mexe na bateria.
 - 2026-12-13 (onda 2): a E.9 entrou com 33 jogos públicos na Steam de teste (capas de cor lisa, uma conta inventada, 609 KB). Dois testes foram corrigidos de passagem (`check_district_props` supunha um quarteirão por bairro). A reescrita do `project.godot` não se repetiu no worktree dela; a hipótese é o `addons/debug_menu/plugin.gd`, que salva o projeto ao carregar. Ela fica anotada e só volta se reaparecer. Pendências passadas à E.4: o `FriendsService` ainda usa a chave do dono durante a bateria, o `GameArt` ainda lê o `user://cache/art` dele, e a triagem (`tools/jev/triar_falhas.py`) roda de novo o teste sem a Steam de teste.
 - 2026-12-13 (onda 1): a bateria completa do merge, ainda com a biblioteca real, deu 2 falhas de ambiente (`check_variants` e `check_night_life` precisam de uma cidade cheia, e o PC tinha 6 jogos). Com a E.9, elas passam.
+- 2026-12-13 (onda 3): a E.4 (`e129524`) e a E.4.1 (`f4c8cc8`, as correções da revisão de risco) juntadas. A revisão (`game-hub-referencias/fase-ambiente/E.4/revisao.md`) não achou nada grave e rodou a bateria completa: o hash do `config.cfg` do dono ficou igual. Corrigidos: M1 (a sonda do `user://` roda num projeto vazio, antes de qualquer autoload ler o `config.cfg`), M2 (a triagem reconhece "mudou o `config.cfg`" como regressão), L1 e L6 (a bateria para se a pasta, a sonda ou a cópia falharem).
+  - **L2, de propósito:** a pasta da bateria (`.git/game-hub-bateria-dados/`) é estável entre rodadas, e não temporária. Ela guarda os caches (shaders, capas da Steam de teste), e a bateria não fica mais lenta (920 s antes, 912 e 922 s depois). O `config.cfg` dela é recopiado antes de cada teste.
+  - **Pendências que ficam:** L3 (um teste instável que também mudou o `config.cfg` deixa uma linha no registro de instáveis); L4 (a triagem de uma rodada `--biblioteca-real` roda o teste de novo com a Steam de teste); L5 (`tools/jev/provocar_falhas.py` ainda usa o `user://` do dono, mas o Jev está parado); a triagem ainda não reconhece "user:// da bateria não isolado"; o `XDG_DATA_HOME` falta provar no notebook (Linux). A bateria para sozinha se a troca não pegar.
+- 2026-12-13: a E.7 (`1cb51b8`) deixou o AGENTS.md com 97 linhas. O fluxo foi para `docs/FLUXO.md` e a lista do revisor para `docs/INVARIANTES.md`. A coordenadora acrescentou que a orquestradora segue sozinha quando o dono aprovou o lote inteiro.
 - 2026-12-13: a trilha grátis não entra nesta fase. A 19.11 reprovou o modelo, e a retro não achou uso depois.
