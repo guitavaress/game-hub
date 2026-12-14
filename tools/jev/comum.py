@@ -56,18 +56,39 @@ def comando_teste(godot: str, teste: str, projeto: str = PROJETO) -> list:
     return cmd
 
 
+def achar_bash() -> str:
+    """O bash que roda os scripts do projeto. No Windows, o do Git (o "bash" do PATH
+    pode ser o do WSL, que não enxerga a Godot do Windows). Devolve "" se não achar."""
+    candidatos = [r"C:\Program Files\Git\bin\bash.exe", shutil.which("bash") or ""]
+    for caminho in candidatos:
+        if caminho and os.path.isfile(caminho):
+            return caminho
+    return ""
+
+
+def comando_teste_da_bateria(godot: str, teste: str, projeto: str = PROJETO) -> list:
+    """O comando do teste no MESMO ambiente da bateria (Fase Ambiente, E.4): a Steam
+    de teste, o user:// só da bateria e o config.cfg fixo, pelo tools/godot_da_bateria.sh
+    (que lê o tests/ambiente_da_bateria.sh, como o run_tests.sh). A Godot vai pela
+    variável GODOT, então é a mesma que a triagem achou."""
+    script = os.path.join(projeto, "tools", "godot_da_bateria.sh")
+    return [achar_bash() or "bash", script] + comando_teste(godot, teste, projeto)[1:]
+
+
 def comando_importacao(godot: str, projeto: str = PROJETO) -> list:
     return [godot, "--headless", "--path", projeto, "--import"]
 
 
-def rodar(cmd: list, tempo: int, pasta: str = PROJETO) -> dict:
+def rodar(cmd: list, tempo: int, pasta: str = PROJETO, env: dict = None) -> dict:
     """Roda um comando e devolve {"saida": código, "log": texto}.
 
-    Tempo esgotado vira a saída 124, como no `timeout` do run_tests.sh.
+    Tempo esgotado vira a saída 124, como no `timeout` do run_tests.sh. `env` (opcional)
+    são variáveis a mais para o comando.
     """
+    ambiente = {**os.environ, **env} if env else None
     try:
         r = subprocess.run(cmd, cwd=pasta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           timeout=tempo)
+                           timeout=tempo, env=ambiente)
         return {"saida": r.returncode, "log": r.stdout.decode("utf-8", errors="replace")}
     except subprocess.TimeoutExpired as e:
         parcial = (e.stdout or b"").decode("utf-8", errors="replace")

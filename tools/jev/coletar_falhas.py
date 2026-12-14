@@ -96,7 +96,9 @@ def rodar_de_novo(falha: dict, godot: str, projeto: str = comum.PROJETO) -> dict
         r = comum.rodar(comum.comando_importacao(godot, projeto), comum.TEMPO_IMPORTACAO, projeto)
         r["status"] = veredito_importacao(r)
         return r
-    r = comum.rodar(comum.comando_teste(godot, falha["teste"], projeto), comum.TEMPO_TESTE, projeto)
+    # No mesmo ambiente da bateria (Steam de teste, user:// isolado, config.cfg fixo).
+    r = comum.rodar(comum.comando_teste_da_bateria(godot, falha["teste"], projeto),
+                    comum.TEMPO_TESTE, projeto, env={"GODOT": godot})
     r["status"] = comum.veredito(falha["teste"], r["log"])
     return r
 
