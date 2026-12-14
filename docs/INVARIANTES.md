@@ -16,6 +16,7 @@ A bateria roda numa qualidade, sem horas de jogo e numa vista. Pense na matriz *
 - **Caso real, 19.3 (as árvores):** os pinheiros do RPG trocavam de modelo a 70 m, a distância da Alta, também na Leve e na Média, e não ouviam o menu. A bateria não pegou porque rodava na Alta.
 - **Caso real, 19.9 (o bairro cresce com as horas):** os testes sem horas davam a planta de antes, e só com horas apareceu que o anel e a montanha mudavam junto (dois achados graves).
 - **Pergunta:** o que muda na Leve, com horas e na 3ª pessoa? Algum teste roda nessa combinação?
+- **A matriz (E.5):** `bash tests/run_tests.sh --matriz` roda o grupo nas 8 combinações; ela roda antes do merge de quem mexe em qualidade, horas, vista, montanha, casa ou espelho.
 
 ### 3. A UI nova passa pelas conferências que já existem
 Tela, aviso ou camada nova usa o tema do hub e respeita o HUD escondido, como o resto.
