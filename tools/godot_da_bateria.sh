@@ -31,5 +31,5 @@ else
 	ligar_steam || exit 1
 fi
 preparar_user_da_bateria || exit 1
-semear_config
+semear_config || exit 1
 "${GODOT_BATERIA[@]}" "$@"

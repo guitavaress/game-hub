@@ -76,6 +76,8 @@ def jogos_ausentes_no_log(log: str, instalados) -> list:
 def pela_regra(caso: dict, log: str):
     """O que não depende de ler o log. Devolve (categoria, frase) ou None."""
     r2 = caso["rodada2"]
+    if coletar_falhas.MUDOU_CONFIG in caso.get("status_bateria", ""):
+        return "regressao", "o teste passou, mas não devolveu o config.cfg (a bateria já provou)"
     if caso["teste"] == comum.FALHA_SEM_GODOT or r2.get("status") == "sem godot":
         return "ambiente", "Godot não encontrada"
     if r2.get("passou"):

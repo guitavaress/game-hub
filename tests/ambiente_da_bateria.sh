@@ -66,13 +66,24 @@ ligar_steam() {
 # DADOS_BATERIA (a pasta trocada), GODOT_BATERIA (o comando da Godot com a
 # troca) e USER_BATERIA (o user:// de verdade, que a própria Godot informa).
 # Para se a troca não pegou: aí o user:// seria o do dono, e a bateria não roda.
+#
+# A sonda (revisão da E.4, M1): quem pergunta à Godot onde ficou o user:// é
+# um projeto VAZIO, criado dentro da pasta da bateria, com o mesmo nome do hub
+# (o nome decide o caminho do user://) e sem autoloads. Assim nenhum código do
+# hub roda antes da conferência: se a troca falhar, nada lê a chave nem grava
+# no config.cfg de verdade.
 preparar_user_da_bateria() {
-	local base sufixo="" linha
+	local base sufixo="" linha nome sonda
 	base="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
 	[ -d "$base" ] || base="${TMPDIR:-/tmp}"
 	[ "$BIBLIOTECA" = "real" ] && sufixo="-real"
 	mkdir -p "$base/game-hub-bateria-dados$sufixo" || return 1
 	DADOS_BATERIA="$(caminho_absoluto "$base/game-hub-bateria-dados$sufixo")"
+	# Pasta vazia faria a conferência lá embaixo aceitar qualquer caminho (L1).
+	if [ -z "$DADOS_BATERIA" ]; then
+		echo "Não achei a pasta da bateria."
+		return 1
+	fi
 	# Com o APPDATA trocado, a lista de apps do Windows procura o Menu Iniciar
 	# do usuário aqui dentro: uma pasta vazia evita um ERROR em todo teste.
 	mkdir -p "$DADOS_BATERIA/Microsoft/Windows/Start Menu/Programs"
@@ -80,12 +91,27 @@ preparar_user_da_bateria() {
 	# variáveis vão sempre: cada sistema só olha a sua. Uso:
 	#   timeout 240 "${GODOT_BATERIA[@]}" --headless --path . -s ...
 	GODOT_BATERIA=(env "APPDATA=$DADOS_BATERIA" "XDG_DATA_HOME=$DADOS_BATERIA" "$GODOT")
-	linha=$(timeout 120 "${GODOT_BATERIA[@]}" --headless --path . -s res://tests/pasta_da_bateria.gd 2>&1 \
+	# O projeto vazio da sonda: o config/name copiado do project.godot do hub.
+	nome=$(grep -m1 '^config/name=' project.godot | tr -d '\r')
+	if [ -z "$nome" ]; then
+		echo "O project.godot não tem config/name: a sonda daria outro user://."
+		return 1
+	fi
+	sonda="$DADOS_BATERIA/sonda"
+	mkdir -p "$sonda" || return 1
+	printf 'config_version=5\n\n[application]\n\n%s\n' "$nome" >"$sonda/project.godot"
+	printf 'extends SceneTree\n\nfunc _initialize() -> void:\n\tprint("USER_DIR=", OS.get_user_data_dir())\n\tquit(0)\n' \
+		>"$sonda/sonda.gd"
+	linha=$(timeout 120 "${GODOT_BATERIA[@]}" --headless --path "$sonda" -s res://sonda.gd 2>&1 \
 		| tr -d '\r' | grep '^USER_DIR=' | head -1)
 	USER_BATERIA="${linha#USER_DIR=}"
 	# A conferência que protege o dono: o user:// tem que estar dentro da pasta.
 	# (Sem diferença de maiúsculas: no Windows a letra do disco pode vir trocada.)
 	case "$(echo "$USER_BATERIA" | tr '[:upper:]' '[:lower:]')" in
+		"")
+			echo "A Godot não disse onde fica o user:// da bateria."
+			return 1
+			;;
 		"$(echo "$DADOS_BATERIA" | tr '[:upper:]' '[:lower:]')"/*) ;;
 		*)
 			echo "O user:// da bateria não ficou isolado (a Godot respondeu: '${USER_BATERIA:-nada}')."
@@ -96,9 +122,14 @@ preparar_user_da_bateria() {
 	mkdir -p "$USER_BATERIA"
 }
 
-# O config.cfg fixo da bateria, copiado por cima do que estiver lá.
+# O config.cfg fixo da bateria, copiado por cima do que estiver lá. Se a cópia
+# falhar (L6: arquivo preso por outro processo no Windows), avisa e devolve 1:
+# quem chama para, em vez de rodar o teste no config.cfg do teste anterior.
 semear_config() {
-	cp tests/config_da_bateria.cfg "$USER_BATERIA/config.cfg"
+	if ! cp tests/config_da_bateria.cfg "$USER_BATERIA/config.cfg"; then
+		echo "Não consegui copiar tests/config_da_bateria.cfg para o user:// da bateria."
+		return 1
+	fi
 }
 
 # true se o config.cfg do user:// da bateria não é mais a cópia fixa.

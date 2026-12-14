@@ -94,7 +94,10 @@ instaveis=()
 rodar_teste() {
 	local t="$1" args=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
-	semear_config
+	if ! semear_config; then
+		echo "RESULTADO GERAL: config.cfg da bateria não copiado (antes de $t)"
+		exit 1
+	fi
 	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
 		status="ERRO DE SCRIPT"
