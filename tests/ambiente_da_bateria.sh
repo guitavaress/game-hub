@@ -45,8 +45,18 @@ caminho_absoluto() {
 	(cd "$1" && (pwd -W 2>/dev/null || pwd))
 }
 
-# A Steam da bateria. $1 = "real" para a Steam deste PC; qualquer outra coisa
-# (ou nada) = a de mentira. Define BIBLIOTECA ("teste" ou "real").
+# A pasta comum a todos os worktrees (o .git de cima), onde ficam as coisas da
+# bateria que não vão para o repositório.
+pasta_comum() {
+	local base
+	base="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+	[ -d "$base" ] || base="${TMPDIR:-/tmp}"
+	echo "$base"
+}
+
+# A Steam da bateria. $1 = "real" para a Steam deste PC; "sem_horas" para a de
+# mentira sem as horas jogadas (a matriz, E.5); qualquer outra coisa (ou nada) =
+# a de mentira, que tem horas. Define BIBLIOTECA ("teste" ou "real").
 ligar_steam() {
 	if [ "$1" = "real" ]; then
 		unset GAME_HUB_STEAM_ROOT
@@ -60,6 +70,26 @@ ligar_steam() {
 		echo "A Steam de teste não está em $GAME_HUB_STEAM_ROOT (rode tools/gerar_steam_bateria.gd)."
 		return 1
 	fi
+	[ "$1" = "sem_horas" ] && steam_sem_horas
+	return 0
+}
+
+# A Steam de teste SEM horas (a matriz, E.5): uma cópia da fixture, fora do
+# repositório (<git-common-dir>/game-hub-bateria-steam-sem-horas), sem a pasta
+# userdata/ (onde mora o localconfig.vdf com as horas). Sem ele, a Steam
+# responde "horas desconhecidas" (-1) para todo jogo, como num PC sem usuário
+# logado; é o mesmo "sem horas" da FakeLibrary (19.9). Os jogos, as capas e as
+# tags são os mesmos. A cópia é refeita a cada chamada (a fixture pode mudar).
+steam_sem_horas() {
+	local destino
+	destino="$(pasta_comum)/game-hub-bateria-steam-sem-horas"
+	rm -rf "$destino"
+	if ! cp -r tests/fixtures/steam_bateria "$destino" || ! rm -rf "$destino/userdata"; then
+		echo "Não consegui montar a Steam de teste sem horas em $destino."
+		return 1
+	fi
+	GAME_HUB_STEAM_ROOT="$(caminho_absoluto "$destino")"
+	export GAME_HUB_STEAM_ROOT
 }
 
 # Prepara o user:// da bateria (depois de achar_godot e ligar_steam). Define
@@ -74,8 +104,7 @@ ligar_steam() {
 # no config.cfg de verdade.
 preparar_user_da_bateria() {
 	local base sufixo="" linha nome sonda
-	base="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
-	[ -d "$base" ] || base="${TMPDIR:-/tmp}"
+	base="$(pasta_comum)"
 	[ "$BIBLIOTECA" = "real" ] && sufixo="-real"
 	mkdir -p "$base/game-hub-bateria-dados$sufixo" || return 1
 	DADOS_BATERIA="$(caminho_absoluto "$base/game-hub-bateria-dados$sufixo")"
@@ -122,17 +151,38 @@ preparar_user_da_bateria() {
 	mkdir -p "$USER_BATERIA"
 }
 
+# A cópia fixa que vale agora: a tests/config_da_bateria.cfg, ou a variante de
+# uma combinação da matriz (E.5; veja config_da_matriz).
+CONFIG_BATERIA="${CONFIG_BATERIA:-tests/config_da_bateria.cfg}"
+
 # O config.cfg fixo da bateria, copiado por cima do que estiver lá. Se a cópia
 # falhar (L6: arquivo preso por outro processo no Windows), avisa e devolve 1:
 # quem chama para, em vez de rodar o teste no config.cfg do teste anterior.
 semear_config() {
-	if ! cp tests/config_da_bateria.cfg "$USER_BATERIA/config.cfg"; then
-		echo "Não consegui copiar tests/config_da_bateria.cfg para o user:// da bateria."
+	if ! cp "$CONFIG_BATERIA" "$USER_BATERIA/config.cfg"; then
+		echo "Não consegui copiar $CONFIG_BATERIA para o user:// da bateria."
 		return 1
 	fi
 }
 
 # true se o config.cfg do user:// da bateria não é mais a cópia fixa.
 config_mudou() {
-	! cmp -s tests/config_da_bateria.cfg "$USER_BATERIA/config.cfg"
+	! cmp -s "$CONFIG_BATERIA" "$USER_BATERIA/config.cfg"
+}
+
+# A configuração inicial de uma combinação da matriz (E.5): a cópia fixa com a
+# qualidade ($1: "leve", "media" ou "alta") e a vista ($2: "first" ou "third")
+# trocadas, e mais nada. Ela é escrita em $DADOS_BATERIA/matriz/ (fora do
+# repositório) e passa a ser a CONFIG_BATERIA. Para se a troca não pegar.
+config_da_matriz() {
+	local pasta="$DADOS_BATERIA/matriz" arquivo
+	mkdir -p "$pasta" || return 1
+	arquivo="$pasta/config_${1}_${2}.cfg"
+	sed -e "s/^quality=\"[a-z]*\"/quality=\"$1\"/" -e "s/^view=\"[a-z]*\"/view=\"$2\"/" \
+		tests/config_da_bateria.cfg >"$arquivo" || return 1
+	if ! grep -q "^quality=\"$1\"" "$arquivo" || ! grep -q "^view=\"$2\"" "$arquivo"; then
+		echo "A configuração da matriz não trocou a qualidade ou a vista ($arquivo)."
+		return 1
+	fi
+	CONFIG_BATERIA="$arquivo"
 }

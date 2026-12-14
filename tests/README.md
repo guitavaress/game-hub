@@ -52,6 +52,20 @@ O `com_trava.sh` roda qualquer comando dentro da trava e devolve o código de sa
 
 **Testes instáveis.** Se um teste dá `FALHOU`, a bateria o roda de novo uma vez. Se passar, conta como ok, mas sai como `INSTÁVEL (passou na 2ª)`, aparece na lista do fim e vira uma linha em `game-hub-instaveis.tsv` (dentro do `.git` comum, um só para todos os worktrees, fora do repositório). A conta vale desde o último commit que mudou `tests/<teste>.gd`; na **3ª** instabilidade o teste falha de vez (`instável pela 3ª vez: vira correção`). `ERRO DE SCRIPT` nunca é repetido.
 
+**A matriz (Fase Ambiente, E.5).** A bateria comum roda numa configuração só: Alta, primeira pessoa e a Steam de teste com horas. Dois erros já passaram por isso: na 19.3, os pinheiros ignoravam a qualidade (a bateria rodava na Alta); na 19.9, o mirante perdia a plataforma com horas de jogo (os testes da montanha só rodavam sem horas). A matriz roda um **grupo** de testes em 8 combinações:
+
+```bash
+bash tests/run_tests.sh --matriz                          # o grupo padrão
+bash tests/run_tests.sh --matriz check_trees check_mirror # só estes, nas 8
+```
+
+- **As combinações:** qualidade **Leve** e **Alta** × horas de jogo **sem** e **com** × vista **1ª** e **3ª** pessoa. Cada combinação parte de uma cópia fixa própria, que é a `config_da_bateria.cfg` com só a `quality` e a `view` trocadas (escrita em `<pasta da bateria>/matriz/`, fora do repositório). A bateria confere o `config.cfg` contra essa cópia, como na bateria comum.
+- **Sem horas e com horas:** "com horas" é a Steam de teste de sempre. "Sem horas" é uma cópia dela, fora do repositório (`<git-common-dir>/game-hub-bateria-steam-sem-horas/`), sem a pasta `userdata/` (onde mora o `localconfig.vdf`). Sem ele, a Steam responde "horas desconhecidas" para todo jogo, como num PC sem usuário logado; é o mesmo "sem horas" da `FakeLibrary`. A cópia é refeita a cada rodada. Os testes também recebem a variável `GAME_HUB_MATRIZ_HORAS` (`sem` ou `com`), para um teste que monte a própria biblioteca poder seguir a combinação.
+- **O grupo padrão** fica no `GRUPO_MATRIZ` do `run_tests.sh`, com o motivo de cada teste: a montanha, o mirante e a trilha; as árvores e o bioma; a qualidade gráfica e a chuva; a 3ª pessoa; a casa e o espelho. Teste novo de um desses sistemas entra lá.
+- **Pular uma combinação:** quando ela daria a mesma rodada de outra (o teste força as próprias horas, por exemplo), o `motivo_para_pular` do `run_tests.sh` diz por quê, e a tabela mostra `-`. Hoje, o `check_mountain_trail` e o `check_lookout` pulam o "com horas" (o par `_horas` deles cobre), e os pares `_horas` pulam o "sem horas".
+- **A saída:** cada rodada, depois uma tabela teste × combinação (`ok`, `FALHOU`, `INSTÁVEL` ou `-`), as falhas com as linhas do teste, o tempo e o `RESULTADO GERAL`. A coluna `Ls3` é Leve, sem horas, 3ª pessoa. Os instáveis seguem a regra de cima, com a combinação junto do nome.
+- **Quando rodar:** ela **não** entra na bateria comum (o grupo padrão leva uns 20 minutos no desktop). Roda antes do merge de quem mexe em qualidade, horas, vista, montanha, casa ou espelho.
+
 ## Escrever um teste novo
 
 Um teste por recurso: `tests/check_<recurso>.gd`, que o `run_tests.sh` encontra sozinho.
