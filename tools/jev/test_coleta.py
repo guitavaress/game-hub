@@ -80,6 +80,24 @@ class TesteColeta(unittest.TestCase):
         self.assertEqual(falhas[0]["teste"], comum.FALHA_IMPORTACAO)
         self.assertIn("city.gd", falhas[0]["resumo_bateria"][0])
 
+    def test_falha_com_motivo_e_achada(self):
+        # E.4.1 (revisão, M2): o status pode trazer um motivo depois de FALHOU.
+        texto = ("check_zz: FALHOU (mudou o config.cfg)\n"
+                 "    o teste passou, mas não devolveu o config.cfg (compare com tests/config_da_bateria.cfg)\n"
+                 "check_yy: FALHOU (instável pela 3ª vez: vira correção)\n"
+                 "check_ok: ok\n")
+        falhas = coletar_falhas.ler_falhas(texto)
+        self.assertEqual([f["teste"] for f in falhas], ["check_zz", "check_yy"])
+        self.assertEqual(falhas[0]["status_bateria"], "FALHOU (mudou o config.cfg)")
+        self.assertEqual(len(falhas[0]["resumo_bateria"]), 1)
+
+    def test_mudou_o_config_nao_roda_de_novo(self):
+        falha = {"teste": "check_zz", "status_bateria": "FALHOU (mudou o config.cfg)",
+                 "resumo_bateria": ["o teste passou, mas não devolveu o config.cfg"]}
+        r = coletar_falhas.rodar_de_novo(falha, "/x/godot")  # se rodasse, a Godot não existe
+        self.assertEqual(r["status"], "não rodou")
+        self.assertIn("config.cfg", r["log"])
+
     def test_godot_ausente_nao_roda_de_novo(self):
         texto = "Godot não encontrada em /x/godot (use a variável GODOT).\n"
         falhas = coletar_falhas.ler_falhas(texto)

@@ -17,27 +17,25 @@
 #   GODOT=/caminho/da/godot bash tests/run_tests.sh
 #
 # Nenhum teste abre jogo de verdade (a Steam é "falsa" nos testes do launcher).
-# Os que mexem no user://config.cfg ou no cache guardam uma cópia e devolvem no fim.
+#
+# O user:// da bateria (Fase Ambiente, E.4): os testes nunca leem nem gravam o
+# config.cfg de quem roda. Cada teste roda num user:// só da bateria, fora do
+# repositório (<git-common-dir>/game-hub-bateria-dados), e ANTES de cada teste
+# o config.cfg dele volta a ser a cópia fixa tests/config_da_bateria.cfg (sem
+# chave; qualidade Alta, primeira pessoa, a casa padrão). DEPOIS de cada teste,
+# a bateria confere: o teste que deixou o config.cfg diferente FALHA, como
+# "FALHOU (mudou o config.cfg)". Rodado fora da bateria, ele mudaria o
+# config.cfg de quem roda: todo teste que grava uma opção a devolve no fim.
+# O ambiente (Godot, Steam de teste, user://) mora em tests/ambiente_da_bateria.sh;
+# para rodar um teste à mão nele: bash tools/godot_da_bateria.sh.
 
-#   No Linux, procura "godot" no PATH e depois em ~/.local/bin/godot.
-if [ -z "$GODOT" ]; then
-	if [ -x "/c/Godot/Godot_v4.7.2-stable_win64_console.exe" ]; then
-		GODOT="/c/Godot/Godot_v4.7.2-stable_win64_console.exe"
-	elif command -v godot >/dev/null 2>&1; then
-		GODOT="$(command -v godot)"
-	else
-		GODOT="$HOME/.local/bin/godot"
-	fi
-fi
 cd "$(dirname "$0")/.." || exit 1
+source tests/ambiente_da_bateria.sh
+achar_godot || exit 1
 
-if [ ! -x "$GODOT" ]; then
-	echo "Godot não encontrada em $GODOT (use a variável GODOT)."
-	exit 1
-fi
-
-# Trava: o user:// (config.cfg, chave, cache) é um só para todos os worktrees.
-# Se outra Godot de teste ou captura estiver rodando, esta espera sozinha.
+# Trava: uma Godot de teste por vez (a máquina e a pasta da bateria são uma só
+# para todos os worktrees). Se outra Godot de teste ou captura estiver rodando,
+# esta espera sozinha.
 # A trava é a mesma das capturas (tools/com_trava.sh), funciona no Git Bash do
 # Windows e no Linux, e se solta no fim, em erro e em Ctrl+C. Se já vier de um
 # com_trava.sh (GODOT_HUB_TRAVA), não trava de novo.
@@ -46,18 +44,12 @@ if [ -z "$GODOT_HUB_TRAVA" ]; then
 fi
 
 # A Steam da bateria: a de mentira (padrão) ou a deste PC (--biblioteca-real).
-# O caminho é absoluto (no Git Bash, "pwd -W" dá C:/...; no Linux, o pwd).
 if [ "$1" = "--biblioteca-real" ]; then
 	shift
-	unset GAME_HUB_STEAM_ROOT
+	ligar_steam real
 	echo "== biblioteca: a Steam deste PC (--biblioteca-real) =="
 else
-	GAME_HUB_STEAM_ROOT="$(pwd -W 2>/dev/null || pwd)/tests/fixtures/steam_bateria"
-	export GAME_HUB_STEAM_ROOT
-	if [ ! -d "$GAME_HUB_STEAM_ROOT/steamapps" ]; then
-		echo "A Steam de teste não está em $GAME_HUB_STEAM_ROOT (rode tools/gerar_steam_bateria.gd)."
-		exit 1
-	fi
+	ligar_steam || exit 1
 	echo "== biblioteca: a de teste (tests/fixtures/steam_bateria) =="
 fi
 
@@ -67,7 +59,8 @@ else
 	TESTS=$(ls tests/check_*.gd | xargs -n1 basename | sed 's/\.gd$//')
 fi
 
-# 1. Importa o projeto e procura erros de script.
+# 1. Importa o projeto e procura erros de script. (A importação é do editor:
+#    roda com o ambiente de sempre, sem o user:// da bateria.)
 echo "== importando o projeto =="
 errors=$(timeout 300 "$GODOT" --headless --path . --import 2>&1 | grep -iE "script error|parse error" | head -5)
 if [ -n "$errors" ]; then
@@ -76,15 +69,12 @@ if [ -n "$errors" ]; then
 	exit 1
 fi
 
-# 2. A visão do jogador (Fase 20.5): os testes rodam sempre a partir da
-#    primeira pessoa, seja qual for a do usuário no config.cfg. Ela é guardada
-#    aqui e devolvida no fim, também em erro e em Ctrl+C (tests/visao_da_bateria.gd).
-devolver_visao() {
-	timeout 60 "$GODOT" --headless --path . -s res://tests/visao_da_bateria.gd -- devolver >/dev/null 2>&1
-}
-trap devolver_visao EXIT
-trap 'exit 130' INT TERM
-timeout 60 "$GODOT" --headless --path . -s res://tests/visao_da_bateria.gd -- guardar >/dev/null 2>&1
+# 2. O user:// da bateria (veja o topo). Se a troca não pegar, para aqui.
+if ! preparar_user_da_bateria; then
+	echo "RESULTADO GERAL: user:// da bateria não isolado"
+	exit 1
+fi
+echo "== user:// da bateria: $USER_BATERIA =="
 
 # 3. Roda cada teste. Cada um imprime "RESULTADO: TUDO OK" (ou as falhas).
 #
@@ -99,11 +89,16 @@ REGISTRO="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/g
 MAX_INSTAVEIS=3
 instaveis=()
 
-# Roda um teste uma vez e deixa o resultado em $out e $status.
+# Roda um teste uma vez, com o config.cfg fixo, e deixa o resultado em $out e
+# $status.
 rodar_teste() {
 	local t="$1" args=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
-	out=$(timeout 240 "$GODOT" --headless --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
+	if ! semear_config; then
+		echo "RESULTADO GERAL: config.cfg da bateria não copiado (antes de $t)"
+		exit 1
+	fi
+	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
 		status="ERRO DE SCRIPT"
 	elif echo "$out" | grep -q "RESULTADO: TUDO OK"; then
@@ -147,12 +142,24 @@ for t in $TESTS; do
 			out="$primeira"
 		fi
 	fi
+	# O teste deixou o config.cfg diferente da cópia fixa? (Vale a última
+	# rodada; não repete: quem muda, muda nas duas.) Se passou, vira falha.
+	mudou=""
+	if config_mudou; then
+		mudou=" (mudou o config.cfg)"
+		# (O instável acabou de entrar na lista: sai dela, porque agora falha.)
+		[ "$status" = "INSTÁVEL (passou na 2ª)" ] && unset 'instaveis[-1]'
+		if [ "$status" = "ok" ] || [ "$status" = "INSTÁVEL (passou na 2ª)" ]; then
+			status="FALHOU"
+			out="o teste passou, mas não devolveu o config.cfg (compare com tests/config_da_bateria.cfg)"
+		fi
+	fi
 	if [ "$status" = "INSTÁVEL (passou na 2ª)" ]; then
 		echo "$t: $status"
 	elif [ "$status" != "ok" ]; then
 		failed=$((failed + 1))
-		echo "$t: $status"
-		echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO" | head -8 | sed 's/^/    /'
+		echo "$t: $status$mudou"
+		echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO|config.cfg" | head -8 | sed 's/^/    /'
 	else
 		echo "$t: ok"
 	fi

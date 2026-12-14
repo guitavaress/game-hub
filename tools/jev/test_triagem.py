@@ -45,6 +45,9 @@ class TesteRegras(unittest.TestCase):
                          "erro_de_script")
         self.assertEqual(r(caso(saida=124), "", TODOS)[0], "tempo_esgotado")
         self.assertEqual(r(caso(), "  [FALHOU] um pórtico por bairro", TODOS)[0], "regressao")
+        # E.4.1: não devolveu o config.cfg é regressão direto, sem 2ª rodada.
+        mudou = {**caso(saida=None, status="não rodou"), "status_bateria": "FALHOU (mudou o config.cfg)"}
+        self.assertEqual(r(mudou, "", TODOS)[0], "regressao")
 
     def test_predio_sem_portal_com_jogo_instalado_e_do_codigo(self):
         # Achado da revisão do Codex (J.3.1): uma mudança que tira o GamePortal do prédio dá a
