@@ -79,7 +79,7 @@ O resumo da retro, com a evidência de cada achado, está em "Decisões tomadas 
   - Faz: `bash tests/run_tests.sh --matriz` roda o grupo da montanha, das árvores, da qualidade e da 3ª pessoa nas 8 combinações (Leve/Alta × sem/com horas × 1ª/3ª pessoa), com a configuração isolada da E.4.
 
 **Onda 5 (depois de tudo)**
-- [ ] **E.7 O AGENTS.md enxuto** (só de docs · Opus, worker, medium · worktree `agents`)
+- [x] **E.7 O AGENTS.md enxuto** — `1cb51b8`, 2026-12-13 (só de docs · Opus, worker, medium · worktree `agents`)
   - Faz:
     - AGENTS.md com cerca de 100 linhas, escrito pela skill `writing-for-agents`: a regra da orquestradora no topo, as invariantes de segurança e ponteiros;
     - `docs/FLUXO.md`: modelos, Orca, trilhas e cota;

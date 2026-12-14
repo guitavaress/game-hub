@@ -3,7 +3,7 @@
 Um launcher em forma de mundo 3D em primeira pessoa, inspirado no PlayStation Home. Cada jogo da Steam é um prédio, e os prédios formam bairros por categoria. Entrar na porta abre o jogo, e o hub volta na mesma porta quando ele fecha. Os amigos aparecem como hologramas na porta do jogo que estão jogando.
 **Norte:** um launcher e um lugar para encontrar os amigos. O hub já é rápido; **o que falta é o "uau"**, e o dono quer ver mudança visível com frequência. A biblioteca decide o mundo, e **sistemas e cenário ficam separados**.
 
-**Sessão orquestradora.** No Orca, a sessão do coordenador planeja e **dispara os workers ela mesma** pelo CLI `orca`, inclusive as subetapas grandes do Opus: a "sessão nova" é o worker. Ela termina cada entrega dizendo qual é a próxima subetapa e esperando o "pode disparar" do dono; com o ok, dispara e nomeia a aba.
+**Sessão orquestradora.** No Orca, a sessão do coordenador planeja e **dispara os workers ela mesma** pelo CLI `orca`, inclusive as subetapas grandes do Opus: a "sessão nova" é o worker. Ela termina cada entrega dizendo qual é a próxima subetapa e espera o "pode disparar" do dono, a menos que ele já tenha aprovado o lote inteiro; com o ok, dispara, nomeia a aba e acompanha até o merge.
 
 ## Onde ler, e quando
 - **Para planejar ou retomar uma fase:** [docs/plans/README.md](docs/plans/README.md) e o `docs/plans/fase-N.md`. Um item só: `bash tools/plano_item.sh <id>`.
