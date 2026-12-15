@@ -133,7 +133,7 @@ Um contrato só muda combinado com a trilha A.
   - Pendências: o teste do dono (Windows, Linux e controle de verdade); dizer se a dica "Esc" ao lado do Voltar agrada.
 
 **Passo 2: voz por proximidade**
-- [x] **21.7 Spike da voz** — `c8ca17e`, na branch `spike-voz` (não juntada: a 21.8 junta só o addon), 2026-11-20 (tamanho: grande, adoção de addon · quem: Opus, worker · esforço: high · worktree `spike-voz`)
+- [x] **21.7 Spike da voz** — `c8ca17e`, na branch `spike-voz` (não juntada: a 21.8 junta só o addon; branch apagada em 2026-12-14, a pedido do dono), 2026-11-20 (tamanho: grande, adoção de addon · quem: Opus, worker · esforço: high · worktree `spike-voz`)
   - Antes: **pedir permissão ao dono** para baixar o TwoVoIP (nome, origem, versão, tamanho, e as licenças do Opus, do RNNoise e do SpeexDSP). Autorizado em 2026-11-20.
   - Faz: prova que ele carrega na Godot 4.7.2, no Windows e no Linux; capta o microfone, comprime e toca num `AudioStreamPlayer3D`; mede o atraso e o custo. O resultado e a decisão (segue ou troca de peça) vêm para este plano.
   - **Resultado: seguir com o TwoVoIP na 21.8.** O TwoVoIP v6.6.2 (TwoVoIP.zip, 119.648.653 bytes, SHA-256 igual ao publicado) carrega na 4.7.2 no Windows, com e sem janela, sem erro. Entram no repositório só os binários de Windows e Linux x86_64 (~25 MiB), o LICENSE (MIT) e as licenças do Opus, RNNoise e SpeexDSP (BSD-3) e do godot-cpp (MIT); os exemplos do addon ficaram de fora. O `project.godot` ganha só `audio/driver/enable_input=true` (sozinho não abre o microfone).
