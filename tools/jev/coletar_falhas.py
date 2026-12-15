@@ -24,9 +24,14 @@ import time
 sys.path.insert(0, os.path.dirname(__file__))
 import comum  # noqa: E402
 
-# "check_gates: FALHOU" ou "check_gates: ERRO DE SCRIPT"; as linhas de baixo,
-# com 4 espaços, são o resumo que a bateria mostrou.
-LINHA_FALHA = re.compile(r"^(check_\w+): (FALHOU|ERRO DE SCRIPT)\s*$")
+# "check_gates: FALHOU" ou "check_gates: ERRO DE SCRIPT", com ou sem um motivo
+# depois ("FALHOU (mudou o config.cfg)", "FALHOU (instável pela 3ª vez...)"); as
+# linhas de baixo, com 4 espaços, são o resumo que a bateria mostrou.
+LINHA_FALHA = re.compile(r"^(check_\w+): ((?:FALHOU|ERRO DE SCRIPT)\b.*?)\s*$")
+# O teste passou, mas não devolveu o config.cfg da bateria (E.4). A bateria já
+# provou a falha: a triagem não roda de novo (sem conferir o config.cfg, a 2ª
+# rodada daria "ok" e o caso viraria um falso instável).
+MUDOU_CONFIG = "mudou o config.cfg"
 LINHA_RESUMO = re.compile(r"^    (.*)$")
 
 
@@ -90,13 +95,17 @@ def veredito_importacao(r: dict) -> str:
 
 def rodar_de_novo(falha: dict, godot: str, projeto: str = comum.PROJETO) -> dict:
     """Roda a falha de novo. Devolve {saida, status, log}; sem Godot, status "sem godot"."""
+    if MUDOU_CONFIG in falha.get("status_bateria", ""):
+        return {"saida": None, "status": "não rodou", "log": "\n".join(falha.get("resumo_bateria", []))}
     if not godot or falha["teste"] == comum.FALHA_SEM_GODOT:
         return {"saida": None, "status": "sem godot", "log": ""}
     if falha["teste"] == comum.FALHA_IMPORTACAO:
         r = comum.rodar(comum.comando_importacao(godot, projeto), comum.TEMPO_IMPORTACAO, projeto)
         r["status"] = veredito_importacao(r)
         return r
-    r = comum.rodar(comum.comando_teste(godot, falha["teste"], projeto), comum.TEMPO_TESTE, projeto)
+    # No mesmo ambiente da bateria (Steam de teste, user:// isolado, config.cfg fixo).
+    r = comum.rodar(comum.comando_teste_da_bateria(godot, falha["teste"], projeto),
+                    comum.TEMPO_TESTE, projeto, env={"GODOT": godot})
     r["status"] = comum.veredito(falha["teste"], r["log"])
     return r
 

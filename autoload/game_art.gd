@@ -77,7 +77,9 @@ const STEAM_CACHE_FILES: Array[String] = [
 ]
 
 ## false = nunca baixa nada (os testes de escala, com jogos inventados, ligam isto).
-var allow_downloads: bool = true
+## Com a Steam de teste (a bateria, Fase Ambiente E.9) começa false: as capas vêm
+## da pasta de teste e a bateria não usa a rede.
+var allow_downloads: bool = not SteamClient.uses_test_library()
 var _textures: Dictionary[int, Texture2D] = {}
 var _heroes: Dictionary[int, Texture2D] = {}
 ## Logos já procurados (app_id -> textura, ou null se o jogo não tem logo).

@@ -27,8 +27,15 @@ extends Node3D
 ## window_view_point), sem a camada da casa. A casa não sabe que mundo é esse;
 ## sem ponto, a janela mostra a vista de reserva do shader.
 ##
+## A visita (Fase 21.5): um HomeVisit (home_visit.gd) liga a casa ao encontro
+## (o Meeting): desenha quem está de visita e, em quem visita, veste a sala de
+## quem convidou com set_choices (sem gravar no config.cfg).
+##
 ## Convenção: a origem fica no chão, no meio da sala. O norte (-Z) é a parede
 ## da janela; a porta da rua fica na parede sul (+Z).
+
+## As escolhas (tema, disposição, cores) foram aplicadas de novo.
+signal choices_changed
 
 ## Camada de render do interior (de 1 a 20) e a máscara dela (bit).
 const INTERIOR_LAYER: int = 20
@@ -136,8 +143,16 @@ var _wall_override: Color = Color(0, 0, 0, 0)
 var _neon_override: Color = Color(0, 0, 0, 0)
 var _environment: Environment
 var _front_door: TravelDoor
-## A placa da porta da rua (Fase 18.3): o que está acontecendo lá fora.
+## A placa da porta da rua (Fase 18.3): o que está acontecendo lá fora. Ela
+## junta duas linhas: a da visita (set_visit_status, em cima) e a do mundo
+## (set_door_status); uma não apaga a outra.
 var _door_status: Label3D
+var _world_door_text: String = ""
+var _visit_door_text: String = ""
+## As escolhas que valem no lugar das do config.cfg ({} = as do config.cfg):
+## a sala de quem convidou, enquanto se está de visita (set_choices).
+var _choices_override: Dictionary = {}
+var _visit: HomeVisit
 var _window_material: ShaderMaterial
 var _window_glass: MeshInstance3D
 ## O retrato do mundo para a janela (Fase 17.3).
@@ -180,6 +195,7 @@ func _ready() -> void:
 	_build_shell()
 	_build_furniture()
 	_build_indoor_area()
+	_build_visit()
 	_put_on_interior_layer(self)
 	_reflect_lamps_in_window()
 	_collect_lamps()
@@ -203,8 +219,24 @@ func get_front_door() -> TravelDoor:
 ## cidade… 40%", "Não encontrei a Steam…"), para quem está em casa entender
 ## sem precisar olhar o aviso do topo. Texto vazio = a placa some. Quem decide o texto é o mundo.
 func set_door_status(text: String) -> void:
-	_door_status.text = text
-	_door_status.visible = not text.is_empty()
+	_world_door_text = text
+	_show_door_status()
+
+
+## A linha da visita na placa ("Casa aberta · 1 visita"; "" = nada). Quem
+## escreve é o HomeVisit; o texto do mundo continua embaixo.
+func set_visit_status(text: String) -> void:
+	_visit_door_text = text
+	_show_door_status()
+
+
+func _show_door_status() -> void:
+	var lines := PackedStringArray()
+	for line in [_visit_door_text, _world_door_text]:
+		if not line.is_empty():
+			lines.append(line)
+	_door_status.text = "\n".join(lines)
+	_door_status.visible = not lines.is_empty()
 
 
 ## O que a placa da porta diz agora ("" = nada).
@@ -323,12 +355,39 @@ func _apply_profile_to_environment() -> void:
 	_environment.ambient_light_color = _profile.ambient_night_color
 
 
-## Lê do config.cfg o tema e as cores escolhidas. Tema desconhecido cai no padrão.
+## Lê do config.cfg o tema e as cores escolhidas (ou, com set_choices, do
+## dicionário). Tema desconhecido cai no padrão.
 func _read_choices() -> void:
-	_profile = Profiles.home(AppConfig.get_home_theme())
-	_layout = Profiles.home_layout(AppConfig.get_home_layout())
-	_wall_override = _parse_color(AppConfig.get_home_wall_color())
-	_neon_override = _parse_color(AppConfig.get_home_neon_color())
+	var choices := _choices_override
+	_profile = Profiles.home(str(choices.get("theme", AppConfig.get_home_theme())))
+	_layout = Profiles.home_layout(str(choices.get("layout", AppConfig.get_home_layout())))
+	_wall_override = _parse_color(str(choices.get("wall", AppConfig.get_home_wall_color())))
+	_neon_override = _parse_color(str(choices.get("neon", AppConfig.get_home_neon_color())))
+
+
+## Veste a casa com estas escolhas, sem gravar nada: {"theme", "layout",
+## "wall", "neon"} (textos; o que faltar vem do config.cfg). {} = volta às do
+## config.cfg. Quem visita usa (o HomeVisit já confere os nomes no catálogo).
+func set_choices(choices: Dictionary) -> void:
+	_choices_override = choices.duplicate()
+	if is_node_ready():
+		_apply_choices()
+
+
+## As escolhas que valem agora (os ids do tema e da disposição carregados, e as
+## cores escolhidas como "#rrggbb", ou "" = a do tema).
+func get_choices() -> Dictionary:
+	return {
+		"theme": _profile.id if _profile != null else "",
+		"layout": _layout.id if _layout != null else "",
+		"wall": "#" + _wall_override.to_html(false) if _wall_override.a > 0.0 else "",
+		"neon": "#" + _neon_override.to_html(false) if _neon_override.a > 0.0 else "",
+	}
+
+
+## A visita (Fase 21.5).
+func get_visit() -> HomeVisit:
+	return _visit
 
 
 ## "#rrggbb" vira cor; vazio ou inválido vira transparente (= a do tema).
@@ -363,6 +422,7 @@ func _apply_choices() -> void:
 	if _system_panel != null:
 		_system_panel.set_accent(_neon_color())
 	set_night(_night)
+	choices_changed.emit()
 
 
 ## A superfície vira material; a cor de parede escolhida pinta as "paintable".
@@ -839,6 +899,14 @@ func _build_indoor_area() -> void:
 	area.body_exited.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors"):
 			body.set_indoors(null))
+
+
+## A visita: fica na origem da casa (as poses são relativas à sala).
+func _build_visit() -> void:
+	_visit = HomeVisit.new()
+	_visit.name = "Visit"
+	_visit.home = self
+	add_child(_visit)
 
 
 # --- Peças --------------------------------------------------------------------

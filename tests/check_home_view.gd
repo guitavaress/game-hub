@@ -8,6 +8,9 @@ extends SceneTree
 ##   - a disposição muda os móveis;
 ##   - ↓ e → andam por todos os botões, e Enter escolhe.
 
+## As telas do menu (PauseMenu.Screen). A classe não pode ser citada num teste (usa autoload).
+const SCREEN := {"LIST": 0, "SETTINGS": 1, "HOME": 2, "MEETING": 3}
+
 const CONFIG := "user://config.cfg"
 
 var failures := 0
@@ -57,9 +60,11 @@ func _run() -> void:
 			view._theme_buttons.size() == catalog.homes.size() and view._theme_buttons.has("teste")
 			and view._layout_buttons.size() == 3
 			and view._wall_buttons.size() == 9 and view._neon_buttons.size() == 9)
-	var pause_settings = player.get_pause_menu().get_settings()
-	_check("o menu de pausa tem a aba Casa (Fase 14.25)", pause_settings._tab_buttons.size() >= 4
-			and pause_settings._tab_buttons[3].text == "Casa" and player.get_pause_menu().get_home_view() != null)
+	var pause_menu = player.get_pause_menu()
+	var pause_tabs: Array = pause_menu.get_settings()._tab_buttons.map(func(b: Button) -> String: return b.text)
+	_check("o menu de pausa tem a tela Casa, ao lado das Configurações (Fase 14.25, 21.6.1)",
+			pause_menu.get_home_view() != null and pause_menu.get_row(SCREEN.HOME) != null
+			and not pause_tabs.has("Casa"))
 
 	# O jogador na frente do monitor, com o foco nele.
 	var front: Vector3 = screen.global_basis.z
