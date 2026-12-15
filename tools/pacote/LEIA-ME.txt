@@ -53,7 +53,10 @@ Teclado e mouse:
   Tab .............. achar um jogo: digite o nome e aperte Enter; uma faixa
                      de luz no chão leva até a porta
   M ................ mapa da cidade
-  Esc .............. menu (som, vídeo, qualidade, controles, amigos)
+  V ................ primeira ou terceira pessoa
+  T ................ abre e fecha o microfone, numa visita
+  Esc .............. menu (casa, encontro e configurações: som, vídeo,
+                     qualidade, controles, amigos)
   F11 .............. tela cheia
 
 Para abrir um jogo na cidade, fique parado dentro da porta do prédio até o
@@ -64,7 +67,21 @@ O metrô: pise na escada de uma estação "M" e escolha o bairro.
 Controle de Xbox também funciona: analógico esquerdo anda, o direito olha,
 A pula, X usa, Y busca, View abre o mapa e Menu abre a pausa.
 
-Ficou pesado? Aperte Esc, vá em Qualidade e escolha "Leve".
+Ficou pesado? Aperte Esc, vá em Configurações > Som e vídeo > Qualidade e
+escolha "Leve".
+
+
+VISITAR UM AMIGO
+----------------
+Por enquanto, só na mesma rede (a mesma casa ou o mesmo Wi-Fi), até 4 pessoas.
+1. Quem convida: Esc > Encontro > "Abrir a casa para visita". Aparecem um
+   endereço e um código de 4 números: passe os dois para o amigo.
+2. Quem visita: Esc > Encontro > Visitar, escreva o endereço e o código e
+   clique em Entrar.
+Na primeira vez que a casa abre, o Windows pergunta se o Game Hub pode usar a
+rede: permita nas redes privadas, senão o amigo não consegue entrar.
+O microfone começa sempre fechado. T abre e fecha, e a tela mostra
+"Microfone aberto" enquanto ele estiver aberto. Nada é gravado.
 
 
 AMIGOS (OPCIONAL)
@@ -75,7 +92,7 @@ graça). O mural da casa mostra os passos, e o E no mural leva direto para o
 lugar certo:
 1. Abra steamcommunity.com/dev/apikey e peça a sua chave. Em "domínio", pode
    escrever localhost.
-2. No hub, aperte Esc, abra a aba Amigos, cole a chave e clique em
+2. No hub, aperte Esc, vá em Configurações > Amigos, cole a chave e clique em
    "Salvar e conectar".
 
 A chave é SECRETA: não mande para ninguém, nem para quem te passou o hub.
