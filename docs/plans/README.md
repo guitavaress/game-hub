@@ -3,13 +3,15 @@
 Cada fase do [roadmap](../ROADMAP.md) ganha um plano aqui **antes** de qualquer código. O plano também é a **memória entre sessões**: uma sessão nova lê o arquivo, vê quais subetapas estão marcadas `[x]` e continua da primeira em aberto.
 
 ## Regras
-- O arquivo se chama `fase-N.md` (ex.: `fase-7.md`). Planeje no modo plano do Claude Code e obtenha **aprovação do dono** antes de implementar. Modelos e revisão em [AGENTS.md](../../AGENTS.md#modelos-e-esforço).
+- O arquivo se chama `fase-N.md` (ex.: `fase-7.md`). Planeje no modo plano do Claude Code e obtenha **aprovação do dono** antes de implementar. Modelos, esforço e revisão em [FLUXO.md](../FLUXO.md#modelos-e-esforço).
 - **Subetapas curtas:** cada uma cabe numa sessão e termina num commit. Se uma subetapa precisa de mais de ~5 arquivos novos ou de dois sistemas diferentes, divida.
 - **Cada subetapa tem um tamanho, grande ou pequena**, e ele decide a cerimônia (testes, captura, revisão). A definição está no [AGENTS.md](../../AGENTS.md#fluxo-de-uma-fase).
+- **A subetapa grande de risco** tem a revisão de risco (um segundo Opus, só de leitura), que começa por [INVARIANTES.md](../INVARIANTES.md).
+- **O prompt de cada worker** parte do [modelo do FLUXO.md](../FLUXO.md#modelo-de-prompt-de-worker): o plano diz os arquivos, o contrato e o teste, e o prompt aponta para o item com `bash tools/plano_item.sh <id>`.
 - **O plano pode ser detalhado**, porque os agentes precisam do detalhe. O dono lê **só o bloco "Para o dono"** no topo, e esse bloco tem que caber em 10 linhas.
 - **A ordem importa:** primeiro o que não muda nada visível (estrutura, dados), depois o que usa a estrutura nova, e o visual por último.
 - **Durante a execução:**
-  - marque `[x]` na subetapa ao fazer o commit, com o hash curto;
+  - marque a subetapa feita com `bash tools/marcar_subetapa.sh docs/plans/fase-N.md <id> [hash]`, que põe o `[x]`, o hash curto e a data (a trilha A marca; o worker não);
   - decisão nova ou mudança de rumo vai para "Decisões tomadas durante a fase", com data;
   - se a decisão mudar a arquitetura, volte ao modo plan antes de seguir.
 - **Ao fim da fase:** o plano fica no repositório como registro. O README e o ROADMAP são atualizados.
@@ -43,13 +45,13 @@ Por que a fase existe, o que ela resolve e como o hub fica quando ela acabar
   Alternativa descartada e por quê.
 
 ## Subetapas
-- [ ] **N.1 <nome>** (tamanho: pequena · quem: Sonnet, subagente · esforço: medium)
+- [ ] **N.1 <nome>** (pequena · Sonnet, worker · medium · trilha B, worktree `<nome>`)
   - Faz: o que muda, em uma ou duas frases.
   - Arquivos: `caminho/novo.gd` (novo), `caminho/existente.gd` (muda X).
   - Teste: `tests/check_<nome>.gd` verifica Y (na pequena, roda só os testes do que mudou).
   - Manual: o que o dono abre e vê.
   - Commit: `Fase N.1: <mensagem>`
-- [ ] **N.2 <nome>** (tamanho: grande · quem: Opus, sessão nova · esforço: high · revisão: Astra, só se for de risco)
+- [ ] **N.2 <nome>** (grande: <por quê> · Opus, worker · high · trilha A · revisão de risco: segundo Opus, só leitura, se for de risco)
   - ...
 
 ## Riscos

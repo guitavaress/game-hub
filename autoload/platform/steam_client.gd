@@ -12,10 +12,33 @@ extends RefCounted
 ##   Linux:   SteamClientLinux (pasta da Steam e processos em /proc);
 ##   outros:  SteamClientBackend (ainda sem suporte: a Steam não é encontrada).
 ##
+## A Steam de TESTE (Fase Ambiente, E.9): se a variável de ambiente
+## GAME_HUB_STEAM_ROOT existir, quem responde é o SteamClientTestLibrary, com
+## aquela pasta no lugar da Steam do PC, em qualquer sistema. A bateria
+## (tests/run_tests.sh) liga isso por padrão; no hub normal a variável não
+## existe e nada muda. Este é o ÚNICO lugar que lê a variável: o GameArt e o
+## StoreInfo perguntam uses_test_library() para não usar a rede.
+##
 ## Código de sistema operacional (registro, tasklist, /proc...) fica só em
 ## autoload/platform/. Fora dessa pasta, ninguém o usa.
 
-static var _backend: SteamClientBackend = _create_backend()
+## A variável de ambiente da Steam de teste.
+const TEST_LIBRARY_ENV: String = "GAME_HUB_STEAM_ROOT"
+
+## A pasta da Steam de teste ("" = a Steam de verdade). Lida uma vez só.
+static var _test_root: String = OS.get_environment(TEST_LIBRARY_ENV).replace("\\", "/").trim_suffix("/")
+static var _backend: SteamClientBackend = _create_backend(_test_root)
+
+
+## true quando a Steam é a pasta de teste (GAME_HUB_STEAM_ROOT): os sistemas
+## que baixariam algo da loja (GameArt, StoreInfo) ficam sem rede.
+static func uses_test_library() -> bool:
+	return not _test_root.is_empty()
+
+
+## A pasta da Steam de teste, ou "" no hub normal.
+static func test_library_root() -> String:
+	return _test_root
 
 
 ## Nome do backend em uso ("windows", "nenhum"...).
@@ -44,7 +67,15 @@ static func read_state(app_id: int, check_steam: bool) -> Dictionary:
 	return _backend.read_state(app_id, check_steam)
 
 
-static func _create_backend() -> SteamClientBackend:
+## O backend para esta pasta de teste ("" = o do sistema operacional).
+static func _create_backend(test_root: String) -> SteamClientBackend:
+	var os_backend := _create_os_backend()
+	if test_root.is_empty():
+		return os_backend
+	return SteamClientTestLibrary.new(test_root, os_backend.platform_name())
+
+
+static func _create_os_backend() -> SteamClientBackend:
 	match OS.get_name():
 		"Windows":
 			return SteamClientWindows.new()
