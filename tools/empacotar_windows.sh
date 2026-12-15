@@ -31,6 +31,9 @@ GODOT="${GODOT:-/c/Godot/Godot_v4.7.2-stable_win64_console.exe}"
 PACOTES="${PACOTES:-/c/Projetos/game-hub-builds}"
 VERSAO=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 NOME="GameHub-$VERSAO-windows"
+# As bibliotecas dos addons (GDExtension) que o export põe ao lado do exe. Sem
+# elas, os scripts que usam os tipos do addon nem carregam (a voz, na Fase 21).
+BIBLIOTECAS="libtwovoip.windows.template_release.x86_64.dll"
 
 # A chave da Steam Web API tem 32 letras hexadecimais. O padrão pega o nome do
 # campo e o valor logo depois (com aspas, igual ou espaço no meio).
@@ -94,12 +97,12 @@ conferir_pacote() {
 	fi
 
 	# 1. Só o que está na lista pode estar na pasta.
-	local permitidos=" GameHub.exe GameHub.pck LEIA-ME.txt licencas licencas/godot.txt "
+	local permitidos=" GameHub.exe GameHub.pck LEIA-ME.txt licencas licencas/godot.txt $BIBLIOTECAS "
 	local origem destino
 	while read -r origem destino; do
 		permitidos+="licencas/$destino "
 	done < <(licencas_da_lista)
-	for nome in GameHub.exe GameHub.pck LEIA-ME.txt licencas; do
+	for nome in GameHub.exe GameHub.pck LEIA-ME.txt licencas $BIBLIOTECAS; do
 		[ -e "$pasta/$nome" ] || { echo "  RECUSADO: falta $nome"; problemas=$((problemas + 1)); }
 	done
 	while IFS= read -r rel; do
@@ -215,7 +218,7 @@ fi
 # --- 1. Exportar ---------------------------------------------------------------
 echo "== exportando o Game Hub $VERSAO para o Windows =="
 mkdir -p build/windows
-rm -f build/windows/GameHub.exe build/windows/GameHub.pck
+rm -f build/windows/GameHub.exe build/windows/GameHub.pck build/windows/*.dll
 # O "import" antes garante que os recursos novos (ex.: um ícone) já foram importados.
 timeout 300 "$GODOT" --headless --path . --import >/dev/null 2>&1
 if ! timeout 600 "$GODOT" --headless --path . --export-release "Windows" build/windows/GameHub.exe >/dev/null 2>&1 \
@@ -244,6 +247,9 @@ case "$NOME" in GameHub-*-windows) ;; *) echo "Nome de pacote estranho: $NOME"; 
 rm -rf "${PASTA:?}" "${ZIP:?}"
 mkdir -p "$PASTA/licencas" || exit 1
 cp build/windows/GameHub.exe build/windows/GameHub.pck "$PASTA/" || exit 1
+for biblioteca in $BIBLIOTECAS; do
+	cp "build/windows/$biblioteca" "$PASTA/" || { echo "O export não gerou $biblioteca."; exit 1; }
+done
 
 faltou=0
 texto_windows tools/pacote/LEIA-ME.txt > "$PASTA/LEIA-ME.txt" || faltou=1

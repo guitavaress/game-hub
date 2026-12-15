@@ -195,6 +195,7 @@ Um contrato só muda combinado com a trilha A.
 - 2026-11-21 (21.8): o `check_daynight` ("às 16h15 o sol é dourado", Sky3D) oscilou uma vez na bateria do worker (triagem: instável, sem ligação). Primeira vez registrada.
 - 2026-11-29: o dono não consegue ter 2 usuários testando; testou sozinho com duas janelas e disse "funcionou tudo certo". A fase fecha com o encontro na mesma rede, e a 21.9 vira o item 9 da ROADMAP ("Visitar amigos pela internet").
 - 2026-11-21 (21.8.1): com o hub acordado mas atrás de outra janela, o microfone continua aberto (como no Discord). Fica assim até o dono decidir; fechar ao perder o foco é uma condição a mais no `can_open_mic()`.
+- 2026-12-14 (Release, a pedido do dono): a fase foi para a `main` com a Fase Ambiente (PR #9). Versão **0.21.0** (`project.godot`), pacote do Windows montado por `tools/empacotar_windows.sh` (`GameHub-0.21.0-windows.zip`, 88 MB, 31 arquivos, 27 licenças; a trava passou). O primeiro pacote saiu sem a DLL do TwoVoIP (o empacotador copiava só o exe e o pck, e a 21.8 não o mudou): o exe do pacote abria com a voz quebrada (`voice.gd` não compilava). O empacotador agora copia as bibliotecas dos addons e recusa o pacote sem elas; com a DLL, o exe abriu sem erro de voz. Tag `v0.21.0` e Release no GitHub; o README aponta para ele. A branch `spike-voz` foi apagada (o hash da 21.7 está nas exceções do `check_plan_hashes`).
 
 ## Checklist de teste manual (fim da fase)
 1. Abrir dois hubs (duas janelas, ou o desktop e o notebook na mesma rede).
