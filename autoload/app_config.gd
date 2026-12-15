@@ -18,6 +18,11 @@ extends Node
 signal settings_changed(section: String, key: String)
 
 const CONFIG_PATH: String = "user://config.cfg"
+## Segunda janela de teste (Fase 21.6): com este argumento de usuário (depois do
+## "--" na linha da Godot), o hub lê ESTE arquivo no lugar do config.cfg e NUNCA
+## grava nele nem no config.cfg: as mudanças ficam só na memória. Serve para
+## abrir um segundo hub na mesma máquina sem tocar no seu (tools/abrir_segunda_janela.sh).
+const READ_ONLY_ARG: String = "--config-so-leitura="
 
 ## Seção dos amigos (fase 5). Fica separada para poder ser acrescentada em
 ## arquivos criados antes dela existir.
@@ -49,6 +54,8 @@ effects_volume=1.0
 ambience_volume=0.8
 ; Jingles (a faixa "cidade pronta" e as próximas).
 music_volume=0.7
+; As vozes dos amigos no encontro (Esc › Configurações › Som e vídeo).
+voice_volume=1.0
 """
 
 ## Seção de vídeo (P2: menu de pausa), acrescentada do mesmo jeito.
@@ -144,6 +151,16 @@ ocultos=""
 ultimos=""
 """
 
+## Seção do encontro (Fase 21.3), acrescentada do mesmo jeito.
+const MEETING_SECTION_TEXT: String = """
+[meeting]
+
+; Visitar amigos: a porta da rede onde a sua casa recebe visita (de 1024 a
+; 65535). Quem visita usa o endereço e a porta que aparecem em Esc › Encontro.
+; Troque só se outro programa já usar esta porta.
+port=47630
+"""
+
 ## Seções novas e o texto de cada uma: se o arquivo não tiver alguma, ela é
 ## acrescentada no fim.
 const ADDED_SECTIONS: Dictionary[String, String] = {
@@ -155,6 +172,7 @@ const ADDED_SECTIONS: Dictionary[String, String] = {
 	"home": HOME_SECTION_TEXT,
 	"avatar": AVATAR_SECTION_TEXT,
 	"apps": APPS_SECTION_TEXT,
+	"meeting": MEETING_SECTION_TEXT,
 }
 
 ## Valores aceitos para as opções de vídeo.
@@ -168,11 +186,13 @@ const SKY_MODES: Array[String] = ["fotos", "sky3d"]
 const WEATHER_MODES: Array[String] = ["dinamico", "limpo", "nublado", "chuva_fraca", "chuva_forte"]
 
 ## Canais de áudio (default_bus_layout.tres) e a opção de volume de cada um.
+## O "Voz" (Fase 21.8) não está no .tres: o autoload Voice o cria em código.
 const VOLUME_KEYS: Dictionary[String, String] = {
 	"Master": "master_volume",
 	"Efeitos": "effects_volume",
 	"Ambiente": "ambience_volume",
 	"Música": "music_volume",
+	"Voz": "voice_volume",
 }
 
 ## Volume de quem não tem a linha no arquivo (padrão 1.0). Vale também para
@@ -203,20 +223,26 @@ overrides={}
 var load_problem: String = ""
 
 var _config := ConfigFile.new()
+## De onde o config é lido (o config.cfg, ou o arquivo de teste da segunda janela).
+var _path: String = CONFIG_PATH
+## true na segunda janela: nada é gravado em disco.
+var _read_only: bool = false
 
 
 func _ready() -> void:
-	if not FileAccess.file_exists(CONFIG_PATH):
-		_write_default_file()
-	else:
-		var current_text := FileAccess.get_file_as_string(CONFIG_PATH)
-		for section in ADDED_SECTIONS:
-			if not current_text.contains("[%s]" % section):
-				_append_to_file(ADDED_SECTIONS[section])
+	_read_only_path_from_args(OS.get_cmdline_user_args())
+	if not _read_only:
+		if not FileAccess.file_exists(CONFIG_PATH):
+			_write_default_file()
+		else:
+			var current_text := FileAccess.get_file_as_string(CONFIG_PATH)
+			for section in ADDED_SECTIONS:
+				if not current_text.contains("[%s]" % section):
+					_append_to_file(ADDED_SECTIONS[section])
 
-	var error := _config.load(CONFIG_PATH)
+	var error := _config.load(_path)
 	if error != OK:
-		push_warning("Não consegui ler %s (erro %d). Usando valores padrão." % [CONFIG_PATH, error])
+		push_warning("Não consegui ler %s (erro %d). Usando valores padrão." % [_path, error])
 		# Primeira linha = título do aviso; o resto = o que fazer.
 		load_problem = "O config.cfg tem um erro de digitação\n" \
 				+ "Confira aspas e colchetes. Por enquanto, uso as opções padrão."
@@ -225,7 +251,26 @@ func _ready() -> void:
 	GraphicsQuality.apply_to_viewport(get_tree().root, get_quality())
 
 
-## Aplica os volumes do config.cfg nos canais de áudio.
+## Acha o argumento da segunda janela e passa a ler só dele (veja READ_ONLY_ARG).
+func _read_only_path_from_args(args: PackedStringArray) -> void:
+	for arg in args:
+		if arg.begins_with(READ_ONLY_ARG) and arg.length() > READ_ONLY_ARG.length():
+			_path = arg.substr(READ_ONLY_ARG.length())
+			_read_only = true
+			return
+
+
+## true na segunda janela de teste (o config é só de leitura).
+func is_read_only() -> bool:
+	return _read_only
+
+
+## Aplica os volumes do config.cfg nos canais de áudio. Quem cria um canal
+## depois (o Voice cria o "Voz") chama de novo.
+func apply_volumes() -> void:
+	_apply_volumes()
+
+
 func _apply_volumes() -> void:
 	for bus_name in VOLUME_KEYS:
 		var bus := AudioServer.get_bus_index(bus_name)
@@ -238,10 +283,21 @@ func _apply_volumes() -> void:
 
 # --- Som e vídeo -------------------------------------------------------------
 
-## Volume de um canal ("Master", "Efeitos", "Ambiente" ou "Música"), de 0.0 a 1.0.
+## Volume de um canal ("Master", "Efeitos", "Ambiente", "Música" ou "Voz"), de 0.0 a 1.0.
+## Valor estranho no arquivo (texto, lista, NaN ou fora de 0.0 a 1.0) vira o padrão.
 func get_volume(bus_name: String) -> float:
 	var fallback: float = DEFAULT_VOLUMES.get(bus_name, 1.0)
-	return clampf(float(_config.get_value("audio", VOLUME_KEYS.get(bus_name, ""), fallback)), 0.0, 1.0)
+	return clean_volume(_config.get_value("audio", VOLUME_KEYS.get(bus_name, ""), fallback), fallback)
+
+
+## Um volume lido do arquivo: um número de 0.0 a 1.0, ou o padrão.
+static func clean_volume(value: Variant, fallback: float) -> float:
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return fallback
+	var volume := float(value)
+	if not is_finite(volume) or volume < 0.0 or volume > 1.0:
+		return fallback
+	return volume
 
 
 ## Muda o volume na hora. save = false só aplica (enquanto o controle está
@@ -485,6 +541,28 @@ func _read_id_list(key: String) -> Array[String]:
 	return result
 
 
+## A porta do encontro (seção [meeting], Fase 21.3). Fora da faixa ou
+## inválida: a padrão.
+const DEFAULT_MEETING_PORT: int = 47630
+const MEETING_PORT_RANGE: Vector2i = Vector2i(1024, 65535)
+
+
+func get_meeting_port() -> int:
+	return clean_meeting_port(_config.get_value("meeting", "port", DEFAULT_MEETING_PORT))
+
+
+## A porta lida sem confiar no arquivo: só inteiro (ou texto de inteiro) na faixa.
+static func clean_meeting_port(value: Variant) -> int:
+	var port := -1
+	if typeof(value) == TYPE_INT:
+		port = value
+	elif typeof(value) == TYPE_STRING and (value as String).strip_edges().is_valid_int():
+		port = (value as String).strip_edges().to_int()
+	if port < MEETING_PORT_RANGE.x or port > MEETING_PORT_RANGE.y:
+		return DEFAULT_MEETING_PORT
+	return port
+
+
 ## Monitor onde os jogos abrem no Hyprland ("" = o que estiver em foco).
 func get_game_monitor() -> String:
 	return str(_config.get_value("window", "game_monitor", "")).strip_edges()
@@ -542,7 +620,8 @@ func get_category_override(app_id: int) -> String:
 ## Muda uma opção: na memória, no arquivo (só a linha dela) e avisa.
 func _set_option(section: String, key: String, value: Variant, notify: bool = true) -> void:
 	_config.set_value(section, key, value)
-	_write_option_to_file(section, key, value)
+	if not _read_only:
+		_write_option_to_file(section, key, value)
 	if notify:
 		settings_changed.emit(section, key)
 

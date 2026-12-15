@@ -28,7 +28,7 @@ Os jogos se agrupam em **dez bairros por categoria**, com arquitetura, cores, ma
 
 A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer do sol rosado, manhã fria e limpa, tarde dourada com sombras longas, pôr do sol e noite. As janelas acendem e o néon toma conta quando escurece. Para ver tudo depressa, aperte **F8**, que adianta o relógio em três horas. Você também pode fixar dia ou noite pelo menu.
 
-**O tempo muda sozinho.** Ele abre, fecha e chove, com passagens suaves. O céu fecha, o chão molha e a chuva tem riscos, respingo no chão e som. O mesmo tempo aparece de um jeito em cada lugar: chuva na cidade, nevasca na montanha, poeira no deserto, folhas na floresta. Dentro de casa, a **janela** mostra o tempo lá fora, com a chuva escorrendo no vidro. Para parar tudo isso, ou fixar um tempo, use **Esc › Som e vídeo › Clima** (Dinâmico, Limpo, Nublado, Chuva ou Forte).
+**O tempo muda sozinho.** Ele abre, fecha e chove, com passagens suaves. O céu fecha, o chão molha e a chuva tem riscos, respingo no chão e som. O mesmo tempo aparece de um jeito em cada lugar: chuva na cidade, nevasca na montanha, poeira no deserto, folhas na floresta. Dentro de casa, a **janela** mostra o tempo lá fora, com a chuva escorrendo no vidro. Para parar tudo isso, ou fixar um tempo, use **Esc › Configurações › Som e vídeo › Clima** (Dinâmico, Limpo, Nublado, Chuva ou Forte).
 
 **As árvores são modelos de verdade**, de perto e de longe: nas floreiras da cidade, nos pinheiros do RPG e na vista da janela da cabana.
 
@@ -49,13 +49,19 @@ Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você jo
 
 Com a integração opcional da Steam, amigos aparecem como **hologramas com seus avatares**, na porta do jogo que estão jogando. Quem está online sem jogar, ou num jogo que você não tem, fica na praça.
 
-Hoje eles mostram a presença da Steam. **Visitar e conversar com amigos dentro do hub é uma próxima etapa**, ainda em estudo.
+### Receba um amigo em casa
+
+Em **Esc › Encontro**, escolha **Abrir a casa para visita**: aparecem o endereço e um código de 4 dígitos. Na mesma rede, o amigo abre o hub dele, vai em **Esc › Encontro › Visitar**, digita o endereço e o código e entra **na sua casa**, com o tema e as cores dela. Cada um vê o avatar do outro andar, correr e pular pela sala, e o espelho mostra os dois. A porta diz quantas visitas há, e o hub avisa quando alguém chega ou sai. Cabem até 4 pessoas.
+
+**Dá para conversar.** Durante um encontro, aperte **T** (ou **↑** no controle) para abrir o microfone: aparece **● Microfone aberto** em vermelho, embaixo à direita, enquanto ele estiver aberto. A voz de cada um sai do avatar dele e fica mais baixa quanto mais longe ele está. O microfone começa sempre fechado e fecha sozinho quando o encontro acaba, quando um jogo ou um app abre e quando o hub fecha. Nada da voz é gravado. O volume das vozes fica em **Esc › Configurações › Som e vídeo › Voz**.
+
+Por enquanto, o encontro é só na mesma rede (casa, república, LAN). **Visitar amigos pela internet** é uma próxima etapa. Para experimentar sozinho, abra uma segunda janela do hub com `bash tools/abrir_segunda_janela.sh` e visite a si mesmo.
 
 ## Experimentar
 
 **Projeto pessoal em desenvolvimento · versão 0.20.0 · atualizado em 16/11/2026.**
 
-A **Fase 20, Primeira e terceira pessoa**, já está na `main`: você tem corpo no mundo, e a tecla V passa à terceira pessoa, com a câmera atrás do ombro. Antes dela, a **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0).**
+A **Fase 21, Visitar amigos**, está pronta na branch `fase-21`: abra a casa para um amigo na mesma rede, veja o avatar dele na sua sala e converse com voz por proximidade. O menu do Esc também ficou mais curto. A **Fase 20, Primeira e terceira pessoa**, já está na `main`: você tem corpo no mundo, e a tecla V passa à terceira pessoa, com a câmera atrás do ombro. Antes dela, a **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0).**
 
 ### Pacote do Windows
 
@@ -69,7 +75,7 @@ Você precisa de **Windows 10 ou 11 de 64 bits**, **Steam com pelo menos um jogo
 
 Na primeira abertura, a porta da casa mostra o progresso da preparação da cidade. **A chave da Steam é opcional:** você pode explorar e abrir seus jogos sem configurar os amigos.
 
-O `LEIA-ME.txt` do pacote explica o primeiro uso e como apagar os dados. Em **Esc › Contar o que achei**, você responde três perguntas, confere o resumo e copia para enviar a quem te passou o hub. O botão não envia nada sozinho.
+O `LEIA-ME.txt` do pacote explica o primeiro uso e como apagar os dados. Em **Contar o que achei**, no pé do menu do Esc, você responde três perguntas, confere o resumo e copia para enviar a quem te passou o hub. O botão não envia nada sozinho.
 
 ### Windows e Linux
 
@@ -93,6 +99,7 @@ O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigo
 | **Tab** | Buscar um jogo; **Enter** traça a rota, **Shift + Enter** vai até a porta |
 | **M** | Abrir ou fechar o mapa da cidade |
 | **V** | Alternar entre primeira e terceira pessoa |
+| **T** | Abrir ou fechar o microfone, durante um encontro (começa sempre fechado) |
 | **Esc** | Pausa e configurações; voltar ou fechar painéis; cancelar a espera de um jogo |
 | **Setas / Enter** | Navegar e escolher nos menus |
 | **F11** | Alternar tela cheia |
@@ -109,21 +116,22 @@ O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigo
 | **Y** / **View** / **Menu** | Busca / mapa / pausa |
 | **B** | Voltar; fechar painéis; cancelar a espera do jogo |
 | Direcional / **LB e RB** | Navegar / trocar de aba nos menus |
+| Direcional **↑** | Abrir ou fechar o microfone, durante um encontro (fora dos menus) |
 
 As dicas da tela mudam automaticamente entre teclado e controle.
 
 ### Ajuste ao seu jeito
 
-Em **Esc › Som e vídeo › Qualidade**, escolha **Alta**, **Média** ou **Leve**. A Leve reduz efeitos, sombras e a resolução do 3D, mantendo a interface nítida. Para notebook com gráfico integrado, comece por ela.
+Em **Esc › Configurações › Som e vídeo › Qualidade**, escolha **Alta**, **Média** ou **Leve**. A Leve reduz efeitos, sombras e a resolução do 3D, mantendo a interface nítida. Para notebook com gráfico integrado, comece por ela.
 
-Em **Esc › Controles**, ajuste a sensibilidade do mouse e do controle, o campo de visão, o balanço da câmera e a **visão** (primeira ou terceira pessoa). Em **Som e vídeo**, ajuste os volumes e a hora da cidade.
+Em **Esc › Configurações › Controles**, ajuste a sensibilidade do mouse e do controle, o campo de visão, o balanço da câmera e a **visão** (primeira ou terceira pessoa). Em **Som e vídeo**, ajuste os volumes (o **Voz** é o dos amigos no encontro) e a hora da cidade.
 
 ## Amigos da Steam (opcional)
 
 Sem chave, o mural da casa mostra os passos para conectar. Aperte **E** nele para abrir a aba Amigos.
 
 1. Entre na [página oficial da Steam Web API](https://steamcommunity.com/dev/apikey), com sua conta. No campo de domínio, use `localhost`.
-2. No hub, em **Esc › Amigos**, cole a chave e escolha **Salvar e conectar**.
+2. No hub, em **Esc › Configurações › Amigos**, cole a chave e escolha **Salvar e conectar**.
 
 **Guarde a chave em segredo.** Ela fica apenas no `config.cfg`, na pasta de dados do usuário, fora do repositório. Não cole a chave em chats, relatos de problema ou commits. No menu, ela aparece mascarada.
 
@@ -256,7 +264,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - Os monitores mostram o **fundo, a barra e o menu do Omarchy** (o Quickshell, rodando dentro do hub). Sentado, os **atalhos do Omarchy** funcionam ali: `SUPER + Enter` (terminal), `SUPER + Shift + B` (navegador), `SUPER + Space` (menu), `SUPER + W` (fechar), `SUPER + F` (tela cheia), `SUPER + setas` (foco, inclusive entre monitores), `SUPER + 1/2/3` (focar o monitor), `SUPER + Shift + 1/2/3` (mandar a janela para o monitor). As janelas se dividem sozinhas (até 3 por monitor). O que não é atalho vai para o app.
 - Os apps abrem **dentro** do hub. Para abrir um de fora, em outro terminal: `env WAYLAND_DISPLAY=gamehub-0 foot`.
 
-**Tecla de emergência:** sentado, o Hyprland de fora fica num modo quase vazio (para os atalhos `SUPER` chegarem ao hub). Cole a linha de **Esc › Sistema › Copiar a linha da tecla de emergência** no seu `~/.config/hypr/bindings.lua`: **SUPER + SHIFT + ESC** devolve os atalhos ao Hyprland mesmo se o hub travar (e o Hyprland sai sozinho do modo em 20 s se o hub parar). O hub nunca escreve na sua config.
+**Tecla de emergência:** sentado, o Hyprland de fora fica num modo quase vazio (para os atalhos `SUPER` chegarem ao hub). Cole a linha de **Esc › Configurações › Sistema › Copiar a linha da tecla de emergência** no seu `~/.config/hypr/bindings.lua`: **SUPER + SHIFT + ESC** devolve os atalhos ao Hyprland mesmo se o hub travar (e o Hyprland sai sozinho do modo em 20 s se o hub parar). O hub nunca escreve na sua config.
 
 **Limites conhecidos:** os números de workspace da barra ficam parados; não há bloqueio de tela nem idle lá dentro; apps que só falam X11 abrem fora do hub; a área de transferência não é compartilhada com o Omarchy de fora; no Windows não existe.
 
@@ -278,6 +286,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - **Modelos e sons:** pacotes da [Kenney](https://kenney.nl), todos **CC0**. A licença de cada pacote está em `assets/kenney/<pacote>/License.txt`. Em uso: Nature Kit (arbustos), Impact Sounds (inclusive os passos na neve, `footstep_snow_000` a `004`, e na grama, `footstep_grass_000` a `004`, desde a 19.7), Interface Sounds, Sci-Fi Sounds, Casino Audio, RPG Audio e Music Jingles. City Kit Roads e Mini Characters vieram da primeira versão visual e continuam na pasta, sem uso no momento.
 - **Menu de depuração (F3):** [Debug Menu](https://github.com/godot-extended-libraries/godot-debug-menu) v1.2.0, de Calinou, licença **MIT** (`addons/debug_menu/LICENSE.md`). F3 alterna entre FPS, tempos de quadro e hardware.
 - **Céu Sky3D (opção Céu = Sky3D):** [Sky3D](https://github.com/TokisanGames/Sky3D) v2.1.0, de Cory Petkovsek, J. Cuéllar e colaboradores, licença **MIT** (`addons/sky_3d/LICENSE.txt`); o mapa da Lua (`MoonMap.png`) é de GPoSM, também **MIT**. A Via Láctea original do addon (CC BY 4.0) ficou de fora: as estrelas são geradas por [`tools/gerar_estrelas.gd`](tools/gerar_estrelas.gd) (CC0).
+- **Voz no encontro (Fase 21.8):** [TwoVoIP](https://github.com/goatchurchprime/two-voip-godot-4) v6.6.2, de Julian Todd e colaboradores, licença **MIT** (`addons/twovoip/LICENSE`), só com os binários de Windows e Linux x86_64. Dentro dele vêm o [Opus](https://opus-codec.org), o [RNNoise](https://github.com/xiph/rnnoise) e o [SpeexDSP](https://github.com/xiph/speexdsp), da Xiph.Org e outros, licença **BSD de 3 cláusulas** (`addons/twovoip/licencas/COPYING.opus`, `COPYING.rnnoise`, `COPYING.speexdsp`), e o [godot-cpp](https://github.com/godotengine/godot-cpp), licença **MIT** (`addons/twovoip/licencas/LICENSE.godot-cpp`). Só `autoload/voice/` fala com ele.
 - O estalo da lareira da cabana (`fire_crackle.wav`) é gerado por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), CC0. As toras, o tapete e a vista da floresta são shaders feitos por código (nada baixado).
 - **A fogueira, o terraço de pedra, os bancos e o monte de pedras da trilha** (Fase 17.7.1) são modelos feitos no [Blender](https://www.blender.org) só por script, por [`tools/blender/`](tools/blender/README.md) (os scripts são GPL-3.0, porque usam a API do Blender; os `.glb` gerados, em `assets/models/trail/`, são nossos, MIT). Nada baixado: a textura da lenha e da brasa é assada no próprio Blender, e os bancos usam a madeira feita por código da casa.
 - O som da chuva (`rain_loop.wav`), junto com o resto dos sons gerados, também sai de [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py) (Fase 19.5), CC0. A chuva, os riscos, o respingo e o vidro molhado da janela são shaders e partículas feitos por código (nada baixado).

@@ -33,13 +33,13 @@ Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
 | **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita) |
-| **V4** Amigos | Encontrar e visitar os amigos | 🔜 [Visitar amigos](#4-visitar-amigos), adiada em 2026-11-12 |
+| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos) na mesma rede, com voz, feita na Fase 21; [pela internet](#9-visitar-amigos-pela-internet) é a próxima etapa |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | [Horizonte](#horizonte-sem-compromisso) |
 
 ## Próximas fases
 
-Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 20), com o plano aprovado em `plans/fase-N.md`.
+Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 22), com o plano aprovado em `plans/fase-N.md`.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -84,7 +84,7 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 
 **Andamento:** é a [Fase 19](plans/fase-19.md), aprovada em 2026-11-12. A 19.1 a 19.6 estão feitas (o código aceita mais de um bioma; o dono aprovou o pinheiro por script em 2026-11-13; todas as árvores do hub são modelos do Blender, com a foto do mesmo modelo de longe; o dia passa por nascer do sol, manhã, tarde, pôr do sol e noite, sem pulo; a chuva nova, em camadas, aprovada pelo dono em 2026-11-14; o tempo muda sozinho na cidade toda, com a opção "Clima" no menu). A revisão de risco da 19.6 foi feita e corrigida. A 19.6.1, pedida pelo dono ao testar a casa, está feita: a janela mostra a chuva no vidro, e a vista não deforma mais ao andar pela sala (a lente da foto ficou mais larga). A 19.9 (o bairro que você mais joga ocupa mais terreno) foi adiantada e está feita; a revisão de risco achou dois problemas graves, corrigidos em 2026-11-14 (com horas, a cidade e a montanha não mudam de tamanho; o bairro cresce só nas vagas que já existiam). A 19.7 está feita: a Aventura virou floresta (grama, árvores de mata feitas no Blender, rochas com musgo, pássaros, folhas na chuva), com arcos no lugar dos prédios; o dono escolhe entre arcos e prédios pelas capturas, e a escolha vale para o deserto. A 19.8 está feita: a Sobrevivência virou deserto (areia, rochas com areia por cima, sem árvores, vento, poeira no lugar da chuva e névoa quente), também com arcos. A 19.10 (o marco cresce com as horas, 15% de altura por nível) está feita. A 19.12 está feita: a montanha do RPG ganhou pinheiros e rochas na encosta (fora da trilha, do mirante e da vista da luneta), com cerca de 20% menos FPS na montanha, aceito pelo dono. A 19.13 fechou a fase em 2026-11-15: bateria completa ok, e a caminhada no desktop (Alta, 200 jogos) não caiu em relação ao começo da fase (132 FPS antes, 136 agora, medidos na mesma hora; a chuva forte custa cerca de 1%). **A fase está feita e na `main`** (PR #5, 2026-11-16), com o Release 0.19.0 publicado no mesmo dia.
 
-### 4. Visitar amigos
+### 4. Visitar amigos — feita na Fase 21 (na mesma rede)
 **Objetivo:** o encontro com os amigos acontece **dentro do hub**: avatar próprio, espelho, voz, sala de encontro e uma rede simples. Substitui a "visita sem servidor" de antes.
 
 **Adiada em 2026-11-12** (era a fase 3, "Visitar amigos (V-Sekai)"). O dono conferiu o V-Sekai e achou o projeto parado. Os números do GitHub nesse dia:
@@ -100,6 +100,8 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e não como base. O **REA** (engenharia reversa) só no que existir apenas compilado; as regras estão no [AGENTS.md](../AGENTS.md#modelos-e-esforço).
 
 **Pronto quando:** o plano da fase sai do estudo, com o menor encontro definido.
+
+**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a 21.6 (a aba "Encontro") também: o passo 1 (dois avatares na casa, na mesma rede) está pronto para o teste do dono. A voz (21.7, 21.8 e 21.8.1) também está feita: a voz do amigo sai do avatar dele, com o microfone fechado por padrão; a revisão de risco achou 2 graves, corrigidos. **A fase está feita** (2026-11-29, na branch `fase-21`; vai para a `main` quando o dono pedir): o dono testou sozinho, com duas janelas, e funcionou. Medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
 
 ### 5. A janela de verdade
 **Objetivo:** a janela da casa deixa de ser uma foto da cidade e passa a mostrar a cidade ao vivo: a chuva caindo, o céu mudando, as luzes acendendo, com a profundidade certa quando você anda pela sala.
@@ -174,6 +176,18 @@ O que a fase tem de resolver (o plano decide):
 
 **Andamento:** é a [Fase 20](plans/fase-20.md), aprovada em 2026-11-16. O dono escolheu este item para vir antes dos itens 4 a 7. A ordem: o corpo aprende a andar sem deslizar → a tecla e a opção no menu → o corpo em primeira pessoa → a câmera em terceira pessoa → o que depende da visão → medida e fechamento. **A fase está feita e na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia; a terceira pessoa ficou no jeito "Ombro" (o avatar sempre de costas).
 
+### 9. Visitar amigos pela internet
+**Objetivo:** o encontro da Fase 21 deixa de depender da mesma rede: um amigo em outra casa entra na sua pelo hub, sem configurar roteador.
+
+**Saiu da Fase 21 em 2026-11-29** (era a 21.9, um portão de decisão). O dono não tem, por enquanto, amigos para testar, e a fase fechou com o encontro na mesma rede. O encontro já foi feito com o transporte atrás de um ponto único (`MeetingTransport`), então a internet entra como outro transporte, sem mexer na casa, nos avatares nem na voz.
+
+O que a fase tem de resolver (o plano decide):
+- **o caminho:** a proposta da coordenadora é começar por um spike com o app de teste da Valve (480) pelo GodotSteam, que não custa nada, para ver o convite pela lista de amigos da Steam. As outras saídas (um app ID próprio na Steam, a Epic, um servidor nosso) estão no [estudo](design/estudo-visitar-amigos-2026-11-16.md), com o custo de cada uma;
+- **a voz pela internet:** perde mais pacotes que a rede de casa; o TwoVoIP 6.6.2 não liga a correção de perda do Opus (FEC) no codificador;
+- **as defesas:** o que hoje se confia à rede de casa (o código de 4 dígitos) passa a valer contra qualquer um na internet.
+
+**Pronto quando:** você convida um amigo em outra casa pela lista de amigos e ele entra na sua sala, vendo e ouvindo como na mesma rede.
+
 ## Dia de conferência
 
 As fases feitas que diziam "falta a conferência no desktop" viram **um checklist único, feito num dia só**: [plans/conferencia-desktop.md](plans/conferencia-desktop.md).
@@ -209,6 +223,7 @@ Nada aqui anda sem uma decisão nova sua.
 | 17 O momento uau | A casa à noite com objetos e a cidade de verdade na janela (que acende quando fica pronta); a cidade com contraste de dia e de noite; a trilha do RPG com paradas e os modelos do Blender; o mirante como destino; a torre em pedra; a cabana com o aconchego do loft | [fase-17](plans/fase-17.md) |
 | 19 Biomas, árvores e céu vivo | Árvores em modelo (Blender) em todo o hub; o dia em gradiente, sem pulo; clima dinâmico com a chuva refeita e a chuva no vidro da casa; a Aventura como floresta e a Sobrevivência como deserto; bairro e marco que crescem com as horas; a encosta do RPG com pinheiros e rochas | [fase-19](plans/fase-19.md) |
 | 20 Primeira e terceira pessoa | O seu corpo no mundo: olhando para baixo você vê o avatar andando, com sombra; V (ou R3) passa à terceira pessoa, com a câmera atrás do ombro que não atravessa parede, árvore nem teto; o espelho mostra o seu corpo; telas, luneta, provador, portas e viagem funcionam nas duas visões | [fase-20](plans/fase-20.md) |
+| 21 Visitar amigos | Abrir a casa para um amigo na mesma rede (endereço e código): cada um vê o avatar do outro na sala e no espelho, até 4 pessoas; voz por proximidade (TwoVoIP), com o microfone fechado por padrão e um aviso na tela; o menu do Esc em lista | [fase-21](plans/fase-21.md) |
 | Linux | O hub roda no Linux; a plataforma fica isolada em `autoload/platform/` ([PLATAFORMA](PLATAFORMA.md)) | [fase-linux](plans/fase-linux.md) |
 
 ## Horizonte (sem compromisso)
@@ -238,6 +253,8 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
   - as conferências pendentes viram um dia só.
   Detalhes no [AGENTS.md](../AGENTS.md) e na [revisão](revisao-roadmap-2026-11-02.md).
 - **2026-11-16:** a Fase 20 é "Primeira e terceira pessoa" (o item 8), por escolha do dono: dá mudança visível logo, e o corpo que anda serve depois aos amigos andando. Os itens 4 a 7 seguem na mesma ordem.
+- **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
+- **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.
 - **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).
 
 As regras de arquitetura (dados de mundo em perfis, plataforma isolada etc.) estão no [AGENTS.md](../AGENTS.md#regras-de-arquitetura).

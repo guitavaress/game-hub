@@ -1,13 +1,17 @@
 extends SceneTree
 ## Teste do menu pelo teclado (Fase 12.4). Guarda o config.cfg antes e devolve
 ## no fim. Nunca grava uma chave de API.
-##   - ao abrir a pausa, o foco começa na aba;
+##   - ao abrir a pausa, o foco começa no Continuar da lista; Enter nas
+##     Configurações leva o foco para a aba; Esc volta à lista (Fase 21.6.1);
 ##   - setas e Enter fazem tudo: ↓ vai até o volume Geral, → sobe o volume;
 ##     ←/→ numa aba trocam de aba; Enter liga e desliga uma opção;
 ##   - Esc fecha; Tab e as setas não vazam para o jogo (a busca não abre);
 ##   - B (ui_cancel) fecha a busca, o mapa e o menu;
 ##   - no computador da casa, o teclado também navega, e o primeiro Esc só
 ##     tira o foco de um campo de texto (senão, devolve a câmera).
+
+## As telas do menu (PauseMenu.Screen). A classe não pode ser citada num teste (usa autoload).
+const SCREEN := {"LIST": 0, "SETTINGS": 1, "HOME": 2, "MEETING": 3}
 
 const CONFIG := "user://config.cfg"
 
@@ -39,7 +43,17 @@ func _run() -> void:
 	print("== Foco ao abrir ==")
 	await _key(KEY_ESCAPE)
 	_check("o menu abriu", menu.is_open())
-	_check("o foco começa na aba da página de agora", _focus() == settings._tab_buttons[0])
+	_check("a lista abre com o foco no Continuar", _focus() == menu.get_resume_button()
+			and menu.get_screen() == SCREEN.LIST)
+	await _key(KEY_DOWN)
+	_check("↓ vai para a Casa", _focus() == menu.get_row(SCREEN.HOME))
+	await _key(KEY_DOWN)
+	_check("↓ vai para o Encontro", _focus() == menu.get_row(SCREEN.MEETING))
+	await _key(KEY_DOWN)
+	_check("↓ vai para as Configurações", _focus() == menu.get_row(SCREEN.SETTINGS))
+	await _key(KEY_ENTER)
+	_check("Enter abre as Configurações, com o foco na aba da página de agora",
+			menu.get_screen() == SCREEN.SETTINGS and _focus() == settings._tab_buttons[0])
 
 	print("== Setas e Enter ==")
 	var volume_before: float = settings._volume_sliders["Master"].value
@@ -103,24 +117,44 @@ func _run() -> void:
 	await _key(KEY_TAB)
 	_check("Tab não abre a busca com o menu aberto", not search.is_open())
 	await _key(KEY_ESCAPE)
-	_check("Esc fecha o menu", not menu.is_open())
+	_check("Esc nas Configurações volta à lista, sem fechar o menu", menu.is_open()
+			and menu.get_screen() == SCREEN.LIST)
+	_check("com o foco na linha de onde veio", _focus() == menu.get_row(SCREEN.SETTINGS))
+	await _key(KEY_ESCAPE)
+	_check("Esc na lista fecha o menu", not menu.is_open())
 	_check("e ninguém fica com o foco", _focus() == null)
 
-	print("== Rodapé ==")
+	print("== Voltar e a lista ==")
 	menu.open()
 	await process_frame
-	var footer: Array = settings._footer_controls
+	await _key(KEY_ENTER)
+	_check("Enter no Continuar fecha o menu", not menu.is_open())
+	menu.open()
+	await process_frame
+	await _key(KEY_UP)
+	_check("↑ do Continuar dá a volta até o 'Contar o que achei'", _focus() == menu.get_feedback_button())
+	await _key(KEY_UP)
+	_check("↑ vai para o 'Sair do hub'", _focus() == menu.get_quit_button())
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	_check("↓ duas vezes dá a volta até o Continuar", _focus() == menu.get_resume_button())
+	menu.get_row(SCREEN.SETTINGS).grab_focus()
+	await _key(KEY_ENTER)
 	steps = 0
-	while _focus() != footer[0] and steps < 30:
+	while _focus() != menu.get_back_button() and steps < 40:
 		await _key(KEY_DOWN)
 		steps += 1
-	_check("↓ da última linha chega em 'Continuar' (em %d passos)" % steps, _focus() == footer[0])
+	_check("↓ da última linha das Configurações chega no 'Voltar' (em %d passos)" % steps,
+			_focus() == menu.get_back_button())
 	await _key(KEY_DOWN)
-	_check("↓ do rodapé dá a volta até a aba", _focus() == settings._tab_buttons[0])
+	_check("↓ do Voltar dá a volta até a aba", _focus() == settings._tab_buttons[settings.get_page()])
 	await _key(KEY_UP)
-	_check("↑ da aba vai para o rodapé", _focus() == footer[0])
+	_check("↑ da aba vai para o Voltar", _focus() == menu.get_back_button())
 	await _key(KEY_ENTER)
-	_check("Enter em 'Continuar' fecha o menu", not menu.is_open())
+	_check("Enter no Voltar volta à lista, no foco das Configurações", menu.get_screen() == SCREEN.LIST
+			and _focus() == menu.get_row(SCREEN.SETTINGS))
+	menu.close()
+	await process_frame
 
 	print("== B (ui_cancel) fecha os painéis ==")
 	menu.open()
