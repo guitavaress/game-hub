@@ -169,6 +169,8 @@ var _pause_menu: PauseMenu
 var _game_search: GameSearch
 var _world_map: WorldMap
 var _transit_panel: TransitPanel
+## O acabamento de câmera (Fase 22.4): vinheta, grão e franja abaixo do HUD.
+var _camera_finish: CameraFinish
 ## true durante a abertura (a tela "GAME HUB" por cima da casa): o jogador
 ## fica parado, sem controles e sem HUD.
 var in_intro: bool = false
@@ -281,6 +283,11 @@ func _ready() -> void:
 	add_child(_transit_panel)
 	# O aviso do microfone aberto: camada própria, que o HUD não esconde.
 	add_child(MicBadge.new())
+	# O acabamento de câmera (Fase 22.4): uma camada abaixo do HUD, que segue
+	# sozinha a qualidade e a opção "Efeito de câmera". Vem com o jogador, então
+	# vale na cidade e na casa, nas duas visões.
+	_camera_finish = CameraFinish.new()
+	add_child(_camera_finish)
 	# Com um painel aberto, o HUD sai de baixo dele (Fase 16.2).
 	for panel: Node in [_pause_menu, _game_search, _world_map, _transit_panel]:
 		panel.opened.connect(_update_hud_visibility)
@@ -668,6 +675,11 @@ func get_pause_menu() -> PauseMenu:
 
 func get_transit_panel() -> TransitPanel:
 	return _transit_panel
+
+
+## O acabamento de câmera (Fase 22.4; para o teste e as capturas).
+func get_camera_finish() -> CameraFinish:
+	return _camera_finish
 
 
 ## Algum painel por cima do jogo (menu, busca, mapa, metrô) está aberto, ou o

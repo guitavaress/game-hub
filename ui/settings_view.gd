@@ -58,6 +58,8 @@ const CONTROL_ROWS: Array[Array] = [
 const KEYBOARD_ONLY_TIP: String = "F8 adianta o relógio · F11 tela cheia · L3/R3 = apertar o analógico"
 ## A visão do jogador (Fase 20): [valor no AppConfig, texto].
 const VIEW_OPTIONS: Array[Array] = [["first", "Primeira pessoa"], ["third", "Terceira pessoa"]]
+## A dica da caixa "Efeito de câmera" apagada na Leve (Fase 22.4).
+const CAMERA_EFFECT_LOCKED_HINT: String = "só na Média e na Alta"
 
 ## Cada página fica dentro de uma rolagem (ScrollContainer): _pages são as
 ## rolagens (o que aparece e some) e _contents são as páginas de dentro.
@@ -91,6 +93,9 @@ var _stick_value: Label
 var _fov_value: Label
 var _quality_buttons: Dictionary[String, Button] = {}
 var _quality_hint: Label
+## "Efeito de câmera" (Fase 22.4): apagada na Leve, com a dica.
+var _camera_effect_check: CheckButton
+var _camera_effect_hint: Label
 var _time_buttons: Dictionary[String, Button] = {}
 var _sky_buttons: Dictionary[String, Button] = {}
 var _weather_buttons: Dictionary[String, Button] = {}
@@ -411,6 +416,22 @@ func _build_sound_page() -> Control:
 	_quality_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(_quality_hint)
 
+	# Fase 22.4: a vinheta, o grão e a franja (CameraFinish). Só existem na
+	# Média e na Alta: na Leve a caixa fica apagada, com a dica.
+	var camera_effect_row := _row("Efeito de câmera")
+	camera_effect_row.add_child(HubTheme.expander())
+	# A dica fica na mesma linha (a página não cresce) e aparece só na Leve;
+	# ela se lê também com o controle, que não mostra a dica do mouse.
+	_camera_effect_hint = HubTheme.label(CAMERA_EFFECT_LOCKED_HINT, &"HubCaption")
+	_camera_effect_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	camera_effect_row.add_child(_camera_effect_hint)
+	_camera_effect_check = CheckButton.new()
+	_camera_effect_check.toggled.connect(func(on: bool) -> void:
+		if not _refreshing:
+			AppConfig.set_camera_effect(on))
+	camera_effect_row.add_child(_camera_effect_check)
+	page.add_child(camera_effect_row)
+
 	var time_row := _row("Hora")
 	time_row.add_child(_segmented(TIME_OPTIONS, _time_buttons, _on_time_chosen))
 	page.add_child(time_row)
@@ -453,6 +474,16 @@ func _save_volumes() -> void:
 func _on_quality_chosen(level: String) -> void:
 	AppConfig.set_quality(level)
 	_quality_hint.text = GraphicsQuality.describe(level)
+	_update_camera_effect_lock(level)
+
+
+## A caixa "Efeito de câmera" só vale com a luz de cinema (Média e Alta): na
+## Leve ela fica apagada e a dica diz por quê. A marca continua a escolha salva.
+func _update_camera_effect_lock(level: String) -> void:
+	var allowed := GraphicsQuality.cinema_light(level)
+	_camera_effect_check.disabled = not allowed
+	_camera_effect_check.tooltip_text = "" if allowed else CAMERA_EFFECT_LOCKED_HINT
+	_camera_effect_hint.visible = not allowed
 
 
 func _on_time_chosen(mode: String) -> void:
@@ -691,6 +722,8 @@ func refresh() -> void:
 	var quality := AppConfig.get_quality()
 	_choose(_quality_buttons, quality)
 	_quality_hint.text = GraphicsQuality.describe(quality)
+	_camera_effect_check.button_pressed = AppConfig.get_camera_effect()
+	_update_camera_effect_lock(quality)
 	_choose(_time_buttons, AppConfig.get_time_of_day())
 	_choose(_sky_buttons, AppConfig.get_sky())
 	_choose(_weather_buttons, AppConfig.get_weather())

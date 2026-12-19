@@ -65,6 +65,10 @@ static func apply_to_viewport(viewport: Viewport, level: String) -> void:
 			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 	RenderingServer.directional_shadow_atlas_set_size(
 			LOW_SUN_SHADOW_ATLAS if level == "leve" else SUN_SHADOW_ATLAS, true)
+	# Fase 22.4: o debanding tira as "faixas" dos degradês (o céu escuro, a
+	# neblina). Acompanha a qualidade (Alta e Média), e não a opção "Efeito de
+	# câmera"; na Leve fica desligado, como antes da fase.
+	viewport.use_debanding = cinema_light(level)
 
 
 ## O sol de um mundo: na Leve, a sombra vai só até LOW_SUN_SHADOW_DISTANCE.

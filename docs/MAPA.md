@@ -33,6 +33,7 @@
 - `autoload/platform/steam_client.gd` — SteamClient: a ÚNICA porta para perguntar coisas à Steam deste computador.
 - `autoload/platform/steam_client_backend.gd` — O "contrato" que cada sistema operacional cumpre para falar com a Steam.
 - `autoload/platform/steam_client_linux.gd` — A Steam no Linux: arquivos da pasta da Steam e os processos em /proc.
+- `autoload/platform/steam_client_test_library.gd` — A Steam de TESTE (Fase Ambiente, E.9): uma pasta fixa no lugar da Steam do PC.
 - `autoload/platform/steam_client_windows.gd` — A Steam no Windows: tudo vem do registro (via WinRegistry) e do tasklist.
 - `autoload/platform/system_info.gd` — SystemInfo: a ÚNICA porta para perguntar "como está o computador?"
 - `autoload/platform/system_info_backend.gd` — O "contrato" de cada sistema para contar o estado do computador:
@@ -56,6 +57,7 @@
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
+- `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do
 - `components/desk_monitor_3d/desk_monitor_source.gd` — FONTE DE MONITOR (Fase 14.28): o que um monitor da mesa (DeskMonitor3D)
 - `components/desk_monitor_3d/desk_monitor_view.gd` — O CONTEÚDO de um monitor da mesa (Fase 14.19, 14.28): desenha a imagem da
@@ -208,6 +210,7 @@
 - `tools/capturar_corpo.gd` — Tira as CAPTURAS do seu corpo em primeira pessoa (Fase 20.3). Diferente do
 - `tools/capturar_pontos.gd` — Tira as CAPTURAS dos pontos de vista de referência de um bairro (Fase 15:
 - `tools/capturar_terceira.gd` — Tira as CAPTURAS da terceira pessoa (Fase 20.4), pela CÂMERA DO JOGADOR (a
+- `tools/checar_scripts.gd` — Confere se cada .gd passado compila (sintaxe e tipos), com os autoloads e os
 - `tools/folha_capturas.gd` — Junta várias capturas numa folha só, em grade, para o agente ler uma imagem
 - `tools/gerar_avatar_catalogo.gd` — Gera profiles/avatar_catalog.tres (Fase 13.11) pela própria Godot, para não
 - `tools/gerar_bioma.gd` — Gera os biomas como dado (profiles/biomes/<id>.tres), uma função por bioma.
@@ -216,6 +219,7 @@
 - `tools/gerar_estrelas.gd` — Gera as duas imagens do céu noturno usadas pelo Sky3D, no lugar da Via
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres e profiles/home_catalog.tres (Fase 13.1) pela
+- `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
 - `tools/linux/testar_compositor.gd` — Teste manual do compositor (Fase 14): um quadro 3D com um app dentro.
 - `tools/make_tree_impostor.gd` — Gera o ATLAS das árvores impostoras: fotografa uma árvore realista (modelo
