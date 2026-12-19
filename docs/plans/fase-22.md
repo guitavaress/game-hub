@@ -197,6 +197,20 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - a bateria completa e o `--matriz`;
     - o README, a ROADMAP e o `docs/Início.md` atualizados.
   - Commit: `Fase 22.5: ajuste fino da luz de cinema`, ou só `Docs:` se não houver ajuste.
+  - **Feito em 2026-12-19, falta a aprovação do dono:**
+    - **A medida** (desktop, RTX 4070, Alta, 200 jogos, 22h; rodadas alternadas `main`, `fase-22`, `main`, `fase-22`):
+
+      | Onde | `main` | `fase-22` | Diferença |
+      |---|---|---|---|
+      | Cidade, FPS médio | 243,5 e 239,4 | 236,2 e 238,0 | cerca de −2% |
+      | Cidade, quadro p99 | 11 ms | 11 ms | igual |
+      | Montanha, FPS médio | 334,0 e 333,1 | 326,8 e 327,7 | cerca de −2% |
+      | Casa e espelho | 410 a 447 | 428 a 440 | dentro do ruído |
+      | Montagem | 8,5 a 8,9 s | 8,5 s | igual |
+
+    - **A matriz:** 8 combinações, TUDO OK (21 min 54 s).
+    - **As folhas** (`game-hub-referencias/fase-22/22.5/`): `folha_final_{13h,17h30,22h}` (antes, combo2 e hub), `folha_sky3d`, `folha_chuva`, `folha_casa` e `folha_terceira`.
+    - **O que já vinha de antes:** o Sky3D às 17h30 escuro e marrom já estava na 22.1, antes da exposição e do LUT. O cilindro branco da floresta, em 3ª pessoa, já aparecia na Fase 20.4.
 - O PR para a `main` e o Release 0.22.0 ficam para quando o dono pedir.
 
 ## Riscos
