@@ -10,6 +10,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - A Leve e a casa ficam como estão.
   - Duas trilhas em paralelo: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
   - **Feita:** 22.1 (`b62ef0e`). Na Alta e na Média, à noite, os postes e os néons ganham halo largo; de dia fica tudo igual. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.1\`.
+  - **Feita:** 22.2 (`ee5ee03`): a exposição automática. A noite fica como a do combo1, o dia como o do combo2, e a casa, o retrato e o espelho ficam iguais. A revisão de risco está em andamento. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.2\`.
+  - **Feita:** 22.4 (`e28381b`, juntada em `dff5d96`): a vinheta, o grão e a franja, com a caixa "Efeito de câmera" em Vídeo, apagada na Leve. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.4\`.
   - **Espera você:** só a rodada final de folhas (22.5).
 - **Feita (2026-12-13):** [Fase Ambiente](plans/fase-ambiente.md), na `main` junto com a Fase 21 (PR #9, 2026-12-14). O hub não muda: mudou o ambiente dos agentes. O git recusa o commit errado, a bateria roda com uma Steam de teste e num `user://` só dela (nunca mais toca o seu `config.cfg`), e o AGENTS.md caiu de 239 para 97 linhas.
   - **Espera você:** no notebook, rodar uma vez `bash tools/instalar_ganchos.sh` e depois `bash tests/run_tests.sh check_test_library` (prova o isolamento no Linux); dizer a próxima fase de produto (ROADMAP: 5, 6, 7 ou 9) e se começa pela entrevista do produto (`/grill-with-docs`).

@@ -109,7 +109,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - **Código:** as constantes `WIDE_GLOW_*` no `DayNight`, com o nível 6 num piso de 0,01; a Leve escreve os padrões da Godot.
     - **Testes:** o `check_luz_de_cinema` passou 8 de 8 na matriz, e 3 sabotagens o deixaram vermelho. A bateria completa deu 114 testes, TUDO OK.
     - **Capturas** (`game-hub-referencias/fase-22/22.1/`): às 22h, o halo dos postes e dos néons fica mais largo que o do combo2 e perto do combo1. O brilho que falta é da exposição (22.2). Às 13h fica igual ao antes; às 17h30, a contraluz é sutil no céu de fotos, e no Sky3D o sol ganha halo.
-- [ ] **22.2 Exposição automática** (tamanho: grande, integração entre cidade, casa, retrato e espelho · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+- [x] **22.2 Exposição automática** — `ee5ee03`, 2026-12-19 (tamanho: grande, integração entre cidade, casa, retrato e espelho · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz:
     - `auto_exposure_scale` por momento, com a noite mirando o combo1;
     - os atributos da cidade nos dois céus;
@@ -128,6 +128,12 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - a casa, o retrato da janela e o espelho.
   - Manual: entre na casa e saia; dentro, a luz é a de sempre; fora, a imagem se acerta em cerca de 2 s.
   - Commit: `Fase 22.2: a exposição automática da cidade`
+  - **Entregue:**
+    - **Exposição:** `auto_exposure_scale`, 0,25 de dia e 0,10 à noite. O `DayNight.settle_exposure()` deixa a velocidade em 30 por 0,5 s na abertura e no `HubWindow.woke_up`, que cobre todo jogo e app.
+    - **Casa:** a assinatura passou a ser `set_indoors(environment, attributes = null)`, e a casa entrega `get_camera_attributes()` neutros. Os chamadores (6 ferramentas e 8 testes) passam os atributos.
+    - **Testes:** a bateria completa deu 114 testes, TUDO OK, e o `--matriz` (com `check_luz_de_cinema`, `check_home` e `check_mirror`) passou 8 de 8.
+    - **Capturas** (`game-hub-referencias/fase-22/22.2/`): a noite fica no nível do combo1 e o dia como o combo2. A Leve, a casa, o retrato e o espelho ficam iguais aos de antes. No Sky3D a noite sai um pouco mais clara que no céu de fotos, e isso fica para o ajuste fino (22.5).
+    - **Revisão de risco:** em andamento.
 - [ ] **22.3 LUT de cor** (tamanho: grande, dado salvo · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz:
     - o gerador do LUT, com o PNG e o `.import` do Texture3D;
@@ -144,7 +150,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
   - Commit: `Fase 22.3: o LUT de cor da cidade`
 
 **Trilha B: o acabamento de câmera** (em paralelo com a trilha A)
-- [ ] **22.4 Vinheta, grão, franja e debanding** (tamanho: grande, shader e `config.cfg` · quem: Opus, worker novo · esforço: high · trilha B)
+- [x] **22.4 Vinheta, grão, franja e debanding** — `e28381b`, 2026-12-19 (tamanho: grande, shader e `config.cfg` · quem: Opus, worker novo · esforço: high · trilha B)
   - Faz:
     - o componente `camera_finish` (o shader e a camada abaixo do HUD), criado pelo jogador;
     - a chave `camera_effect` e a caixa "Efeito de câmera" (apagada na Leve);
@@ -159,6 +165,11 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
   - Captura: a cidade e a casa, com a opção ligada e desligada, e o HUD nítido por cima.
   - Manual: em Vídeo, desligue "Efeito de câmera" e veja a vinheta e o grão sumirem; na Leve, a caixa fica apagada.
   - Commit: `Fase 22.4: o acabamento de câmera`
+  - **Entregue:**
+    - **Código:** o `CameraFinish` fica na camada -1 e é criado pelo jogador. A chave é `camera_effect`, com `get_camera_effect()` e `set_camera_effect()`. O `capturar_pontos` ganhou o argumento `efeito` (`-`, `ligado` ou `desligado`).
+    - **Testes:** os 8 testes da subetapa passaram, e 2 sabotagens deixaram o `check_camera_finish` vermelho.
+    - **Capturas** (`game-hub-referencias/fase-22/22.4/`): o HUD, a bússola e o minimapa ficam nítidos por cima, e os cantos ficam cerca de 33% mais escuros.
+    - **Juntada** na `fase-22` em `dff5d96`, depois da 22.2. Ficou uma cópia só do `cinema_light`, e o `MAPA.md` foi refeito. A bateria completa na junção deu 115 testes, TUDO OK.
 
 **Fechamento** (depois das duas trilhas)
 - [ ] **22.5 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
