@@ -13,6 +13,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **Feita:** 22.2 (`ee5ee03`): a exposição automática. A noite fica como a do combo1, o dia como o do combo2, e a casa, o retrato e o espelho ficam iguais. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.2\`.
     - A revisão de risco não achou nada grave, e os achados leves foram corrigidos na 22.2.1 (`a90c4e2`).
     - O "olho se acostumando" ao sair de casa vem com a casa dentro da cidade, que é a **Fase 23, a próxima** (escolha sua, 2026-12-19).
+  - **Feita:** 22.3 (`15fc6ea`): o LUT de cor. A cidade ganha mais contraste e sombra levemente fria, como no combo2; a Leve e a casa ficam iguais. O LUT é um PNG (`assets/generated/lut_cidade.png`) que dá para retocar num editor de imagem. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.3\`.
   - **Feita:** 22.4 (`e28381b`, juntada em `dff5d96`): a vinheta, o grão e a franja, com a caixa "Efeito de câmera" em Vídeo, apagada na Leve. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.4\`.
   - **Espera você:** só a rodada final de folhas (22.5).
 - **Feita (2026-12-13):** [Fase Ambiente](plans/fase-ambiente.md), na `main` junto com a Fase 21 (PR #9, 2026-12-14). O hub não muda: mudou o ambiente dos agentes. O git recusa o commit errado, a bateria roda com uma Steam de teste e num `user://` só dela (nunca mais toca o seu `config.cfg`), e o AGENTS.md caiu de 239 para 97 linhas.

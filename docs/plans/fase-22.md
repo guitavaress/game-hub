@@ -142,7 +142,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
   - Arquivos: `player/player.gd` (só a assinatura), os chamadores de um argumento só, `tests/check_home_start.gd`, `tests/check_luz_de_cinema.gd`.
   - Teste: `check_home_start`, `check_luz_de_cinema`, `check_home`, `check_footsteps` e `check_mountain_measure`, com a sabotagem da revisão (o `city.gd`, no `_open_at_home`, sem os atributos) deixando o `check_home_start` vermelho.
   - Commit: `Fase 22.2.1: os testes da exposição mais firmes`
-- [ ] **22.3 LUT de cor** (tamanho: grande, dado salvo · quem: Opus, worker novo · esforço: high · trilha A)
+- [x] **22.3 LUT de cor** — `15fc6ea`, 2026-12-19 (tamanho: grande, dado salvo · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz:
     - o gerador do LUT, com o PNG e o `.import` do Texture3D;
     - o campo no perfil;
@@ -156,6 +156,15 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - a bateria completa.
   - Captura: 13h, 17h30 e 22h; o tom dourado no fim da tarde.
   - Commit: `Fase 22.3: o LUT de cor da cidade`
+  - **Entregue:**
+    - **O gerador:** `tools/gerar_lut.gd` grava o PNG (`--identidade` só para a prova; `--perfil` põe o LUT no `world_profile.tres` pelo `ResourceSaver`).
+    - **A importação:** o importador certo é o `3d_texture`, e não `texture_3d` como dizia o brief; sem perda e sem mipmaps.
+    - **Quem liga:** a cidade liga o LUT no `_apply_color_lut`, na montagem e na troca de qualidade.
+    - **A orientação:** provada por captura, com o LUT identidade e sem LUT dando as mesmas médias por canal.
+    - **Testes:** a sabotagem deu 7 falhas. A bateria completa e a matriz do `check_luz_de_cinema` deram TUDO OK.
+    - **Leve e casa:** a Leve ficou igual à 22.2 pixel a pixel, e a casa e o retrato ficaram sem gradação dobrada.
+    - **Capturas** (`game-hub-referencias/fase-22/22.3/`): mais contraste e sombra mais fria, perto do combo2.
+    - **Retocar o PNG à mão:** o `check_luz_de_cinema` passa a acusar que o PNG não é mais o do gerador. Nesse caso, a conta do gerador é atualizada junto.
 
 **Trilha B: o acabamento de câmera** (em paralelo com a trilha A)
 - [x] **22.4 Vinheta, grão, franja e debanding** — `e28381b`, 2026-12-19 (tamanho: grande, shader e `config.cfg` · quem: Opus, worker novo · esforço: high · trilha B)
