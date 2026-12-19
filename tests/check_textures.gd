@@ -6,7 +6,8 @@ extends SceneTree
 ## asfalto ao longe não "granula" nem cintila. Os mapas de relevo (NormalGL)
 ## usam a compressão própria de relevo. Este teste lê cada .import e confere
 ## isso, para ninguém voltar o import sem querer (no editor, a aba Importar
-## grava direto nesses arquivos).
+## grava direto nesses arquivos). O LUT de cor (22.3) é o contrário: Texture3D
+## sem perda e sem mipmaps.
 
 var failures := 0
 
@@ -87,6 +88,26 @@ func _run() -> void:
 		_check("%s: formato %d comprimido, %d mipmaps" % [path.get_file(), texture.get_format() if texture != null else -1, mipmaps], ok)
 	var sky := load("res://assets/polyhaven/hdri/rogland_clear_night_2k.hdr") as CompressedTexture2D
 	_check("céu da noite comprimido (BC6H)", sky != null and sky.get_format() in COMPRESSED_FORMATS)
+
+	# 22.3: o LUT de cor é o contrário das outras: uma tabela de cores, e não
+	# uma foto. Comprimir mudaria as cores e mipmaps misturariam as fatias.
+	print("== o LUT de cor (22.3): Texture3D, sem perda e sem mipmaps ==")
+	var lut_config := ConfigFile.new()
+	var lut_import := "res://assets/generated/lut_cidade.png.import"
+	_check("o .import do LUT existe", lut_config.load(lut_import) == OK)
+	_check("importado como Texture3D (importer 3d_texture)",
+			str(lut_config.get_value("remap", "importer", "")) == "3d_texture"
+			and str(lut_config.get_value("remap", "type", "")) == "CompressedTexture3D")
+	_check("a faixa cortada em 33 fatias na horizontal e 1 na vertical",
+			int(lut_config.get_value("params", "slices/horizontal", 0)) == 33
+			and int(lut_config.get_value("params", "slices/vertical", 0)) == 1)
+	_check("sem perda (compress/mode=0) e sem mipmaps",
+			int(lut_config.get_value("params", "compress/mode", -1)) == 0
+			and not bool(lut_config.get_value("params", "mipmaps/generate", true)))
+	var lut := load("res://assets/generated/lut_cidade.png") as Texture3D
+	_check("load() devolve uma Texture3D 33x33x33 sem compressão de placa", lut != null
+			and lut.get_width() == 33 and lut.get_height() == 33 and lut.get_depth() == 33
+			and not lut.get_format() in COMPRESSED_FORMATS)
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()

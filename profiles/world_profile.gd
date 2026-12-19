@@ -15,3 +15,9 @@ extends Resource
 ## (canal "Ambiente"). Em casa ele fica abafado, como o resto do canal.
 ## Só o "loop" faz sentido aqui; a distância e o tamanho são ignorados.
 @export var ambience_bed: AmbienceSpec
+## O tom de cor do mundo (Fase 22.3): um LUT, a tabela que troca cada cor da
+## imagem por outra (aqui, sombra um pouco fria, luz um pouco quente e uma
+## curva em S leve). É o assets/generated/lut_cidade.png, feito por
+## tools/gerar_lut.gd e importado como Texture3D (33 x 33 x 33). A cidade o
+## liga só na Alta e na Média (GraphicsQuality.cinema_light); vazio = sem tom.
+@export var color_lut: Texture3D

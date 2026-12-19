@@ -372,6 +372,7 @@ func _clock_text() -> String:
 func _on_settings_changed(section: String, key: String) -> void:
 	if section == "video" and key == "quality" and _environment != null:
 		GraphicsQuality.apply_to_environment(_environment, AppConfig.get_quality())
+		_apply_color_lut()
 		for light in _sky_lights():
 			GraphicsQuality.apply_to_sun(light, AppConfig.get_quality())
 		_rebuild_backdrop()
@@ -1036,6 +1037,7 @@ func _build_environment() -> void:
 	# os efeitos caros; troca na hora se o menu mudar.
 	_environment = env
 	GraphicsQuality.apply_to_environment(env, AppConfig.get_quality())
+	_apply_color_lut()
 	AppConfig.settings_changed.connect(_on_settings_changed)
 
 	_day_night = DayNight.new()
@@ -1049,6 +1051,18 @@ func _build_environment() -> void:
 	_weather_director.name = "WeatherDirector"
 	_weather_director.day_night = _day_night
 	add_child(_weather_director)
+
+
+## O tom de cor da cidade (Fase 22.3): o LUT do perfil do mundo, só na Alta e
+## na Média (GraphicsQuality.cinema_light); na Leve, nenhum, como antes da
+## fase. Roda na montagem e na troca de qualidade pelo menu, nunca por hora:
+## trocar o LUT troca a variante do shader e daria um tranco. O ajuste de cor
+## (adjustment_enabled) já fica sempre ligado pelo DayNight. O Environment é
+## o mesmo nos dois céus, então trocar o céu não mexe no LUT. A casa tem o
+## Environment dela, sem LUT; o retrato da janela usa o da cidade.
+func _apply_color_lut() -> void:
+	var on := GraphicsQuality.cinema_light(AppConfig.get_quality())
+	_environment.adjustment_color_correction = Profiles.world().color_lut if on else null
 
 
 ## Os atributos de câmera da cidade (Fase 22.2): a exposição automática, o

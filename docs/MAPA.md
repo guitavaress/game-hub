@@ -218,6 +218,7 @@
 - `tools/gerar_ciclo_do_dia.gd` — Gera o dia em momentos (Fase 19.4): profiles/day_cycle.tres.
 - `tools/gerar_estrelas.gd` — Gera as duas imagens do céu noturno usadas pelo Sky3D, no lugar da Via
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
+- `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres e profiles/home_catalog.tres (Fase 13.1) pela
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
