@@ -5,19 +5,24 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Em andamento:** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada em 2026-12-19 com o lote inteiro.
+- **Próxima:** a Fase 23, [A janela de verdade](ROADMAP.md#5-a-janela-de-verdade). A casa passa a ficar no mesmo ambiente da cidade, e a vista entra pelo vidro transparente. O plano ainda vai ser feito no modo plano, com você.
+- **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na branch `fase-22`.
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.
-  - Duas trilhas em paralelo: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
+  - Foram duas trilhas em paralelo: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
   - **Feita:** 22.1 (`b62ef0e`). Na Alta e na Média, à noite, os postes e os néons ganham halo largo; de dia fica tudo igual. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.1\`.
   - **Feita:** 22.2 (`ee5ee03`): a exposição automática. A noite fica como a do combo1, o dia como o do combo2, e a casa, o retrato e o espelho ficam iguais. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.2\`.
     - A revisão de risco não achou nada grave, e os achados leves foram corrigidos na 22.2.1 (`a90c4e2`).
     - O "olho se acostumando" ao sair de casa vem com a casa dentro da cidade, que é a **Fase 23, a próxima** (escolha sua, 2026-12-19).
   - **Feita:** 22.3 (`15fc6ea`): o LUT de cor. A cidade ganha mais contraste e sombra levemente fria, como no combo2; a Leve e a casa ficam iguais. O LUT é um PNG (`assets/generated/lut_cidade.png`) que dá para retocar num editor de imagem. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.3\`.
   - **Feita:** 22.4 (`e28381b`, juntada em `dff5d96`): a vinheta, o grão e a franja, com a caixa "Efeito de câmera" em Vídeo, apagada na Leve. Capturas em `C:\Projetos\game-hub-referencias\fase-22\22.4\`.
-  - **Espera você:** só a rodada final de folhas (22.5).
+  - **Feita:** 22.5 (`2e1e192`): a conferência final.
+    - A medida no desktop (Alta, 200 jogos, 22h) dá cerca de 2% de FPS médio a menos na cidade e na montanha, com o quadro p99 igual (11 ms).
+    - A matriz deu TUDO OK.
+    - As folhas estão em `C:\Projetos\game-hub-referencias\fase-22\22.5\`.
+  - **Espera você:** pedir o merge na `main` (o PR) e o Release 0.22.0, quando quiser.
 - **Feita (2026-12-13):** [Fase Ambiente](plans/fase-ambiente.md), na `main` junto com a Fase 21 (PR #9, 2026-12-14). O hub não muda: mudou o ambiente dos agentes. O git recusa o commit errado, a bateria roda com uma Steam de teste e num `user://` só dela (nunca mais toca o seu `config.cfg`), e o AGENTS.md caiu de 239 para 97 linhas.
-  - **Espera você:** no notebook, rodar uma vez `bash tools/instalar_ganchos.sh` e depois `bash tests/run_tests.sh check_test_library` (prova o isolamento no Linux); dizer a próxima fase de produto (ROADMAP: 5, 6, 7 ou 9) e se começa pela entrevista do produto (`/grill-with-docs`).
+  - **Espera você:** no notebook, rodar uma vez `bash tools/instalar_ganchos.sh` e depois `bash tests/run_tests.sh check_test_library` (prova o isolamento no Linux). A próxima fase de produto já foi escolhida: a 22 e depois a 23.
 - **Fase de produto anterior:** [Fase 21, Visitar amigos](plans/fase-21.md), aprovada em 2026-11-16 e **fechada em 2026-11-29**, na `main` (PR #9, 2026-12-14), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0). O encontro com os amigos acontece dentro do hub, na mesma rede, com voz por proximidade.
   - **Feita:** 21.1 (2026-11-16), o [estudo do menor encontro](design/estudo-visitar-amigos-2026-11-16.md). O primeiro encontro não pede nenhuma peça de fora: dois hubs na mesma rede se veem numa sala. A voz por proximidade vem quase toda da Godot (a voz toca no avatar do amigo); a peça candidata para captar e comprimir é o TwoVoIP. A decisão cara é como os amigos se acham pela internet (Steam, Epic ou um servidor nosso).
   - **Feita:** 21.2 (2026-11-17): o plano das subetapas, com as suas respostas. Três passos: dois avatares na casa de quem convida, na mesma rede (21.3 a 21.6); a voz por proximidade (21.7 e 21.8); e a decisão da internet (21.9).
@@ -65,7 +70,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **Teste do modelo grátis (OpenCode):** o `free-coding` reprovou na 19.11 (ela passa ao Sonnet). O `free-reasoning` foi aprovado para pesquisa e texto com revisão: escreveu a ideia do [fork da NVIDIA](ideias/godot-fork-nvidia.md).
 - **Esperando os amigos:** [Fase 18, Mostrar para amigos](plans/fase-18.md). O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12 (PR #4 na `main`, tag `v0.18.0`, zip de 74 MB com o `.exe`, o `LEIA-ME.txt` e as 22 licenças).
   - **Falta:** 2 ou 3 amigos usarem e mandarem o resumo do botão "Contar o que achei". Cole o resumo (sem o nome) para um agente registrar no plano; aí a fase fecha.
-- **Depois da Fase 21:** os itens 5 a 7 e 9 da [ROADMAP](ROADMAP.md#próximas-fases): a janela de verdade, os amigos andando pela cidade, instalar jogos pelo hub e visitar amigos pela internet. A escolha da próxima é sua.
+- **Depois da Fase 23:** os itens 6, 7 e 9 da [ROADMAP](ROADMAP.md#próximas-fases): os amigos andando pela cidade, instalar jogos pelo hub e visitar amigos pela internet. A escolha da próxima é sua.
 - **Para fazer num dia só:** [Dia de conferência no desktop](plans/conferencia-desktop.md).
 - **Última fase feita:** [Fase 17, O momento uau](plans/fase-17.md), já na `main` (PR #3). As capturas de antes e depois ficam em `C:\Projetos\game-hub-referencias\uau\` (fora do repositório).
 - **Decidido em 2026-11-02:** a [revisão da ROADMAP](revisao-roadmap-2026-11-02.md#decisões) e a [revisão de design](design/revisao-2026-11-02.md).
@@ -134,8 +139,11 @@ gantt
     section Encontro
     Fase 21 Visitar amigos           :done, f21, 2026-11-16, 2026-11-29
 
+    section Luz
+    Fase 22 Luz de cinema            :done, f22, 2026-12-19, 1d
+
     section Próximas, sem data
-    A janela de verdade              :u5, after f21, 7d
+    Fase 23 A janela de verdade      :u5, after f22, 7d
 ```
 Ao fechar uma fase, troque `active` por `done` e acerte a data do fim. A fase que começar ganha uma linha com a data de início e sai de "Próximas".
 

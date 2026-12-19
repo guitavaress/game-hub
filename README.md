@@ -26,7 +26,7 @@ O mural reúne os amigos online. Na parede, suas estatísticas mostram as horas 
 
 Os jogos se agrupam em **dez bairros por categoria**, com arquitetura, cores, marcos e sons próprios. Cartas tem luzes de cassino; Terror tem néon falhando, névoa e garoa à noite. Fachadas mostram a arte dos jogos, e olhar para uma porta revela as horas jogadas e os amigos que estão ali.
 
-A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer do sol rosado, manhã fria e limpa, tarde dourada com sombras longas, pôr do sol e noite. As janelas acendem e o néon toma conta quando escurece. Para ver tudo depressa, aperte **F8**, que adianta o relógio em três horas. Você também pode fixar dia ou noite pelo menu.
+A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer do sol rosado, manhã fria e limpa, tarde dourada com sombras longas, pôr do sol e noite. As janelas acendem e o néon toma conta quando escurece. Na **Alta** e na **Média**, a luz tem cara de cinema: à noite, néons e postes ganham um halo largo, que começa no pôr do sol; de dia, a neve não estoura; as cores têm tom de filme, e a tela ganha vinheta e grão leves. Para ver tudo depressa, aperte **F8**, que adianta o relógio em três horas. Você também pode fixar dia ou noite pelo menu.
 
 **O tempo muda sozinho.** Ele abre, fecha e chove, com passagens suaves. O céu fecha, o chão molha e a chuva tem riscos, respingo no chão e som. O mesmo tempo aparece de um jeito em cada lugar: chuva na cidade, nevasca na montanha, poeira no deserto, folhas na floresta. Dentro de casa, a **janela** mostra o tempo lá fora, com a chuva escorrendo no vidro. Para parar tudo isso, ou fixar um tempo, use **Esc › Configurações › Som e vídeo › Clima** (Dinâmico, Limpo, Nublado, Chuva ou Forte).
 
@@ -61,7 +61,7 @@ Por enquanto, o encontro é só na mesma rede (casa, república, LAN). **Visitar
 
 **Projeto pessoal em desenvolvimento · versão 0.21.0 · atualizado em 14/12/2026.**
 
-A **Fase 21, Visitar amigos**, já está na `main`: abra a casa para um amigo na mesma rede, veja o avatar dele na sua sala e converse com voz por proximidade. O menu do Esc também ficou mais curto. Antes dela, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0).**
+A **Fase 21, Visitar amigos**, já está na `main`: abra a casa para um amigo na mesma rede, veja o avatar dele na sua sala e converse com voz por proximidade. O menu do Esc também ficou mais curto. A **Fase 22, Luz de cinema**, está pronta na branch `fase-22` e entra na próxima versão: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0).**
 
 ### Pacote do Windows
 
@@ -122,7 +122,7 @@ As dicas da tela mudam automaticamente entre teclado e controle.
 
 ### Ajuste ao seu jeito
 
-Em **Esc › Configurações › Som e vídeo › Qualidade**, escolha **Alta**, **Média** ou **Leve**. A Leve reduz efeitos, sombras e a resolução do 3D, mantendo a interface nítida. Para notebook com gráfico integrado, comece por ela.
+Em **Esc › Configurações › Som e vídeo › Qualidade**, escolha **Alta**, **Média** ou **Leve**. A Leve reduz efeitos, sombras e a resolução do 3D, mantendo a interface nítida. Para notebook com gráfico integrado, comece por ela. Logo abaixo, **Efeito de câmera** liga ou desliga a vinheta, o grão e a franja de cor. A opção fica apagada na Leve, que não tem esses efeitos.
 
 Em **Esc › Configurações › Controles**, ajuste a sensibilidade do mouse e do controle, o campo de visão, o balanço da câmera e a **visão** (primeira ou terceira pessoa). Em **Som e vídeo**, ajuste os volumes (o **Voz** é o dos amigos no encontro) e a hora da cidade.
 
@@ -229,6 +229,8 @@ ambience_volume=0.8
 [video]
 ; Qualidade do 3D: "alta", "media" ou "leve"
 quality="alta"
+; Vinheta, grão e franja de cor (só na Alta e na Média): true ou false
+camera_effect=true
 ; Hora da cidade: "relogio" (relógio do PC), "dia" ou "noite"
 time_of_day="relogio"
 

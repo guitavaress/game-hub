@@ -190,7 +190,7 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** você convida um amigo em outra casa pela lista de amigos e ele entra na sua sala, vendo e ouvindo como na mesma rede.
 
-### 10. Luz de cinema — em andamento na Fase 22
+### 10. Luz de cinema — feita na Fase 22
 **Objetivo:** na Alta e na Média, a cidade ganha luz de filme, só com o que a Godot comum já tem:
 - glow que se alarga com a noite (halo nos néons e postes, a partir do pôr do sol);
 - exposição automática (o "olho se acostumando");
@@ -203,7 +203,7 @@ A Leve fica igual, e a casa mantém a luz dela.
 
 **Pronto quando:** as capturas das 13h, 17h30 e 22h, nos dois céus, ficam iguais ou melhores que as do mock, e você aprova a rodada final de folhas.
 
-**Andamento:** é a [Fase 22](plans/fase-22.md), aprovada em 2026-12-19 com o lote inteiro, em duas trilhas: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
+**Feita:** a [Fase 22](plans/fase-22.md), aprovada e fechada em 2026-12-19, sem ajuste depois da rodada final de folhas. Ela custou cerca de 2% de FPS médio na Alta, no desktop, com o quadro p99 igual. O merge na `main` espera o dono pedir. Fica para a Fase 23: o "olho se acostumando" ao sair de casa.
 
 ## Dia de conferência
 
@@ -241,6 +241,7 @@ Nada aqui anda sem uma decisão nova sua.
 | 19 Biomas, árvores e céu vivo | Árvores em modelo (Blender) em todo o hub; o dia em gradiente, sem pulo; clima dinâmico com a chuva refeita e a chuva no vidro da casa; a Aventura como floresta e a Sobrevivência como deserto; bairro e marco que crescem com as horas; a encosta do RPG com pinheiros e rochas | [fase-19](plans/fase-19.md) |
 | 20 Primeira e terceira pessoa | O seu corpo no mundo: olhando para baixo você vê o avatar andando, com sombra; V (ou R3) passa à terceira pessoa, com a câmera atrás do ombro que não atravessa parede, árvore nem teto; o espelho mostra o seu corpo; telas, luneta, provador, portas e viagem funcionam nas duas visões | [fase-20](plans/fase-20.md) |
 | 21 Visitar amigos | Abrir a casa para um amigo na mesma rede (endereço e código): cada um vê o avatar do outro na sala e no espelho, até 4 pessoas; voz por proximidade (TwoVoIP), com o microfone fechado por padrão e um aviso na tela; o menu do Esc em lista | [fase-21](plans/fase-21.md) |
+| 22 Luz de cinema | Na Alta e na Média, a cidade ganha luz de filme: halo largo nos néons e postes a partir do pôr do sol, exposição automática (a neve não estoura de dia), um LUT de cor gerado por código (`tools/gerar_lut.gd`) e vinheta, grão e franja leves, desligáveis em "Efeito de câmera"; a Leve e a casa ficam iguais; custa cerca de 2% de FPS na Alta | [fase-22](plans/fase-22.md) |
 | Ambiente (2026-12-13) | Para os agentes, não para o hub: o git recusa o commit errado (e-mail, `config.cfg`, chave, SteamID, print, `.gd` sem `.uid`); a bateria roda com uma Steam de teste e num `user://` só dela (nunca toca o `config.cfg` do dono), repete e conta os instáveis, e tem a matriz qualidade × horas × vista (`--matriz`); o AGENTS.md caiu de 239 para 97 linhas (fluxo em `docs/FLUXO.md`, revisor em `docs/INVARIANTES.md`) | [fase-ambiente](plans/fase-ambiente.md) |
 | Linux | O hub roda no Linux; a plataforma fica isolada em `autoload/platform/` ([PLATAFORMA](PLATAFORMA.md)) | [fase-linux](plans/fase-linux.md) |
 

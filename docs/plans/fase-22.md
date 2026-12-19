@@ -1,6 +1,6 @@
 # Fase 22: Luz de cinema
 
-**Status:** aprovado em 2026-12-19 (grilling com o dono, lote inteiro aprovado)
+**Status:** feita em 2026-12-19. O dono testou o checklist ("funcionou tudo perfeito") e aprovou sem ajuste. O merge na `main` espera o pedido do dono.
 **Branch:** `fase-22`, criada da `main` depois do Release 0.21.0.
 
 ## Para o dono (até 10 linhas)
@@ -8,8 +8,8 @@
 - **A exposição se acerta sozinha:** de dia a neve não estoura e à noite a cidade fica mais clara; ao abrir o hub ou voltar de um jogo, não pisca. O "olho se acostumando" ao sair de casa vem com a casa dentro da cidade (Fase 23).
 - **O que não muda:** a casa mantém a luz dela (só o acabamento vale lá dentro), e a Leve (o notebook) fica idêntica a hoje.
 - **Ordem:** duas trilhas em paralelo. A trilha A cuida da luz da cidade: glow → exposição → LUT. A trilha B cuida do acabamento de câmera e da opção no menu. Por último vêm o ajuste fino, a medida e a sua rodada final de folhas.
-- **Agora:** o plano está aprovado e as trilhas começam pela 22.1 e pela 22.4.
-- **Decisões que esperam você:** nenhuma até a rodada final de folhas (22.5).
+- **Agora:** a fase está feita, na branch `fase-22`.
+- **Decisões que esperam você:** quando pedir o merge na `main` (o PR) e o Release 0.22.0.
 
 ## Contexto
 É a ideia [luz de cinema](../ideias/luz-de-cinema.md), que virou fase em 2026-12-19. Em 2026-12-15 o dono viu um jogo na Godot 4.7.2 com luz de cinema e perguntou como chegar lá. Um mock descartável (fora do repositório, estendendo `tools/capturar_pontos.gd`) testou cerca de 15 efeitos da Godot comum em 3 levas, com a pesquisa de 3 workers. O vencedor ("combo2", escolhido pelo dono) custou +0,17 ms de GPU no quadro da foto (4070, Alta). Esta fase leva o combo2 para o hub respeitando as regras: dados nos perfis, a Leve igual, os dois céus, a casa e o clima.
@@ -189,7 +189,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - **Juntada** na `fase-22` em `dff5d96`, depois da 22.2. Ficou uma cópia só do `cinema_light`, e o `MAPA.md` foi refeito. A bateria completa na junção deu 115 testes, TUDO OK.
 
 **Fechamento** (depois das duas trilhas)
-- [ ] **22.5 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
+- [x] **22.5 Ajuste fino e conferência** — `2e1e192`, 2026-12-19 (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
     - a rodada final de folhas para o dono: antes, o combo2 do mock e o hub novo, às 13h, 17h30 e 22h, nos dois céus, mais a chuva, a casa e a 3ª pessoa;
     - o ajuste de valores no gerador, se o dono pedir;
@@ -197,7 +197,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - a bateria completa e o `--matriz`;
     - o README, a ROADMAP e o `docs/Início.md` atualizados.
   - Commit: `Fase 22.5: ajuste fino da luz de cinema`, ou só `Docs:` se não houver ajuste.
-  - **Feito em 2026-12-19, falta a aprovação do dono:**
+  - **Feito em 2026-12-19, aprovado pelo dono sem ajuste** ("funcionou tudo perfeito", depois do checklist):
     - **A medida** (desktop, RTX 4070, Alta, 200 jogos, 22h; rodadas alternadas `main`, `fase-22`, `main`, `fase-22`):
 
       | Onde | `main` | `fase-22` | Diferença |
