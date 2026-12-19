@@ -35,6 +35,8 @@ func _run() -> void:
 		_check("MSAA %d" % want[0], root.msaa_3d == want[0])
 		_check("anti-aliasing de tela %d (1 = FXAA, 2 = SMAA)" % want[1], root.screen_space_aa == want[1])
 		_check("3D em %d%%" % roundi(want[2] * 100.0), is_equal_approx(root.scaling_3d_scale, want[2]))
+		# Fase 22.4: o debanding vem com a luz de cinema (Alta e Média).
+		_check("debanding %s" % ("ligado" if level != "leve" else "desligado"), root.use_debanding == (level != "leve"))
 		_check("sombra do sol até %d m" % roundi(want[3]), is_equal_approx(sun.directional_shadow_max_distance, want[3]))
 		_check("a dica explica o anti-aliasing", helper.describe(level).contains("AA"))
 

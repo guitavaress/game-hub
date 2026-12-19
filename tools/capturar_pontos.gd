@@ -2,7 +2,7 @@ extends SceneTree
 ## Tira as CAPTURAS dos pontos de vista de referência de um bairro (Fase 15:
 ## brief do bioma montanha; depois, a revisão visual). Rode COM JANELA, à mão:
 ##
-##   ~/.local/bin/godot --path . -s tools/capturar_pontos.gd -- <pasta> [jogos] [bairro] [horas] [qualidade] [céu] [tempo] [horas]
+##   ~/.local/bin/godot --path . -s tools/capturar_pontos.gd -- <pasta> [jogos] [bairro] [horas] [qualidade] [céu] [tempo] [horas] [efeito]
 ##
 ##   pasta      onde salvar os PNG. SEMPRE fora do repositório (as capturas
 ##              mostram capas de jogos, e o repositório é público)
@@ -22,6 +22,10 @@ extends SceneTree
 ##              as horas desconhecidas (a planta de antes da 19.9); "falsas" usa
 ##              as horas falsas da tests/fake_library.gd (o RPG no nível 3).
 ##              Com "falsas", o nome ganha "-horas" (rpg-horas_cima_13h.png).
+##   efeito     - | ligado | desligado (Fase 22.4; padrão: -, a opção "Efeito de
+##              câmera" do usuário). O acabamento de câmera (vinheta, grão e
+##              franja, components/camera_finish) entra na foto como na tela do
+##              jogo: só na Média e na Alta, e com a opção ligada. Nada é gravado.
 ##
 ## Pontos (um PNG por ponto e por hora, ex.: rpg_praca_13h.png):
 ##   praca    no meio da praça, olhando para o bairro
@@ -62,7 +66,7 @@ func _run() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		push_error("Uso: -s res://tools/capturar_pontos.gd -- <pasta> [jogos] [bairro] [horas] [qualidade] [céu] [tempo] [horas]")
+		push_error("Uso: -s res://tools/capturar_pontos.gd -- <pasta> [jogos] [bairro] [horas] [qualidade] [céu] [tempo] [horas] [efeito]")
 		quit(1)
 		return
 	var folder := String(args[0])
@@ -88,6 +92,11 @@ func _run() -> void:
 	var fake_hours := String(args[7]) if args.size() > 7 else "-"
 	if fake_hours not in ["-", "falsas"]:
 		push_error("As horas devem ser - (desconhecidas) ou falsas.")
+		quit(1)
+		return
+	var effect := String(args[8]) if args.size() > 8 else "-"
+	if effect not in ["-", "ligado", "desligado"]:
+		push_error("O efeito deve ser - (o do usuário), ligado ou desligado.")
 		quit(1)
 		return
 	if (ProjectSettings.globalize_path(folder) + "/").begins_with(ProjectSettings.globalize_path("res://")):
@@ -124,13 +133,23 @@ func _run() -> void:
 	# Um quadro só nosso, do tamanho SIZE, que enxerga o mesmo mundo da janela
 	# (o gerenciador de janelas pode não deixar a janela mudar de tamanho). Ele
 	# tem a qualidade escolhida e uma câmera com a lente da câmera do jogador.
-	# O HUD não aparece: ele é desenhado só na janela.
+	# O HUD não aparece: ele é desenhado só na janela. O debanding (22.4) vem
+	# do mesmo apply_to_viewport da janela.
 	var frame := SubViewport.new()
 	frame.size = SIZE
 	frame.world_3d = root.world_3d
 	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	load("res://autoload/graphics_quality.gd").apply_to_viewport(frame, quality)
 	root.add_child(frame)
+	# O acabamento de câmera (22.4), o mesmo do jogador, dentro do quadro: as
+	# folhas mostram o que se vê no jogo. Ele segue a qualidade e a opção desta
+	# captura, e não o AppConfig.
+	var effect_on: bool = config.get_camera_effect() if effect == "-" else effect == "ligado"
+	var finish: CanvasLayer = load("res://components/camera_finish/camera_finish.gd").new()
+	finish.set("follow_config", false)
+	frame.add_child(finish)
+	finish.call("apply", quality, effect_on)
+	print("Acabamento de câmera: ", "sim" if finish.visible else "não")
 	var player: Node3D = city.get_node("Player")
 	var player_camera: Camera3D = player.get_node("Head/Camera3D")
 	# O corpo do jogador (Fase 20.3) fica fora: estas fotos são do cenário, de
