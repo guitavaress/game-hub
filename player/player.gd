@@ -760,7 +760,7 @@ func teleport_to(target: Transform3D) -> void:
 ##   - o corpo troca de camada (em casa, quem o acende são as luzes da casa);
 ##   - o braço da terceira pessoa fica mais curto (ARM_LENGTH_INDOOR), aos
 ##     poucos (ARM_REACH_SPEED).
-func set_indoors(environment: Environment, attributes: CameraAttributes = null) -> void:
+func set_indoors(environment: Environment, attributes: CameraAttributes) -> void:
 	_indoors = environment != null
 	_avatar.set_indoors(_indoors)
 	# O braço vai até o novo comprimento aos poucos (_update_arm).

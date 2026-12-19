@@ -75,7 +75,7 @@ func _run() -> void:
 	await _frames(3)
 	_check("em casa, o jogador continua onde estava", player.is_indoors() and player.global_position.distance_to(home_spot) < 0.1)
 	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(30.0, 0.1, 30.0)))
-	player.set_indoors(null)
+	player.set_indoors(null, null)
 	await _frames(2)
 	launcher.session_ended.emit(BALATRO, null, true, "")
 	await _frames(3)

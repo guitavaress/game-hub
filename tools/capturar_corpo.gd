@@ -96,7 +96,7 @@ func _run() -> void:
 		await create_timer(HOUR_SETTLE_SECONDS).timeout
 		var tag := "%02dh" % roundi(hour)
 		# Na praça.
-		_player.call("set_indoors", null)
+		_player.call("set_indoors", null, null)
 		await _shots("praca", tag, plaza, _sky_travel(city), plaza.origin)
 		# Em casa, a partir do ponto de nascer.
 		_player.call("teleport_to", home.call("get_spawn_transform"))

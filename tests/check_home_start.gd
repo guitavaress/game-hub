@@ -52,6 +52,13 @@ func _start_city() -> void:
 	var ready_at := [-1]
 	city.city_ready.connect(func() -> void: ready_at[0] = Time.get_ticks_usec())
 	root.add_child(city)
+	# Fase 22.2: os atributos da casa são conferidos AQUI, logo depois do
+	# add_child e antes de qualquer quadro. Depois de 1 quadro de física, a área
+	# da casa (body_entered) já teria posto os atributos certos e esconderia um
+	# _open_at_home que esquecesse deles.
+	var first_player = city.get_node("Player")
+	var first_attributes: CameraAttributes = first_player.get_node("Head/Camera3D").attributes
+	var first_home_attributes: CameraAttributes = city.get_home().get_camera_attributes()
 	await process_frame
 	await process_frame
 
@@ -62,9 +69,10 @@ func _start_city() -> void:
 	_check("nasceu no ponto de nascer da casa",
 			player.global_position.distance_to(home.get_spawn_transform().origin) < 0.5)
 	_check("está em casa (ambiente da casa)", player.is_indoors())
-	# Fase 22.2: desde o primeiro quadro, a exposição neutra da casa.
-	_check("com os atributos de câmera da casa (sem exposição automática)",
-			player.get_node("Head/Camera3D").attributes == home.get_camera_attributes())
+	# Fase 22.2: desde o primeiro quadro, a exposição neutra da casa (lida logo
+	# depois do add_child, lá em cima).
+	_check("desde o add_child: os atributos de câmera da casa (sem exposição automática)",
+			first_attributes != null and first_attributes == first_home_attributes)
 	var forward: Vector3 = -player.global_basis.z
 	var from_north := absf(rad_to_deg(Vector2(forward.x, forward.z).angle_to(Vector2(0.0, -1.0))))
 	_check("entre a janela e a estante (%.0f° do norte para o oeste)" % from_north,

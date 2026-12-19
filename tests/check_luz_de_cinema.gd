@@ -188,7 +188,7 @@ func _run() -> void:
 	_check("a força do glow passa sem pulo (maior passo %.1f%% da faixa por minuto)" % (share * 100.0), share <= 0.05)
 
 	await _check_home(city, day_night, attributes)
-	await _check_wake(attributes)
+	await _check_wake(day_night, attributes)
 	_finish(city, app, original_quality, original_sky)
 
 
@@ -245,13 +245,25 @@ func _check_home(city: Node, day_night: Node, attributes: CameraAttributesPracti
 
 ## A volta de um jogo (22.2): o hub dorme e acorda pelo HubWindow, o mesmo
 ## caminho de todo jogo e app. O olho se acerta depressa e volta ao normal.
-func _check_wake(attributes: CameraAttributesPractical) -> void:
+func _check_wake(day_night: Node, attributes: CameraAttributesPractical) -> void:
 	print("\n== a volta de um jogo ==")
 	var hub_window: Node = root.get_node("HubWindow")
 	hub_window.sleep(false)
 	await process_frame
-	_check("dormindo: a velocidade é a normal", is_equal_approx(attributes.auto_exposure_speed, _clock.AUTO_EXPOSURE_SPEED))
+	# Durante o sono a cidade fica numa hora velha: a oposta à de agora.
+	var stale_hour: float = fmod(day_night.current_hour() + 12.0, 24.0)
+	day_night.apply_hour(stale_hour)
+	var stale = day_night.get_moment()
+	var expected = day_night.get_cycle().sample(day_night.current_hour())
+	_check("dormindo: a hora velha difere da de agora (senão o teste não prova nada)",
+			not is_equal_approx(stale.sky_night, expected.sky_night)
+			or not is_equal_approx(stale.auto_exposure_scale, expected.auto_exposure_scale))
 	hub_window.wake()
+	# O update_now do acordar aplica a hora NA HORA, sem esperar o próximo tique.
+	var applied = day_night.get_moment()
+	_check("acordou: a hora de agora já está aplicada, sem esperar o tique",
+			is_equal_approx(applied.sky_night, expected.sky_night)
+			and is_equal_approx(applied.auto_exposure_scale, expected.auto_exposure_scale))
 	_check("acordou: velocidade alta (%.1f)" % attributes.auto_exposure_speed,
 			is_equal_approx(attributes.auto_exposure_speed, _clock.SETTLE_SPEED))
 	await create_timer(_clock.SETTLE_SECONDS + 0.2).timeout

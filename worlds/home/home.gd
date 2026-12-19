@@ -14,7 +14,7 @@ extends Node3D
 ##
 ## "Em casa": uma área cobre o interior. Quando o jogador entra nela, a casa
 ## chama player.set_indoors(ambiente da casa, atributos da casa); ao sair,
-## set_indoors(null). A câmera passa a usar a luz, o fundo e a exposição da
+## set_indoors(null, null). A câmera passa a usar a luz, o fundo e a exposição da
 ## casa, e não os do mundo lá fora (a exposição automática da cidade, Fase
 ## 22.2, fica do lado de fora).
 ##
@@ -910,7 +910,7 @@ func _build_indoor_area() -> void:
 			body.set_indoors(_environment, _camera_attributes))
 	area.body_exited.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors"):
-			body.set_indoors(null))
+			body.set_indoors(null, null))
 
 
 ## A visita: fica na origem da casa (as poses são relativas à sala).
