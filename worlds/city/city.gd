@@ -259,6 +259,9 @@ func _ready() -> void:
 	else:
 		ScreenFade.set_message("")
 		ScreenFade.fade_in(0.8)
+	# A abertura (Fase 22.2): a cidade aparece agora (a cortina sobe, ou a
+	# porta da casa destranca). O olho se acerta depressa, sem piscar.
+	_day_night.settle_exposure()
 
 	# Os avisos só agora, com a cidade pronta (e o HUD já de volta).
 	_show_startup_messages(player, games)
@@ -294,7 +297,7 @@ func district_level(category_id: String) -> int:
 ## busca e o mapa não abrem (player.world_loading).
 func _open_at_home(player: Player) -> void:
 	player.teleport_to(_home.get_spawn_transform())
-	player.set_indoors(_home.get_environment())  # já no primeiro quadro
+	player.set_indoors(_home.get_environment(), _home.get_camera_attributes())  # já no primeiro quadro
 	player.world_loading = true
 	player.start_intro()
 	_set_door_progress("Montando a cidade…")
@@ -1037,6 +1040,7 @@ func _build_environment() -> void:
 
 	_day_night = DayNight.new()
 	_day_night.environment = env
+	_day_night.camera_attributes = _build_camera_attributes()
 	_day_night.sunset_glow_u = SKY_SUNSET_GLOW_U
 	_apply_sky(AppConfig.get_sky())
 	add_child(_day_night)
@@ -1047,8 +1051,22 @@ func _build_environment() -> void:
 	add_child(_weather_director)
 
 
+## Os atributos de câmera da cidade (Fase 22.2): a exposição automática, o
+## "olho" que se acostuma com a claridade. Ligada na Alta e na Média; o
+## DayNight a liga e desliga com a qualidade e escreve o brilho de cada hora.
+## Os mesmos atributos vão no WorldEnvironment dos dois céus (_apply_sky).
+func _build_camera_attributes() -> CameraAttributesPractical:
+	var attributes := CameraAttributesPractical.new()
+	attributes.auto_exposure_enabled = GraphicsQuality.cinema_light(AppConfig.get_quality())
+	attributes.auto_exposure_min_sensitivity = DayNight.AUTO_EXPOSURE_MIN_SENSITIVITY
+	attributes.auto_exposure_max_sensitivity = DayNight.AUTO_EXPOSURE_MAX_SENSITIVITY
+	attributes.auto_exposure_speed = DayNight.AUTO_EXPOSURE_SPEED
+	return attributes
+
+
 ## Monta o céu escolhido (e desmonta o outro, se a opção mudou com o hub aberto).
-## O Environment é o mesmo nos dois: neblina, efeitos e qualidade não mudam.
+## O Environment e os atributos de câmera são os mesmos nos dois: neblina,
+## efeitos, qualidade e exposição automática não mudam.
 func _apply_sky(mode: String) -> void:
 	for old: Node in [_world_env, _sun, _sky3d, _moonlight]:
 		if old != null:
@@ -1070,6 +1088,9 @@ func _apply_sky(mode: String) -> void:
 		# set_environment, e não "environment =": o Sky3D só aceita a troca
 		# de Environment depois de entrar na cena.
 		_sky3d.set_environment(_environment)
+		# Antes do add_child: ao entrar na cena, o Sky3D cria atributos dele
+		# se encontrar o campo vazio.
+		_sky3d.camera_attributes = _day_night.camera_attributes
 		add_child(_sky3d)
 		_sky3d.game_time_enabled = false  # quem anda com a hora é o DayNight
 		_sky3d.fog_enabled = false        # a neblina continua a do DayNight
@@ -1095,6 +1116,7 @@ func _apply_sky(mode: String) -> void:
 		_environment.ambient_light_sky_contribution = 1.0  # o Sky3D mexe nela
 		_world_env = WorldEnvironment.new()
 		_world_env.environment = _environment
+		_world_env.camera_attributes = _day_night.camera_attributes
 		add_child(_world_env)
 		_sun = DirectionalLight3D.new()
 		_sun.name = "Sun"

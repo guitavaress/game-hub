@@ -97,7 +97,7 @@ func _run() -> void:
 
 	print("== em casa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(3)
 	_check("em casa", player.is_indoors() and avatar.is_indoors())
 	_check("de primeira pessoa e sombra na camada de dentro (16)", _layers(first) == INSIDE and full.get_shadow_twin_layers() == INSIDE)
@@ -116,7 +116,7 @@ func _run() -> void:
 	player.set_indoors(null)
 	await _frames(2)
 	_check("ao sair, volta à camada de fora", _layers(first) == OUTSIDE and full.get_shadow_twin_layers() == OUTSIDE)
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(2)
 
 	print("== provador ==")

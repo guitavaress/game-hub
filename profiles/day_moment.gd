@@ -67,6 +67,13 @@ extends Resource
 ## converte este número em força, níveis e bloom do glow (veja as constantes
 ## WIDE_GLOW_* lá), e só na Alta e na Média; na Leve ele não muda nada.
 @export_range(0.0, 1.0, 0.01) var glow_spread: float = 0.0
+## A exposição automática (Fase 22.2, "luz de cinema"): o "olho" da câmera
+## mira deixar a cena com este brilho médio. Menor = imagem mais escura; 0,25
+## é o do dia (a neve não estoura). O DayNight escreve este número nos
+## atributos de câmera da cidade (auto_exposure_scale), só na Alta e na Média;
+## na Leve o automático fica desligado e ele não muda nada. O exposure_ev
+## continua sendo a base, por cima da qual o automático ajusta.
+@export_range(0.01, 1.0, 0.01) var auto_exposure_scale: float = 0.25
 
 ## Os campos que NÃO se misturam: a hora e a parada são de cada momento.
 const NOT_MIXED: Array[String] = ["hour", "hold_hours"]

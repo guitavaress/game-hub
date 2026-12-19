@@ -62,6 +62,9 @@ func _start_city() -> void:
 	_check("nasceu no ponto de nascer da casa",
 			player.global_position.distance_to(home.get_spawn_transform().origin) < 0.5)
 	_check("está em casa (ambiente da casa)", player.is_indoors())
+	# Fase 22.2: desde o primeiro quadro, a exposição neutra da casa.
+	_check("com os atributos de câmera da casa (sem exposição automática)",
+			player.get_node("Head/Camera3D").attributes == home.get_camera_attributes())
 	var forward: Vector3 = -player.global_basis.z
 	var from_north := absf(rad_to_deg(Vector2(forward.x, forward.z).angle_to(Vector2(0.0, -1.0))))
 	_check("entre a janela e a estante (%.0f° do norte para o oeste)" % from_north,

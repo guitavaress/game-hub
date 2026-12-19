@@ -13,8 +13,10 @@ extends Node3D
 ##     um por linha, e não são refeitos.
 ##
 ## "Em casa": uma área cobre o interior. Quando o jogador entra nela, a casa
-## chama player.set_indoors(ambiente da casa); ao sair, set_indoors(null).
-## A câmera passa a usar a luz e o fundo da casa, e não os do mundo lá fora.
+## chama player.set_indoors(ambiente da casa, atributos da casa); ao sair,
+## set_indoors(null). A câmera passa a usar a luz, o fundo e a exposição da
+## casa, e não os do mundo lá fora (a exposição automática da cidade, Fase
+## 22.2, fica do lado de fora).
 ##
 ## Luz de fora: tudo o que a casa desenha fica na camada de render
 ## INTERIOR_LAYER. O mundo tira essa camada do sol dele (light_cull_mask),
@@ -142,6 +144,10 @@ var _shell_nodes: Array[Node] = []
 var _wall_override: Color = Color(0, 0, 0, 0)
 var _neon_override: Color = Color(0, 0, 0, 0)
 var _environment: Environment
+## Os atributos de câmera de dentro (Fase 22.2): neutros, sem exposição
+## automática. A câmera de quem entra usa estes no lugar dos do mundo, e a
+## luz de dentro fica exatamente a calibrada à mão (a de antes da fase).
+var _camera_attributes: CameraAttributesPractical = CameraAttributesPractical.new()
 var _front_door: TravelDoor
 ## A placa da porta da rua (Fase 18.3): o que está acontecendo lá fora. Ela
 ## junta duas linhas: a da visita (set_visit_status, em cima) e a do mundo
@@ -247,6 +253,12 @@ func get_door_status() -> String:
 ## A luz e o fundo de dentro de casa (a câmera usa este no lugar do mundo).
 func get_environment() -> Environment:
 	return _environment
+
+
+## Os atributos de câmera de dentro de casa (neutros: sem exposição automática;
+## veja _camera_attributes). Vão junto com o get_environment no set_indoors.
+func get_camera_attributes() -> CameraAttributesPractical:
+	return _camera_attributes
 
 
 ## A hora lá fora (0 = dia, 1 = noite): o horizonte da janela, a luz do dia que
@@ -895,7 +907,7 @@ func _build_indoor_area() -> void:
 	add_child(area)
 	area.body_entered.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors"):
-			body.set_indoors(_environment))
+			body.set_indoors(_environment, _camera_attributes))
 	area.body_exited.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors"):
 			body.set_indoors(null))

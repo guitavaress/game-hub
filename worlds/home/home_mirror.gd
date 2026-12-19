@@ -326,6 +326,10 @@ func _build_viewport() -> void:
 	_camera.projection = Camera3D.PROJECTION_FRUSTUM
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.environment = _environment
+	# Atributos neutros, sem exposição automática (Fase 22.2): o reflexo fica
+	# como antes da fase, e o "olho" automático da cidade (que é do mundo
+	# inteiro) não entra no espelho.
+	_camera.attributes = CameraAttributesPractical.new()
 	# Vê o interior da casa e o corpo do reflexo; nada da cidade (nem o corpo
 	# de primeira pessoa, que fica noutra camada).
 	_camera.cull_mask = Home.INTERIOR_LAYER_MASK | AvatarBody.reflection_layers()

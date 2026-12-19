@@ -108,6 +108,9 @@ func _run() -> void:
 	_check("chegou no ponto de nascer da casa", player.global_position.distance_to(spawn.origin) < 0.5)
 	_check("está em casa", player.is_indoors())
 	_check("a câmera usa o ambiente da casa", camera.environment == home.get_environment())
+	# Fase 22.2: e a exposição de dentro (neutra), não a automática da cidade.
+	_check("a câmera usa os atributos da casa (sem exposição automática)",
+			camera.attributes == home.get_camera_attributes() and not camera.attributes.auto_exposure_enabled)
 	_check("a câmera enxerga pouco (o mundo lá fora não é desenhado)", camera.far < 100.0)
 	_check("sem bússola", not hud.get_compass().visible)
 	_check("sem minimapa", not hud.get_minimap().visible)
@@ -131,6 +134,7 @@ func _run() -> void:
 			player.global_position.distance_to(city.HOME_DOOR_ARRIVAL) < 0.5)
 	_check("não está mais em casa", not player.is_indoors())
 	_check("a câmera voltou ao ambiente da cidade", camera.environment == null)
+	_check("e aos atributos da cidade (sem atributos próprios)", camera.attributes == null)
 	_check("a câmera voltou a enxergar longe", is_equal_approx(camera.far, outdoor_far))
 	_check("a bússola volta (se a opção estiver ligada)", hud.get_compass().visible == show_map)
 	_check("o minimapa volta (se a opção estiver ligada)", hud.get_minimap().visible == show_map)

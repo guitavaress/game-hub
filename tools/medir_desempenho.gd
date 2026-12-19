@@ -149,7 +149,7 @@ func _run() -> void:
 	# Trecho dentro de casa: gira no lugar, uma volta completa em ~3 s.
 	var home = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	for i in WARMUP_FRAMES:
 		await process_frame
 	var home_deltas: Array[float] = []

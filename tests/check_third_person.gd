@@ -411,7 +411,7 @@ func _run() -> void:
 	print("== entrar e sair de casa: o braço muda aos poucos (20.5) ==")
 	player.teleport_to(open_spot)
 	await _frames(4)
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(3)
 	var mid: float = player.get_arm_length()
 	_check("logo depois de entrar, o braço ainda está encolhendo (%.2f m)" % mid, mid > indoor + 0.1 and mid < outdoor - 0.01)
@@ -430,7 +430,7 @@ func _run() -> void:
 
 	print("== em casa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await create_timer(0.7).timeout
 	_check("o braço é mais curto (%.2f m, no máximo %.1f)" % [player.get_arm_length(), indoor],
 			player.get_arm_length() <= indoor + 0.01 and indoor < outdoor)

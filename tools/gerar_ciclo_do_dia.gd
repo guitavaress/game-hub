@@ -47,6 +47,15 @@ const DAY_AMBIENT: float = 0.45
 const DAY_AGX_CONTRAST: float = 1.55
 const NIGHT_AGX_CONTRAST: float = 1.25
 const DAY_SATURATION: float = 1.2
+## A exposição automática (Fase 22.2): o brilho que o "olho" mira de dia e à
+## noite. O dia é o do mock (0,25: a neve não estoura, o céu fica mais azul).
+## A noite foi acertada por captura contra o "combo1" do mock, que tinha o
+## halo mais bonito: com 0,10 o halo do pórtico e da praça fica como o dele, e
+## o céu do mirante continua escuro, com estrelas. (O 0,25 do combo1 lavava a
+## praça aqui: lá ele vinha com a bruma, que clareia a média da cena.) A
+## passagem segue o peso da foto da noite (como o luar).
+const DAY_AUTO_EXPOSURE_SCALE: float = 0.25
+const NIGHT_AUTO_EXPOSURE_SCALE: float = 0.1
 
 
 func _initialize() -> void:
@@ -170,6 +179,7 @@ static func hoje(hour: float) -> DayMoment:
 	moment.saturation = lerpf(1.0, DAY_SATURATION, day_weight)
 	moment.glow = lerpf(1.1, 0.6, daylight)
 	moment.glow_spread = glow_spread_at(hour)
+	moment.auto_exposure_scale = lerpf(DAY_AUTO_EXPOSURE_SCALE, NIGHT_AUTO_EXPOSURE_SCALE, night_weight)
 	return moment
 
 

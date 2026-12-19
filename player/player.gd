@@ -735,8 +735,12 @@ func teleport_to(target: Transform3D) -> void:
 
 
 ## EM CASA: quem cobre um interior (a Home) chama isto quando o jogador entra
-## (com o ambiente de dentro) e quando sai (null). Dentro:
-##   - a câmera usa o ambiente de dentro, e não o do mundo;
+## (com o ambiente e os atributos de câmera de dentro) e quando sai (null nos
+## dois). Dentro:
+##   - a câmera usa o ambiente e os atributos de dentro, e não os do mundo (a
+##     casa entrega atributos neutros, sem a exposição automática da cidade:
+##     a luz de dentro fica a calibrada à mão; Fase 22.2). Fora, a câmera fica
+##     sem os dois e herda os do mundo (o WorldEnvironment);
 ##   - a câmera enxerga só INDOOR_CAMERA_FAR metros (o mundo lá fora fica longe
 ##     e nem é desenhado);
 ##   - o HUD esconde a bússola e o minimapa;
@@ -744,12 +748,13 @@ func teleport_to(target: Transform3D) -> void:
 ##   - o corpo troca de camada (em casa, quem o acende são as luzes da casa);
 ##   - o braço da terceira pessoa fica mais curto (ARM_LENGTH_INDOOR), aos
 ##     poucos (ARM_REACH_SPEED).
-func set_indoors(environment: Environment) -> void:
+func set_indoors(environment: Environment, attributes: CameraAttributes = null) -> void:
 	_indoors = environment != null
 	_avatar.set_indoors(_indoors)
 	# O braço vai até o novo comprimento aos poucos (_update_arm).
 	_arm_reach = ARM_LENGTH_INDOOR if _indoors else ARM_LENGTH_OUTDOOR
 	_camera.environment = environment
+	_camera.attributes = attributes
 	_camera.far = INDOOR_CAMERA_FAR if _indoors else _outdoor_camera_far
 	_hud.set_indoors(_indoors)
 	_muffle_ambience(_indoors)

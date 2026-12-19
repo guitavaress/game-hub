@@ -46,7 +46,7 @@ func _run() -> void:
 
 	print("== Em casa: Enter vai até a porta ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(2)
 	search.open()
 	_check("a dica do Enter muda para 'ir até a porta'", search._enter_hint.text == "ir até a porta")
@@ -62,7 +62,7 @@ func _run() -> void:
 
 	print("== O mapa em casa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(2)
 	world_map.open()
 	await _frames(3)

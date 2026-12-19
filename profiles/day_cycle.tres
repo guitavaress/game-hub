@@ -27,6 +27,7 @@ agx_contrast = 1.25
 saturation = 1.0
 glow = 1.1
 glow_spread = 1.0
+auto_exposure_scale = 0.1
 
 [sub_resource type="Resource" id="Resource_cuosr"]
 script = ExtResource("1_jjl7t")
@@ -139,6 +140,7 @@ agx_contrast = 1.25
 saturation = 1.0
 glow = 0.9703703703703704
 glow_spread = 1.0
+auto_exposure_scale = 0.17916476146928823
 
 [sub_resource type="Resource" id="Resource_4ew1g"]
 script = ExtResource("1_jjl7t")
@@ -164,6 +166,7 @@ agx_contrast = 1.25
 saturation = 1.0
 glow = 1.1
 glow_spread = 1.0
+auto_exposure_scale = 0.1
 
 [resource]
 script = ExtResource("2_j3voe")

@@ -106,6 +106,9 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 	clock.sky_material = sky
 	var sun := DirectionalLight3D.new()
 	clock.sun = sun
+	# Fase 22.2: os atributos de câmera (a escala só anda na Alta e na Média).
+	var attributes := CameraAttributesPractical.new()
+	clock.camera_attributes = attributes
 	var readings: Dictionary[String, Callable] = {
 		"exposição": func() -> float: return env.tonemap_exposure,
 		"densidade da névoa": func() -> float: return env.fog_density,
@@ -121,6 +124,8 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 		"força do glow": func() -> float: return env.glow_strength,
 		"glow nível 6": func() -> float: return env.get_glow_level(5),
 		"glow bloom": func() -> float: return env.glow_bloom,
+		# Fase 22.2: o brilho que a exposição automática mira.
+		"escala da exposição": func() -> float: return attributes.auto_exposure_scale,
 	}
 	var values: Dictionary[String, PackedFloat32Array] = {}
 	for name: String in readings:

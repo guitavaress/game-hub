@@ -25,6 +25,10 @@ extends Node
 ## são do addon Sky3D: este relógio repassa a hora a ele, a força e a cor do
 ## sol do momento, e continua cuidando da neblina, da exposição e do aviso
 ## night_changed.
+##
+## A luz de cinema (Fase 22, só na Alta e na Média): o glow se alarga com a
+## noite (glow_spread) e a exposição automática mira o brilho do momento
+## (auto_exposure_scale, nos camera_attributes que a cidade põe nos dois céus).
 
 ## Quanto está de noite: 0.0 = dia claro, 1.0 = noite fechada.
 signal night_changed(night: float)
@@ -93,6 +97,21 @@ const WIDE_GLOW_LEVEL_6_FLOOR: float = 0.01
 ## Os índices do set_glow_level (0 a 6) dos níveis 4 e 6 do Inspector.
 const GLOW_LEVEL_4_INDEX: int = 3
 const GLOW_LEVEL_6_INDEX: int = 5
+## A exposição automática (Fase 22.2, "luz de cinema"): o "olho" da câmera se
+## acostuma com a claridade, como o de verdade. Só na Alta e na Média
+## (GraphicsQuality.cinema_light); na Leve fica desligada.
+##   sensibilidade: até onde o olho abre (cena escura) e fecha (cena clara);
+##   velocidade: o quanto ele se acerta por segundo (2,0 = uns 2 s para sair
+##     de casa ou do metrô e se acostumar com a rua).
+## O brilho que ele mira é o auto_exposure_scale do momento do dia.
+const AUTO_EXPOSURE_MIN_SENSITIVITY: float = 50.0
+const AUTO_EXPOSURE_MAX_SENSITIVITY: float = 400.0
+const AUTO_EXPOSURE_SPEED: float = 2.0
+## Sem piscar (veja settle_exposure): por SETTLE_SECONDS a velocidade fica em
+## SETTLE_SPEED, e o olho se acerta em poucos quadros, ainda debaixo da
+## cortina (a da abertura ou a da volta de um jogo, que some em 0,8 s).
+const SETTLE_SPEED: float = 30.0
+const SETTLE_SECONDS: float = 0.5
 
 ## O momento de agora (a mistura do de antes com o de depois). Antes da
 ## primeira hora, um meio-dia (os valores padrão do DayMoment).
@@ -124,6 +143,11 @@ var environment: Environment:
 			_base_fog_height = environment.fog_height
 			_base_fog_height_density = environment.fog_height_density
 			_apply_fog()
+## Os atributos de câmera do mundo (Fase 22.2): a cidade cria e põe no
+## WorldEnvironment dos dois céus; este relógio liga o automático segundo a
+## qualidade e escreve nele o brilho do momento. Vazio = sem exposição
+## automática (um teste pode deixar assim).
+var camera_attributes: CameraAttributesPractical
 var sky_material: ShaderMaterial
 var sun: DirectionalLight3D
 ## O céu do addon Sky3D, quando é ele o céu (aí sky_material e sun ficam vazios).
@@ -157,6 +181,8 @@ var _advance_tween: Tween
 var _advance_value: float = 0.0
 var _advance_target: float = 0.0
 var _advancing: bool = false
+## Sobe a cada settle_exposure: só o último pedido devolve a velocidade normal.
+var _settle_generation: int = 0
 
 
 func _ready() -> void:
@@ -166,7 +192,37 @@ func _ready() -> void:
 	add_child(timer)
 	timer.start()
 	AppConfig.settings_changed.connect(_on_settings_changed)
+	# A volta ao hub, por qualquer caminho (um jogo pela porta ou aberto por
+	# fora, um app pela mesa): quem dorme e acorda é sempre o HubWindow.
+	HubWindow.woke_up.connect(_on_hub_woke_up)
 	update_now()
+
+
+## O hub acordou (Fase 22.2): enquanto ele dormia o relógio ficou parado e a
+## cidade não foi desenhada, então a luz e o olho estão com a hora de antes.
+## A hora de agora entra já (sem esperar o próximo segundo) e o olho se acerta
+## depressa, debaixo da cortina que está sumindo.
+func _on_hub_woke_up() -> void:
+	update_now()
+	settle_exposure()
+
+
+## O olho se acerta depressa por um instante (SETTLE_SECONDS, na velocidade
+## SETTLE_SPEED) e depois volta ao passo normal (AUTO_EXPOSURE_SPEED). Para
+## quando a cena aparece de uma vez, debaixo de uma cortina: a abertura do hub
+## e a volta de um jogo. Sair de casa ou do metrô NÃO chama isto: lá o "olho se
+## acostumando" em uns 2 s é de propósito.
+func settle_exposure() -> void:
+	if camera_attributes == null:
+		return
+	_settle_generation += 1
+	var generation := _settle_generation
+	camera_attributes.auto_exposure_speed = SETTLE_SPEED
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(SETTLE_SECONDS).timeout
+	if generation == _settle_generation and camera_attributes != null:
+		camera_attributes.auto_exposure_speed = AUTO_EXPOSURE_SPEED
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -233,6 +289,7 @@ func _on_settings_changed(section: String, key: String) -> void:
 		# A luz de cinema liga ou desliga na hora, no momento que já está na
 		# tela (sem pular para outra hora).
 		_apply_glow_shape(_moment)
+		_apply_auto_exposure(_moment)
 
 
 ## Quanto está de noite (0 a 1) na hora dada.
@@ -290,6 +347,7 @@ func apply_hour(hour: float) -> void:
 	_apply_day_contrast(moment)
 	environment.glow_intensity = moment.glow
 	_apply_glow_shape(moment)
+	_apply_auto_exposure(moment)
 	# Céu fechado: a névoa cinza cobre a maior parte da foto do céu.
 	environment.fog_sky_affect = lerpf(moment.fog_sky_affect, OVERCAST_SKY_FOG, _overcast)
 
@@ -328,6 +386,19 @@ func _apply_glow_shape(moment: DayMoment) -> void:
 	environment.set_glow_level(GLOW_LEVEL_4_INDEX, level_4)
 	environment.set_glow_level(GLOW_LEVEL_6_INDEX, level_6)
 	environment.glow_bloom = bloom
+
+
+## A exposição automática (Fase 22.2): ligada na Alta e na Média, com o brilho
+## do momento; na Leve, desligada (a câmera fica como antes da fase). Só a
+## troca de qualidade liga ou desliga; a hora muda só o número.
+func _apply_auto_exposure(moment: DayMoment) -> void:
+	if camera_attributes == null:
+		return
+	var on := GraphicsQuality.cinema_light(AppConfig.get_quality())
+	if camera_attributes.auto_exposure_enabled != on:
+		camera_attributes.auto_exposure_enabled = on
+	if on:
+		camera_attributes.auto_exposure_scale = moment.auto_exposure_scale
 
 
 ## O céu de fotos: mistura as três fotos e move o sol (ou a "lua") à mão.
