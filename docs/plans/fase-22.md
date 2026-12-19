@@ -14,6 +14,8 @@
 ## Contexto
 É a ideia [luz de cinema](../ideias/luz-de-cinema.md), que virou fase em 2026-12-19. Em 2026-12-15 o dono viu um jogo na Godot 4.7.2 com luz de cinema e perguntou como chegar lá. Um mock descartável (fora do repositório, estendendo `tools/capturar_pontos.gd`) testou cerca de 15 efeitos da Godot comum em 3 levas, com a pesquisa de 3 workers. O vencedor ("combo2", escolhido pelo dono) custou +0,17 ms de GPU no quadro da foto (4070, Alta). Esta fase leva o combo2 para o hub respeitando as regras: dados nos perfis, a Leve igual, os dois céus, a casa e o clima.
 
+**O spec** (o que tem de ser verdade quando a fase acabar, com histórias de usuário e a costura de teste): [fase-22-spec.md](fase-22-spec.md).
+
 **Referências do mock (fora do repositório):** `C:\Projetos\game-hub-referencias\fase-22\mock\`.
 - `folha_final_{13h,17h30,22h}.png`: "antes | combo | combo2" em praça, sol, pórtico e mirante.
 - `capturas/`: as fotos soltas, `antes_*`, `combo_*` (o combo1) e `combo2_*`.
