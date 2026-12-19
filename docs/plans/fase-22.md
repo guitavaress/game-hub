@@ -5,7 +5,7 @@
 
 ## Para o dono (até 10 linhas)
 - **O que você vai ver quando a fase acabar:** na Alta e na Média, a cidade ganha a luz do "combo2" do mock. À noite os néons e os postes ganham halo largo, que começa já no pôr do sol. De dia a neve não estoura e o céu fica mais azul. As cores ficam com tom de filme. A tela ganha vinheta, grão e franja leves (desligáveis em Vídeo → "Efeito de câmera").
-- **O olho se acostuma:** ao sair da casa ou do metrô, a imagem leva uns 2 s para se acertar; ao abrir o hub ou voltar de um jogo, não pisca.
+- **A exposição se acerta sozinha:** de dia a neve não estoura e à noite a cidade fica mais clara; ao abrir o hub ou voltar de um jogo, não pisca. O "olho se acostumando" ao sair de casa vem com a casa dentro da cidade (Fase 23).
 - **O que não muda:** a casa mantém a luz dela (só o acabamento vale lá dentro), e a Leve (o notebook) fica idêntica a hoje.
 - **Ordem:** duas trilhas em paralelo. A trilha A cuida da luz da cidade: glow → exposição → LUT. A trilha B cuida do acabamento de câmera e da opção no menu. Por último vêm o ajuste fino, a medida e a sua rodada final de folhas.
 - **Agora:** o plano está aprovado e as trilhas começam pela 22.1 e pela 22.4.
@@ -126,7 +126,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - 22h comparada com o combo1;
     - 13h comparada com o combo2;
     - a casa, o retrato da janela e o espelho.
-  - Manual: entre na casa e saia; dentro, a luz é a de sempre; fora, a imagem se acerta em cerca de 2 s.
+  - Manual: entre na casa e saia; dentro, a luz é a de sempre; fora, a rua aparece já com a exposição certa (sem a adaptação de ~2 s, que vem com a Fase 23).
   - Commit: `Fase 22.2: a exposição automática da cidade`
   - **Entregue:**
     - **Exposição:** `auto_exposure_scale`, 0,25 de dia e 0,10 à noite. O `DayNight.settle_exposure()` deixa a velocidade em 30 por 0,5 s na abertura e no `HubWindow.woke_up`, que cobre todo jogo e app.
@@ -134,7 +134,7 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - **Testes:** a bateria completa deu 114 testes, TUDO OK, e o `--matriz` (com `check_luz_de_cinema`, `check_home` e `check_mirror`) passou 8 de 8.
     - **Capturas** (`game-hub-referencias/fase-22/22.2/`): a noite fica no nível do combo1 e o dia como o combo2. A Leve, a casa, o retrato e o espelho ficam iguais aos de antes. No Sky3D a noite sai um pouco mais clara que no céu de fotos, e isso fica para o ajuste fino (22.5).
     - **Revisão de risco:** nada grave. Três achados leves e uma nota; o relatório está em `game-hub-referencias/fase-22/22.2/revisao-22.2.md`.
-- [ ] **22.2.1 Os testes da exposição mais firmes** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
+- [x] **22.2.1 Os testes da exposição mais firmes** — `a90c4e2`, 2026-12-19 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz: corrige os achados 2 e 3 e a nota da revisão de risco da 22.2, tirando código:
     - **o `set_indoors` sem o `= null`:** os dois argumentos ficam obrigatórios, e quem sai passa `null` nos dois. Os chamadores de um argumento só passam a dar os dois, como o `check_footsteps`;
     - **o `check_home_start`:** confere os atributos da casa logo depois do `add_child`, antes de qualquer quadro de física, porque hoje a área da casa corrige o erro antes da checagem. Se isso não for possível, a checagem sai e o comentário fica honesto;
@@ -224,16 +224,16 @@ Anotado na [nota da ideia](../ideias/luz-de-cinema.md):
   - o lote aprovado, em 2 trilhas.
 - 2026-12-19: a revisão de risco da 22.2 não achou nada grave.
   - Os achados leves de teste e a armadilha do `= null` viram a 22.2.1.
-  - **Espera o dono, o achado 1:** ao sair de casa, a Godot não mostra o "olho se acostumando" de ~2 s.
+  - **O achado 1, decidido pelo dono:** ao sair de casa, a Godot não mostra o "olho se acostumando" de ~2 s.
     - A causa: dentro de casa a câmera tem o automático desligado, e a medida de luz da Godot para.
-    - Na primeira saída, a imagem se acerta num quadro só; nas seguintes, parte da luz da rua de quando o jogador entrou.
-    - Nenhuma imagem fica errada; só a história 6 do spec não aparece como descrita.
-    - Para ter o efeito seria preciso outro desenho, como a casa medir a luz sem mudar a imagem, e não um remendo.
+    - O dono pediu a casa no mesmo ambiente do mundo, que é o item 5 da ROADMAP ("A janela de verdade", com o vidro transparente).
+    - Esse item vira a **Fase 23**, logo depois desta. A Fase 22 fecha como está, e a saída de casa fica sem a adaptação até lá.
+    - O spec (história 6), o item manual da 22.2 e o checklist dizem isso.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub na Alta. Em Vídeo → Hora, escolha Dia e depois Noite. De dia a neve não estoura; à noite os néons ganham halo largo.
 2. Ponha o relógio perto das 17h30 e olhe para o lado do sol: há contraluz dourada.
-3. Entre na casa e saia. Dentro, a luz é a de sempre; ao sair, a imagem se acerta em cerca de 2 s.
+3. Entre na casa e saia. Dentro, a luz é a de sempre; ao sair, a rua aparece já certa (o "olho se acostumando" ao sair de casa vem com a Fase 23).
 4. Em Vídeo, desligue "Efeito de câmera": a vinheta e o grão somem, e o HUD continua nítido.
 5. Ponha na Leve: a caixa fica apagada, e a cidade fica igual à de antes da fase. Confira também no notebook.
 6. Troque o céu para Sky3D e repita o passo 1.

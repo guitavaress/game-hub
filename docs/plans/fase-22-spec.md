@@ -21,7 +21,7 @@ Ao mesmo tempo, o notebook do dono (qualidade Leve, placa fraca) não pode ficar
 ## A solução (Solution)
 Na Alta e na Média, a cidade ganha a luz do "combo2", escolhido pelo dono num mock em 2026-12-15. Tudo sai da Godot comum, sem fork e sem addon:
 - **Glow que se alarga com a noite:** de dia fica o glow de hoje. A partir do pôr do sol, o halo cresce até ficar largo à noite.
-- **Exposição automática:** a imagem se ajusta à luz como o olho. De dia a neve não estoura e o céu fica mais azul. Ao sair da casa ou do metrô, ela leva uns 2 s para se acertar. Ao abrir o hub ou voltar de um jogo, não pisca.
+- **Exposição automática:** a imagem se ajusta à luz como o olho. De dia a neve não estoura e o céu fica mais azul. Ao abrir o hub ou voltar de um jogo, não pisca. O "olho se acostumando" ao sair de casa vem com a casa dentro da cidade (Fase 23).
 - **Um LUT de cor fixo:** dá à cidade o tom de filme, com sombra levemente fria, luz levemente quente e uma curva em S suave.
 - **Acabamento de câmera:** vinheta, grão animado e franja de cor leves, abaixo do HUD e dos menus. Desliga em Vídeo → "Efeito de câmera".
 - **Debanding:** tira as faixas do céu.
@@ -38,7 +38,7 @@ Fica como está:
 3. Como jogador na Alta, quero que ao meio-dia o céu e a neve continuem limpos, sem o brilho lavar a imagem, para o dia não ficar leitoso.
 4. Como jogador, quero que a passagem do glow do dia para o da noite seja suave, minuto a minuto, para não perceber pulo nenhum enquanto o relógio anda.
 5. Como jogador, quero que a imagem se ajuste à claridade como o olho, para a neve não estourar de dia e a cidade não ficar escura demais à noite.
-6. Como jogador, quero que, ao sair da casa ou subir do metrô, a imagem leve uns 2 s para se acertar, para sentir a passagem de um ambiente para o outro.
+6. Como jogador, quero que, ao sair da casa ou subir do metrô, a imagem leve uns 2 s para se acertar, para sentir a passagem de um ambiente para o outro. **Adiada para a Fase 23 (2026-12-19):** dentro de casa a exposição automática fica desligada e a Godot para de medir a luz, então a saída não mostra a adaptação. O dono escolheu resolver pondo a casa no mesmo ambiente da cidade (item 5 da ROADMAP).
 7. Como jogador, quero que a tela não pisque nem clareie de repente ao abrir o hub, para a primeira impressão ser boa.
 8. Como jogador, quero que a tela não pisque ao voltar de um jogo pela porta, para a volta ao hub ser tranquila.
 9. Como jogador, quero que as cores da cidade tenham tom de filme (sombra fria, luz quente, contraste suave), para a cidade ganhar personalidade.
