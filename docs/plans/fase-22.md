@@ -90,7 +90,7 @@
 São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. Com o lote aprovado, a coordenadora dispara a próxima subetapa assim que a anterior passa nos testes, nomeia a aba (`<trilha> · 22.N <assunto> (<modelo>)`) e manda as folhas a cada entrega. A trilha A anda em sequência, porque mexe no mesmo gerador, no mesmo `.tres` e no `DayNight`. As trilhas se juntam na `fase-22` na ordem A e depois B, e a coordenadora resolve os conflitos (`graphics_quality.gd`, `GRUPO_MATRIZ`).
 
 **Trilha A: a luz da cidade**
-- [ ] **22.1 Glow que se alarga com a noite** (tamanho: grande, dado salvo · quem: Opus, worker novo · esforço: high · trilha A)
+- [x] **22.1 Glow que se alarga com a noite** — `b62ef0e`, 2026-12-19 (tamanho: grande, dado salvo · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz:
     - `cinema_light` em `GraphicsQuality`;
     - `glow_spread` no `DayMoment`, no gerador e em `hoje()`;
@@ -105,6 +105,10 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
   - Captura: 13h, 17h30 e 22h, nos dois céus, contra as referências do mock.
   - Manual: na Alta, à noite, os néons e os postes têm halo largo; ao meio-dia, o céu e a neve continuam limpos.
   - Commit: `Fase 22.1: o glow se alarga com a noite`
+  - **Entregue:**
+    - **Código:** as constantes `WIDE_GLOW_*` no `DayNight`, com o nível 6 num piso de 0,01; a Leve escreve os padrões da Godot.
+    - **Testes:** o `check_luz_de_cinema` passou 8 de 8 na matriz, e 3 sabotagens o deixaram vermelho. A bateria completa deu 114 testes, TUDO OK.
+    - **Capturas** (`game-hub-referencias/fase-22/22.1/`): às 22h, o halo dos postes e dos néons fica mais largo que o do combo2 e perto do combo1. O brilho que falta é da exposição (22.2). Às 13h fica igual ao antes; às 17h30, a contraluz é sutil no céu de fotos, e no Sky3D o sol ganha halo.
 - [ ] **22.2 Exposição automática** (tamanho: grande, integração entre cidade, casa, retrato e espelho · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz:
     - `auto_exposure_scale` por momento, com a noite mirando o combo1;
