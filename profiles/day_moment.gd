@@ -61,6 +61,12 @@ extends Resource
 @export_range(0.0, 2.0, 0.01) var saturation: float = 1.2
 ## Força do brilho (glow) das luzes fortes.
 @export_range(0.0, 2.0, 0.01) var glow: float = 0.6
+## O quanto o halo do glow se alarga (Fase 22.1, "luz de cinema"): 0 é o glow
+## de sempre, estreito, que não espalha a neve do meio-dia; 1 é o glow largo
+## da noite, com halo grande em volta dos néons e dos postes. O DayNight
+## converte este número em força, níveis e bloom do glow (veja as constantes
+## WIDE_GLOW_* lá), e só na Alta e na Média; na Leve ele não muda nada.
+@export_range(0.0, 1.0, 0.01) var glow_spread: float = 0.0
 
 ## Os campos que NÃO se misturam: a hora e a parada são de cada momento.
 const NOT_MIXED: Array[String] = ["hour", "hold_hours"]

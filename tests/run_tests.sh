@@ -96,6 +96,9 @@ GRUPO_MATRIZ=(
 	check_home                   # a casa montada e o jogador dentro
 	check_home_profile           # a luz do loft por qualidade
 	check_mirror                 # o espelho: a camada que ele vê e a qualidade
+	# A luz de cinema (Fase 22): o glow largo só na Alta e na Média, e a Leve
+	# igual a antes da fase.
+	check_luz_de_cinema          # o glow por hora, partindo de cada qualidade
 )
 
 if [ $# -gt 0 ]; then

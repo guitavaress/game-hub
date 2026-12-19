@@ -169,7 +169,17 @@ static func hoje(hour: float) -> DayMoment:
 	moment.agx_contrast = lerpf(NIGHT_AGX_CONTRAST, DAY_AGX_CONTRAST, day_weight)
 	moment.saturation = lerpf(1.0, DAY_SATURATION, day_weight)
 	moment.glow = lerpf(1.1, 0.6, daylight)
+	moment.glow_spread = glow_spread_at(hour)
 	return moment
+
+
+## O halo largo do glow (Fase 22.1) na hora dada: 1 de madrugada (até 5h30),
+## some até o nascer do sol (6h30); 0 de dia; volta a crescer a partir das
+## 17h30, passa por 0,5 no pôr do sol (18h) e chega a 1 no anoitecer (18h30).
+## Os momentos saem desta conta na hora deles: madrugada, anoitecer e noite 1,
+## pôr do sol 0,5, e nascer, manhã, meio-dia e tarde 0.
+static func glow_spread_at(hour: float) -> float:
+	return 1.0 - clampf(smoothstep(5.5, 6.5, hour) - smoothstep(17.5, 18.5, hour), 0.0, 1.0)
 
 
 static func _mix3(weights: Vector3, day: float, sunset: float, night: float) -> float:

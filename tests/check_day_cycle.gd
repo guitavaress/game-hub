@@ -117,6 +117,10 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 		"altura do sol": func() -> float: return sun.rotation.x,
 		"foto do pôr do sol": func() -> float: return float(sky.get_shader_parameter("sunset_weight")),
 		"tom do céu (verde)": func() -> float: return (sky.get_shader_parameter("tint") as Color).g,
+		# Fase 22.1: o glow largo da noite (na Leve fica parado nos padrões).
+		"força do glow": func() -> float: return env.glow_strength,
+		"glow nível 6": func() -> float: return env.get_glow_level(5),
+		"glow bloom": func() -> float: return env.glow_bloom,
 	}
 	var values: Dictionary[String, PackedFloat32Array] = {}
 	for name: String in readings:
