@@ -39,7 +39,7 @@ Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  
 
 ## Próximas fases
 
-Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 22), com o plano aprovado em `plans/fase-N.md`.
+Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 23), com o plano aprovado em `plans/fase-N.md`.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -188,6 +188,21 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** você convida um amigo em outra casa pela lista de amigos e ele entra na sua sala, vendo e ouvindo como na mesma rede.
 
+### 10. Luz de cinema — em andamento na Fase 22
+**Objetivo:** na Alta e na Média, a cidade ganha luz de filme, só com o que a Godot comum já tem:
+- glow que se alarga com a noite (halo nos néons e postes, a partir do pôr do sol);
+- exposição automática (o "olho se acostumando");
+- um LUT de cor;
+- vinheta, grão e franja leves, desligáveis em Vídeo.
+
+A Leve fica igual, e a casa mantém a luz dela.
+
+**De onde veio:** a ideia [luz de cinema](ideias/luz-de-cinema.md) (2026-12-15). Um mock testou cerca de 15 efeitos, e o dono escolheu o "combo2", que custou +0,17 ms de GPU no desktop.
+
+**Pronto quando:** as capturas das 13h, 17h30 e 22h, nos dois céus, ficam iguais ou melhores que as do mock, e você aprova a rodada final de folhas.
+
+**Andamento:** é a [Fase 22](plans/fase-22.md), aprovada em 2026-12-19 com o lote inteiro, em duas trilhas: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
+
 ## Dia de conferência
 
 As fases feitas que diziam "falta a conferência no desktop" viram **um checklist único, feito num dia só**: [plans/conferencia-desktop.md](plans/conferencia-desktop.md).
@@ -255,6 +270,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
   Detalhes no [AGENTS.md](../AGENTS.md) e na [revisão](revisao-roadmap-2026-11-02.md).
 - **2026-11-16:** a Fase 20 é "Primeira e terceira pessoa" (o item 8), por escolha do dono: dá mudança visível logo, e o corpo que anda serve depois aos amigos andando. Os itens 4 a 7 seguem na mesma ordem.
 - **2026-12-13:** a retro das fases 1 a 21 vira a Fase Ambiente: as regras que se repetiam viram conferências de máquina, e o "fluxo congelado por 3 fases" (de 2026-11-02) sai, porque durou 11 dias. O método de trabalho agora mora em [docs/FLUXO.md](FLUXO.md).
+- **2026-12-19:** a Fase 22 é "Luz de cinema" (o item 10), por escolha do dono depois do mock de 2026-12-15: é a mudança visível mais barata para a cidade inteira. Os itens 5 a 7 e 9 seguem na mesma ordem.
 - **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
 - **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.
 - **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).

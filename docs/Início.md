@@ -5,6 +5,11 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
+- **Em andamento:** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada em 2026-12-19 com o lote inteiro.
+  - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
+  - A Leve e a casa ficam como estão.
+  - Duas trilhas em paralelo: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
+  - **Espera você:** só a rodada final de folhas (22.5).
 - **Feita (2026-12-13):** [Fase Ambiente](plans/fase-ambiente.md), na `main` junto com a Fase 21 (PR #9, 2026-12-14). O hub não muda: mudou o ambiente dos agentes. O git recusa o commit errado, a bateria roda com uma Steam de teste e num `user://` só dela (nunca mais toca o seu `config.cfg`), e o AGENTS.md caiu de 239 para 97 linhas.
   - **Espera você:** no notebook, rodar uma vez `bash tools/instalar_ganchos.sh` e depois `bash tests/run_tests.sh check_test_library` (prova o isolamento no Linux); dizer a próxima fase de produto (ROADMAP: 5, 6, 7 ou 9) e se começa pela entrevista do produto (`/grill-with-docs`).
 - **Fase de produto anterior:** [Fase 21, Visitar amigos](plans/fase-21.md), aprovada em 2026-11-16 e **fechada em 2026-11-29**, na `main` (PR #9, 2026-12-14), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0). O encontro com os amigos acontece dentro do hub, na mesma rede, com voz por proximidade.
