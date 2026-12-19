@@ -133,7 +133,15 @@ São duas trilhas em paralelo, com no máximo 2 workers grandes ao mesmo tempo. 
     - **Casa:** a assinatura passou a ser `set_indoors(environment, attributes = null)`, e a casa entrega `get_camera_attributes()` neutros. Os chamadores (6 ferramentas e 8 testes) passam os atributos.
     - **Testes:** a bateria completa deu 114 testes, TUDO OK, e o `--matriz` (com `check_luz_de_cinema`, `check_home` e `check_mirror`) passou 8 de 8.
     - **Capturas** (`game-hub-referencias/fase-22/22.2/`): a noite fica no nível do combo1 e o dia como o combo2. A Leve, a casa, o retrato e o espelho ficam iguais aos de antes. No Sky3D a noite sai um pouco mais clara que no céu de fotos, e isso fica para o ajuste fino (22.5).
-    - **Revisão de risco:** em andamento.
+    - **Revisão de risco:** nada grave. Três achados leves e uma nota; o relatório está em `game-hub-referencias/fase-22/22.2/revisao-22.2.md`.
+- [ ] **22.2.1 Os testes da exposição mais firmes** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
+  - Faz: corrige os achados 2 e 3 e a nota da revisão de risco da 22.2, tirando código:
+    - **o `set_indoors` sem o `= null`:** os dois argumentos ficam obrigatórios, e quem sai passa `null` nos dois. Os chamadores de um argumento só passam a dar os dois, como o `check_footsteps`;
+    - **o `check_home_start`:** confere os atributos da casa logo depois do `add_child`, antes de qualquer quadro de física, porque hoje a área da casa corrige o erro antes da checagem. Se isso não for possível, a checagem sai e o comentário fica honesto;
+    - **o `check_luz_de_cinema`:** a checagem "dormindo: a velocidade é a normal", sempre verdadeira, sai, e entra uma que prova que acordar aplica a hora na hora (o `update_now()` no `woke_up`).
+  - Arquivos: `player/player.gd` (só a assinatura), os chamadores de um argumento só, `tests/check_home_start.gd`, `tests/check_luz_de_cinema.gd`.
+  - Teste: `check_home_start`, `check_luz_de_cinema`, `check_home`, `check_footsteps` e `check_mountain_measure`, com a sabotagem da revisão (o `city.gd`, no `_open_at_home`, sem os atributos) deixando o `check_home_start` vermelho.
+  - Commit: `Fase 22.2.1: os testes da exposição mais firmes`
 - [ ] **22.3 LUT de cor** (tamanho: grande, dado salvo · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz:
     - o gerador do LUT, com o PNG e o `.import` do Texture3D;
@@ -214,6 +222,13 @@ Anotado na [nota da ideia](../ideias/luz-de-cinema.md):
   - os dois céus;
   - nenhum teto fixo de desempenho (o dono decide vendo a medida);
   - o lote aprovado, em 2 trilhas.
+- 2026-12-19: a revisão de risco da 22.2 não achou nada grave.
+  - Os achados leves de teste e a armadilha do `= null` viram a 22.2.1.
+  - **Espera o dono, o achado 1:** ao sair de casa, a Godot não mostra o "olho se acostumando" de ~2 s.
+    - A causa: dentro de casa a câmera tem o automático desligado, e a medida de luz da Godot para.
+    - Na primeira saída, a imagem se acerta num quadro só; nas seguintes, parte da luz da rua de quando o jogador entrou.
+    - Nenhuma imagem fica errada; só a história 6 do spec não aparece como descrita.
+    - Para ter o efeito seria preciso outro desenho, como a casa medir a luz sem mudar a imagem, e não um remendo.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub na Alta. Em Vídeo → Hora, escolha Dia e depois Noite. De dia a neve não estoura; à noite os néons ganham halo largo.
