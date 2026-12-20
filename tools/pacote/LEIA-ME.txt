@@ -70,6 +70,9 @@ A pula, X usa, Y busca, View abre o mapa e Menu abre a pausa.
 Ficou pesado? Aperte Esc, vá em Configurações > Som e vídeo > Qualidade e
 escolha "Leve".
 
+Na Alta e na Média, a tela tem vinheta e grão leves, como num filme. Para
+tirar, desligue "Efeito de câmera", logo abaixo da Qualidade.
+
 
 VISITAR UM AMIGO
 ----------------

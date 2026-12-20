@@ -1,6 +1,6 @@
 # Fase 22: Luz de cinema
 
-**Status:** feita em 2026-12-19. O dono testou o checklist ("funcionou tudo perfeito") e aprovou sem ajuste. O merge na `main` espera o pedido do dono.
+**Status:** feita em 2026-12-19. O dono testou o checklist ("funcionou tudo perfeito") e aprovou sem ajuste. Entrou na `main` pelo PR #11, com o Release 0.22.0.
 **Branch:** `fase-22`, criada da `main` depois do Release 0.21.0.
 
 ## Para o dono (até 10 linhas)
@@ -8,8 +8,8 @@
 - **A exposição se acerta sozinha:** de dia a neve não estoura e à noite a cidade fica mais clara; ao abrir o hub ou voltar de um jogo, não pisca. O "olho se acostumando" ao sair de casa vem com a casa dentro da cidade (Fase 23).
 - **O que não muda:** a casa mantém a luz dela (só o acabamento vale lá dentro), e a Leve (o notebook) fica idêntica a hoje.
 - **Ordem:** duas trilhas em paralelo. A trilha A cuida da luz da cidade: glow → exposição → LUT. A trilha B cuida do acabamento de câmera e da opção no menu. Por último vêm o ajuste fino, a medida e a sua rodada final de folhas.
-- **Agora:** a fase está feita, na branch `fase-22`.
-- **Decisões que esperam você:** quando pedir o merge na `main` (o PR) e o Release 0.22.0.
+- **Agora:** a fase está feita, na `main`, com o Release 0.22.0.
+- **Decisões que esperam você:** nenhuma.
 
 ## Contexto
 É a ideia [luz de cinema](../ideias/luz-de-cinema.md), que virou fase em 2026-12-19. Em 2026-12-15 o dono viu um jogo na Godot 4.7.2 com luz de cinema e perguntou como chegar lá. Um mock descartável (fora do repositório, estendendo `tools/capturar_pontos.gd`) testou cerca de 15 efeitos da Godot comum em 3 levas, com a pesquisa de 3 workers. O vencedor ("combo2", escolhido pelo dono) custou +0,17 ms de GPU no quadro da foto (4070, Alta). Esta fase leva o combo2 para o hub respeitando as regras: dados nos perfis, a Leve igual, os dois céus, a casa e o clima.
@@ -252,6 +252,7 @@ Anotado na [nota da ideia](../ideias/luz-de-cinema.md):
     - O dono pediu a casa no mesmo ambiente do mundo, que é o item 5 da ROADMAP ("A janela de verdade", com o vidro transparente).
     - Esse item vira a **Fase 23**, logo depois desta. A Fase 22 fecha como está, e a saída de casa fica sem a adaptação até lá.
     - O spec (história 6), o item manual da 22.2 e o checklist dizem isso.
+- 2026-12-19 (Release, a pedido do dono): a fase entrou na `main` pelo PR #11. A bateria completa (115 testes) e o CI do GitHub passaram antes. A versão é a **0.22.0** (`project.godot`), e o pacote do Windows sai do `tools/empacotar_windows.sh`, com a tag `v0.22.0` e o Release no GitHub.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub na Alta. Em Vídeo → Hora, escolha Dia e depois Noite. De dia a neve não estoura; à noite os néons ganham halo largo.
