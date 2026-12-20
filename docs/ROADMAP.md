@@ -12,6 +12,8 @@ O Game Hub é um **launcher de jogos em forma de mundo** e um **lugar para encon
 
 O hub já é rápido e funciona bem. O que falta é o **"uau"**: encantar nos primeiros 5 minutos, de quem entra pela primeira vez a quem volta todo dia.
 
+**A referência do corpo e do avatar** é o trailer "Welcome Home!" do PlayStation Home (2009). Ele abre com gente de verdade andando e cada pessoa vira o seu avatar, andando do mesmo jeito. O registro está em [referencia-ps-home](design/referencia-ps-home-2026-12-19.md).
+
 ```
 Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  Game Hub
 (biblioteca,  (tags, horas,     (bioma, clima,      (cidade,
@@ -37,9 +39,17 @@ Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | [Horizonte](#horizonte-sem-compromisso) |
 
+### Pronto para VR
+
+O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verdade seja tranquila (decisão de 2026-12-19). O alvo é um headset ligado ao PC, pelo OpenXR que a Godot já traz. Ainda não há headset, então a VR é uma regra, e não uma fase:
+- **todo código novo segue o "Pronto para VR"** das [invariantes](INVARIANTES.md#pronto-para-vr): escala de gente real, a câmera é só do jogador, a interação vem do alcance da mão, a interface mora no mundo e o corpo vem de IK;
+- **o que já existe e não serve na VR** está listado no item "VR de verdade" do [Horizonte](#horizonte-sem-compromisso). Não se refaz agora.
+
 ## Próximas fases
 
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 23), com o plano aprovado em `plans/fase-N.md`.
+
+**A ordem de agora** (2026-12-19): o [item 5](#5-a-janela-de-verdade) (a Fase 23) → o [item 11](#11-o-corpo-com-peso) → o [item 12](#12-avatares-sem-limite) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -205,6 +215,42 @@ A Leve fica igual, e a casa mantém a luz dela.
 
 **Feita:** a [Fase 22](plans/fase-22.md), aprovada e fechada em 2026-12-19, sem ajuste depois da rodada final de folhas. Ela custou cerca de 2% de FPS médio na Alta, no desktop, com o quadro p99 igual. Entrou na `main` pelo PR #11, com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0). Fica para a Fase 23: o "olho se acostumando" ao sair de casa.
 
+### 11. O corpo com peso
+**Vem logo depois da Fase 23** (escolha do dono em 2026-12-19).
+
+**Objetivo:** o seu corpo, o das visitas e o dos hologramas se movem como gente: com peso, sem deslizar e sem atravessar o chão. O balanço da câmera passa a vir do passo. É a tese da abertura do trailer do Home: o avatar anda como você.
+
+**Pedida pelo dono em 2026-12-19**, com o trailer como referência ([registro](design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações (parado, andar, correr e pular), e o balanço da câmera é uma onda (`player/camera_feel.gd`).
+
+O que a fase tem de resolver (o plano decide):
+- **as animações:** a Universal Animation Library 1 e 2 (Quaternius, CC0, mais de 250 animações num rig humanoide), passadas para o corpo de hoje na importação. Antes de baixar, o pedido de permissão com o nome, a origem, a versão e o tamanho;
+- **o peso:** a aceleração e a freada com curva, o passo de saída e o de parada, o corpo que inclina na curva e gira parado com os pés, o pouso que afunda o corpo, correr e frear;
+- **o IK nativo da Godot 4.6+, sem addon:** nos pés (`TwoBoneIK3D`), para pisar no degrau e não atravessar a rampa; nas mãos, para pegar a maçaneta; e na cabeça, que olha para onde você olha. É a mesma peça que a VR de corpo inteiro vai pedir. O *motion matching* (um addon MIT, versão 0.2, instável) fica só como leitura;
+- **o balanço da câmera vem da cabeça:** na primeira pessoa, a câmera segue o osso da cabeça do avatar, estabilizada (o olho compensa, como no corpo real), no lugar da onda. A opção "Balanço da câmera" continua. Na VR, o balanço é sempre zero;
+- **os gestos:** acenar, apontar e dançar (inclusive em grupo, como no trailer), num menu rápido. No encontro, o amigo vê o gesto; pela rede vai só o número do gesto, conferido;
+- **uma peça só:** o corpo em `components/avatar/` anda igual para você, para as visitas e para os hologramas. Ele prepara o [item 6](#6-amigos-andando-pela-cidade);
+- **o custo:** o IK de 4 visitas e dos hologramas da praça não pode derrubar a meta do desktop. O corpo longe pode desligar o IK.
+
+**Pronto quando:** você aprova um vídeo curto de cada situação, comparado com a abertura do trailer, e a bateria confere que o pé não escorrega mais que poucos centímetros nem afunda no degrau. Os vídeos saem do Movie Maker da Godot (determinístico e sem janela): sair andando, parar, virar parado, subir e descer escada, rampa, correr e frear, olhar em volta, abrir a porta e um gesto.
+
+### 12. Avatares sem limite
+**Vem depois do [item 11](#11-o-corpo-com-peso)** (escolha do dono em 2026-12-19).
+
+**Objetivo:** uma personalização no nível do VRChat, por dois caminhos: um editor grande dentro do hub (corpo, rosto, cabelo, roupas e acessórios) e a porta aberta para trazer o seu próprio avatar. A fase aprofunda a V2 (o mundo pessoal).
+
+**Pedida pelo dono em 2026-12-19** ([registro](design/referencia-ps-home-2026-12-19.md)). Hoje o avatar é um corpo só, com as cores de cinco partes.
+
+O que a fase tem de resolver (o plano decide):
+- **o formato:** o **VRM**, o padrão aberto dos avatares. Ele traz o cabelo e a roupa com física, as expressões e o modo de primeira pessoa. O corpo padrão do hub também vira VRM. A peça candidata é o godot-vrm (MIT, atualizado para a Godot 4.7 em julho de 2026); antes, a fase conta os commits de código por ano;
+- **o corpo padrão:** semi-realista, como as pessoas do trailer, feito com o MPFB/MakeHuman no Blender. O que ele exporta é CC0; o plugin é GPL e fica só na máquina de quem desenvolve. **A primeira subetapa é uma amostra que você aprova**, antes de construir o resto;
+- **o editor:** os controles de corpo e de rosto e o armário. O provador vira a grade de roupas do "create" do trailer. O avatar continua sendo uma receita (`AvatarSpec`), e não um arquivo 3D;
+- **importar o seu VRM:** de um arquivo do seu computador (o VRoid Studio e vários sites exportam VRM). Ele aparece só para você e no seu espelho, e o amigo vê o seu avatar do editor;
+- **os limites do importado:** um teto de tamanho, polígonos, ossos e materiais, como a nota de desempenho do VRChat (acima do teto, o hub avisa e recusa), e a licença lida dos metadados do arquivo e mostrada;
+- **o que vai pela rede:** só a receita, campo a campo, como as cores hoje. O VRM pela rede está no [Horizonte](#horizonte-sem-compromisso);
+- **o custo:** a casa com 4 visitas de corpo semi-realista fica dentro da meta do desktop.
+
+**Pronto quando:** você monta no editor um avatar bem diferente do padrão e o amigo o vê igual no encontro; e você importa um VRM do VRoid e anda com ele na primeira e na terceira pessoa, com o cabelo balançando.
+
 ## Dia de conferência
 
 As fases feitas que diziam "falta a conferência no desktop" viram **um checklist único, feito num dia só**: [plans/conferencia-desktop.md](plans/conferencia-desktop.md).
@@ -256,6 +302,9 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **Addons para depois** ([avaliação](design/addons-2026-10-13.md)): GodotSteam (amigos sem a chave da Web API), gdcef (navegador no `Screen3D`), trailers nos telões, LimboAI e Godot Steam Audio.
 - **Veículos**, do mais simples ao mais caro: carros decorativos, dirigir um veículo simples, tráfego. Transporte público já existe (o metrô) e vem antes de dirigir.
 - **Brand kit** (`game-hub-brand-kit/`, estudo não aprovado): no máximo um acento de cor e o símbolo, quando o produto pedir (revisão de design).
+- **VR de verdade:** o hub num headset ligado ao PC, pelo OpenXR (SteamVR ou o Quest pelo cabo ou pelo Air Link). O Quest sozinho fica de fora, porque pediria outro renderizador. Começa por um spike, quando houver headset. Na VR, cada quadro é desenhado duas vezes, a 90 FPS. **A dívida** (o que já existe e não serve na VR): o HUD grudado na tela (bússola, minimapa, dicas e avisos); o "E para interagir" pela mira do centro da tela; a câmera que vai sozinha até o computador, a luneta, o provador e a mesa; a viagem rápida e o metrô com corte; a tela "Abrindo" e as telas cheias (a busca, o mapa e o menu); o balanço da câmera em onda; e a terceira pessoa, que na VR seria só uma opção.
+- **O seu VRM para os amigos:** mandar o avatar importado pela rede, com um leitor próprio e limites (tamanho, polígonos, ossos, texturas refeitas, sem script, licença conferida). Pede uma exceção escrita na invariante de rede e uma revisão de risco. Decidir quando houver amigos usando.
+- **Do trailer do Home:** minijogos (boliche, pôquer), um telão com vídeo (junto com os trailers nos telões, acima) e eventos marcados.
 
 ## Decisões registradas
 
@@ -275,6 +324,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **2026-12-13:** a retro das fases 1 a 21 vira a Fase Ambiente: as regras que se repetiam viram conferências de máquina, e o "fluxo congelado por 3 fases" (de 2026-11-02) sai, porque durou 11 dias. O método de trabalho agora mora em [docs/FLUXO.md](FLUXO.md).
 - **2026-12-19:** a Fase 22 é "Luz de cinema" (o item 10), por escolha do dono depois do mock de 2026-12-15: é a mudança visível mais barata para a cidade inteira. Os itens 5 a 7 e 9 seguem na mesma ordem.
 - **2026-12-19:** a [janela de verdade](#5-a-janela-de-verdade) (o item 5, pelo vidro transparente) será a Fase 23, logo depois da 22. A revisão de risco da 22.2 mostrou que, com a casa fora da cidade, a exposição automática não mostra o "olho se acostumando" ao sair de casa. O dono pediu a casa no mesmo ambiente do mundo, para acabar com os problemas de passagem.
+- **2026-12-19:** com o trailer "Welcome Home!" do PlayStation Home como referência, o dono aceitou as 11 recomendações ([registro](design/referencia-ps-home-2026-12-19.md)). O hub segue o [Pronto para VR](#pronto-para-vr) no código novo, e a VR de verdade fica no Horizonte, porque ainda não há headset. Depois da Fase 23 vêm o [corpo com peso](#11-o-corpo-com-peso) (item 11) e os [avatares sem limite](#12-avatares-sem-limite) (item 12), e só então os itens 6, 7 e 9. O movimento realista vem antes do corpo realista, o VRM é o formato do avatar, e pela rede vai só a receita.
 - **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
 - **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.
 - **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).

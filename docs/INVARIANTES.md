@@ -36,3 +36,13 @@ Nenhuma subetapa quebra estas. O revisor confere cada uma que o diff toca.
 - **Nada pessoal em log, teste ou doc:** e-mail, SteamID real, nome de amigo, caminho do usuário. Teste usa valores falsos (ver [tests/README.md](../tests/README.md)).
 - **A chave da Steam Web API só existe no `config.cfg`**: fora de log, aviso, captura, teste e doc.
 - **O hub só toca o `config.cfg` pelo `AppConfig`.** Nenhum outro sistema abre o arquivo direto.
+
+## Pronto para VR
+Desde 2026-12-19, **o código novo** segue estas regras, para que a VR de verdade (um headset no PC, pelo OpenXR) entre depois sem refazer o hub. O que já existe e não as segue está listado no item "VR de verdade" do [Horizonte](ROADMAP.md#horizonte-sem-compromisso); a subetapa não precisa consertar isso. O porquê está no [registro de 2026-12-19](design/referencia-ps-home-2026-12-19.md).
+- **Escala de gente real:** 1 unidade é 1 metro, e portas, degraus, mesas, maçanetas e corrimões têm a medida do mundo real.
+- **A câmera é só do jogador:** nada gira, corta nem leva a câmera sem ele mandar. Para trocar de lugar, a tela escurece e volta, em vez de a câmera voar. Todo efeito de câmera (balanço, tremida, FOV) fica numa camada que a VR desliga.
+- **A interação vem do alcance da mão:** o que se aperta, pega ou abre tem um ponto no mundo, à altura da mão (a maçaneta, o botão), além da mira pelo centro da tela.
+- **A interface mora no mundo:** a tela nova é um painel no mundo, ou fica numa camada que dá para levar a um painel. Nenhuma informação existe só grudada na tela.
+- **O corpo vem de IK:** os pés, as mãos e a cabeça seguem alvos, para que a VR troque o alvo (o headset, os controles) sem refazer o corpo.
+- **A cabeça não é o corpo:** para onde se olha não é, necessariamente, para onde se anda. O código não presume que as duas direções são a mesma.
+- **Pergunta:** isto funcionaria com a cabeça e as mãos de um headset, sem enjoo?
