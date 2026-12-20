@@ -101,7 +101,7 @@ func _run() -> void:
 		for hour: float in [13.0, 22.0]:
 			await _set_hour(day_night, hour)
 			var tag := "%02dh" % roundi(hour)
-			_player.call("set_indoors", null)
+			_player.call("set_indoors", null, null)
 			_place(plaza, -8.0)
 			await _shot("praca_parado", tag)
 			await _walk(plaza, "praca_andando", tag, ["move_forward"])
@@ -121,7 +121,7 @@ func _run() -> void:
 		var home: Node3D = city.call("get_home")
 		var spawn: Transform3D = home.call("get_spawn_transform")
 		_player.call("teleport_to", spawn)
-		_player.call("set_indoors", home.call("get_environment"))
+		_player.call("set_indoors", home.call("get_environment"), home.call("get_camera_attributes"))
 		_place(spawn, -8.0)
 		await _shot("casa_meio", tag)
 		var room: Vector3 = home.get("ROOM_SIZE")
@@ -138,7 +138,7 @@ func _run() -> void:
 		_place(Transform3D(Basis.looking_at(-normal), feet), -5.0)
 		await _shot("casa_espelho", tag)
 		# A passagem da primeira para a terceira, em câmera lenta, na praça.
-		_player.call("set_indoors", null)
+		_player.call("set_indoors", null, null)
 		_player.call("toggle_view")  # para a primeira
 		_place(plaza, -8.0)
 		for i in 90:
@@ -172,7 +172,7 @@ func _run() -> void:
 func _run_20_5(city: Node, spots: Dictionary, plaza: Transform3D, day_night: Node) -> void:
 	var tag := "13h"
 	await _set_hour(day_night, 13.0)
-	_player.call("set_indoors", null)
+	_player.call("set_indoors", null, null)
 	var arm: SpringArm3D = _player.call("get_camera_arm")
 	if spots.has("floresta"):
 		var full_mask := arm.collision_mask
@@ -227,7 +227,7 @@ func _run_20_5(city: Node, spots: Dictionary, plaza: Transform3D, day_night: Nod
 	# O foco, na terceira pessoa: indo, na tela, voltando.
 	var home: Node3D = city.call("get_home")
 	var spawn: Transform3D = home.call("get_spawn_transform")
-	_player.call("set_indoors", null)
+	_player.call("set_indoors", null, null)
 	_place(plaza, -8.0)
 	await _travel(spawn, 0.2, 0.1)
 	for i in 4:
@@ -251,7 +251,7 @@ func _run_20_5(city: Node, spots: Dictionary, plaza: Transform3D, day_night: Nod
 	var deck: Node = terrain.call("get_deck") if terrain != null else null
 	var scope: Node3D = deck.call("get_telescope") if deck != null else null
 	if scope != null:
-		_player.call("set_indoors", null)
+		_player.call("set_indoors", null, null)
 		var aim := -scope.global_basis.z
 		aim.y = 0.0
 		aim = aim.normalized()

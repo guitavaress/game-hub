@@ -65,11 +65,23 @@ static func apply_to_viewport(viewport: Viewport, level: String) -> void:
 			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 	RenderingServer.directional_shadow_atlas_set_size(
 			LOW_SUN_SHADOW_ATLAS if level == "leve" else SUN_SHADOW_ATLAS, true)
+	# Fase 22.4: o debanding tira as "faixas" dos degradês (o céu escuro, a
+	# neblina). Acompanha a qualidade (Alta e Média), e não a opção "Efeito de
+	# câmera"; na Leve fica desligado, como antes da fase.
+	viewport.use_debanding = cinema_light(level)
 
 
 ## O sol de um mundo: na Leve, a sombra vai só até LOW_SUN_SHADOW_DISTANCE.
 static func apply_to_sun(light: DirectionalLight3D, level: String) -> void:
 	light.directional_shadow_max_distance = LOW_SUN_SHADOW_DISTANCE if level == "leve" else SUN_SHADOW_DISTANCE
+
+
+## A "luz de cinema" (Fase 22) está ligada nesta qualidade? Verdadeiro na
+## Alta e na Média, falso na Leve. É a única trava da fase: o glow que se
+## alarga com a noite, a exposição automática, o LUT e o acabamento de câmera
+## perguntam a ela, e a Leve segue o caminho de antes, sem desvio.
+static func cinema_light(level: String) -> bool:
+	return level == "alta" or level == "media"
 
 
 ## Quanto do clima (chuva, por exemplo) fica ligado: 100% na Alta, 60% na

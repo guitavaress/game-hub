@@ -74,6 +74,9 @@ sky="fotos"
 weather="dinamico"
 ; Bússola e minimapa na tela: true ou false.
 show_map=true
+; Efeito de câmera (só na Média e na Alta): vinheta, grão e franja de cor
+; leves, como numa câmera de cinema. true ou false.
+camera_effect=true
 """
 
 ## Seção da janela (Fase Linux), acrescentada do mesmo jeito.
@@ -366,6 +369,17 @@ func get_show_map() -> bool:
 
 func set_show_map(on: bool) -> void:
 	_set_option("video", "show_map", on)
+
+
+## Efeito de câmera ligado? (Fase 22.4: a vinheta, o grão e a franja do
+## CameraFinish; só valem na Média e na Alta.) Padrão: sim, também para quem
+## tem um config.cfg de antes da opção existir (sem a linha).
+func get_camera_effect() -> bool:
+	return bool(_config.get_value("video", "camera_effect", true))
+
+
+func set_camera_effect(on: bool) -> void:
+	_set_option("video", "camera_effect", on)
 
 
 ## Balanço da câmera ligado? (Padrão: sim.)

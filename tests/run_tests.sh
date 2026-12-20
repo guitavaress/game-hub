@@ -87,6 +87,7 @@ GRUPO_MATRIZ=(
 	check_backdrop_scatter       # o fundo espalhado: quantidade por qualidade
 	# A qualidade gráfica em si e o que ela liga e desliga.
 	check_graphics_quality       # MSAA, escala do 3D, sombra, partindo de cada qualidade
+	check_camera_finish          # o acabamento de câmera (22.4): só na Alta e na Média, nas duas vistas
 	check_weather                # a chuva e a garoa: quantidade por qualidade
 	# A 3ª pessoa: o jogador nasce na vista gravada no config.cfg (20.5).
 	check_third_person           # a câmera de trás, partindo de cada vista
@@ -96,6 +97,9 @@ GRUPO_MATRIZ=(
 	check_home                   # a casa montada e o jogador dentro
 	check_home_profile           # a luz do loft por qualidade
 	check_mirror                 # o espelho: a camada que ele vê e a qualidade
+	# A luz de cinema (Fase 22): o glow largo só na Alta e na Média, e a Leve
+	# igual a antes da fase.
+	check_luz_de_cinema          # o glow por hora, partindo de cada qualidade
 )
 
 if [ $# -gt 0 ]; then

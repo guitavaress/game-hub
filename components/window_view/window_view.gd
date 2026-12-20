@@ -246,6 +246,10 @@ func _capture(point: Node3D) -> void:
 	_aspect = float(_viewport.size.x) / float(maxi(_viewport.size.y, 1))
 	_camera = Camera3D.new()
 	_camera.keep_aspect = Camera3D.KEEP_WIDTH  # a abertura é a de um lado ao outro
+	# Atributos neutros, sem exposição automática (Fase 22.2): o retrato é um
+	# quadro só, e o "olho" automático do mundo não teria tempo de se acertar.
+	# Com estes, a exposição é a do momento do dia, como antes da fase.
+	_camera.attributes = CameraAttributesPractical.new()
 	var zoom := maxf(float(point.get("zoom")), 1.0) if point is WindowViewPoint else 1.0
 	zoom *= frame_zoom
 	_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV_X_DEGREES) / 2.0) / zoom))

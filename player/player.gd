@@ -169,6 +169,8 @@ var _pause_menu: PauseMenu
 var _game_search: GameSearch
 var _world_map: WorldMap
 var _transit_panel: TransitPanel
+## O acabamento de câmera (Fase 22.4): vinheta, grão e franja abaixo do HUD.
+var _camera_finish: CameraFinish
 ## true durante a abertura (a tela "GAME HUB" por cima da casa): o jogador
 ## fica parado, sem controles e sem HUD.
 var in_intro: bool = false
@@ -281,6 +283,11 @@ func _ready() -> void:
 	add_child(_transit_panel)
 	# O aviso do microfone aberto: camada própria, que o HUD não esconde.
 	add_child(MicBadge.new())
+	# O acabamento de câmera (Fase 22.4): uma camada abaixo do HUD, que segue
+	# sozinha a qualidade e a opção "Efeito de câmera". Vem com o jogador, então
+	# vale na cidade e na casa, nas duas visões.
+	_camera_finish = CameraFinish.new()
+	add_child(_camera_finish)
 	# Com um painel aberto, o HUD sai de baixo dele (Fase 16.2).
 	for panel: Node in [_pause_menu, _game_search, _world_map, _transit_panel]:
 		panel.opened.connect(_update_hud_visibility)
@@ -670,6 +677,11 @@ func get_transit_panel() -> TransitPanel:
 	return _transit_panel
 
 
+## O acabamento de câmera (Fase 22.4; para o teste e as capturas).
+func get_camera_finish() -> CameraFinish:
+	return _camera_finish
+
+
 ## Algum painel por cima do jogo (menu, busca, mapa, metrô) está aberto, ou o
 ## jogador está usando uma tela 3D? Cada painel confere isto antes de abrir:
 ## só um de cada vez.
@@ -735,8 +747,12 @@ func teleport_to(target: Transform3D) -> void:
 
 
 ## EM CASA: quem cobre um interior (a Home) chama isto quando o jogador entra
-## (com o ambiente de dentro) e quando sai (null). Dentro:
-##   - a câmera usa o ambiente de dentro, e não o do mundo;
+## (com o ambiente e os atributos de câmera de dentro) e quando sai (null nos
+## dois). Dentro:
+##   - a câmera usa o ambiente e os atributos de dentro, e não os do mundo (a
+##     casa entrega atributos neutros, sem a exposição automática da cidade:
+##     a luz de dentro fica a calibrada à mão; Fase 22.2). Fora, a câmera fica
+##     sem os dois e herda os do mundo (o WorldEnvironment);
 ##   - a câmera enxerga só INDOOR_CAMERA_FAR metros (o mundo lá fora fica longe
 ##     e nem é desenhado);
 ##   - o HUD esconde a bússola e o minimapa;
@@ -744,12 +760,13 @@ func teleport_to(target: Transform3D) -> void:
 ##   - o corpo troca de camada (em casa, quem o acende são as luzes da casa);
 ##   - o braço da terceira pessoa fica mais curto (ARM_LENGTH_INDOOR), aos
 ##     poucos (ARM_REACH_SPEED).
-func set_indoors(environment: Environment) -> void:
+func set_indoors(environment: Environment, attributes: CameraAttributes) -> void:
 	_indoors = environment != null
 	_avatar.set_indoors(_indoors)
 	# O braço vai até o novo comprimento aos poucos (_update_arm).
 	_arm_reach = ARM_LENGTH_INDOOR if _indoors else ARM_LENGTH_OUTDOOR
 	_camera.environment = environment
+	_camera.attributes = attributes
 	_camera.far = INDOOR_CAMERA_FAR if _indoors else _outdoor_camera_far
 	_hud.set_indoors(_indoors)
 	_muffle_ambience(_indoors)

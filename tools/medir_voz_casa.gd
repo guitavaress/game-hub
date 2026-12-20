@@ -52,7 +52,7 @@ func _run() -> void:
 	var player: Node3D = city.get_node("Player")
 	var home: Node3D = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _wait(3.0)
 
 	var packets := await _make_packets()

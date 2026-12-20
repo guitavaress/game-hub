@@ -46,7 +46,7 @@ func _run() -> void:
 
 	print("== Em casa: Enter vai até a porta ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(2)
 	search.open()
 	_check("a dica do Enter muda para 'ir até a porta'", search._enter_hint.text == "ir até a porta")
@@ -62,7 +62,7 @@ func _run() -> void:
 
 	print("== O mapa em casa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(2)
 	world_map.open()
 	await _frames(3)
@@ -75,7 +75,7 @@ func _run() -> void:
 	await _frames(3)
 	_check("em casa, o jogador continua onde estava", player.is_indoors() and player.global_position.distance_to(home_spot) < 0.1)
 	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(30.0, 0.1, 30.0)))
-	player.set_indoors(null)
+	player.set_indoors(null, null)
 	await _frames(2)
 	launcher.session_ended.emit(BALATRO, null, true, "")
 	await _frames(3)

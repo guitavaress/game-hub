@@ -98,7 +98,7 @@ func _run() -> void:
 	var platform := _make_wall(city, Vector3(120.0, 0.4, 120.0))
 	platform.global_position = Vector3(30.0, 99.8, 30.0)
 	var open_spot := Transform3D(Basis.IDENTITY, Vector3(30.0, 100.1, 30.0))
-	player.set_indoors(null)
+	player.set_indoors(null, null)
 	player.teleport_to(open_spot)
 	await _frames(4)
 
@@ -411,7 +411,7 @@ func _run() -> void:
 	print("== entrar e sair de casa: o braço muda aos poucos (20.5) ==")
 	player.teleport_to(open_spot)
 	await _frames(4)
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(3)
 	var mid: float = player.get_arm_length()
 	_check("logo depois de entrar, o braço ainda está encolhendo (%.2f m)" % mid, mid > indoor + 0.1 and mid < outdoor - 0.01)
@@ -419,7 +419,7 @@ func _run() -> void:
 			camera.far == player.INDOOR_CAMERA_FAR and player.get_hud()._indoors and _ambience_muffled())
 	await create_timer(0.7).timeout
 	_check("e chega ao de casa (%.2f m)" % player.get_arm_length(), absf(player.get_arm_length() - indoor) < 0.02)
-	player.set_indoors(null)
+	player.set_indoors(null, null)
 	await _frames(3)
 	_check("saindo, ele estica aos poucos (%.2f m)" % player.get_arm_length(),
 			player.get_arm_length() > indoor + 0.01 and player.get_arm_length() < outdoor - 0.1)
@@ -430,7 +430,7 @@ func _run() -> void:
 
 	print("== em casa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await create_timer(0.7).timeout
 	_check("o braço é mais curto (%.2f m, no máximo %.1f)" % [player.get_arm_length(), indoor],
 			player.get_arm_length() <= indoor + 0.01 and indoor < outdoor)

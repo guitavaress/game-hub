@@ -58,7 +58,7 @@ func _run() -> void:
 
 	print("== ligado só quando importa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(4)
 	_check("no ponto de nascer (longe), desligado", not mirror.is_active()
 			and viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
@@ -74,10 +74,10 @@ func _run() -> void:
 	_check("de costas para o espelho, desligado", not mirror.is_active())
 	_stand_in_front(player, home, mirror, 1.8, false)
 	await _frames(4)
-	player.set_indoors(null)
+	player.set_indoors(null, null)
 	await _frames(3)
 	_check("fora de casa, desligado", not mirror.is_active())
-	player.set_indoors(home.get_environment())
+	player.set_indoors(home.get_environment(), home.get_camera_attributes())
 	await _frames(3)
 	_check("de volta em casa, liga de novo", mirror.is_active())
 

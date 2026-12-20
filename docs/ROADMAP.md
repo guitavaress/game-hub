@@ -39,7 +39,7 @@ Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  
 
 ## Próximas fases
 
-Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 22), com o plano aprovado em `plans/fase-N.md`.
+Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 23), com o plano aprovado em `plans/fase-N.md`.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -104,6 +104,8 @@ O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e n
 **Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a 21.6 (a aba "Encontro") também: o passo 1 (dois avatares na casa, na mesma rede) está pronto para o teste do dono. A voz (21.7, 21.8 e 21.8.1) também está feita: a voz do amigo sai do avatar dele, com o microfone fechado por padrão; a revisão de risco achou 2 graves, corrigidos. **A fase está feita** (2026-11-29) **e na `main`** (PR #9, 2026-12-14, junto com a Fase Ambiente), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0): o dono testou sozinho, com duas janelas, e funcionou. Medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
 
 ### 5. A janela de verdade
+**É a próxima, a Fase 23** (escolha do dono em 2026-12-19, durante a Fase 22): a casa no mesmo ambiente da cidade, pelo vidro transparente. Ela resolve também a passagem de dentro para fora: com a casa fora da cidade, a exposição automática da Fase 22 não mostra o "olho se acostumando" ao sair de casa.
+
 **Objetivo:** a janela da casa deixa de ser uma foto da cidade e passa a mostrar a cidade ao vivo: a chuva caindo, o céu mudando, as luzes acendendo, com a profundidade certa quando você anda pela sala.
 
 **Pedida pelo dono em 2026-11-14**, depois de notar na Fase 19 que a foto não mostra a chuva e deforma ao andar. A Fase 19 melhora a foto (chuva desenhada no vidro e lente mais larga, subetapa 19.6.1); esta fase troca a foto.
@@ -188,6 +190,21 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** você convida um amigo em outra casa pela lista de amigos e ele entra na sua sala, vendo e ouvindo como na mesma rede.
 
+### 10. Luz de cinema — feita na Fase 22
+**Objetivo:** na Alta e na Média, a cidade ganha luz de filme, só com o que a Godot comum já tem:
+- glow que se alarga com a noite (halo nos néons e postes, a partir do pôr do sol);
+- exposição automática (o "olho se acostumando");
+- um LUT de cor;
+- vinheta, grão e franja leves, desligáveis em Vídeo.
+
+A Leve fica igual, e a casa mantém a luz dela.
+
+**De onde veio:** a ideia [luz de cinema](ideias/luz-de-cinema.md) (2026-12-15). Um mock testou cerca de 15 efeitos, e o dono escolheu o "combo2", que custou +0,17 ms de GPU no desktop.
+
+**Pronto quando:** as capturas das 13h, 17h30 e 22h, nos dois céus, ficam iguais ou melhores que as do mock, e você aprova a rodada final de folhas.
+
+**Feita:** a [Fase 22](plans/fase-22.md), aprovada e fechada em 2026-12-19, sem ajuste depois da rodada final de folhas. Ela custou cerca de 2% de FPS médio na Alta, no desktop, com o quadro p99 igual. O merge na `main` espera o dono pedir. Fica para a Fase 23: o "olho se acostumando" ao sair de casa.
+
 ## Dia de conferência
 
 As fases feitas que diziam "falta a conferência no desktop" viram **um checklist único, feito num dia só**: [plans/conferencia-desktop.md](plans/conferencia-desktop.md).
@@ -224,6 +241,7 @@ Nada aqui anda sem uma decisão nova sua.
 | 19 Biomas, árvores e céu vivo | Árvores em modelo (Blender) em todo o hub; o dia em gradiente, sem pulo; clima dinâmico com a chuva refeita e a chuva no vidro da casa; a Aventura como floresta e a Sobrevivência como deserto; bairro e marco que crescem com as horas; a encosta do RPG com pinheiros e rochas | [fase-19](plans/fase-19.md) |
 | 20 Primeira e terceira pessoa | O seu corpo no mundo: olhando para baixo você vê o avatar andando, com sombra; V (ou R3) passa à terceira pessoa, com a câmera atrás do ombro que não atravessa parede, árvore nem teto; o espelho mostra o seu corpo; telas, luneta, provador, portas e viagem funcionam nas duas visões | [fase-20](plans/fase-20.md) |
 | 21 Visitar amigos | Abrir a casa para um amigo na mesma rede (endereço e código): cada um vê o avatar do outro na sala e no espelho, até 4 pessoas; voz por proximidade (TwoVoIP), com o microfone fechado por padrão e um aviso na tela; o menu do Esc em lista | [fase-21](plans/fase-21.md) |
+| 22 Luz de cinema | Na Alta e na Média, a cidade ganha luz de filme: halo largo nos néons e postes a partir do pôr do sol, exposição automática (a neve não estoura de dia), um LUT de cor gerado por código (`tools/gerar_lut.gd`) e vinheta, grão e franja leves, desligáveis em "Efeito de câmera"; a Leve e a casa ficam iguais; custa cerca de 2% de FPS na Alta | [fase-22](plans/fase-22.md) |
 | Ambiente (2026-12-13) | Para os agentes, não para o hub: o git recusa o commit errado (e-mail, `config.cfg`, chave, SteamID, print, `.gd` sem `.uid`); a bateria roda com uma Steam de teste e num `user://` só dela (nunca toca o `config.cfg` do dono), repete e conta os instáveis, e tem a matriz qualidade × horas × vista (`--matriz`); o AGENTS.md caiu de 239 para 97 linhas (fluxo em `docs/FLUXO.md`, revisor em `docs/INVARIANTES.md`) | [fase-ambiente](plans/fase-ambiente.md) |
 | Linux | O hub roda no Linux; a plataforma fica isolada em `autoload/platform/` ([PLATAFORMA](PLATAFORMA.md)) | [fase-linux](plans/fase-linux.md) |
 
@@ -255,6 +273,8 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
   Detalhes no [AGENTS.md](../AGENTS.md) e na [revisão](revisao-roadmap-2026-11-02.md).
 - **2026-11-16:** a Fase 20 é "Primeira e terceira pessoa" (o item 8), por escolha do dono: dá mudança visível logo, e o corpo que anda serve depois aos amigos andando. Os itens 4 a 7 seguem na mesma ordem.
 - **2026-12-13:** a retro das fases 1 a 21 vira a Fase Ambiente: as regras que se repetiam viram conferências de máquina, e o "fluxo congelado por 3 fases" (de 2026-11-02) sai, porque durou 11 dias. O método de trabalho agora mora em [docs/FLUXO.md](FLUXO.md).
+- **2026-12-19:** a Fase 22 é "Luz de cinema" (o item 10), por escolha do dono depois do mock de 2026-12-15: é a mudança visível mais barata para a cidade inteira. Os itens 5 a 7 e 9 seguem na mesma ordem.
+- **2026-12-19:** a [janela de verdade](#5-a-janela-de-verdade) (o item 5, pelo vidro transparente) será a Fase 23, logo depois da 22. A revisão de risco da 22.2 mostrou que, com a casa fora da cidade, a exposição automática não mostra o "olho se acostumando" ao sair de casa. O dono pediu a casa no mesmo ambiente do mundo, para acabar com os problemas de passagem.
 - **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
 - **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.
 - **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).

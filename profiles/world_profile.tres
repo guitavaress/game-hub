@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="WorldProfile" format=3]
 
 [ext_resource type="Script" path="res://profiles/district_profile.gd" id="1_625kh"]
+[ext_resource type="CompressedTexture3D" path="res://assets/generated/lut_cidade.png" id="2_i584e"]
 [ext_resource type="Resource" path="res://profiles/districts/esportes.tres" id="2_kldj5"]
 [ext_resource type="Resource" path="res://profiles/districts/rpg.tres" id="3_i584e"]
 [ext_resource type="Resource" path="res://profiles/districts/sobrevivencia.tres" id="4_1roev"]
@@ -25,3 +26,4 @@ script = ExtResource("12_gn6yh")
 display_name = "Cidade"
 districts = Array[ExtResource("1_625kh")]([ExtResource("2_kldj5"), ExtResource("3_i584e"), ExtResource("4_1roev"), ExtResource("5_bjlya"), ExtResource("6_rw7yd"), ExtResource("7_ilkih"), ExtResource("8_dhghh"), ExtResource("9_7c1q6"), ExtResource("10_a6dnv"), ExtResource("11_0p2q1")])
 ambience_bed = SubResource("Resource_bed01")
+color_lut = ExtResource("2_i584e")

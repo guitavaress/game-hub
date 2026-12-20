@@ -8,6 +8,10 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Os arquivos sky_starfield.png e sky_starmap.png (estrelas do céu Sky3D) são
 gerados por tools/gerar_estrelas.gd, também CC0.
 
+O arquivo lut_cidade.png (Fase 22.3), o LUT de cor da cidade (uma tabela
+33 x 33 x 33 em faixa, importada como Texture3D), é gerado por
+tools/gerar_lut.gd. É nosso, como o resto do repositório (MIT).
+
 Os arquivos street_tree_impostor.png/.json e pine_impostor.png/.json (Fase
 19.3) são fotos dos modelos de árvore do próprio projeto
 (assets/models/trees/street_tree.glb e pine.glb, feitos por
