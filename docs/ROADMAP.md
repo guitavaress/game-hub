@@ -114,7 +114,7 @@ O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e n
 **Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a 21.6 (a aba "Encontro") também: o passo 1 (dois avatares na casa, na mesma rede) está pronto para o teste do dono. A voz (21.7, 21.8 e 21.8.1) também está feita: a voz do amigo sai do avatar dele, com o microfone fechado por padrão; a revisão de risco achou 2 graves, corrigidos. **A fase está feita** (2026-11-29) **e na `main`** (PR #9, 2026-12-14, junto com a Fase Ambiente), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0): o dono testou sozinho, com duas janelas, e funcionou. Medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
 
 ### 5. A janela de verdade
-**É a próxima, a Fase 23** (escolha do dono em 2026-12-19, durante a Fase 22): a casa no mesmo ambiente da cidade, pelo vidro transparente. Ela resolve também a passagem de dentro para fora: com a casa fora da cidade, a exposição automática da Fase 22 não mostra o "olho se acostumando" ao sair de casa.
+**Em andamento: a [Fase 23](plans/fase-23.md)**, aprovada em 2026-12-19 (escolha do dono durante a Fase 22): a casa no mesmo ambiente da cidade, pelo vidro transparente. Ela resolve também a passagem de dentro para fora: com a casa fora da cidade, a exposição automática da Fase 22 não mostra o "olho se acostumando" ao sair de casa.
 
 **Objetivo:** a janela da casa deixa de ser uma foto da cidade e passa a mostrar a cidade ao vivo: a chuva caindo, o céu mudando, as luzes acendendo, com a profundidade certa quando você anda pela sala.
 
@@ -133,6 +133,13 @@ O que o vidro transparente tem de resolver, e o teste da primeira subetapa já m
 A foto continua como reserva na qualidade Leve e enquanto a cidade monta.
 
 **Pronto quando:** de dentro de casa, na Alta, dá para ver a chuva cair lá fora e a vista não deforma ao andar, sem a casa perder a meta de desempenho do desktop.
+
+**Andamento:** é a [Fase 23](plans/fase-23.md), com o [spec](plans/fase-23-spec.md). O plano saiu do grilling com o dono (2026-12-19) e mudou três coisas deste item:
+- **A comparação sai:** no lugar dela, a primeira subetapa é um protótipo descartável no lugar real, que mede o custo e mostra a aparência. Ele é um portão: o resto anda depois do "segue" do dono.
+- **O tema decide o endereço:** o loft mora no alto de uma torre na praça, com elevador e sem tela preta; a cabana mora no pé da trilha do RPG, na neve, ou na torre, se não houver montanha. A casa muda de lugar com você dentro.
+- **A neve no vidro entra:** a [ideia](ideias/neve-no-vidro-da-cabana.md) vira a subetapa 23.9.
+
+As palavras (casa, prédio da casa, endereço, retrato e vidro) estão no [glossário](GLOSSARIO.md).
 
 ### 6. Amigos andando pela cidade
 **Objetivo:** os amigos que hoje ficam parados em roda no chafariz passam a andar livremente pela cidade: pelas calçadas, de bairro em bairro, parando de vez em quando. A cidade deixa de parecer vazia.
@@ -324,6 +331,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **2026-12-13:** a retro das fases 1 a 21 vira a Fase Ambiente: as regras que se repetiam viram conferências de máquina, e o "fluxo congelado por 3 fases" (de 2026-11-02) sai, porque durou 11 dias. O método de trabalho agora mora em [docs/FLUXO.md](FLUXO.md).
 - **2026-12-19:** a Fase 22 é "Luz de cinema" (o item 10), por escolha do dono depois do mock de 2026-12-15: é a mudança visível mais barata para a cidade inteira. Os itens 5 a 7 e 9 seguem na mesma ordem.
 - **2026-12-19:** a [janela de verdade](#5-a-janela-de-verdade) (o item 5, pelo vidro transparente) será a Fase 23, logo depois da 22. A revisão de risco da 22.2 mostrou que, com a casa fora da cidade, a exposição automática não mostra o "olho se acostumando" ao sair de casa. O dono pediu a casa no mesmo ambiente do mundo, para acabar com os problemas de passagem.
+- **2026-12-19:** o plano da [Fase 23](plans/fase-23.md) foi aprovado pelo dono, em três rodadas de grilling: o tema decide o endereço da casa (o loft na torre da praça, com elevador; a cabana no pé da trilha), o vidro vale na Alta e na Média, e o retrato fica na Leve. A luz de dentro é refeita, e a sala passa a usar o ambiente da cidade. A primeira subetapa é um protótipo que serve de portão, e as palavras novas ficam no [glossário](GLOSSARIO.md).
 - **2026-12-19:** com o trailer "Welcome Home!" do PlayStation Home como referência, o dono aceitou as 11 recomendações ([registro](design/referencia-ps-home-2026-12-19.md)). O hub segue o [Pronto para VR](#pronto-para-vr) no código novo, e a VR de verdade fica no Horizonte, porque ainda não há headset. Depois da Fase 23 vêm o [corpo com peso](#11-o-corpo-com-peso) (item 11) e os [avatares sem limite](#12-avatares-sem-limite) (item 12), e só então os itens 6, 7 e 9. O movimento realista vem antes do corpo realista, o VRM é o formato do avatar, e pela rede vai só a receita.
 - **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
 - **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.

@@ -5,7 +5,10 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Próxima:** a Fase 23, [A janela de verdade](ROADMAP.md#5-a-janela-de-verdade). A casa passa a ficar no mesmo ambiente da cidade, e a vista entra pelo vidro transparente. O plano ainda vai ser feito no modo plano, com você.
+- **Em andamento:** [Fase 23, A janela de verdade](plans/fase-23.md), aprovada em 2026-12-19, com o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
+  - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
+  - **Agora:** a próxima é a 23.1, o protótipo. Ele mede o custo, mostra a aparência e acha o lugar da torre, e é um portão: o resto anda depois do seu "segue".
+  - **Espera você:** dizer "pode disparar" para a 23.1.
 - **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.
