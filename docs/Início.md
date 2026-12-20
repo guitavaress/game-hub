@@ -6,7 +6,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 
 ## Agora
 - **Próxima:** a Fase 23, [A janela de verdade](ROADMAP.md#5-a-janela-de-verdade). A casa passa a ficar no mesmo ambiente da cidade, e a vista entra pelo vidro transparente. O plano ainda vai ser feito no modo plano, com você.
-- **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na branch `fase-22`.
+- **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.
   - Foram duas trilhas em paralelo: a luz da cidade (22.1 a 22.3) e o acabamento de câmera (22.4).
@@ -20,7 +20,6 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
     - A medida no desktop (Alta, 200 jogos, 22h) dá cerca de 2% de FPS médio a menos na cidade e na montanha, com o quadro p99 igual (11 ms).
     - A matriz deu TUDO OK.
     - As folhas estão em `C:\Projetos\game-hub-referencias\fase-22\22.5\`.
-  - **Espera você:** pedir o merge na `main` (o PR) e o Release 0.22.0, quando quiser.
 - **Feita (2026-12-13):** [Fase Ambiente](plans/fase-ambiente.md), na `main` junto com a Fase 21 (PR #9, 2026-12-14). O hub não muda: mudou o ambiente dos agentes. O git recusa o commit errado, a bateria roda com uma Steam de teste e num `user://` só dela (nunca mais toca o seu `config.cfg`), e o AGENTS.md caiu de 239 para 97 linhas.
   - **Espera você:** no notebook, rodar uma vez `bash tools/instalar_ganchos.sh` e depois `bash tests/run_tests.sh check_test_library` (prova o isolamento no Linux). A próxima fase de produto já foi escolhida: a 22 e depois a 23.
 - **Fase de produto anterior:** [Fase 21, Visitar amigos](plans/fase-21.md), aprovada em 2026-11-16 e **fechada em 2026-11-29**, na `main` (PR #9, 2026-12-14), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0). O encontro com os amigos acontece dentro do hub, na mesma rede, com voz por proximidade.

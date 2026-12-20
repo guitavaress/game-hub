@@ -203,7 +203,7 @@ A Leve fica igual, e a casa mantém a luz dela.
 
 **Pronto quando:** as capturas das 13h, 17h30 e 22h, nos dois céus, ficam iguais ou melhores que as do mock, e você aprova a rodada final de folhas.
 
-**Feita:** a [Fase 22](plans/fase-22.md), aprovada e fechada em 2026-12-19, sem ajuste depois da rodada final de folhas. Ela custou cerca de 2% de FPS médio na Alta, no desktop, com o quadro p99 igual. O merge na `main` espera o dono pedir. Fica para a Fase 23: o "olho se acostumando" ao sair de casa.
+**Feita:** a [Fase 22](plans/fase-22.md), aprovada e fechada em 2026-12-19, sem ajuste depois da rodada final de folhas. Ela custou cerca de 2% de FPS médio na Alta, no desktop, com o quadro p99 igual. Entrou na `main` pelo PR #11, com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0). Fica para a Fase 23: o "olho se acostumando" ao sair de casa.
 
 ## Dia de conferência
 
