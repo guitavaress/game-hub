@@ -1,7 +1,7 @@
 # Fase 23: A janela de verdade
 
 **Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). A próxima é a 23.1, o protótipo.
-**Branch:** `fase-23`, criada da `main` em `0418ac8` (depois do Release 0.22.0 e do registro do "Pronto para VR").
+**Branch:** `fase-23`, criada da `main` em `74f891b` (o PR #13, com o "Pronto para VR", depois do Release 0.22.0).
 
 ## Para o dono (até 10 linhas)
 - **O que você vai ver:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça: você entra no saguão, sobe de elevador e chega à sala sem tela preta. A cabana fica no pé da trilha do RPG, na neve.
