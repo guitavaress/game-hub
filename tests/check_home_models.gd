@@ -5,6 +5,8 @@ extends SceneTree
 ## 23.7: a cabana por fora (cabin_exterior.glb) casa com a sala da Home: nada
 ## dentro da sala, a janela e a porta abertas nos lugares dela, a chaminé em
 ## cima da lareira, o telhado com neve por cima e a varanda na escala de gente.
+## 23.11: as duas camas de casal (bed_loft.glb e bed_cabin.glb), o contrato com
+## a 23.12 (deitar o corpo): o colchão, o tampo dele, os travesseiros e a cabeceira.
 
 const FOLDER: String = "res://assets/models/home/"
 const TOLERANCE: float = 0.005
@@ -63,6 +65,7 @@ func _run() -> void:
 		_check("consolo a 1,57 m recebe o lampião e a chaminé de código",
 				top != null and absf(top.y - 1.57) < TOLERANCE)
 	_check_exterior()
+	_check_beds()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
 
@@ -224,6 +227,59 @@ func _check_exterior() -> void:
 			var hit: Dictionary = _first(shell, Vector3(x, 12.0, z), Vector3(x, 0.5, z))
 			roof_ok = roof_ok and hit.get("part", "") == "snow" and (hit["point"] as Vector3).y > room.y + 0.3
 	_check("telhado por cima de toda a sala, com neve", roof_ok)
+
+
+## As camas (23.11), na escala de gente de verdade (Pronto para VR): o colchão
+## de casal (1,40 x 1,90 m) com o tampo a 0,45 m no loft e a 0,55 m na cabana,
+## a cabeceira a ~1 m no -z e a origem no chão, no meio do pé (a AABB termina
+## em z = 0; na cabana, a casca dos postes passa 3 mm). Os números são os do
+## gerar_cama.py e do README da pasta.
+func _check_beds() -> void:
+	var beds: Array = [
+		# arquivo, malhas, AABB, tampo do colchão, meio do colchão (z), topo do travesseiro
+		["bed_loft", ["wood", "fabric", "mattress", "sheet", "blanket", "pillow"],
+				AABB(Vector3(-0.86, 0.0, -2.15), Vector3(1.72, 1.045, 2.15)), 0.45, -1.05, 0.586],
+		["bed_cabin", ["wood", "mattress", "sheet", "quilt", "blanket", "pillow"],
+				AABB(Vector3(-0.8268, 0.0, -2.2155), Vector3(1.6552, 1.08, 2.2183)), 0.55, -1.115, 0.686],
+	]
+	for bed: Array in beds:
+		var file: String = bed[0]
+		var names: Array[String] = []
+		names.assign(bed[1])
+		var parts: Dictionary = _model(file, names, 300 * 1024, bed[2])
+		if parts.size() != names.size():
+			continue
+		var top: float = bed[3]
+		var middle: float = bed[4]
+		var pillow_top: float = bed[5]
+		var mattress: Mesh = parts["mattress"]
+		var box: AABB = mattress.get_aabb()
+		_check("%s: colchão de casal 1,40 x 1,90 m, centrado no x" % file,
+				absf(box.size.x - 1.4) < 0.01 and absf(box.size.z - 1.9) < 0.01
+				and absf(box.get_center().x) < 0.005 and absf(box.get_center().z - middle) < 0.005)
+		var hit: Variant = _hit(mattress, Vector3(0, 2, middle), Vector3(0, 0, middle))
+		_check("%s: tampo do colchão a %.2f m (1 cm)" % [file, top], hit != null and absf(hit.y - top) < 0.01)
+		# A roupa de cama cobre o colchão: de cima, no meio, o primeiro encontro
+		# é o lençol ou a colcha, a menos de 3 cm do tampo.
+		var cover: Dictionary = _first(parts, Vector3(0, 2, middle), Vector3(0, 0, middle))
+		_check("%s: lençol/colcha por cima do colchão, encostado nele" % file,
+				cover.get("part", "") in ["sheet", "quilt"] and (cover["point"] as Vector3).y > top
+				and (cover["point"] as Vector3).y - top < 0.03)
+		# Os dois travesseiros, na cabeceira: o lugar da cabeça para a 23.12.
+		var head_end: float = middle - 0.95
+		for x: float in [-0.335, 0.335]:
+			var z: float = head_end + 0.24
+			var pillow: Dictionary = _first(parts, Vector3(x, 2, z), Vector3(x, 0, z))
+			_check("%s: travesseiro em (%.3f, %.3f), com o topo a %.3f m (1 cm)" % [file, x, z, pillow_top],
+					pillow.get("part", "") == "pillow" and absf((pillow["point"] as Vector3).y - pillow_top) < 0.01)
+		# A cabeceira no -z, atrás da cabeça do colchão, com o alto a ~1 m.
+		var board: Dictionary = _first(parts, Vector3(0, 0.9, 0.5), Vector3(0, 0.9, -3.0))
+		_check("%s: cabeceira no -z, logo atrás do colchão" % file,
+				board.get("part", "") in ["wood", "fabric"] and (board["point"] as Vector3).z < head_end
+				and (board["point"] as Vector3).z > head_end - 0.1)
+		var crown: Dictionary = _first(parts, Vector3(0, 2, head_end - 0.1), Vector3(0, 0, head_end - 0.1))
+		_check("%s: o alto da cabeceira entre 0,95 e 1,1 m" % file,
+				not crown.is_empty() and (crown["point"] as Vector3).y > 0.95 and (crown["point"] as Vector3).y < 1.1)
 
 
 ## O primeiro encontro do segmento com qualquer parte: {"part", "point"}, ou vazio.

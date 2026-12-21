@@ -83,3 +83,49 @@ A cor dos vértices segue o contrato da casa: tom × oclusão dividido por **1,6
 - **Colisões:** nenhuma no modelo. Paredes, varanda, degraus, guarda-corpo e chaminé ganham caixas em código.
 - **Luzes, vidro e porta:** da `Home`. A amostra usou uma luz quente simples por dentro e uma na varanda.
 - Ao reimportar uma versão nova, confira o `check_home_models`: a AABB, o orçamento e as conferências de raio (vãos, piso, degraus, corrimão, chaminé, telhado).
+
+## As camas (23.11)
+
+`bed_loft.glb` e `bed_cabin.glb` são as duas camas de casal da casa, uma por tema, geradas por `tools/blender/gerar_cama.py` (Blender 5.2.3 LTS, só por script, sem download). Licença **MIT**, como os outros modelos desta pasta. São uma **amostra**: o dono aprova antes da 23.12, que põe a cama em todas as versões da casa e faz o deitar e os olhos fechando.
+
+- **A do loft:** baixa, de plataforma (o tampo de madeira "flutua" sobre um rodapé recuado e escuro), linhas retas, a cabeceira com cinco gomos estofados na frente de uma tábua com friso; lençol liso e um cobertor dobrado no pé.
+- **A da cabana:** de toras, rústica (quatro postes, cinco toras deitadas na cabeceira, três no pé, laterais de tábua grossa lavrada); colcha de retalhos acolchoada, a dobra do lençol por cima dela e uma manta de lã xadrez dobrada no pé, mais para um lado.
+
+**Referencial (o mesmo nas duas):** metros, eixos da Godot (y para cima). A origem fica no chão, no meio do **pé** da cama; a cama deita para **−z** (a cabeceira fica no −z). Raiz e malhas com transformação identidade. Para encostar a cabeceira numa parede, gire o nó para o −z dele apontar para a parede.
+
+| Malha/material | O que é | Na Godot |
+|---|---|---|
+| `wood` | a madeira (plataforma e cabeceira no loft; postes, toras, laterais e estrado na cabana) | `HomeModels.wood(tom)`: Wood049 pelo UV (em metros, U ao longo da peça), vezes a cor dos vértices |
+| `fabric` | só no loft: os gomos estofados da cabeceira | `HomeModels.fabric(tom)` |
+| `mattress` | o colchão (quase todo escondido pela roupa de cama) | `HomeModels.fabric(tom)` |
+| `sheet` | o lençol; na cabana, também a dobra dele por cima da colcha | `HomeModels.fabric(tom)` |
+| `pillow` | os dois travesseiros | `HomeModels.fabric(tom)` |
+| `blanket` | o cobertor dobrado no pé (loft) / a manta de lã xadrez (cabana) | `HomeModels.fabric(tom)` |
+| `quilt` | só na cabana: a colcha de retalhos | `HomeModels.fabric(Color.WHITE)` |
+
+O colchão, o travesseiro e cada peça da roupa de cama são malhas próprias: a 23.12 sabe onde o corpo deita, e a casa escolhe cada tom. Os nomes novos (`mattress`, `sheet`, `pillow`, `blanket`, `quilt`) não pedem nada novo do `HomeModels`: o `place()` aceita qualquer nome de malha, e o material é o `fabric()` com o tom de cada peça.
+
+**A cor dos vértices** segue o contrato da casa (tom × oclusão ÷ 1,6, linear). Nas peças lisas o tom gravado é cinza (perto de 1): a cor é a que a casa der. **Na colcha de retalhos e na manta xadrez da cabana, a cor de cada retalho e de cada quadro vai na própria cor dos vértices** (por canto, para a divisa sair nítida): use o tom branco nelas. A cor fica como está no `gerar_cama.py` (escrita em sRGB, `#RRGGBB`, e gravada linear). O lado de baixo da manta tem uma cor só (ninguém vê, e o arquivo fica menor).
+
+### Medidas (metros, eixos da Godot)
+
+| | loft | cabana |
+|---|---|---|
+| AABB | (−0,86; 0; −2,15) → (0,86; 1,045; 0) | (−0,827; 0; −2,215) → (0,828; 1,08; 0,003) |
+| colchão (x × y × z) | 1,40 × 0,20 × 1,90, de y 0,25 a 0,45 | 1,40 × 0,22 × 1,90, de y 0,33 a 0,55 |
+| meio do colchão (z) | −1,05 (o pé em −0,10, a cabeça em −2,00) | −1,115 (o pé em −0,165, a cabeça em −2,065) |
+| **tampo do colchão** | **y = 0,45** | **y = 0,55** |
+| **onde a cabeça deita** (o topo de cada travesseiro) | **(±0,335; 0,586; −1,76)** | **(±0,335; 0,686; −1,825)** |
+| alto da cabeceira | 1,045 (o friso; os gomos vão até 1,0) | 0,99 (a tora de cima); os postes até 1,08 |
+| pé da cama | a plataforma, a 0,25 (o colchão começa 10 cm para dentro) | três toras até 0,745 m e os postes até 0,80 |
+| disco | 219.252 bytes (214 KiB) | 279.444 bytes (273 KiB) |
+| triângulos | 9.194 | 9.498 |
+
+- **Os travesseiros** têm 66 × 44 cm e ~14 cm de altura, deitados no lençol e encostados na cabeceira (a ponta de cima a 2 cm da cabeça do colchão), com o lado da cabeceira 4° mais alto. Para um corpo só, a 23.12 escolhe um dos dois lados (x = −0,335 ou +0,335) e deita a cabeça no topo dele; o corpo fica ao longo do −z → +z, com os pés para o pé da cama.
+- **A roupa de cama** é fina e fica a poucos milímetros do colchão: o lençol a 3 mm do tampo; a colcha (cabana) cobre do pé até 55 cm da cabeceira e cai pelos lados até pousar nas laterais (a barra a 0,385 m); o cobertor e a manta têm ~4 cm de altura e ficam a 3 a 50 cm do pé. Um corpo deitado fica por cima de tudo isso (o tampo + ~1 a 5 cm).
+- **Escala de gente (Pronto para VR):** colchão de casal de verdade (1,40 × 1,90 m), o tampo à altura de sentar (0,45 a 0,55 m: o joelho de quem tem 1,75 m fica a ~0,5 m), cabeceira a ~1 m.
+
+### O que fica com a Godot (23.12)
+- **Colisões:** nenhuma no modelo. Uma caixa simples do pé à cabeceira, até o tampo do colchão, basta para andar em volta (e o raio de "olhar a cama").
+- **Onde a cama mora** em cada disposição da casa (sem tapar a janela nem o caminho da porta) e os tons de cada peça, nos `*_decor.gd`.
+- Ao reimportar uma versão nova, confira o `check_home_models`: a AABB, o orçamento (300 KiB), o colchão (1,40 × 1,90 m e o tampo), a roupa de cama por cima dele, o topo dos travesseiros e a cabeceira no −z.
