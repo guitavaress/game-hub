@@ -180,6 +180,17 @@ func release_pose() -> void:
 	_apply()
 
 
+## A SALA ANDOU (Fase 23.2.1, Home.move_to via Player.shift_by): no provador o
+## corpo inteiro está solto do jogador (top_level), então não anda sozinho com
+## ele. Aplica o mesmo deslocamento "motion" (no mundo), e a pose dele em
+## relação à sala não muda. Sem a pose, o corpo já segue o jogador: nada a fazer.
+func shift_by(motion: Transform3D) -> void:
+	if not _posed:
+		return
+	var moved := motion * _full.global_transform
+	_full.global_transform = Transform3D(moved.basis.orthonormalized(), moved.origin)
+
+
 func is_posed() -> bool:
 	return _posed
 

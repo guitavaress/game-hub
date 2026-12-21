@@ -764,6 +764,8 @@ func shift_by(motion: Transform3D) -> void:
 	var turn := motion.basis.get_euler().y
 	_facing = wrapf(_facing + turn, -PI, PI)
 	_arm_fresh_frames = 2
+	# No provador o corpo inteiro fica solto do jogador: ele cuida de si.
+	_avatar.shift_by(motion)
 	if _slide_t < 1.0:
 		_slide_from = motion * _slide_from
 		_slide_to = motion * _slide_to
