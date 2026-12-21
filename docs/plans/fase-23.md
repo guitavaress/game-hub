@@ -274,7 +274,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **As medidas:** a cabine tem 1,6 × 1,6 m por dentro (~2,2 × 1,9 m por fora), com a porta virada para +Z e o painel a 1,15 m. O poço da torre não pode ter piso embaixo da cabine.
     - **Os sons:** `elevator_hum.wav` e `elevator_chime.wav`, gerados pelo `make_sounds.py`. Folha em `game-hub-referencias/fase-23/23.3/`.
     - **Pendência:** o `Player` não tem um "mover mantendo a pose". O `carry` usa o `teleport_to` e devolve o olhar e a velocidade. Um `Player.carry_by()` único serviria ao elevador e ao `move_to` da casa: fica com a 23.2/23.4. O `teleport_to` também zera o giro do avatar na 3ª pessoa "livre".
-- [ ] **23.7 A amostra da cabana por fora** (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cabana`)
+- [x] **23.7 A amostra da cabana por fora** — `ef0efa0`, 2026-12-21 (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cabana`)
   - Faz:
     - um script de Blender refazível (`tools/blender/gerar_cabana_fora.py`, com as peças comuns de `comum.py`) que gera a casca de fora da cabana: troncos, telhado com neve, varanda e chaminé;
     - as medidas casam com a sala da `Home` (`ROOM_SIZE`, a janela e a porta);
@@ -285,7 +285,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - **Marco do dono:** aprova a amostra antes da 23.8. Sem aprovação, a amostra volta para ajuste.
   - Commit: `Fase 23.7: a amostra da cabana por fora`
   - **Resultado (2026-12-21):** juntada na `fase-23` (`ef0efa0`). O modelo tem 794 KiB e 17.473 triângulos, em cinco malhas (`wood`, `stone`, `roof`, `snow`, `chinking`). A folha está em `game-hub-referencias/fase-23/23.7/`. **O dono pediu "mais rústica"**, e o ajuste é a 23.7.1.
-- [ ] **23.7.1 A cabana mais rústica** (tamanho: pequena, ajuste do modelo · quem: Opus, worker novo · esforço: high · trilha B, worktree `cabana2`)
+- [x] **23.7.1 A cabana mais rústica** — `71f334b`, 2026-12-21 (tamanho: pequena, ajuste do modelo · quem: Opus, worker novo · esforço: high · trilha B, worktree `cabana2`)
   - Faz, no `gerar_cabana_fora.py`:
     - troncos mais tortos e variados, com as pontas dos cantos de comprimentos diferentes;
     - a massa entre os troncos mais larga e irregular;
@@ -297,6 +297,8 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_home_models`. Captura: a mesma folha, "antes | depois".
   - **Marco do dono:** aprova a amostra nova antes da 23.8.
   - Commit: `Fase 23.7.1: a cabana mais rústica`
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`9a7d898`) e **aprovada pelo dono**. O modelo tem 1.001 KiB e 25.427 triângulos, nas mesmas cinco malhas; a cabeça do machado mora na malha `chinking`. A folha "antes | depois" está em `game-hub-referencias/fase-23/23.7.1/`.
+    - **Para a 23.8:** o close do machado à noite sai preto, porque a cena de amostra não tem luz ali; a luz da cabana na cidade é da 23.8. A face norte da chaminé fica na sombra, e o tom final da pedra é escolhido na 23.8.
 - [ ] **23.9 A neve no vidro da cabana** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `neve-vidro`, depois da 23.5 juntada)
   - Faz:
     - quando o que cai no endereço é neve, o vidro mostra flocos grudados e flocos caindo de lado, sem gota escorrendo nem lente;
