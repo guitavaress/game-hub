@@ -49,3 +49,35 @@ O leitor é `worlds/home/home_models.gd` (`HomeModels`): abre cada `.glb` uma ve
 1. Abra `poltrona_frente.png` e `poltrona_tres_quartos.png` em `C:/Projetos/game-hub-referencias/uau/depois-17.9.1b/`: o assento fica livre, com encosto atrás, madeira aparente e costuras assentadas no tecido.
 2. Abra `lareira_frente.png` e `lareira_tres_quartos.png`: boca aberta, grade baixa, juntas e soleira visíveis; fogo e chaminé serão acrescentados pela Godot.
 3. No FileSystem da Godot, abra cada GLB em **Nova cena herdada**, sem salvar: verifique os nomes das malhas e a escala. A versão texturizada na sala só aparece depois da integração 17.9.2.
+
+## A cabana por fora (23.7)
+
+`cabin_exterior.glb` é a casca de fora da cabana, para morar no pé da trilha do RPG, na neve, em volta da sala que a `Home` monta por dentro. É gerada por `tools/blender/gerar_cabana_fora.py` (Blender 5.2.3 LTS, só por script, sem download). Licença **MIT**, como os outros modelos desta pasta. É uma **amostra**: o dono aprova antes da 23.8 (o lugar dela na cidade).
+
+**Referencial: o da `Home`.** Origem no chão da sala (y = 0), no meio dela; x para leste, z para o sul (a porta da rua), −z para o norte (a janela). Raiz e malhas com transformação identidade. A sala de dentro continua sendo a da `Home` (9 × 3 × 7 m, paredes de 0,3 m até x = ±4,8 e z = ±3,8): a casca fica toda por fora, e o `check_home_models` confere que nada dela entra na sala.
+
+| Malha/material | O que é | Na Godot |
+|---|---|---|
+| `wood` | troncos, forro dos vãos, molduras, caibros, forro do telhado, testeiras, terças, varanda, guarda-corpo e lenha | Wood049 pelo UV (em metros, U ao longo da peça), vezes a cor dos vértices |
+| `stone` | a base de pedra, a chaminé e os dois degraus | Rock058 projetada pelo mundo, vezes a cor dos vértices (juntas escuras) |
+| `roof` | a capa do telhado e a fiada de tabuinhas da beira | madeira (Wood049 pelo UV) mais escura e acinzentada |
+| `snow` | a neve do telhado e do telhadinho, o rolo da cumeeira e os pingentes de gelo | Snow010A projetada, como a da trilha |
+| `chinking` | a massa clara entre os troncos (uma faixa de 7 cm) | fosco, sem textura |
+
+A cor dos vértices segue o contrato da casa: tom × oclusão dividido por **1,6**, linear. Tons da amostra (lineares, antes do ganho): madeira (0,56; 0,43; 0,30), telhado com a Wood049 em (0,20; 0,18; 0,16), pedra (0,78; 0,76; 0,72) a 1,2 m por repetição, massa (0,50; 0,47; 0,42), neve `TrailModels.vertex_tinted("Snow010A", 0.6, Color("C0CCD6"))`.
+
+### Medidas (metros, eixos da Godot)
+- **AABB:** (−5,79; −0,61; −5,02) → (5,79; 6,81; 6,63). 813.364 bytes (794 KiB, orçamento de 800 KiB), 17.473 triângulos.
+- **O chão de neve fica em y = −0,51** (três degraus de 17 cm abaixo do piso da sala): a 23.8 põe a origem 0,51 m acima da neve. A base de pedra entra 10 cm na neve.
+- **Troncos:** 34 cm de diâmetro, uma fiada a cada 31 cm; eixos em z = ±3,93 (norte/sul) e x = ±4,93 (leste/oeste), a face de fora em ±4,10 e ±5,10; nos cantos cruzados, as pontas vão até ±4,25 e ±5,25. A parte de trás dos troncos, encostada na sala, não existe (economia).
+- **Telhado:** duas águas a 36°, a cumeeira de leste a oeste (sobre o eixo x, em z = 0). O alto das paredes (pé dos caibros) fica em 3,43; a capa na cumeeira em 6,50; a neve da cumeeira em 6,82. O beiral vai até z = ±4,75 (embaixo da testeira em y = 2,82) e x = ±5,75.
+- **Porta da rua:** vão x 3,05 → 4,35 (no `DOOR_X` = 3,7 e `DOOR_WIDTH` = 1,3), y 0 → 2,30, forrado; soleira de 3 cm. **Sem folha de porta:** a porta é a da `Home`.
+- **Janela:** vão x −1,50 → 1,45, y 0,80 → 2,70 (`WINDOW_*`), forrado, com moldura, verga e peitoril grosso. **Sem vidro:** o vidro é o da `Home`.
+- **Varanda:** piso de tábuas x 2,00 → 4,72, z 4,10 → 5,90, topo em y = 0 (o piso da sala); postes e viga em z = 5,80, vão livre de 2,17 m; telhadinho de 9° por baixo do beiral (a neve dele começa em z = 4,83, fora do beiral). Escada de pedra x 3,00 → 4,58: degraus em y = −0,17 (z 5,88 → 6,18) e −0,34 (z 6,18 → 6,46), piso de 28 cm. Guarda-corpo e corrimãos a 0,90 m.
+- **Chaminé:** por fora da parede norte, centrada na lareira da cabana (x = −2,7). Base x −3,55 → −1,85, z −3,93 → −4,95, até y = 2,1; um degrau até 2,4; o cano x −3,2 → −2,2, z até −4,82, até 6,25; a coroa em 6,37 (com a boca escura no meio).
+- **Lenha:** encostada na parede sul, x 0,15 → 1,75, embaixo do beiral, até uns 0,8 m.
+
+### O que fica com a Godot (23.8 e depois)
+- **Colisões:** nenhuma no modelo. Paredes, varanda, degraus, guarda-corpo e chaminé ganham caixas em código.
+- **Luzes, vidro e porta:** da `Home`. A amostra usou uma luz quente simples por dentro e uma na varanda.
+- Ao reimportar uma versão nova, confira o `check_home_models`: a AABB, o orçamento e as conferências de raio (vãos, piso, degraus, corrimão, chaminé, telhado).

@@ -1194,3 +1194,156 @@ def exportar_com_alfa(objetos, caminho, formato='WEBP', qualidade=85):
         triangulos += len(ob.data.loop_triangles)
         print("  %-14s %6d triângulos %6d vértices" % (ob.name, len(ob.data.loop_triangles), len(ob.data.vertices)))
     print("GLB: %s (%.0f KB, %d triângulos)" % (caminho, tamanho / 1024.0, triangulos))
+
+
+# --- Cabana por fora (23.7): acréscimos, sem alterar os geradores anteriores ---
+
+def tronco(comprimento, raio, semente, lados=10, passo=2.2, entorta=0.014, afina=0.93,
+           chanfro=0.018, rugas=0.035):
+    """Um tronco descascado de parede (x = comprimento), centrado e leve: poucos
+    anéis ao longo (um a cada "passo" m), um pouco torto e mais fino numa
+    ponta, com a casca ondulada ("rugas") e as pontas chanfradas.
+
+    O UV "gA" (o veio da Wood049) vai em metros: U ao longo do tronco e V em
+    volta dele (o arco); nas pontas, o topo cortado, V e U são o plano do corte.
+    """
+    rnd = random.Random(semente)
+    bm = bmesh.new()
+    ga = bm.loops.layers.uv.new("gA")
+    meio = comprimento / 2.0
+    chanfro = min(chanfro, comprimento * 0.2)
+    # Sem chanfro (as peças pequenas, como as achas), as pontas são retas.
+    xs = [(-meio, 1.0 - chanfro / raio)] + ([(-meio + chanfro, 1.0)] if chanfro > 0.0 else [])
+    passos = max(1, int(round((comprimento - 2 * chanfro) / passo)))
+    for k in range(1, passos):
+        xs.append((-meio + chanfro + (comprimento - 2 * chanfro) * k / passos, 1.0))
+    xs += ([(meio - chanfro, 1.0)] if chanfro > 0.0 else []) + [(meio, 1.0 - chanfro / raio)]
+    desvio = Vector((rnd.uniform(-90, 90), rnd.uniform(-90, 90), rnd.uniform(-90, 90)))
+    lado_fino = rnd.choice((-1.0, 1.0))
+    a0 = rnd.uniform(0.0, math.tau)
+    aneis = []
+    for x, fator in xs:
+        t = x / max(comprimento, 0.01)
+        cy = entorta * noise.noise(Vector((t * 1.7, 0.0, 0.0)) + desvio)
+        cz = entorta * noise.noise(Vector((t * 1.7, 9.0, 0.0)) + desvio)
+        # Mais fino numa das pontas (a árvore afina para cima).
+        esc = 1.0 + (afina - 1.0) * (0.5 + lado_fino * t)
+        anel = []
+        for k in range(lados):
+            a = a0 + math.tau * k / lados
+            r = raio * esc * fator * (1.0 + rugas * noise.noise(
+                Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, x * 0.9)) + desvio))
+            anel.append(bm.verts.new((x, cy + r * math.cos(a), cz + r * math.sin(a))))
+        aneis.append(anel)
+    arco = math.tau * raio / lados
+    du = rnd.uniform(0.0, 7.0)
+    for i in range(len(aneis) - 1):
+        for k in range(lados):
+            k2 = (k + 1) % lados
+            f = bm.faces.new((aneis[i][k], aneis[i][k2], aneis[i + 1][k2], aneis[i + 1][k]))
+            f.smooth = True
+            vs = (k, k + 1, k + 1, k)
+            for canto, v in zip(f.loops, vs):
+                canto[ga].uv = (canto.vert.co.x + du, v * arco)
+    for anel in (list(reversed(aneis[0])), aneis[-1]):
+        f = bm.faces.new(anel)
+        f.smooth = False
+        for canto in f.loops:
+            canto[ga].uv = (canto.vert.co.y + du, canto.vert.co.z)
+    bm.normal_update()
+    return bm
+
+
+def viga(comprimento, largura, espessura, semente=0):
+    """Uma peça de madeira reta e leve (x = comprimento, y = largura,
+    z = espessura), centrada, sem chanfro: 12 triângulos. O UV "gA" vai em
+    metros, com o veio ao longo do x (as faces de topo, pelo plano do corte)."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(comprimento, largura, espessura), verts=bm.verts[:])
+    ga = bm.loops.layers.uv.new("gA")
+    du = random.Random(semente).uniform(0.0, 7.0)
+    for f in bm.faces:
+        f.smooth = False
+        eixo = max(range(3), key=lambda k: abs(f.normal[k]))
+        for canto in f.loops:
+            p = canto.vert.co
+            if eixo == 0:
+                canto[ga].uv = (p.y + du, p.z)
+            else:
+                canto[ga].uv = (p.x + du, p.z if eixo == 1 else p.y)
+    bm.normal_update()
+    return bm
+
+
+def manta_de_neve(comprimento, largura, espessura, semente, passo=0.45,
+                  redondas=(True, True, True, True), ondas=0.18, raio=None):
+    """Uma manta de neve (x = comprimento, y = largura, z para cima, base em
+    z = 0), centrada. A beirada é arredondada (um quarto de círculo de "raio")
+    nos lados marcados em "redondas" (-x, +x, -y, +y); num lado não marcado, a
+    manta tem a espessura inteira até a ponta (ela some sob outra peça).
+    "ondas": quanto a espessura varia (fração), devagar, como a neve assentada."""
+    rnd = random.Random(semente)
+    raio = raio or espessura * 1.3
+    desvio = Vector((rnd.uniform(-90, 90), rnd.uniform(-90, 90), 0.0))
+
+    def amostras(total, de_um, do_outro):
+        meio = total / 2.0
+        perto = [0.0, 0.3, 0.65, 1.0]
+        lista = set()
+        n = max(2, int(math.ceil(total / passo)))
+        for k in range(n + 1):
+            lista.add(round(-meio + total * k / n, 5))
+        if de_um:
+            for p in perto:
+                lista.add(round(-meio + raio * p, 5))
+        if do_outro:
+            for p in perto:
+                lista.add(round(meio - raio * p, 5))
+        return sorted(v for v in lista if -meio <= v <= meio)
+
+    xs = amostras(comprimento, redondas[0], redondas[1])
+    ys = amostras(largura, redondas[2], redondas[3])
+    bm = bmesh.new()
+    grade = []
+    for y in ys:
+        linha = []
+        for x in xs:
+            d = []
+            if redondas[0]:
+                d.append(x + comprimento / 2.0)
+            if redondas[1]:
+                d.append(comprimento / 2.0 - x)
+            if redondas[2]:
+                d.append(y + largura / 2.0)
+            if redondas[3]:
+                d.append(largura / 2.0 - y)
+            borda = min(d) if d else raio
+            s = min(borda / raio, 1.0)
+            perfil = math.sqrt(max(0.0, 1.0 - (1.0 - s) ** 2))
+            h = espessura * (1.0 + ondas * noise.noise(Vector((x * 0.45, y * 0.45, 0.0)) + desvio))
+            linha.append(bm.verts.new((x, y, max(h * perfil, 0.004) if borda > 0.0 else -0.01)))
+        grade.append(linha)
+    for j in range(len(ys) - 1):
+        for i in range(len(xs) - 1):
+            f = bm.faces.new((grade[j][i], grade[j][i + 1], grade[j + 1][i + 1], grade[j + 1][i]))
+            f.smooth = True
+    # Num lado sem beirada redonda, uma parede descendo até a base (fecha a manta).
+    for lado, marcado in enumerate(redondas):
+        if marcado:
+            continue
+        if lado < 2:
+            linha = [grade[j][0 if lado == 0 else -1] for j in range(len(ys))]
+        else:
+            linha = grade[0 if lado == 2 else -1]
+        baixo = [bm.verts.new((v.co.x, v.co.y, -0.01)) for v in linha]
+        for k in range(len(linha) - 1):
+            f = bm.faces.new((linha[k], linha[k + 1], baixo[k + 1], baixo[k]))
+            f.smooth = False
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    # Para cima: a manta não tem fundo, e o recalc pode virar tudo para baixo.
+    topo = [f for f in bm.faces if f.smooth]
+    if topo and sum(f.normal.z for f in topo) < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.normal_update()
+    return bm
