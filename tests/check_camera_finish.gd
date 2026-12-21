@@ -151,7 +151,7 @@ func _run() -> void:
 	print("== dentro de casa ==")
 	var home = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await process_frame
 	_check("em casa (set_indoors): o acabamento continua", player.is_indoors() and finish.visible
 			and player.get_camera_finish() == finish)

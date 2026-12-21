@@ -128,7 +128,7 @@ func _run() -> void:
 
 	print("== Olhando a caixa ==")
 	player.teleport_to(shelf.get_return_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	_aim_at(player, shelf, box)
 	await _frames(4)
 	_check("o HUD mostra o cartão da caixa", hud.get_look_text().begins_with(portal.get_game_name()))

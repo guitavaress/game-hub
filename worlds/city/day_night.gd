@@ -38,6 +38,10 @@ signal clock_advanced(hour: float)
 ## sai na primeira hora aplicada, só nas trocas (revisão da 19.4: a janela da
 ## casa refaz o retrato da cidade).
 signal moment_changed(id: String)
+## Uma hora acabou de ser aplicada (a cada segundo, no F8, na troca de céu): o
+## sol e a lua já estão no lugar novo. A cidade avisa a casa por onde o sol
+## entra pela janela (Fase 23.5).
+signal hour_applied
 
 const UPDATE_INTERVAL: float = 1.0
 const HOURS_PER_F8: float = 3.0
@@ -101,12 +105,16 @@ const GLOW_LEVEL_6_INDEX: int = 5
 ## acostuma com a claridade, como o de verdade. Só na Alta e na Média
 ## (GraphicsQuality.cinema_light); na Leve fica desligada.
 ##   sensibilidade: até onde o olho abre (cena escura) e fecha (cena clara);
-##   velocidade: o quanto ele se acerta por segundo (2,0 = uns 2 s para sair
-##     de casa ou do metrô e se acostumar com a rua).
+##   velocidade: o quanto ele se acerta por segundo.
 ## O brilho que ele mira é o auto_exposure_scale do momento do dia.
-const AUTO_EXPOSURE_MIN_SENSITIVITY: float = 50.0
-const AUTO_EXPOSURE_MAX_SENSITIVITY: float = 400.0
-const AUTO_EXPOSURE_SPEED: float = 2.0
+## Fase 23.5 (a 23.1 mediu): com 50 a 400 e a velocidade 2,0, o olho se
+## acertava em menos de 0,25 s e, às 13h, travava no mesmo limite dentro e fora
+## de casa (o "olho se acostumando" não aparecia). Com a faixa de 25 a 1600 e a
+## velocidade 0,7, a saída de casa de dia começa clara e assenta em ~3 s; à
+## noite, começa um pouco escura e clareia.
+const AUTO_EXPOSURE_MIN_SENSITIVITY: float = 25.0
+const AUTO_EXPOSURE_MAX_SENSITIVITY: float = 1600.0
+const AUTO_EXPOSURE_SPEED: float = 0.7
 ## Sem piscar (veja settle_exposure): por SETTLE_SECONDS a velocidade fica em
 ## SETTLE_SPEED, e o olho se acerta em poucos quadros, ainda debaixo da
 ## cortina (a da abertura ou a da volta de um jogo, que some em 0,8 s).
@@ -361,6 +369,7 @@ func apply_hour(hour: float) -> void:
 		_moment_id = id
 		if not first:
 			moment_changed.emit(id)
+	hour_applied.emit()
 
 
 ## A forma do glow (Fase 22.1): na Alta e na Média, o glow_spread do momento

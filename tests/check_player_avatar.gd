@@ -65,7 +65,7 @@ func _run() -> void:
 			and full.global_basis.z.normalized().dot(forward) > 0.999)
 
 	print("== na rua ==")
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	await _frames(2)
 	_check("a câmera do jogador vê o de primeira pessoa", _layers(first) & camera.cull_mask != 0)
 	_check("e não vê o inteiro", _layers(full) & camera.cull_mask == 0)
@@ -97,7 +97,7 @@ func _run() -> void:
 
 	print("== em casa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(3)
 	_check("em casa", player.is_indoors() and avatar.is_indoors())
 	_check("de primeira pessoa e sombra na camada de dentro (16)", _layers(first) == INSIDE and full.get_shadow_twin_layers() == INSIDE)
@@ -113,10 +113,10 @@ func _run() -> void:
 	for lamp: Light3D in home.get_lamps():
 		lamps_ok = lamps_ok and lamp.light_cull_mask & (INSIDE | REFLECTION) == INSIDE | REFLECTION
 	_check("as luminárias acendem o corpo em casa", lamps_ok and not home.get_lamps().is_empty())
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	await _frames(2)
 	_check("ao sair, volta à camada de fora", _layers(first) == OUTSIDE and full.get_shadow_twin_layers() == OUTSIDE)
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(2)
 
 	print("== provador ==")

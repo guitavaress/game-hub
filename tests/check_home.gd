@@ -65,6 +65,8 @@ func _run() -> void:
 	var all_interior := not meshes.is_empty()
 	var reflection_only := 0
 	for mesh in meshes:
+		if mesh == home.get_mirror_view():
+			continue  # 23.5: o retrato que só o espelho vê (conferido abaixo)
 		if mesh.layers == REFLECTION_MASK:
 			reflection_only += 1  # até a 20.3, o corpo do espelho morava aqui
 		elif mesh.layers != INTERIOR_MASK:
@@ -72,6 +74,8 @@ func _run() -> void:
 	_check("tudo o que a casa desenha está na camada do interior (%d peças)" % meshes.size(), all_interior)
 	# 20.3: o espelho usa o corpo do jogador (PlayerAvatar); a casa não tem corpo.
 	_check("a casa não tem corpo próprio na camada do reflexo (%d malhas)" % reflection_only, reflection_only == 0)
+	_check("o retrato da janela que o espelho vê fica só na camada do reflexo (23.5)",
+			home.get_mirror_view() != null and home.get_mirror_view().layers == REFLECTION_MASK)
 	_check("o sol não ilumina o corpo do espelho", sun.light_cull_mask & REFLECTION_MASK == 0)
 	_check("a porta da rua está destrancada", front_door.is_open())
 
@@ -83,11 +87,13 @@ func _run() -> void:
 	var spawn: Transform3D = home.get_spawn_transform()
 	_check("chegou no ponto de nascer da casa", player.global_position.distance_to(spawn.origin) < 0.5)
 	_check("está em casa", player.is_indoors())
-	_check("a câmera usa o ambiente da casa", camera.environment == home.get_environment())
-	# Fase 22.2: e a exposição de dentro (neutra), não a automática da cidade.
-	_check("a câmera usa os atributos da casa (sem exposição automática)",
-			camera.attributes == home.get_camera_attributes() and not camera.attributes.auto_exposure_enabled)
-	_check("a câmera enxerga pouco (o mundo lá fora não é desenhado)", camera.far < 100.0)
+	# Fase 23.5 (um ambiente só): a câmera continua com o ambiente, a exposição e
+	# o alcance da cidade; o que muda é a oclusão e as placas escondidas.
+	_check("a câmera continua com o ambiente e a exposição da cidade (sem os dela)",
+			camera.environment == null and camera.attributes == null)
+	_check("a câmera continua enxergando longe (o vidro mostra a cidade)", is_equal_approx(camera.far, outdoor_far))
+	_check("em casa, a câmera não vê as placas dos bairros", camera.cull_mask & DistrictSign.RENDER_LAYER_MASK == 0)
+	_check("em casa, o viewport usa a oclusão", camera.get_viewport().use_occlusion_culling)
 	_check("sem bússola", not hud.get_compass().visible)
 	_check("sem minimapa", not hud.get_minimap().visible)
 	_check("som do mundo abafado", _ambience_muffled())
@@ -110,9 +116,10 @@ func _run() -> void:
 	await _frames(3)
 	_check("está no patamar da torre", city.get_home_tower().holds_upper(player.global_position))
 	_check("não está mais em casa", not player.is_indoors())
-	_check("a câmera voltou ao ambiente da cidade", camera.environment == null)
-	_check("e aos atributos da cidade (sem atributos próprios)", camera.attributes == null)
-	_check("a câmera voltou a enxergar longe", is_equal_approx(camera.far, outdoor_far))
+	_check("a câmera continua com o ambiente e os atributos da cidade", camera.environment == null
+			and camera.attributes == null and is_equal_approx(camera.far, outdoor_far))
+	_check("fora, a câmera volta a ver as placas", camera.cull_mask & DistrictSign.RENDER_LAYER_MASK != 0)
+	_check("fora, o viewport deixa a oclusão", not camera.get_viewport().use_occlusion_culling)
 	_check("a bússola volta (se a opção estiver ligada)", hud.get_compass().visible == show_map)
 	_check("o minimapa volta (se a opção estiver ligada)", hud.get_minimap().visible == show_map)
 	_check("o som do mundo volta ao normal", not _ambience_muffled())
@@ -224,13 +231,21 @@ func _check_loft(home: Node3D, player: CharacterBody3D, title: String = "O loft"
 	_check("a casa ouve a hora (grupo city_night)", home.is_in_group("city_night"))
 	var night_before: float = home.get_night()
 	var window: ShaderMaterial = home.get_node("WindowView").material_override
-	var daylight: SpotLight3D = home.get_node("Daylight")
+	var sun: SpotLight3D = home.get_sunlight()
+	var probe: ReflectionProbe = home.get_probe()
+	# 23.5: a luz do dia falsa saiu; o sol falso entra pela direção do de
+	# verdade (aqui, de cima, para dentro da sala).
+	home.set_sun_direction(home.global_basis * Vector3(0.0, -0.6, 0.8))
 	home.set_night(0.0)
-	_check("de dia: janela clara e luz do dia entrando", window.get_shader_parameter("night") == 0.0
-			and daylight.visible and daylight.light_energy > 1.0)
+	_check("de dia: janela clara e o sol entrando", window.get_shader_parameter("night") == 0.0
+			and sun.visible and sun.light_energy > 1.0)
+	var day_ambient: Color = probe.ambient_color
 	home.set_night(1.0)
-	_check("de noite: janela escura e sem luz do dia", window.get_shader_parameter("night") == 1.0
-			and not daylight.visible)
+	_check("de noite: janela escura e sem sol", window.get_shader_parameter("night") == 1.0
+			and not sun.visible)
+	_check("a luz ambiente da sonda vai da cor do dia para a da noite do tema",
+			day_ambient.is_equal_approx(home.get_profile().ambient_day_color)
+			and probe.ambient_color.is_equal_approx(home.get_profile().ambient_night_color))
 	home.set_night(night_before)
 
 

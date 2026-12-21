@@ -4,9 +4,10 @@ extends Node
 ## de um ponto que o próprio mundo oferece.
 ##
 ## Como funciona:
-##   - o mundo põe um WindowViewPoint (grupo POINT_GROUP) onde a vista é bonita,
-##     quando ele já está pronto. Este componente não conhece nenhum mundo: só
-##     procura o ponto no grupo;
+##   - alguém põe um WindowViewPoint (grupo POINT_GROUP) de onde a vista sai,
+##     quando o mundo já está pronto para ser visto (Fase 23.5: a casa põe o
+##     dela no próprio vidro, virado para fora, quando o mundo avisa). Este
+##     componente não conhece nenhum mundo: só procura o ponto no grupo;
 ##   - achando o ponto, ele monta um SubViewport que divide o World3D da cena,
 ##     com uma câmera grande-angular no lugar do ponto, e desenha UMA vez
 ##     (UPDATE_ONCE). A imagem é copiada da placa sem travar o quadro (a cópia
@@ -58,9 +59,10 @@ const FAR: float = 4000.0
 ## pôr do sol começa em DUSK_FROM e a noite em NIGHT_FROM.
 const DUSK_FROM: float = 0.25
 const NIGHT_FROM: float = 0.85
-## A primeira vez, o retrato entra devagar: a cidade "acende" pela janela.
-## Na troca de fase do dia, o retrato velho se funde no novo.
-const FADE_IN_SECONDS: float = 3.5
+## A primeira vez, o retrato entra devagar: a cidade "acende" pela janela
+## (Fase 23.5: em ~1,5 s, junto do vidro de verdade da Alta e da Média; era
+## 3,5). Na troca de fase do dia, o retrato velho se funde no novo.
+const FADE_IN_SECONDS: float = 1.5
 const CROSSFADE_SECONDS: float = 1.5
 ## Quantos quadros, no máximo, se espera a cópia da placa (depois, a cópia
 ## comum, que trava um pouco).

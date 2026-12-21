@@ -44,8 +44,6 @@ const STICK_TURN_SPEED: float = 3.2
 
 ## Limite para olhar para cima/baixo (evita dar cambalhota com a câmera).
 const MAX_PITCH_DEGREES: float = 89.0
-## Em casa a câmera enxerga só até aqui (m): o mundo lá fora nem é desenhado.
-const INDOOR_CAMERA_FAR: float = 60.0
 ## Em casa o som do mundo (canal "Ambiente") fica abafado: só os graves
 ## passam (filtro passa-baixa) e o volume cai um pouco.
 const INDOOR_AMBIENCE_CUTOFF_HZ: float = 900.0
@@ -184,8 +182,9 @@ var _traveling: bool = false
 var _travel_target: Transform3D = Transform3D.IDENTITY
 ## Dentro de casa (veja set_indoors).
 var _indoors: bool = false
-## Até onde a câmera enxerga fora de casa (o valor da cena).
-var _outdoor_camera_far: float = 4000.0
+## As camadas que a câmera deixou de ver ao entrar em casa (o mundo pede; ao
+## sair, elas voltam).
+var _indoor_hidden_layers: int = 0
 
 ## FOCO numa tela 3D (veja focus_on): a tela focada (null = sem foco), se a
 ## câmera está voltando, a animação da câmera e a posição normal da câmera
@@ -259,7 +258,9 @@ func _ready() -> void:
 	# O grupo "player" é como os portais reconhecem o jogador.
 	add_to_group("player")
 	_look_ray.target_position = Vector3(0.0, 0.0, -look_distance)
-	_outdoor_camera_far = _camera.far
+	# A oclusão (Fase 23.5) só vale dentro de casa (set_indoors): na rua ela
+	# custa um pouco e não ajuda. O project.godot a liga; aqui ela começa fora.
+	get_viewport().use_occlusion_culling = false
 	# O corpo inteiro só aparece no espelho (Fase 13.10): a câmera não vê essa
 	# camada. Ela vê o corpo de primeira pessoa (Fase 20.3).
 	_camera.cull_mask &= ~AvatarBody.reflection_layers()
@@ -772,27 +773,32 @@ func shift_by(motion: Transform3D) -> void:
 
 
 ## EM CASA: quem cobre um interior (a Home) chama isto quando o jogador entra
-## (com o ambiente e os atributos de câmera de dentro) e quando sai (null nos
-## dois). Dentro:
-##   - a câmera usa o ambiente e os atributos de dentro, e não os do mundo (a
-##     casa entrega atributos neutros, sem a exposição automática da cidade:
-##     a luz de dentro fica a calibrada à mão; Fase 22.2). Fora, a câmera fica
-##     sem os dois e herda os do mundo (o WorldEnvironment);
-##   - a câmera enxerga só INDOOR_CAMERA_FAR metros (o mundo lá fora fica longe
-##     e nem é desenhado);
+## (on = true) e quando sai (false). Fase 23.5: a câmera continua com o
+## ambiente, os atributos (a exposição automática, o "olho") e o alcance do
+## mundo, dentro e fora: é isso que faz a imagem levar uns 2 s para se acertar
+## ao sair. Nenhuma chave do ambiente muda na porta. Dentro:
+##   - a câmera deixa de ver "hidden_layers" (o mundo diz quais: na cidade, as
+##     placas dos bairros, que ficariam no meio da vista da janela); ao sair,
+##     elas voltam;
+##   - o viewport usa a oclusão (as tampas das paredes da casa escondem a
+##     cidade atrás delas; na rua ela não ajuda e fica desligada);
 ##   - o HUD esconde a bússola e o minimapa;
-##   - o som do mundo fica abafado;
+##   - o som do mundo fica abafado, e os passos ganham eco;
 ##   - o corpo troca de camada (em casa, quem o acende são as luzes da casa);
 ##   - o braço da terceira pessoa fica mais curto (ARM_LENGTH_INDOOR), aos
 ##     poucos (ARM_REACH_SPEED).
-func set_indoors(environment: Environment, attributes: CameraAttributes) -> void:
-	_indoors = environment != null
+func set_indoors(on: bool, hidden_layers: int = 0) -> void:
+	_indoors = on
 	_avatar.set_indoors(_indoors)
 	# O braço vai até o novo comprimento aos poucos (_update_arm).
 	_arm_reach = ARM_LENGTH_INDOOR if _indoors else ARM_LENGTH_OUTDOOR
-	_camera.environment = environment
-	_camera.attributes = attributes
-	_camera.far = INDOOR_CAMERA_FAR if _indoors else _outdoor_camera_far
+	# Devolve o que estava escondido e esconde o pedido agora (entrar duas
+	# vezes, com outra máscara, não deixa camada sumida para sempre).
+	# (A camada do reflexo nunca volta: ela é só do espelho.)
+	_camera.cull_mask |= _indoor_hidden_layers & ~AvatarBody.reflection_layers()
+	_indoor_hidden_layers = hidden_layers if _indoors else 0
+	_camera.cull_mask &= ~_indoor_hidden_layers
+	get_viewport().use_occlusion_culling = _indoors
 	_hud.set_indoors(_indoors)
 	_muffle_ambience(_indoors)
 	_echo_footsteps(_indoors)

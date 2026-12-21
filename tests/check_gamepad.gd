@@ -267,7 +267,7 @@ func _check_panels(city: Node, player, app) -> void:
 	var screen = fixture.screen
 	var desk_settings = fixture.settings
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(3)
 	player.focus_on(screen)
 	await create_timer(1.0).timeout
