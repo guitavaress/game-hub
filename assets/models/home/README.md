@@ -52,30 +52,32 @@ O leitor é `worlds/home/home_models.gd` (`HomeModels`): abre cada `.glb` uma ve
 
 ## A cabana por fora (23.7)
 
-`cabin_exterior.glb` é a casca de fora da cabana, para morar no pé da trilha do RPG, na neve, em volta da sala que a `Home` monta por dentro. É gerada por `tools/blender/gerar_cabana_fora.py` (Blender 5.2.3 LTS, só por script, sem download). Licença **MIT**, como os outros modelos desta pasta. É uma **amostra**: o dono aprova antes da 23.8 (o lugar dela na cidade).
+`cabin_exterior.glb` é a casca de fora da cabana, para morar no pé da trilha do RPG, na neve, em volta da sala que a `Home` monta por dentro. É gerada por `tools/blender/gerar_cabana_fora.py` (Blender 5.2.3 LTS, só por script, sem download). Licença **MIT**, como os outros modelos desta pasta. É uma **amostra**: o dono aprova antes da 23.8 (o lugar dela na cidade). Na **23.7.1** ela ficou mais rústica, a pedido do dono: troncos mais tortos e variados, com as pontas dos cantos de comprimentos diferentes; a massa mais larga e irregular; a chaminé de seixos de rio; mais neve (mais grossa no telhado e montes no pé das paredes) e mais pingentes; e um cepo de rachar lenha com o machado cravado.
 
 **Referencial: o da `Home`.** Origem no chão da sala (y = 0), no meio dela; x para leste, z para o sul (a porta da rua), −z para o norte (a janela). Raiz e malhas com transformação identidade. A sala de dentro continua sendo a da `Home` (9 × 3 × 7 m, paredes de 0,3 m até x = ±4,8 e z = ±3,8): a casca fica toda por fora, e o `check_home_models` confere que nada dela entra na sala.
 
 | Malha/material | O que é | Na Godot |
 |---|---|---|
-| `wood` | troncos, forro dos vãos, molduras, caibros, forro do telhado, testeiras, terças, varanda, guarda-corpo e lenha | Wood049 pelo UV (em metros, U ao longo da peça), vezes a cor dos vértices |
-| `stone` | a base de pedra, a chaminé e os dois degraus | Rock058 projetada pelo mundo, vezes a cor dos vértices (juntas escuras) |
+| `wood` | troncos, forro dos vãos, molduras, caibros, forro do telhado, testeiras, terças, varanda, guarda-corpo, lenha, o cepo, as duas achas do chão e o cabo do machado | Wood049 pelo UV (em metros, U ao longo da peça), vezes a cor dos vértices |
+| `stone` | a base de pedra, a chaminé (seixos de rio sobre um miolo de argamassa mais clara) e os dois degraus | Rock058 projetada pelo mundo, vezes a cor dos vértices (juntas escuras) |
 | `roof` | a capa do telhado e a fiada de tabuinhas da beira | madeira (Wood049 pelo UV) mais escura e acinzentada |
-| `snow` | a neve do telhado e do telhadinho, o rolo da cumeeira e os pingentes de gelo | Snow010A projetada, como a da trilha |
-| `chinking` | a massa clara entre os troncos (uma faixa de 7 cm) | fosco, sem textura |
+| `snow` | a neve do telhado e do telhadinho, o rolo da cumeeira, os pingentes de gelo e os montes do pé das paredes | Snow010A projetada, como a da trilha |
+| `chinking` | a massa clara entre os troncos (um cordão abaulado; aparecem de 7 a 11 cm) e a cabeça do machado (a cor dos vértices escura, o fio claro) | fosco, sem textura |
 
 A cor dos vértices segue o contrato da casa: tom × oclusão dividido por **1,6**, linear. Tons da amostra (lineares, antes do ganho): madeira (0,56; 0,43; 0,30), telhado com a Wood049 em (0,20; 0,18; 0,16), pedra (0,78; 0,76; 0,72) a 1,2 m por repetição, massa (0,50; 0,47; 0,42), neve `TrailModels.vertex_tinted("Snow010A", 0.6, Color("C0CCD6"))`.
 
 ### Medidas (metros, eixos da Godot)
-- **AABB:** (−5,79; −0,61; −5,02) → (5,79; 6,81; 6,63). 813.364 bytes (794 KiB, orçamento de 800 KiB), 17.473 triângulos.
-- **O chão de neve fica em y = −0,51** (três degraus de 17 cm abaixo do piso da sala): a 23.8 põe a origem 0,51 m acima da neve. A base de pedra entra 10 cm na neve.
-- **Troncos:** 34 cm de diâmetro, uma fiada a cada 31 cm; eixos em z = ±3,93 (norte/sul) e x = ±4,93 (leste/oeste), a face de fora em ±4,10 e ±5,10; nos cantos cruzados, as pontas vão até ±4,25 e ±5,25. A parte de trás dos troncos, encostada na sala, não existe (economia).
-- **Telhado:** duas águas a 36°, a cumeeira de leste a oeste (sobre o eixo x, em z = 0). O alto das paredes (pé dos caibros) fica em 3,43; a capa na cumeeira em 6,50; a neve da cumeeira em 6,82. O beiral vai até z = ±4,75 (embaixo da testeira em y = 2,82) e x = ±5,75.
+- **AABB:** (−5,79; −0,61; −5,60) → (5,79; 6,96; 6,62). 1.025.468 bytes (1.001 KiB; o orçamento cedeu na 23.7.1 para 1 MiB, de 800 KiB), 25.427 triângulos (eram 813.364 bytes e 17.473 triângulos na 23.7).
+- **O chão de neve fica em y = −0,51** (três degraus de 17 cm abaixo do piso da sala): a 23.8 põe a origem 0,51 m acima da neve. A base de pedra entra 10 cm na neve. Os montes de neve (até uns 36 cm) ficam na linha do beiral no norte (z −4,4 → −5,6, parando na chaminé) e no sul (só a oeste do cepo), e contra as empenas (x ±5,05 → ±5,71); a varanda, a escada, a lenha e o cepo ficam no caminho limpo.
+- **Troncos:** 34 cm de diâmetro (cada um sorteado entre 31 e 37 cm, mais fino numa ponta), uma fiada a cada 31 cm; eixos em z = ±3,93 (norte/sul) e x = ±4,93 (leste/oeste), a face de fora em ±4,10 e ±5,10. Cada tronco entorta até 6,5 cm para cima ou para baixo e uns 3 cm para fora (a primeira fiada não sobe nem desce: fica na base e embaixo da soleira). Nos cantos cruzados, cada ponta passa do canto entre 18 e 50 cm (até ±4,43 e ±5,43). A parte de trás dos troncos, encostada na sala, não existe (economia).
+- **Telhado:** duas águas a 36°, a cumeeira de leste a oeste (sobre o eixo x, em z = 0). O alto das paredes (pé dos caibros) fica em 3,43; a capa na cumeeira em 6,50; a neve do telhado tem 30 cm (era 20), e a da cumeeira vai até 6,97. O beiral vai até z = ±4,75 (embaixo da testeira em y = 2,82) e x = ±5,75.
 - **Porta da rua:** vão x 3,05 → 4,35 (no `DOOR_X` = 3,7 e `DOOR_WIDTH` = 1,3), y 0 → 2,30, forrado; soleira de 3 cm. **Sem folha de porta:** a porta é a da `Home`.
 - **Janela:** vão x −1,50 → 1,45, y 0,80 → 2,70 (`WINDOW_*`), forrado, com moldura, verga e peitoril grosso. **Sem vidro:** o vidro é o da `Home`.
 - **Varanda:** piso de tábuas x 2,00 → 4,72, z 4,10 → 5,90, topo em y = 0 (o piso da sala); postes e viga em z = 5,80, vão livre de 2,17 m; telhadinho de 9° por baixo do beiral (a neve dele começa em z = 4,83, fora do beiral). Escada de pedra x 3,00 → 4,58: degraus em y = −0,17 (z 5,88 → 6,18) e −0,34 (z 6,18 → 6,46), piso de 28 cm. Guarda-corpo e corrimãos a 0,90 m.
-- **Chaminé:** por fora da parede norte, centrada na lareira da cabana (x = −2,7). Base x −3,55 → −1,85, z −3,93 → −4,95, até y = 2,1; um degrau até 2,4; o cano x −3,2 → −2,2, z até −4,82, até 6,25; a coroa em 6,37 (com a boca escura no meio).
+- **Chaminé:** por fora da parede norte, centrada na lareira da cabana (x = −2,7). Base x −3,55 → −1,85, z −3,93 → −4,95, até y = 2,1; um degrau até 2,4; o cano x −3,2 → −2,2, z até −4,82, até 6,25; a coroa em 6,37 (com a boca escura no meio). 23.7.1: as faces são de seixos de rio (cúpulas lisas de 30 a 56 cm, em fiadas de 24 a 36 cm, saindo 7 a 11 cm), com uma pedra redonda inteira em cada quina, alternando o lado comprido.
 - **Lenha:** encostada na parede sul, x 0,15 → 1,75, embaixo do beiral, até uns 0,8 m.
+- **Cepo e machado (23.7.1):** o cepo em pé em (−0,55; z 4,62), 50 cm de diâmetro, com o topo em y = −0,09; o machado cravado nele, com o cabo de 74 cm subindo para o sudoeste, e duas achas caídas ao lado.
+- **Pingentes:** 98, em grupos, de 5 a 65 cm, nas testeiras norte e sul (fora da chaminé e da varanda) e na beira do telhadinho. Em cima da escada eles têm no máximo 22 cm: a ponta fica a mais de 2,3 m do degrau.
 
 ### O que fica com a Godot (23.8 e depois)
 - **Colisões:** nenhuma no modelo. Paredes, varanda, degraus, guarda-corpo e chaminé ganham caixas em código.
