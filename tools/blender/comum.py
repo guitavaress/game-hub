@@ -1384,3 +1384,310 @@ def seixo(largura, altura, saliencia, semente, lados=8, quadrado=2.6, enterra=0.
         f.smooth = True
     bm.normal_update()
     return bm
+
+
+# --- Cama (23.11): acréscimos, sem alterar o que já existe ----------------------
+
+def amostras_do_pano(inicio, fim, passo, fixas=(), das_pontas=()):
+    """As posições de uma linha da grade do pano, de "inicio" a "fim".
+
+    "fixas" (as dobras e as divisas de retalho) e "das_pontas" (distâncias das
+    duas pontas, para a borda arredondada) sempre entram; as do passo regular
+    só entram se não ficarem coladas numa delas."""
+    certas = [inicio, fim] + [v for v in fixas if inicio < v < fim]
+    for e in das_pontas:
+        if 0.0 < e < (fim - inicio) / 2.0:
+            certas += [inicio + e, fim - e]
+    certas.sort()
+    unicas = [certas[0]]
+    for v in certas[1:]:
+        if v - unicas[-1] > 0.0015:
+            unicas.append(v)
+    n = max(1, int(round((fim - inicio) / passo)))
+    regulares = [inicio + (fim - inicio) * k / n for k in range(1, n)]
+    folga = passo * 0.35
+    saida = unicas + [v for v in regulares if min(abs(v - c) for c in unicas) > folga]
+    return sorted(saida)
+
+
+def pano(retangulo, dominio, topo, raio, espessura, semente, passo=0.08, grosso=False,
+         ponta=0.5, rugas=0.002, dobras=0.01, abaulado=0.0, fixas=((), ()),
+         inchaco=None, bainha=0.015, alargar=0.08):
+    """Um pano caído sobre um colchão (o lençol, a colcha, o cobertor dobrado).
+
+    Tudo nas coordenadas da Godot. O pano é uma folha "aberta no chão" (as
+    coordenadas u e w, em metros, relativas ao meio do tampo) que é levada para
+    cima do tampo: no meio fica deitada, na borda faz a curva da quina e depois
+    cai de pé, com pregas que crescem para a barra.
+
+      retangulo = (cx, cz, meia_x, meia_z): o tampo por baixo, visto de cima
+                  (o colchão, já com a folga do pano);
+      dominio   = (u0, u1, w0, w1): até onde o pano vai, aberto (se passar da
+                  borda do tampo, ele cai; se não, a ponta fica deitada);
+      topo      = o y do pano no meio do tampo (na borda, abaulado a menos);
+      raio      = o raio da curva na quina do tampo;
+      ponta     = 0 deixa a barra reta nos cantos; 1 deixa o canto pendurado
+                  mais baixo (como uma toalha de mesa);
+      grosso    = um pano grosso e fechado (o cobertor dobrado: "espessura" é a
+                  altura, com as bordas redondas); senão, uma folha fina com a
+                  bainha virada para baixo ("espessura" é a da bainha);
+      fixas     = (as u, as w) que viram linhas da grade (as divisas dos retalhos);
+      inchaco   = f(u, w) -> metros para fora (o acolchoado dos retalhos).
+
+    Cada face guarda o u e o w do meio dela (atributos "u" e "w"), para
+    pintar_cantos escolher a cor do retalho ou do xadrez."""
+    cx, cz, mx, mz = retangulo
+    u0, u1, w0, w1 = dominio
+    a, b = mx - raio, mz - raio
+    arco = math.pi * raio / 2.0
+    rnd = random.Random(semente)
+    desvio = Vector((rnd.uniform(-60, 60), rnd.uniform(-60, 60), rnd.uniform(-60, 60)))
+    meia = espessura / 2.0
+
+    def lugar(u, w):
+        """O ponto do pano (Godot) e a normal de fora, para o (u, w) aberto."""
+        qx, qz = max(-a, min(a, u)), max(-b, min(b, w))
+        ox, oz = u - qx, w - qz
+        l2 = math.hypot(ox, oz)
+        dx = dz = 0.0
+        d = 0.0
+        if l2 > 1e-9:
+            linf = max(abs(ox), abs(oz))
+            d = linf + ponta * (l2 - linf)
+            dx, dz = ox / l2, oz / l2
+        # O colchão é mais alto no meio (a barriga da almofada).
+        fu, fw = qx / max(a, 1e-6), qz / max(b, 1e-6)
+        y = topo + abaulado * (1.0 - fu * fu) * (1.0 - fw * fw)
+        # Rugas leves e largas no tampo (só para cima: nunca entram no colchão).
+        y += rugas * (0.5 + 0.5 * noise.noise(Vector((u * 2.6, w * 2.6, 0.0)) + desvio))
+        if d <= arco:
+            t = d / raio
+            h = raio * math.sin(t)
+            y -= raio * (1.0 - math.cos(t))
+            n = Vector((dx * math.sin(t), math.cos(t), dz * math.sin(t)))
+        else:
+            queda = d - arco
+            h = raio + alargar * queda * queda
+            y -= raio + queda
+            n = Vector((dx, 0.0, dz))
+            # As pregas: ondas na direção de fora, que crescem até a barra.
+            k = dobras * min(1.0, queda / 0.12)
+            onda = noise.noise(Vector(((qx + dx * 0.3) * 4.5, (qz + dz * 0.3) * 4.5, 0.0)) + desvio)
+            h += k * (0.5 + 0.5 * onda)
+        p = Vector((cx + qx + dx * h, y, cz + qz + dz * h))
+        if inchaco is not None:
+            p += n * inchaco(u, w)
+        return p, n
+
+    us = amostras_do_pano(u0, u1, passo, list(fixas[0]) + _dobras_do_pano(a, arco), _pontas(grosso, meia))
+    ws = amostras_do_pano(w0, w1, passo, list(fixas[1]) + _dobras_do_pano(b, arco), _pontas(grosso, meia))
+    bm = bmesh.new()
+    camada_u = bm.faces.layers.float.new("u")
+    camada_w = bm.faces.layers.float.new("w")
+    camada_baixo = bm.faces.layers.int.new("baixo")
+    ni, nj = len(us), len(ws)
+    pontos = [[lugar(u, w) for w in ws] for u in us]
+
+    def borda(i, j):
+        return i in (0, ni - 1) or j in (0, nj - 1)
+
+    def face(vs, esperada, u, w, baixo=0):
+        f = bm.faces.new(vs)
+        f.normal_update()
+        if f.normal.dot(esperada) < 0.0:
+            f.normal_flip()
+        f[camada_u], f[camada_w] = u, w
+        f[camada_baixo] = baixo
+        f.smooth = True
+        return f
+
+    def gb(v):
+        return G(v.x, v.y, v.z)
+
+    if grosso:
+        # Cima e baixo, com a borda redonda (raio = meia espessura); a borda
+        # (g = 0) é um vértice só, dos dois lados.
+        def g(i, j):
+            e = min(us[i] - u0, u1 - us[i], ws[j] - w0, w1 - ws[j])
+            r = 1.0 - min(e / max(meia, 1e-6), 1.0)
+            return math.sqrt(max(0.0, 1.0 - r * r))
+
+        cima, baixo = {}, {}
+        for i in range(ni):
+            for j in range(nj):
+                p, n = pontos[i][j]
+                if borda(i, j):
+                    cima[i, j] = baixo[i, j] = bm.verts.new(gb(p))
+                else:
+                    gg = g(i, j)
+                    cima[i, j] = bm.verts.new(gb(p + n * meia * gg))
+                    baixo[i, j] = bm.verts.new(gb(p - n * meia * gg))
+        for i in range(ni - 1):
+            for j in range(nj - 1):
+                quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                n = sum((pontos[a2][b2][1] for a2, b2 in quad), Vector())
+                um, wm = (us[i] + us[i + 1]) / 2.0, (ws[j] + ws[j + 1]) / 2.0
+                for parte in _sem_triangulo_repetido(quad, borda):
+                    face([cima[k] for k in parte], gb(n), um, wm)
+                    face([baixo[k] for k in reversed(parte)], -gb(n), um, wm, 1)
+    else:
+        # Uma folha só, com a bainha: a borda vira para baixo e um pouco para dentro.
+        vs = {(i, j): bm.verts.new(gb(pontos[i][j][0])) for i in range(ni) for j in range(nj)}
+        for i in range(ni - 1):
+            for j in range(nj - 1):
+                quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                n = sum((pontos[a2][b2][1] for a2, b2 in quad), Vector())
+                face([vs[k] for k in quad], gb(n), (us[i] + us[i + 1]) / 2.0, (ws[j] + ws[j + 1]) / 2.0)
+        volta = [(i, 0) for i in range(ni - 1)] + [(ni - 1, j) for j in range(nj - 1)] \
+            + [(i, nj - 1) for i in range(ni - 1, 0, -1)] + [(0, j) for j in range(nj - 1, 0, -1)]
+        aneis = [[], [], []]
+        for i, j in volta:
+            p, n = pontos[i][j]
+            di = 1 if i == 0 else (-1 if i == ni - 1 else 0)
+            dj = 1 if j == 0 else (-1 if j == nj - 1 else 0)
+            fora = (p - pontos[i + di][j + dj][0]).normalized()
+            centro = p - n * meia
+            aneis[0].append(bm.verts.new(gb(centro + fora * meia)))
+            aneis[1].append(bm.verts.new(gb(p - n * espessura)))
+            aneis[2].append(bm.verts.new(gb(p - n * espessura - fora * bainha)))
+        anterior = [vs[k] for k in volta]
+        for anel, quanto in zip(aneis, (1.0, 0.0, -1.0)):
+            for k in range(len(volta)):
+                k2 = (k + 1) % len(volta)
+                i, j = volta[k]
+                p, n = pontos[i][j]
+                di = 1 if i == 0 else (-1 if i == ni - 1 else 0)
+                dj = 1 if j == 0 else (-1 if j == nj - 1 else 0)
+                fora = (p - pontos[i + di][j + dj][0]).normalized()
+                esperada = fora - n if quanto == 0.0 else (fora + n * quanto if quanto > 0 else -n)
+                face([anterior[k], anterior[k2], anel[k2], anel[k]], gb(esperada), us[i], ws[j])
+            anterior = anel
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    bm.normal_update()
+    return bm
+
+
+def _sem_triangulo_repetido(quad, na_borda):
+    """Nas peças fechadas, a borda é um vértice só para cima e baixo. Uma célula
+    de canto tem três vértices na borda: dividida ao acaso, o triângulo dos
+    três sairia igual em cima e embaixo (uma face repetida). Aqui ela vira dois
+    triângulos que passam pelo vértice de dentro."""
+    fora = [k for k in quad if not na_borda(*k)]
+    if len(fora) != 1:
+        return [quad]
+    m = quad.index(fora[0])
+    q = quad[m:] + quad[:m]
+    return [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+
+
+def _dobras_do_pano(meia, arco):
+    """As linhas da curva da quina (o começo, dois pontos no meio e o fim)."""
+    return [s * (meia + arco * k / 3.0) for s in (-1.0, 1.0) for k in range(4)]
+
+
+def _pontas(grosso, meia):
+    """As distâncias das pontas que a borda redonda do pano grosso pede."""
+    if not grosso:
+        return [0.012]
+    return [meia * k for k in ((0.1, 0.35, 0.7, 1.0) if meia > 0.01 else (0.4, 1.0))]
+
+
+def travesseiro(largura, fundo, altura, base, semente, inclina=0.0, orelha=0.05):
+    """Um travesseiro (coordenadas da Godot): o meio da base em "base", a
+    largura no x e o fundo no z. Cheio no meio e fino na costura, com as
+    "orelhas" dos cantos (as bordas puxam para dentro entre eles) e a face de
+    baixo achatada, como quem está deitado no lençol. "inclina" (radianos)
+    levanta o lado de -z (o da cabeceira)."""
+    rnd = random.Random(semente)
+    desvio = Vector((rnd.uniform(-60, 60), rnd.uniform(-60, 60), 0.0))
+    passos = [-1.0, -0.97, -0.9, -0.78, -0.58, -0.3, 0.0,
+              0.3, 0.58, 0.78, 0.9, 0.97, 1.0]
+    n = len(passos)
+    bm = bmesh.new()
+    cima, baixo = {}, {}
+    inclinar = Matrix.Rotation(inclina, 3, 'X')
+
+    def ponto(u, v, y):
+        x = u * largura / 2.0 * (1.0 - orelha * (1.0 - v * v))
+        z = v * fundo / 2.0 * (1.0 - orelha * 1.5 * (1.0 - u * u))
+        p = inclinar @ Vector((x, y, z))
+        return G(base[0] + p.x, base[1] + altura * 0.36 + p.y, base[2] + p.z)
+
+    for i, u in enumerate(passos):
+        for j, v in enumerate(passos):
+            f = max(0.0, 1.0 - abs(u) ** 2.4) ** 0.55 * max(0.0, 1.0 - abs(v) ** 2.4) ** 0.55
+            if i in (0, n - 1) or j in (0, n - 1):
+                cima[i, j] = baixo[i, j] = bm.verts.new(ponto(u, v, 0.0))
+                continue
+            ruga = 0.004 * noise.noise(Vector((u * 2.2, v * 2.2, 0.0)) + desvio) * f
+            cima[i, j] = bm.verts.new(ponto(u, v, altura * 0.64 * f + ruga))
+            baixo[i, j] = bm.verts.new(ponto(u, v, -altura * 0.36 * f ** 0.3))
+    for i in range(n - 1):
+        for j in range(n - 1):
+            quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            for parte in _sem_triangulo_repetido(quad, lambda a, b: a in (0, n - 1) or b in (0, n - 1)):
+                bm.faces.new([cima[k] for k in parte])
+                bm.faces.new([baixo[k] for k in reversed(parte)])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for f in bm.faces:
+        f.smooth = True
+    bm.normal_update()
+    return bm
+
+
+def pintar_cantos(ob, cor, de_baixo=None):
+    """A cor de cada face, em todos os cantos dela (atributo "retalho"): assim a
+    divisa entre dois retalhos sai nítida, sem esfumar. "cor" é um (r, g, b)
+    fixo ou f(u, w) -> (r, g, b), com o u e o w que o pano gravou na face.
+    "de_baixo": a cor única do lado de baixo de um pano grosso (ninguém vê; uma
+    cor só não divide os vértices, e o arquivo fica menor)."""
+    malha = ob.data
+    retalho = malha.color_attributes.new("retalho", 'FLOAT_COLOR', 'CORNER')
+    atr_u, atr_w = malha.attributes.get("u"), malha.attributes.get("w")
+    atr_baixo = malha.attributes.get("baixo")
+    for f in malha.polygons:
+        if de_baixo is not None and atr_baixo is not None and atr_baixo.data[f.index].value:
+            c = de_baixo
+        elif callable(cor):
+            c = cor(atr_u.data[f.index].value, atr_w.data[f.index].value)
+        else:
+            c = cor
+        for canto in f.loop_indices:
+            retalho.data[canto].color = (c[0], c[1], c[2], 1.0)
+    for nome in ("u", "w", "baixo"):
+        if malha.attributes.get(nome) is not None:
+            malha.attributes.remove(malha.attributes[nome])
+    return ob
+
+
+def assar_oclusao_cantos(objetos_alvo, forca=0.7, distancia=0.16, amostras=32):
+    """Como assar_oclusao, mas a cor final ("Color") fica por canto: o
+    "retalho" de cada face (pintar_cantos) vezes a oclusão do vértice, dividido
+    por GANHO. Todos os objetos precisam do "retalho"."""
+    cena = bpy.context.scene
+    cena.world.light_settings.distance = distancia
+    cena.cycles.samples = amostras
+    for ob in objetos_alvo:
+        ao = ob.data.color_attributes.new("ao", 'FLOAT_COLOR', 'POINT')
+        ob.data.color_attributes.active_color = ao
+        ob.data.attributes.active_color = ao
+    selecionar(objetos_alvo)
+    cena.render.bake.target = 'VERTEX_COLORS'
+    bpy.ops.object.bake(type='AO')
+    for ob in objetos_alvo:
+        malha = ob.data
+        ao = malha.color_attributes["ao"]
+        retalho = malha.color_attributes["retalho"]
+        final = malha.color_attributes.new("Color", 'BYTE_COLOR', 'CORNER')
+        for canto in malha.loops:
+            o = 1.0 - forca * (1.0 - ao.data[canto.vertex_index].color[0])
+            t = retalho.data[canto.index].color
+            final.data[canto.index].color = tuple(min(1.0, t[k] * o / GANHO) for k in range(3)) + (1.0,)
+        malha.color_attributes.remove(malha.color_attributes["ao"])
+        malha.color_attributes.remove(malha.color_attributes["retalho"])
+        final = malha.color_attributes["Color"]
+        malha.color_attributes.active_color = final
+        malha.attributes.active_color = final
+        malha.color_attributes.render_color_index = malha.color_attributes.active_color_index
+    cena.render.bake.target = 'IMAGE_TEXTURES'
