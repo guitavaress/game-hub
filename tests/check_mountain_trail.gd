@@ -448,7 +448,7 @@ func _check_signs(city: Node, terrain: Node, points: PackedVector3Array) -> void
 func _check_climb(city: Node, points: PackedVector3Array) -> void:
 	print("\n== subida simulada (15.9.3) ==")
 	var player = city.get_node("Player")
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	var first := points[0]
 	var out := Vector3(points[4].x - first.x, 0.0, points[4].z - first.z).normalized()
 	player.teleport_to(Transform3D(Basis.looking_at(out), first - out * 4.0 + Vector3.UP * 0.2))

@@ -71,7 +71,7 @@ func _run() -> void:
 	_check("o HUD não recebe aviso nenhum", fs.get_problem().is_empty())
 	var pause_menu = player.get_pause_menu()
 	player.teleport_to(Transform3D(Basis.IDENTITY, home.to_global(Vector3(0.0, 0.1, 0.0))))
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(3)
 	invite.interact(player)
 	await _frames(2)
@@ -94,7 +94,7 @@ func _run() -> void:
 
 	print("== E num amigo que joga da biblioteca ==")
 	player.teleport_to(Transform3D(Basis.IDENTITY, home.to_global(Vector3(0.0, 0.1, 0.0))))
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	_aim_at(player, wall, wall.get_card("Ana"))
 	await _frames(4)
 	_check("o cartão mostra o amigo", hud.get_look_text().begins_with("Ana"))
@@ -109,7 +109,7 @@ func _run() -> void:
 
 	print("== E num amigo que joga fora da biblioteca ==")
 	player.teleport_to(Transform3D(Basis.IDENTITY, home.to_global(Vector3(0.0, 0.1, 0.0))))
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	_aim_at(player, wall, wall.get_card("Carla"))
 	await _frames(4)
 	_check("a dica fala da praça", hud.get_look_action() == "E para ir até a praça")

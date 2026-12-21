@@ -23,8 +23,21 @@
 // um rastro limpo com gotinhas. Cada gota é uma lente: mostra a vista virada
 // (de noite, as luzes da cidade aparecem nelas) e pega o brilho da sala. Tudo
 // por conta (sorteio por número inteiro), sem textura. Com 0, nada disso roda.
+//
+// O VIDRO DE VERDADE (Fase 23.5): com "live" ligado (a casa liga na Alta e na
+// Média), o vidro é transparente: o mundo de verdade aparece atrás dele, e o
+// shader só põe por cima o que é do vidro (o véu frio, a chuva no vidro, os
+// riscos da chuva lá fora e o reflexo da sala e das lâmpadas). Aí "view_mix"
+// é a entrada do mundo: 0 = a vista de reserva (opaca, enquanto o mundo
+// monta), 1 = o vidro limpo. A cor sai já multiplicada pela transparência
+// (blend_premul_alpha): o que é luz (o reflexo) soma, sem tapar o fundo. Com
+// "live" desligado (a Leve, e o quadro que só o espelho vê), tudo fica como
+// antes: o retrato, opaco.
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, shadows_disabled, blend_premul_alpha;
+
+// O vidro de verdade (veja acima). false = o retrato.
+uniform bool live = false;
 
 // 0 = dia, 1 = noite.
 uniform float night = 0.0;
@@ -346,9 +359,10 @@ vec3 portrait_view(vec3 dir, out float lights, out float outside) {
 	return color;
 }
 
-// O vidro por cima do retrato: véu, reflexo da sala e das lâmpadas.
-vec3 glass(vec3 color, vec3 dir, vec2 uv) {
-	color = mix(color, glass_tint * (0.25 + 0.75 * (1.0 - night)), glass_veil);
+// O que o vidro reflete da sala (é luz: soma por cima do que está atrás):
+// o reflexo quente da sala e o brilho das lâmpadas.
+vec3 glass_reflections(vec3 dir, vec2 uv) {
+	vec3 color = vec3(0.0);
 	// Fresnel: de frente o vidro reflete pouco; de lado, bem mais.
 	float facing = clamp(-dir.z, 0.0, 1.0);
 	float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
@@ -372,6 +386,68 @@ vec3 glass(vec3 color, vec3 dir, vec2 uv) {
 	return color;
 }
 
+// O vidro por cima do retrato: véu, reflexo da sala e das lâmpadas.
+vec3 glass(vec3 color, vec3 dir, vec2 uv) {
+	color = mix(color, glass_tint * (0.25 + 0.75 * (1.0 - night)), glass_veil);
+	return color + glass_reflections(dir, uv);
+}
+
+// Uma camada por cima da outra, com transparência ("over"), as duas com a cor
+// já multiplicada pelo alfa: em rgb a cor, em a o quanto tapa o que está atrás.
+vec4 over(vec4 below, vec3 color, float alpha) {
+	return vec4(color * alpha + below.rgb * (1.0 - alpha), alpha + below.a * (1.0 - alpha));
+}
+
+// O VIDRO DE VERDADE (Fase 23.5): a vista de reserva (só até o mundo ficar
+// pronto) e, por cima do mundo, o que é do vidro. A gota não desvia o mundo de
+// verdade (seria ler a tela): ela fica um pouco mais clara, com a borda escura
+// e o brilho, como vista de longe.
+vec4 live_glass(vec3 dir, vec3 view_dir, vec4 wet, float streaks, vec2 uv) {
+	float m = view_mix;
+	vec4 c = vec4(0.0);
+	if (m < 1.0) {
+		c = vec4(fallback_view(view_dir, uv) * (1.0 - m), 1.0 - m);
+	}
+	vec3 tint = mix(rain_tint_day, rain_tint_night, night);
+	// Os riscos da chuva lá fora: fios claros.
+	c = over(c, tint * 1.4, clamp(streaks * 0.55, 0.0, 1.0));
+	// O véu frio do vidro.
+	c = over(c, glass_tint * (0.25 + 0.75 * (1.0 - night)), glass_veil);
+	// A névoa do vidro molhado (limpa no rastro e nas gotas).
+	c = over(c, tint, rain * 0.16 * (1.0 - max(wet.w, wet.z)));
+	// A gota e a borda escura dela.
+	c = over(c, tint * 1.2, wet.z * 0.22);
+	c = over(c, vec3(0.0), smoothstep(0.55, 1.0, length(wet.xy)) * wet.z * 0.45);
+	// O que o vidro reflete soma, sem tapar o fundo.
+	c.rgb += glass_reflections(dir, uv) + drop_glint(wet);
+	return c;
+}
+
+// O RETRATO (a Leve e o quadro do espelho): a vista de reserva e, quando o
+// retrato chega, ele, com a chuva e o vidro por cima. Tudo opaco.
+vec3 portrait_glass(vec3 dir, vec3 view_dir, vec4 wet, float streaks, vec2 uv) {
+	float m = view_mix;
+	vec3 color = vec3(0.0);
+	if (m < 1.0) {
+		// À noite, a reserva some no primeiro terço da entrada.
+		float leaving = mix(1.0 - m, 1.0 - smoothstep(0.0, 0.35, m), night);
+		color = rain_over(fallback_view(view_dir, uv), wet, streaks) * leaving;
+	}
+	if (m > 0.0) {
+		float lights = 0.0;
+		float outside = 0.0;
+		vec3 seen = portrait_view(view_dir, lights, outside);
+		// Muito de lado o vidro vira quase espelho: fora da lente do retrato,
+		// em vez da beirada comprimida, um véu escuro do vidro.
+		seen = mix(seen, glass_tint * (0.12 + 0.6 * (1.0 - night)), outside);
+		lights *= 1.0 - outside;
+		vec3 view = glass(rain_over(seen, wet, streaks), dir, uv);
+		float lit = mix(smoothstep(0.5, 1.0, m), smoothstep(0.3, 0.75, m), lights);
+		color += view * mix(m, lit, night);
+	}
+	return color + drop_glint(wet);
+}
+
 void fragment() {
 	vec3 dir = normalize(local_position - local_camera);
 	if (dir.z > -0.01) {
@@ -387,24 +463,12 @@ void fragment() {
 		streaks = falling_rain(dir, rain);
 		view_dir = normalize(vec3(dir.xy - wet.xy * wet.z * drop_refraction, dir.z));
 	}
-	float m = view_mix;
-	vec3 color = vec3(0.0);
-	if (m < 1.0) {
-		// À noite, a reserva some no primeiro terço da entrada.
-		float leaving = mix(1.0 - m, 1.0 - smoothstep(0.0, 0.35, m), night);
-		color = rain_over(fallback_view(view_dir, UV), wet, streaks) * leaving;
+	if (live) {
+		vec4 seen_through = live_glass(dir, view_dir, wet, streaks, UV);
+		ALBEDO = seen_through.rgb;
+		ALPHA = seen_through.a;
+	} else {
+		ALBEDO = portrait_glass(dir, view_dir, wet, streaks, UV);
+		ALPHA = 1.0;
 	}
-	if (m > 0.0) {
-		float lights = 0.0;
-		float outside = 0.0;
-		vec3 seen = portrait_view(view_dir, lights, outside);
-		// Muito de lado o vidro vira quase espelho: fora da lente do retrato,
-		// em vez da beirada comprimida, um véu escuro do vidro.
-		seen = mix(seen, glass_tint * (0.12 + 0.6 * (1.0 - night)), outside);
-		lights *= 1.0 - outside;
-		vec3 view = glass(rain_over(seen, wet, streaks), dir, UV);
-		float lit = mix(smoothstep(0.5, 1.0, m), smoothstep(0.3, 0.75, m), lights);
-		color += view * mix(m, lit, night);
-	}
-	ALBEDO = color + drop_glint(wet);
 }

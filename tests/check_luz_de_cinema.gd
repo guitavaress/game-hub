@@ -19,8 +19,9 @@ extends SceneTree
 ##   - Alta → Leve → Alta pelo AppConfig, e trocar o céu mantém os atributos
 ##     (o Sky3D não cria os dele);
 ##   - nenhuma chave dos atributos muda ao longo das 24 horas;
-##   - dentro de casa (pela área da casa, como o jogador entra), a câmera usa
-##     os atributos neutros da casa; fora, volta aos da cidade;
+##   - Fase 23.5 (um ambiente só): dentro de casa (pela área da casa, como o
+##     jogador entra), a câmera continua com o ambiente e os atributos da
+##     cidade, com o automático ligado; fora, também;
 ##   - o retrato da janela e o espelho com atributos neutros;
 ##   - na abertura e na volta de um jogo (HubWindow.sleep/wake), o olho se
 ##     acerta depressa e volta à velocidade normal.
@@ -32,8 +33,8 @@ extends SceneTree
 ##     a câmera recebe o LUT do perfil; na Leve, nenhum;
 ##   - Alta → Leve → Alta pelo AppConfig (o caminho do menu), e trocar o céu
 ##     mantém o LUT; nenhuma hora das 24 troca o LUT;
-##   - a casa fica sem LUT; o retrato da janela herda o da cidade; ao sair de
-##     casa, a câmera volta a receber o LUT.
+##   - Fase 23.5: a casa recebe o LUT da cidade (o mesmo ambiente); o retrato
+##     da janela herda o da cidade; ao sair de casa, a câmera continua com ele.
 ## Guarda a qualidade e o céu de antes e devolve no fim.
 
 ## O LUT da cidade (22.3): o PNG gerado e o tamanho da tabela.
@@ -85,9 +86,11 @@ func _run() -> void:
 	await create_timer(_clock.SETTLE_SECONDS + 0.2).timeout
 	_check("depois do instante: velocidade normal (%.1f)" % attributes.auto_exposure_speed,
 			is_equal_approx(attributes.auto_exposure_speed, _clock.AUTO_EXPOSURE_SPEED))
+	# Fase 23.5: a faixa larga e o passo mais lento do "olho se acostumando".
 	_check("sensibilidade de %.0f a %.0f" % [attributes.auto_exposure_min_sensitivity, attributes.auto_exposure_max_sensitivity],
-			is_equal_approx(attributes.auto_exposure_min_sensitivity, 50.0)
-			and is_equal_approx(attributes.auto_exposure_max_sensitivity, 400.0))
+			is_equal_approx(attributes.auto_exposure_min_sensitivity, 25.0)
+			and is_equal_approx(attributes.auto_exposure_max_sensitivity, 1600.0))
+	_check("o passo normal do olho é 0,7 (%.2f)" % _clock.AUTO_EXPOSURE_SPEED, is_equal_approx(_clock.AUTO_EXPOSURE_SPEED, 0.7))
 
 	print("== a trava: GraphicsQuality.cinema_light ==")
 	_check("ligada na Alta e na Média, desligada na Leve",
@@ -222,8 +225,10 @@ func _run() -> void:
 	_finish(city, app, original_quality, original_sky)
 
 
-## A casa, o retrato da janela e o espelho (22.2): atributos neutros, sem o
-## automático da cidade. O jogador entra e sai pela área da casa, como no jogo.
+## A casa (Fase 23.5: um ambiente só): dentro, a câmera continua com o ambiente,
+## os atributos e o LUT da cidade, com o automático ligado. O retrato da janela
+## e o espelho (22.2) seguem neutros. O jogador entra e sai pela área da casa,
+## como no jogo.
 func _check_home(city: Node, day_night: Node, attributes: CameraAttributesPractical, lut: Texture3D) -> void:
 	print("\n== a casa (Alta, 22h) ==")
 	root.get_node("AppConfig").set_quality("alta")
@@ -238,15 +243,17 @@ func _check_home(city: Node, day_night: Node, attributes: CameraAttributesPracti
 			break
 		await physics_frame
 	_check("entrou em casa pela área da casa", player.is_indoors())
+	# 23.5: estas checagens eram "a casa usa os atributos neutros dela" (22.2).
+	# Mudaram de sentido de propósito: agora a casa usa os da cidade.
 	var inside: CameraAttributes = _camera_attributes()
-	_check("dentro: a câmera usa os atributos da casa", inside != null and inside == home.get_camera_attributes()
-			and camera.attributes == inside)
-	_check("dentro: neutros (sem automático, exposição de antes da fase)", _is_neutral(inside))
-	_check("dentro: o ambiente é o da casa", camera.environment == home.get_environment())
-	_check("dentro: a casa fica sem LUT (22.3)", camera.environment != null
-			and camera.environment.adjustment_color_correction == null)
-	_check("dentro: a cidade continua com o LUT (o retrato da janela usa o ambiente dela)",
-			lut != null and day_night.environment.adjustment_color_correction == lut)
+	_check("dentro: a câmera sem atributos próprios, usa os da cidade", camera.attributes == null
+			and inside == attributes)
+	_check("dentro: com o automático ligado (o olho que se acostuma)", inside != null
+			and inside.auto_exposure_enabled and not _is_neutral(inside))
+	_check("dentro: o ambiente é o da cidade (a câmera sem ambiente próprio)", camera.environment == null
+			and _camera_environment() == day_night.environment)
+	_check("dentro: a casa recebe o LUT da cidade", lut != null and _camera_environment() != null
+			and _camera_environment().adjustment_color_correction == lut)
 
 	var mirror: Node = home.get_furniture("espelho")
 	var mirror_camera: Camera3D = mirror.get_mirror_camera() if mirror != null else null

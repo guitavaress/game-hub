@@ -6,8 +6,8 @@ extends SceneTree
 ## tremula, as poltronas, os lampiões e o vaso), com paredes de tora e a vista
 ## de floresta.
 ## Fase 17.2: a luz do loft. Cada pendente faz uma poça (um cone para baixo),
-## só o pendente do canto de estar e o abajur fazem sombra, e a luz rebatida
-## (SSIL) acompanha a qualidade (só na Alta). O "retrato" fixo da casa de antes
+## só o pendente do canto de estar e o abajur fazem sombra (23.5: a casa não tem
+## mais ambiente próprio; a sonda dá a luz ambiente). O "retrato" fixo da casa de antes
 ## da 13.2 saiu: ele impediria toda mudança de propósito na casa.
 ## Fase 17.9.1: a luz do dia nos dois temas. De dia o sol entra pela janela com
 ## sombra (a parede tem um vão de verdade), o chão o rebate para cima e as
@@ -16,8 +16,8 @@ extends SceneTree
 ## Fase 17.9.2: o acabamento da cabana. A poltrona e a lareira são os modelos do
 ## Blender (um desenho por material, a mesma malha nas duas poltronas, nada das
 ## caixas de antes), as colisões continuam, o fogo faz sombra, o canto de estar
-## ganhou o toco e a lenha, e a vista padrão é o retrato do mundo enquadrado
-## (mais perto e mais para cima). O loft segue com o enquadramento de sempre.
+## ganhou o toco e a lenha. Fase 23.5: o retrato sai do próprio vidro, sem o
+## enquadramento do tema; a luz do dia falsa saiu (fica o sol falso).
 ## Guarda o config.cfg e devolve no fim.
 
 const CONFIG: String = "user://config.cfg"
@@ -107,14 +107,10 @@ func _run() -> void:
 	var sun: Light3D = home.get_sunlight()
 	var others := _lights(home).filter(func(l: Light3D) -> bool: return l.shadow_enabled and not shadowed.has(l) and l != floor_lamp and l != sun)
 	_check("nenhuma outra luz da casa faz sombra %s" % str(others.map(func(l: Node) -> String: return String(l.name))), others.is_empty())
-	var environment: Environment = home.get_environment()
-	_check("na Alta, a luz rebatida (SSIL) liga", environment.ssil_enabled)
-	app.set_quality("media")
-	await process_frame
-	_check("na Média, desliga", not environment.ssil_enabled)
-	app.set_quality("leve")
-	await process_frame
-	_check("na Leve, desliga", not environment.ssil_enabled)
+	# 23.5: a casa não tem mais ambiente próprio (nem a luz rebatida dele): a
+	# câmera usa o do mundo, e a luz ambiente da sala vem da sonda.
+	_check("a casa não tem ambiente próprio (23.5: usa o do mundo)", not home.has_method("get_environment")
+			and home.get_probe() != null and home.get_probe().interior)
 	_check_loft_objects(home)
 	_check_daylight(home, "o dia no loft (17.9.1)")
 	home.queue_free()
@@ -277,9 +273,10 @@ func _check_cabin() -> void:
 	_check("a janela mostra o retrato do mundo (17.9.2)", (glass.material_override as ShaderMaterial).shader == window_shader
 			and load("res://components/window_view/window_view.gd").uses_view(window_shader))
 	var view: Node = home.get_window_view()
-	_check("a vista da cabana vem enquadrada: mais perto e olhando para cima (zoom %.2f, %.1f°)"
-			% [view.frame_zoom, view.frame_pitch_degrees], view.frame_zoom > 1.0 and view.frame_pitch_degrees > 0.0
-			and view.frame_zoom == cabin.window_view_zoom and view.frame_pitch_degrees == cabin.window_view_pitch_degrees)
+	# 23.5: o retrato é tirado do próprio vidro, com a lente da janela: o
+	# enquadramento do tema (17.9.2, para o ponto alto da cidade) não vale mais.
+	_check("a vista da cabana sai do próprio vidro, sem enquadramento (zoom %.2f, %.1f°)"
+			% [view.frame_zoom, view.frame_pitch_degrees], view.frame_zoom == 1.0 and view.frame_pitch_degrees == 0.0)
 	_check_cabin_finish(home)
 	var fire: OmniLight3D = home.find_child("FireLight", true, false)
 	var energies := {}
@@ -317,7 +314,8 @@ func _check_daylight(home: Node3D, title: String) -> void:
 	var room: Vector3 = home.ROOM_SIZE
 	var sun: SpotLight3D = home.get_sunlight()
 	var bounce: SpotLight3D = home.find_child("SunBounce", false, false)
-	var sky: SpotLight3D = home.get_node("Daylight")
+	# 23.5: a luz do dia falsa (o céu) saiu: a sonda da sala faz o papel dela.
+	_check("a luz do dia falsa saiu", home.find_child("Daylight", false, false) == null)
 	_check("o sol existe, faz sombra e só acende a casa (e o corpo do jogador em casa, 20.3)", sun != null
 			and sun.shadow_enabled and sun.light_cull_mask == home.light_layers()
 			and home.light_layers() == home.INTERIOR_LAYER_MASK | AvatarBody.indoor_layers()
@@ -359,21 +357,23 @@ func _check_daylight(home: Node3D, title: String) -> void:
 	var lamps: Array[Light3D] = home.get_lamps()
 	var night_before: float = home.get_night()
 	home.set_night(0.0)
-	_check("de dia o sol, a luz rebatida e o céu acendem", sun.visible and bounce.visible and sky.visible
+	_check("de dia o sol e a luz rebatida acendem", sun.visible and bounce.visible
 			and is_equal_approx(sun.light_energy, profile.sun_energy)
 			and is_equal_approx(bounce.light_energy, profile.sun_energy * profile.sun_bounce))
 	var dimmed := lamps.all(func(l: Light3D) -> bool:
 			return is_equal_approx(l.light_energy, float(l.get_meta(home.NIGHT_ENERGY_META)) * profile.lamp_day_scale))
 	_check("de dia as %d luminárias ficam de apoio (%.0f%%)" % [lamps.size(), profile.lamp_day_scale * 100.0],
 			lamps.size() >= 3 and dimmed and profile.lamp_day_scale < 1.0)
-	_check("nenhuma luz do dia está entre as luminárias", not lamps.has(sun) and not lamps.has(bounce) and not lamps.has(sky))
+	_check("nenhuma luz do dia está entre as luminárias", not lamps.has(sun) and not lamps.has(bounce))
 	_check("o sol de dia é mais neutro que as lâmpadas",
 			profile.sun_color.b / profile.sun_color.r > profile.lamp_color.b / profile.lamp_color.r)
 	home.set_night(1.0)
+	# 23.5: à noite, as luminárias ficam em LAMP_NIGHT_SCALE da força guardada
+	# (com o ambiente da cidade, a força inteira estourava).
 	var full := lamps.all(func(l: Light3D) -> bool:
-			return is_equal_approx(l.light_energy, float(l.get_meta(home.NIGHT_ENERGY_META))))
-	_check("à noite nenhuma luz do dia, e as luminárias inteiras", not sun.visible and not bounce.visible
-			and not sky.visible and full)
+			return is_equal_approx(l.light_energy, float(l.get_meta(home.NIGHT_ENERGY_META)) * home.LAMP_NIGHT_SCALE))
+	_check("à noite nenhuma luz do dia, e as luminárias na força da noite (%.0f%%)" % (home.LAMP_NIGHT_SCALE * 100.0),
+			not sun.visible and not bounce.visible and full)
 	home.set_night(night_before)
 
 

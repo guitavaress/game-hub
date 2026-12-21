@@ -130,19 +130,17 @@ func _run() -> void:
 	camera.far = player_camera.far
 	# Como a do jogador: sem o corpo que só o espelho enxerga (17.4b; perto do
 	# espelho, a captura saía de dentro da cabeça dele).
-	camera.cull_mask = player_camera.cull_mask
-	camera.environment = home.call("get_environment")
-	# E a exposição de dentro (Fase 22.2: neutra, sem o automático da cidade).
-	camera.attributes = home.call("get_camera_attributes")
+	# Fase 23.5: e sem as camadas que o mundo esconde de quem está em casa (as
+	# placas dos bairros). O ambiente e a exposição são os do mundo (a câmera
+	# fica sem os dela, como a do jogador em casa).
+	camera.cull_mask = player_camera.cull_mask & ~int(home.get("outside_hidden_layers"))
 	frame.add_child(camera)
 	camera.make_current()
-	# A gêmea na janela também enxerga o ambiente de dentro da casa.
+	# A gêmea na janela (a câmera "do jogador" para o espelho e o vidro).
 	var twin: Camera3D = Camera3D.new()
 	twin.fov = camera.fov
 	twin.far = camera.far
 	twin.cull_mask = camera.cull_mask
-	twin.environment = camera.environment
-	twin.attributes = camera.attributes
 	city.add_child(twin)
 	twin.make_current()
 	var director: Node = city.get_node_or_null("WeatherDirector")
@@ -161,7 +159,7 @@ func _run() -> void:
 			var spawn: Transform3D = home.call("get_spawn_transform")
 			var feet: Vector3 = eye - home.global_basis.y * (EYE_HEIGHT - home.to_local(spawn.origin).y)
 			player.call("teleport_to", Transform3D(spawn.basis, feet))
-			player.call("set_indoors", camera.environment, camera.attributes)
+			player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
 			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(target, home.global_basis.y)
 			twin.global_transform = camera.global_transform
 			for i: int in SETTLE_FRAMES:

@@ -45,10 +45,10 @@ func _run() -> void:
 			if AudioServer.get_bus_effect(bus, i) is AudioEffectReverb:
 				return AudioServer.is_bus_effect_enabled(bus, i)
 		return false
-	player.set_indoors(Environment.new(), null)
-	_check("set_indoors(ambiente) liga o eco", reverb_on.call())
-	player.set_indoors(null, null)
-	_check("set_indoors(null, null) desliga o eco", not reverb_on.call())
+	player.set_indoors(true)
+	_check("set_indoors(true) liga o eco", reverb_on.call())
+	player.set_indoors(false)
+	_check("set_indoors(false) desliga o eco", not reverb_on.call())
 
 	print("\n== chão da cidade: concreto ==")
 	player.teleport_to(city.get_node("Player").global_transform)

@@ -12,6 +12,9 @@ extends Node3D
 ##     pequeno. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
 ##     moldura, e o plano de corte fica no vidro: nada atrás da parede aparece;
 ##   - o vidro mostra essa imagem espelhada na horizontal;
+##   - Fase 23.5: o espelho não vê a cidade. Onde fica a janela, ele vê o
+##     retrato que a casa põe atrás do vidro (na camada do reflexo), com o
+##     vidro de verdade (as gotas, o véu) na frente;
 ##   - o SubViewport SÓ desenha com o jogador em casa, a até ACTIVE_DISTANCE do
 ##     vidro, na frente dele e com o vidro na tela. Fora disso fica desligado e
 ##     o vidro guarda a última imagem. Na Leve, desenha um quadro sim, um não.
@@ -98,9 +101,7 @@ func _process(_delta: float) -> void:
 	if not on:
 		return
 	_place_camera(camera.global_position)
-	_environment.background_color = _home_environment_value("background_color", Color.BLACK)
-	_environment.ambient_light_color = _home_environment_value("ambient_light_color", Color.WHITE)
-	_environment.ambient_light_energy = _home_environment_value("ambient_light_energy", 0.3)
+	_apply_room_light()
 	_frame += 1
 	if _every_other_frame and _frame % 2 == 1:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -240,11 +241,19 @@ func _place_camera(eye: Vector3) -> void:
 	_camera.set_frustum(GLASS_SIZE.y, Vector2(local.x, local.y), distance, distance + MIRROR_FAR)
 
 
-func _home_environment_value(property: String, fallback: Variant) -> Variant:
-	var home := get_parent()
-	if home != null and home.has_method("get_environment") and home.get_environment() != null:
-		return home.get_environment().get(property)
-	return fallback
+## A luz do reflexo é a da sala (Fase 23.5: a casa não tem mais um ambiente
+## próprio): o fundo do tema e a luz ambiente que a sonda da sala dá agora.
+## Sem casa (um espelho solto, num teste), fundo preto e uma luz fraca.
+func _apply_room_light() -> void:
+	var home := get_parent() as Home
+	if home == null or home.get_profile() == null:
+		_environment.background_color = Color.BLACK
+		_environment.ambient_light_color = Color.WHITE
+		_environment.ambient_light_energy = 0.3
+		return
+	_environment.background_color = home.get_profile().background_color
+	_environment.ambient_light_color = home.room_ambient_color()
+	_environment.ambient_light_energy = home.room_ambient_energy()
 
 
 func _find_player() -> Node3D:
@@ -330,8 +339,9 @@ func _build_viewport() -> void:
 	# como antes da fase, e o "olho" automático da cidade (que é do mundo
 	# inteiro) não entra no espelho.
 	_camera.attributes = CameraAttributesPractical.new()
-	# Vê o interior da casa e o corpo do reflexo; nada da cidade (nem o corpo
-	# de primeira pessoa, que fica noutra camada).
+	# Vê o interior da casa e a camada do reflexo (o corpo inteiro e, Fase
+	# 23.5, o retrato que a casa põe atrás do vidro da janela); nada da cidade
+	# (ver a cidade custaria ~70 FPS) nem o corpo de primeira pessoa.
 	_camera.cull_mask = Home.INTERIOR_LAYER_MASK | AvatarBody.reflection_layers()
 	_viewport.add_child(_camera)
 

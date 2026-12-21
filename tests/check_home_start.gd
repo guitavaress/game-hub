@@ -63,13 +63,16 @@ func _start_city() -> void:
 	var ready_at := [-1]
 	city.city_ready.connect(func() -> void: ready_at[0] = Time.get_ticks_usec())
 	root.add_child(city)
-	# Fase 22.2: os atributos da casa são conferidos AQUI, logo depois do
-	# add_child e antes de qualquer quadro. Depois de 1 quadro de física, a área
-	# da casa (body_entered) já teria posto os atributos certos e esconderia um
-	# _open_at_home que esquecesse deles.
+	# O "em casa" é conferido AQUI, logo depois do add_child e antes de qualquer
+	# quadro. Depois de 1 quadro de física, a área da casa (body_entered) já
+	# teria ligado o "em casa" e esconderia um _open_at_home que esquecesse dele.
+	# Fase 23.5: a câmera fica com os atributos da cidade (sem os dela), e o "em
+	# casa" esconde as placas e liga a oclusão.
 	var first_player = city.get_node("Player")
-	var first_attributes: CameraAttributes = first_player.get_node("Head/Camera3D").attributes
-	var first_home_attributes: CameraAttributes = city.get_home().get_camera_attributes()
+	var first_camera: Camera3D = first_player.get_node("Head/Camera3D")
+	var first_attributes: CameraAttributes = first_camera.attributes
+	var first_signs_hidden: bool = first_camera.cull_mask & DistrictSign.RENDER_LAYER_MASK == 0
+	var first_occlusion: bool = first_camera.get_viewport().use_occlusion_culling
 	await process_frame
 	await process_frame
 
@@ -80,10 +83,9 @@ func _start_city() -> void:
 	_check("nasceu no ponto de nascer da casa",
 			player.global_position.distance_to(home.get_spawn_transform().origin) < 0.5)
 	_check("está em casa (ambiente da casa)", player.is_indoors())
-	# Fase 22.2: desde o primeiro quadro, a exposição neutra da casa (lida logo
-	# depois do add_child, lá em cima).
-	_check("desde o add_child: os atributos de câmera da casa (sem exposição automática)",
-			first_attributes != null and first_attributes == first_home_attributes)
+	# Desde o primeiro quadro (lido logo depois do add_child, lá em cima).
+	_check("desde o add_child: em casa, com os atributos da cidade (23.5), sem placas e com oclusão",
+			first_attributes == null and first_signs_hidden and first_occlusion)
 	var forward: Vector3 = -player.global_basis.z
 	var from_north := absf(rad_to_deg(Vector2(forward.x, forward.z).angle_to(Vector2(0.0, -1.0))))
 	_check("entre a janela e a estante (%.0f° do norte para o oeste)" % from_north,

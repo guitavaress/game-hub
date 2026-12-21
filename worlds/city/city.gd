@@ -87,19 +87,6 @@ const WEATHER_NAMES: Dictionary = {"limpo": "limpo", "nublado": "nublado",
 ## A porta da rua dá para a praça (a viagem rápida "Praça" do mural de amigos):
 ## quanto à frente da entrada do saguão da torre se chega (m).
 const TOWER_ARRIVAL_AHEAD: float = 2.0
-## A VISTA DA JANELA DA CASA (Fase 17.3): a cidade oferece um ponto de vista
-## (WindowViewPoint) do lado oposto ao da montanha, alto (acima dos letreiros
-## dos bairros, que de baixo tampam tudo), olhando a praça com a torre do
-## relógio, os néons dos bairros e, atrás, a montanha com a trilha e o mirante.
-## Sem montanha, olha para o norte. As distâncias são frações do raio da cidade
-## (o tamanho dela muda com a biblioteca), com um mínimo. A câmera desce um
-## pouco (o horizonte fica no quarto de cima da janela) e aproxima um pouco.
-const WINDOW_VIEW_REACH: float = 0.92
-const WINDOW_VIEW_HEIGHT: float = 0.4
-const WINDOW_VIEW_MIN_REACH: float = 70.0
-const WINDOW_VIEW_MIN_HEIGHT: float = 30.0
-const WINDOW_VIEW_PITCH_DEGREES: float = -5.0
-const WINDOW_VIEW_ZOOM: float = 1.2
 ## Amigos na praça: em círculos em volta do chafariz.
 const PLAZA_FRIEND_RADIUS: float = 4.5
 const PLAZA_FRIEND_RING_STEP: float = 2.0
@@ -307,8 +294,9 @@ func _ready() -> void:
 	_day_night.clock_advanced.connect(func(hour: float) -> void:
 		player.get_hud().show_message("Relógio da cidade: %02d:%02d" \
 				% [floori(hour), floori(fmod(hour, 1.0) * 60.0)], "F8 adianta 3 horas.", Toast.Kind.INFO, 4.0))
-	# A cidade está pronta para ser vista: a janela da casa tira o retrato.
-	_add_window_view_point(half)
+	# A cidade está pronta para ser vista: o vidro da casa mostra a cidade (e,
+	# na Leve, tira o retrato do próprio vidro).
+	_home.show_outside()
 	_is_ready = true
 	city_ready.emit()
 	# Uma troca de qualidade feita durante a montagem foi ignorada: confere agora.
@@ -333,7 +321,7 @@ func district_level(category_id: String) -> int:
 ## busca e o mapa não abrem (player.world_loading).
 func _open_at_home(player: Player) -> void:
 	player.teleport_to(_home.get_spawn_transform())
-	player.set_indoors(_home.get_environment(), _home.get_camera_attributes())  # já no primeiro quadro
+	player.set_indoors(true, _home.outside_hidden_layers)  # já no primeiro quadro
 	player.world_loading = true
 	player.start_intro()
 	_set_door_progress("Montando a cidade…")
@@ -1108,8 +1096,8 @@ func _build_environment() -> void:
 ## fase. Roda na montagem e na troca de qualidade pelo menu, nunca por hora:
 ## trocar o LUT troca a variante do shader e daria um tranco. O ajuste de cor
 ## (adjustment_enabled) já fica sempre ligado pelo DayNight. O Environment é
-## o mesmo nos dois céus, então trocar o céu não mexe no LUT. A casa tem o
-## Environment dela, sem LUT; o retrato da janela usa o da cidade.
+## o mesmo nos dois céus, então trocar o céu não mexe no LUT. A casa usa o
+## mesmo (Fase 23.5: um ambiente só), e o retrato da janela também.
 func _apply_color_lut() -> void:
 	var on := GraphicsQuality.cinema_light(AppConfig.get_quality())
 	_environment.adjustment_color_correction = Profiles.world().color_lut if on else null
@@ -1258,7 +1246,13 @@ func _build_home() -> void:
 	_home = Home.new()
 	_home.name = "Home"
 	add_child(_home)
-	# O sol da cidade não entra em casa: veja _setup_sky_light.
+	# As placas dos bairros ficam de 40 a 51 m, no meio da vista da janela (a
+	# 30 m): quem está em casa não as vê, nem o retrato (Fase 23.5).
+	_home.outside_hidden_layers = DistrictSign.RENDER_LAYER_MASK
+	# O sol da cidade não entra em casa (veja _setup_sky_light): o sol falso da
+	# casa entra pela janela na direção do de verdade, a cada passo do relógio.
+	_day_night.hour_applied.connect(_tell_home_sun)
+	_tell_home_sun()
 	_home.moved.connect(_on_home_moved)
 	# Tema novo (o config.cfg ou a visita): talvez outro endereço.
 	_home.choices_changed.connect(_place_home.bind(true))
@@ -1272,6 +1266,15 @@ func _build_home() -> void:
 
 func get_home() -> Home:
 	return _home
+
+
+## Diz à casa para onde andam os raios do sol de agora (o do céu escolhido; no
+## céu de fotos, à noite, é a "lua", e a casa apaga o sol falso pela hora).
+func _tell_home_sun() -> void:
+	var lights := _sky_lights()
+	if _home == null or lights.is_empty() or lights[0] == null or not lights[0].is_inside_tree():
+		return
+	_home.set_sun_direction(-lights[0].global_basis.z)
 
 
 ## ONDE A CASA MORA (Fase 23.2): o lugar do endereço "kind" nesta cidade, agora
@@ -1451,24 +1454,6 @@ func _publish_home_place() -> void:
 		front_door.set_destination(Transform3D(Basis.IDENTITY, PLAYER_SPAWN))
 	if _map != null:
 		_map.set_landmark("home", "Casa", Vector2(mark.x, mark.z), HomeTower.NEON_COLOR)
-
-
-## O ponto de vista da janela da casa (veja WINDOW_VIEW_REACH). Entra só com a
-## cidade pronta: até lá, a janela fica com a vista de reserva.
-func _add_window_view_point(half: float) -> void:
-	var toward := _toward_mountain()  # sem montanha: para o norte
-	var reach := maxf(half * WINDOW_VIEW_REACH, WINDOW_VIEW_MIN_REACH)
-	var height := maxf(half * WINDOW_VIEW_HEIGHT, WINDOW_VIEW_MIN_HEIGHT)
-	var point := WindowViewPoint.new()
-	point.name = "WindowViewPoint"
-	point.zoom = WINDOW_VIEW_ZOOM
-	# As placas flutuantes dos bairros ficam fora do retrato (na rua seguem iguais).
-	point.hidden_layers = DistrictSign.RENDER_LAYER_MASK
-	# Girar em Y leva o -Z (a frente da câmera) para "toward"; depois desce.
-	var yaw := atan2(-toward.x, -toward.y)
-	point.basis = Basis.from_euler(Vector3(deg_to_rad(WINDOW_VIEW_PITCH_DEGREES), yaw, 0.0))
-	point.position = Vector3(-toward.x * reach, height, -toward.y * reach)
-	add_child(point)
 
 
 ## A torre da casa (null fora do endereço "torre").

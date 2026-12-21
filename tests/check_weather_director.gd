@@ -310,6 +310,9 @@ func _check_city(app: Node) -> void:
 	print("== a luz de dentro de casa ==")
 	# Revisão da 19.6: com o céu fechado, o sol não pode entrar forte pela janela.
 	var home: Node = city._home
+	# 23.5: o sol falso segue o de verdade; aqui ele vem do lado da janela.
+	var window_sun: Vector3 = (home as Node3D).global_basis * Vector3(0.0, -0.6, 0.8)
+	home.set_sun_direction(window_sun)
 	home.set_night(0.0)
 	var sun: Light3D = home.get_sunlight()
 	var clear_energy := sun.light_energy if sun != null else 0.0
@@ -324,6 +327,7 @@ func _check_city(app: Node) -> void:
 	_check("nublado: o vidro fica seco (0)", home.get_weather_rain() == 0.0)
 	director.force("")
 	director.step(WD.MENU_PASSAGE_SECONDS + 1.0)
+	home.set_sun_direction(window_sun)  # a cidade pode ter avisado a hora de novo
 	_check("tempo limpo de novo: o sol volta inteiro", is_equal_approx(sun.light_energy, clear_energy))
 	_check("tempo limpo de novo: o vidro seco (0)", home.get_weather_rain() == 0.0)
 	home.set_night(day_night.get_night())
