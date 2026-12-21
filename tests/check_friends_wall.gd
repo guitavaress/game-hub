@@ -124,7 +124,8 @@ func _run() -> void:
 ## Põe o jogador a 1,5 m do cartão, olhando para ele.
 func _aim_at(player: Node3D, wall: Node3D, card: Node3D) -> void:
 	var front: Vector3 = wall.global_basis.z
-	player.global_position = Vector3(card.global_position.x, 0.1, card.global_position.z) + front * 1.5
+	# No chão da casa (o móvel fica no chão; 23.2: a casa pode morar no alto da torre).
+	player.global_position = Vector3(card.global_position.x, wall.global_position.y + 0.1, card.global_position.z) + front * 1.5
 	player.rotation = Vector3(0.0, atan2(front.x, front.z), 0.0)
 	var head: Node3D = player.get_node("Head")
 	head.rotation.x = atan2(card.global_position.y - head.global_position.y, 1.5)

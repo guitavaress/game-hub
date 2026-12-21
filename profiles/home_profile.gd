@@ -14,6 +14,12 @@ extends Resource
 @export var id: String = ""
 ## Nome para mostrar (ex.: "Loft").
 @export var display_name: String = ""
+## O ENDEREÇO (Fase 23.2): o tipo de lugar onde a casa mora no mundo. Quem
+## sabe onde cada tipo fica é o mundo (a cidade tem a tabela): "torre" (o alto
+## da torre na beira da praça) e "trilha" (o pé da trilha da montanha). Um tipo
+## que o mundo não conhece, ou um lugar que não existe na cidade de agora (a
+## trilha sem montanha), cai na torre. Vazio = a torre.
+@export var address: String = ""
 
 @export_group("Superfícies")
 @export var floor: HomeSurface

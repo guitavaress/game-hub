@@ -1,9 +1,14 @@
 class_name Home
 extends Node3D
 ## A CASA (Fase 9): o loft onde o jogador mora. É uma cena própria e não
-## conhece nenhum mundo: quem a usa (hoje a cidade) coloca a casa longe do
-## resto, liga a porta da rua a algum lugar (get_front_door) e põe o jogador
+## conhece nenhum mundo: quem a usa (hoje a cidade) põe a casa no endereço
+## (move_to), liga a porta da rua a algum lugar (get_front_door) e põe o jogador
 ## no ponto de nascer (get_spawn_transform).
+##
+## O ENDEREÇO (Fase 23.2): o tema diz o tipo (HomeProfile.address) e o mundo
+## diz onde fica. move_to é o único jeito de a casa mudar de lugar: ele leva
+## junto quem está dentro (e quem está a caminho dela), com a mesma pose em
+## relação à sala, e avisa (moved).
 ##
 ## A casa monta tudo por código, em duas partes (Fase 13):
 ##   - a CASCA: chão, paredes, teto, janela, néon, a aparência da porta, a luz
@@ -38,6 +43,9 @@ extends Node3D
 
 ## As escolhas (tema, disposição, cores) foram aplicadas de novo.
 signal choices_changed
+## A casa mudou de lugar (move_to): quem guarda um lugar dela (a porta da praça,
+## o marco do mapa) lê de novo.
+signal moved
 
 ## Camada de render do interior (de 1 a 20) e a máscara dela (bit).
 const INTERIOR_LAYER: int = 20
@@ -219,6 +227,58 @@ func get_spawn_transform() -> Transform3D:
 ## A porta da rua (quem coloca a casa diz para onde ela leva).
 func get_front_door() -> TravelDoor:
 	return _front_door
+
+
+## A CASA MUDA DE ENDEREÇO (Fase 23.2): o único jeito de ela mudar de lugar.
+## "address" é onde fica a origem (o chão, no meio da sala) e para onde ela
+## olha (o -Z é a parede da janela). No mesmo quadro de física, sem esperar
+## nada:
+##   - o jogador que está dentro da sala vai junto, com a mesma pose em relação
+##     a ela (Player.shift_by: a vista não muda, a câmera não dá tranco);
+##   - quem está viajando para dentro da sala (a tela escura de travel_to) chega
+##     no lugar novo (Player.retarget_travel);
+##   - a visita (os avatares, filhos da casa) vai junto sozinha;
+##   - e avisa quem guarda um lugar da casa (moved).
+## No mesmo lugar, não faz nada. Pronto para VR: nada aqui gira nem leva a
+## câmera; quem quiser esconder a troca de vista (o tema novo) escurece a tela.
+func move_to(address: Transform3D) -> void:
+	var target := Transform3D(address.basis.orthonormalized(), address.origin)
+	if global_transform.is_equal_approx(target):
+		return
+	# Quem vai junto é medido ANTES de mexer (com a casa ainda no lugar velho).
+	var riders: Array[Node3D] = []
+	var arriving: Array[Node3D] = []
+	for node: Node in get_tree().get_nodes_in_group("player"):
+		var body := node as Node3D
+		if body == null or not body.has_method("shift_by"):
+			continue
+		var heading: Transform3D = body.call("get_travel_target")
+		if holds(body.global_position):
+			riders.append(body)
+		elif bool(body.call("is_traveling")) and holds(heading.origin):
+			arriving.append(body)
+	var motion := target * global_transform.affine_inverse()
+	global_transform = target
+	for body in riders:
+		body.call("shift_by", motion)
+	for body in arriving:
+		var heading: Transform3D = body.call("get_travel_target")
+		body.call("retarget_travel", motion * heading)
+	moved.emit()
+
+
+## O ponto (no mundo) está dentro da sala? A caixa é a do interior
+## (ROOM_SIZE, a mesma da área "em casa"), com meio metro abaixo do chão.
+func holds(point: Vector3) -> bool:
+	var spot := to_local(point)
+	return absf(spot.x) <= ROOM_SIZE.x / 2.0 and absf(spot.z) <= ROOM_SIZE.z / 2.0 \
+			and spot.y >= -0.5 and spot.y <= ROOM_SIZE.y
+
+
+## O tamanho da casa por fora, no chão (x = largura, y = fundo, em metros):
+## a sala e as paredes. Quem procura lugar para ela (o mundo) usa isto.
+static func outer_footprint() -> Vector2:
+	return Vector2(ROOM_SIZE.x + WALL_THICKNESS * 2.0, ROOM_SIZE.z + WALL_THICKNESS * 2.0)
 
 
 ## Escreve na porta da rua o que está acontecendo lá fora ("Montando a
@@ -908,8 +968,11 @@ func _build_indoor_area() -> void:
 	area.body_entered.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors"):
 			body.set_indoors(_environment, _camera_attributes))
+	# A saída pergunta à sala, e não só ao evento (23.2): quando a casa muda de
+	# endereço (move_to) com o jogador dentro, a física (Jolt) avisa uma saída e,
+	# no quadro seguinte, uma entrada. Quem continua dentro da sala não saiu.
 	area.body_exited.connect(func(body: Node3D) -> void:
-		if body.has_method("set_indoors"):
+		if body.has_method("set_indoors") and not holds(body.global_position):
 			body.set_indoors(null, null))
 
 
