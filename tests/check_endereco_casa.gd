@@ -18,8 +18,9 @@ extends SceneTree
 ##     endereço novo, mesmo que ele mude no meio da viagem;
 ##   - a troca de qualidade refaz a montanha, e a cabana continua no pé da
 ##     trilha (com o jogador dentro);
-##   - a porta "Casa" da praça leva para dentro da casa, e o marco "Casa" do
-##     mapa fica na porta da rua da casa, em todos os endereços.
+##   - o marco "Casa" do mapa fica na entrada do saguão da torre (23.4) ou,
+##     fora da torre, na porta da rua da casa, em todos os endereços; a torre
+##     existe só com a casa nela.
 ## Com 1000 jogos falsos (sem montanha): o loft na torre do canto sudoeste,
 ## virado para o norte, e a cabana também na torre.
 ## Guarda o config.cfg no começo e devolve no fim.
@@ -225,15 +226,19 @@ func _check_trailhead(city: Node, home: Node3D, terrain: Node3D) -> void:
 	_check("a casa fica em pé (só o giro em Y)", home.global_basis.y.is_equal_approx(Vector3.UP))
 
 
-## A porta "Casa" da praça leva para dentro, e o marco fica na porta da casa.
+## O marco fica na entrada do saguão (na torre) ou na porta da casa (fora
+## dela), e a torre existe só com a casa nela (23.4).
 func _check_door_and_landmark(city: Node, home: Node3D, label: String) -> void:
-	var kiosk: Node3D = city.get_home_door()
-	_check("%s: a porta Casa da praça leva para dentro da casa" % label, home.holds(kiosk.destination.origin)
-			and kiosk.destination.is_equal_approx(home.get_spawn_transform()))
+	var tower: Node3D = city.get_home_tower()
+	var in_tower: bool = home.global_transform.is_equal_approx(city.home_address("torre"))
+	_check("%s: a torre existe só com a casa nela (%s)" % [label, "na torre" if in_tower else "fora"],
+			(tower != null) == in_tower and (tower == null or tower.home_place.is_equal_approx(home.global_transform)))
 	var marks: Array = city._map.get_map_data()["landmarks"].filter(
 			func(l: Dictionary) -> bool: return l["kind"] == "home")
 	var door: Vector3 = home.get_front_door().global_position
-	_check("%s: um marco Casa só, na porta da casa" % label, marks.size() == 1
+	if tower != null:
+		door = tower.get_entrance().origin
+	_check("%s: um marco Casa só, %s" % [label, "na entrada do saguão" if tower != null else "na porta da casa"], marks.size() == 1
 			and (marks[0]["pos"] as Vector2).distance_to(Vector2(door.x, door.z)) < 0.01 and marks[0]["name"] == "Casa")
 
 
