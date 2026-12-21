@@ -157,13 +157,20 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - `check_home`, `check_home_start`, `check_home_visit`, `check_meeting_view`, `check_city_map`, `check_mountain_fallback`, `check_footsteps`, a bateria completa e o `--matriz` do `check_endereco_casa`.
   - Manual: na aba CASA, troque o tema dentro de casa: a tela escurece rápido e você continua no mesmo lugar da sala. Pelo mapa, o marco "Casa" está na torre da praça (loft) ou no pé da trilha (cabana).
   - Commit: `Fase 23.2: o endereço da casa`
-  - **Resultado (2026-12-21):** juntada na `fase-23` (`cd19aae`), com a bateria completa TUDO OK e a matriz do `check_endereco_casa` 8 de 8. A revisão de risco está rodando.
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`cd19aae`), com a bateria completa TUDO OK e a matriz do `check_endereco_casa` 8 de 8.
     - **A API:** `HomeProfile.address`; `City.home_address(tipo)` com a tabela `_home_addresses`; `BackdropTerrain.trailhead_spot(medidas)`; `Home.move_to`, o sinal `moved`, `holds(ponto)` e `outer_footprint()`; `Player.shift_by`, `get_travel_target` e `retarget_travel`.
     - **Os geradores dos perfis da casa** estavam defasados dos `.tres`, que tinham sido afinados à mão nas 17.x. Eles foram reescritos com os valores de hoje, e uma comparação campo a campo deu 0 diferenças.
     - **O Jolt** dá uma saída e uma entrada falsas na área "em casa" no quadro seguinte ao `move_to`. A área agora confere `holds` antes de aceitar a saída, porque sem isso a visita acabava sozinha.
     - **A troca de tema dentro de casa:** a sala troca de tema na hora, como hoje, e o escurecer cobre a mudança de lugar, que é quando a vista da janela pula. Escurecer antes de trocar a sala quebraria a troca imediata da visita.
     - **Com a biblioteca de teste,** a montanha fica do outro lado, e o canto da torre é (9, 9). O quiosque e o ponto de chegada da porta caem dentro do núcleo: os dois saem na 23.4.
     - **Para a 23.8:** a cabana flutua 12 a 30 cm acima da neve, e a janela dela fica a ~1 m da mureta. A névoa e os postes do bioma perto dela ainda não foram conferidos.
+    - **A revisão de risco (segundo Opus, só leitura): nada grave.**
+      - Os `.tres` foram regravados pelos geradores e comparados: 0 diferenças.
+      - **Um achado leve, provado:** com o jogador no provador (o corpo em pose diante do espelho), o `move_to` deixava o corpo no lugar velho, e a visita parava de ver o jogador. Ele virou a 23.2.1.
+      - **Leve, sem efeito hoje:** a troca de qualidade chama `_place_home()` sem escurecer, mas o pé da trilha não depende da qualidade.
+      - **Nota de produto:** a sala troca de tema um instante antes de a tela escurecer. Vai para o dono na rodada final.
+- [x] **23.2.1 O corpo do provador vai junto no `move_to`** — `7ccaca5`, 2026-12-21 (tamanho: pequena, o achado da revisão de risco · quem: Sonnet, worker · esforço: medium · trilha A, worktree `provador`)
+  - Fez: `PlayerAvatar.shift_by(motion)`, chamado pelo `Player.shift_by`, leva o corpo em pose; e um caso novo no `check_endereco_casa` (o provador e o `move_to` com giro). A sabotagem deu vermelho, e a matriz deu 8 de 8. Juntada em `17a677f`.
 - [x] **23.4 A torre da casa** — `4f775fc`, 2026-12-21 (tamanho: grande, geometria · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.3 juntada)
   - Faz:
     - **A torre por código** (`worlds/city/home_tower.gd`) no endereço `"torre"`: a fachada como os prédios da cidade, o néon "CASA" no alto e o saguão térreo aberto para a praça.
