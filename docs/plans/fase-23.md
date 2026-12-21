@@ -164,7 +164,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **A troca de tema dentro de casa:** a sala troca de tema na hora, como hoje, e o escurecer cobre a mudança de lugar, que é quando a vista da janela pula. Escurecer antes de trocar a sala quebraria a troca imediata da visita.
     - **Com a biblioteca de teste,** a montanha fica do outro lado, e o canto da torre é (9, 9). O quiosque e o ponto de chegada da porta caem dentro do núcleo: os dois saem na 23.4.
     - **Para a 23.8:** a cabana flutua 12 a 30 cm acima da neve, e a janela dela fica a ~1 m da mureta. A névoa e os postes do bioma perto dela ainda não foram conferidos.
-- [ ] **23.4 A torre da casa** (tamanho: grande, geometria · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.3 juntada)
+- [x] **23.4 A torre da casa** — `4f775fc`, 2026-12-21 (tamanho: grande, geometria · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.3 juntada)
   - Faz:
     - **A torre por código** (`worlds/city/home_tower.gd`) no endereço `"torre"`: a fachada como os prédios da cidade, o néon "CASA" no alto e o saguão térreo aberto para a praça.
     - **O elevador** (23.3) liga o saguão ao patamar da casa.
@@ -182,6 +182,15 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Captura: a torre da praça de dia e à noite, o saguão e o patamar.
   - Manual: saia de casa pela porta, desça de elevador e saia na praça sem tela preta; volte pelo mesmo caminho.
   - Commit: `Fase 23.4: a torre da casa`
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`b4d53eb`), com a bateria completa TUDO OK. Folha em `game-hub-referencias/fase-23/23.4/`.
+    - **O patamar fica num anexo colado à porta da casa** (decisão da coordenadora): a sala, com 9,6 × 7,6 m, cobre o núcleo inteiro, e não cabe uma cabine dentro do núcleo lá em cima. A cabine de cima fica no anexo, no nível do chão da sala.
+    - **As medidas:** o núcleo tem 6 × 6 m e 29,6 m de altura, com o centro alinhado ao da sala. O saguão tem 3,6 m de pé-direito. O patamar tem 3,9 × 2,5 m, com corrimão a 0,9 m. A porta da casa tem um vão de 1,1 × 2,25 m. O néon "CASA" tem letras de 1,4 m, a ~35 m de altura.
+    - **O canto da estação Central:** se o canto oposto à montanha cair no da Central (noroeste), `City.tower_corner` escolhe o canto vizinho mais longe da montanha.
+    - **A porta da rua da casa virou passagem:** a folha corre sozinha quando o jogador chega perto, e trancada ela não abre. O travamento "Montando a cidade… N%" foi para o elevador. O marco "Casa" fica na entrada do saguão.
+    - **Saíram** o quiosque, o `home_door_facade.gd`, a porta `HomeDoor` da praça, o `HOME_DOOR_SPOT`, o `HOME_DOOR_ARRIVAL` e o teletransporte da porta.
+    - **A floreira do canto da torre** virou um nó separado, que sai e volta com a torre. Um vazamento dela ao fechar a cidade foi corrigido.
+    - **O `check_phase6_audio`** ganhou outra linha de corrida de passos (z = 4), porque a de antes batia no núcleo.
+    - **Para conferir no fim:** o saguão parece escuro à noite, de longe, e o canto da floreira solta é escolhido uma vez, quando a praça é montada. Fica para as folhas da 23.10.
 - [ ] **23.5 O vidro e a luz de dentro** (tamanho: grande, integração entre câmera, ambiente, luz e shader · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz:
     - **Um ambiente só:** a sala usa o ambiente e os atributos da cidade; o `set_indoors` só liga o "estar dentro"; saem o `Environment` da casa, os atributos neutros da casa e o `INDOOR_CAMERA_FAR`.
