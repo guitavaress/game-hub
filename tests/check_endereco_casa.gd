@@ -162,6 +162,10 @@ func _check_with_mountain(city: Node, app: Node, original_quality: String) -> vo
 	await _check_move_carries(city, home, player, "3ª pessoa")
 	await _set_view(player, started_third)
 
+	print("== o provador (o corpo em pose) vai junto no move_to ==")
+	await _set_view(player, false)
+	await _check_fitting_room(city, home, player)
+
 	print("== a troca de tema dentro de casa ==")
 	await _check_theme_inside(city, app, home, player)
 
@@ -268,6 +272,36 @@ func _check_move_carries(city: Node, home: Node3D, player: Node3D, label: String
 	# Volta ao endereço (a casa leva o jogador de novo).
 	city._place_home()
 	_check("%s: de volta ao endereço, ainda dentro" % label, _at(home, city.home_address("torre")) and home.holds(player.global_position))
+	await _physics(3)
+
+
+## O provador: o corpo inteiro fica em pose, solto do jogador, e a câmera foca o
+## espelho. O move_to com giro leva o corpo junto (Fase 23.2.1).
+func _check_fitting_room(city: Node, home: Node3D, player: Node3D) -> void:
+	await _go_inside(player, home)
+	var mirror: Node3D = home.find_child("HomeMirror", true, false)
+	_check("provador: a casa tem o espelho", mirror != null)
+	if mirror == null:
+		return
+	player.focus_on(mirror)
+	await create_timer(1.5).timeout  # a câmera desliza até o espelho
+	var body: Node3D = player.get_avatar().get_full_body()
+	var camera: Camera3D = player.get_node("Head/Camera3D")
+	_check("provador: o jogador está focado, com o corpo em pose", player.is_focused() and player.get_avatar().is_posed())
+	var visit: Node3D = home.get_visit()
+	_check("provador: a visita recebe a pose do jogador antes", not visit._player_pose().is_empty())
+	var body_pose := _relative(home, body)
+	var view := _relative(home, camera)
+	home.move_to(Transform3D(Basis(Vector3.UP, SOMEWHERE_YAW), SOMEWHERE))
+	await _physics(3)
+	_check("provador: o corpo em pose está no mesmo lugar da sala (%.3f m)" % body_pose.origin.distance_to(_relative(home, body).origin),
+			_same(body_pose, _relative(home, body), 0.01))
+	_check("provador: a câmera também", _same(view, _relative(home, camera), 0.01))
+	_check("provador: a visita ainda recebe a pose do jogador", not visit._player_pose().is_empty())
+	player.leave_focus(true)
+	await _physics(3)
+	_check("provador: sem o foco, o corpo volta a seguir o jogador", not player.get_avatar().is_posed())
+	city._place_home()
 	await _physics(3)
 
 
