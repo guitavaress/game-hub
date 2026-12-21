@@ -139,6 +139,8 @@ A foto continua como reserva na qualidade Leve e enquanto a cidade monta.
 - **O tema decide o endereço:** o loft mora no alto de uma torre na praça, com elevador e sem tela preta; a cabana mora no pé da trilha do RPG, na neve, ou na torre, se não houver montanha. A casa muda de lugar com você dentro.
 - **A neve no vidro entra:** a [ideia](ideias/neve-no-vidro-da-cabana.md) vira a subetapa 23.9.
 
+- **O protótipo passou (2026-12-20):** com o vidro, a casa roda a ~200–220 FPS na Alta (hoje ~255), graças às tampas de oclusão ligadas só em casa; a rua não muda. A casa fica a 30 m, com as placas dos bairros escondidas da câmera em casa; o sol falso da sala fica, guiado pelo de verdade; o espelho vê o retrato no lugar do vidro.
+
 As palavras (casa, prédio da casa, endereço, retrato e vidro) estão no [glossário](GLOSSARIO.md).
 
 ### 6. Amigos andando pela cidade
@@ -332,6 +334,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **2026-12-19:** a Fase 22 é "Luz de cinema" (o item 10), por escolha do dono depois do mock de 2026-12-15: é a mudança visível mais barata para a cidade inteira. Os itens 5 a 7 e 9 seguem na mesma ordem.
 - **2026-12-19:** a [janela de verdade](#5-a-janela-de-verdade) (o item 5, pelo vidro transparente) será a Fase 23, logo depois da 22. A revisão de risco da 22.2 mostrou que, com a casa fora da cidade, a exposição automática não mostra o "olho se acostumando" ao sair de casa. O dono pediu a casa no mesmo ambiente do mundo, para acabar com os problemas de passagem.
 - **2026-12-19:** o plano da [Fase 23](plans/fase-23.md) foi aprovado pelo dono, em três rodadas de grilling: o tema decide o endereço da casa (o loft na torre da praça, com elevador; a cabana no pé da trilha), o vidro vale na Alta e na Média, e o retrato fica na Leve. A luz de dentro é refeita, e a sala passa a usar o ambiente da cidade. A primeira subetapa é um protótipo que serve de portão, e as palavras novas ficam no [glossário](GLOSSARIO.md).
+- **2026-12-20:** o protótipo da [Fase 23](plans/fase-23.md) passou no portão: o dono aprovou a casa a 30 m com as placas escondidas em casa, o sol falso guiado pelo de verdade, o espelho sem a cidade, a oclusão só em casa e o olho mais lento (0,7, de 25 a 1600).
 - **2026-12-19:** com o trailer "Welcome Home!" do PlayStation Home como referência, o dono aceitou as 11 recomendações ([registro](design/referencia-ps-home-2026-12-19.md)). O hub segue o [Pronto para VR](#pronto-para-vr) no código novo, e a VR de verdade fica no Horizonte, porque ainda não há headset. Depois da Fase 23 vêm o [corpo com peso](#11-o-corpo-com-peso) (item 11) e os [avatares sem limite](#12-avatares-sem-limite) (item 12), e só então os itens 6, 7 e 9. O movimento realista vem antes do corpo realista, o VRM é o formato do avatar, e pela rede vai só a receita.
 - **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
 - **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.

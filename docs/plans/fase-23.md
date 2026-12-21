@@ -1,6 +1,6 @@
 # Fase 23: A janela de verdade
 
-**Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). A próxima é a 23.1, o protótipo.
+**Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). O portão (a 23.1) passou em 2026-12-20; andam a 23.2 (trilha A) e a 23.3 (trilha B).
 **Branch:** `fase-23`, criada da `main` em `74f891b` (o PR #13, com o "Pronto para VR", depois do Release 0.22.0).
 
 ## Para o dono (até 10 linhas)
@@ -8,8 +8,8 @@
 - **A janela:** na Alta e na Média, ela mostra a cidade ao vivo, com a chuva, o céu e as luzes. Ao sair de casa, a imagem leva uns 2 s para se acertar, como o olho.
 - **O que muda junto:** a luz de dentro é refeita (você aprova pelas folhas), a chuva para no telhado, e trocar o tema leva a casa, e você junto, ao outro endereço. Na Leve, a janela mostra a foto.
 - **A ordem:** primeiro um protótipo descartável (o custo, a aparência e o lugar da torre), que você aprova. Depois vêm duas trilhas: A (endereço → torre → vidro e luz → chuva → cabana no lugar) e B (elevador → amostra da cabana → neve no vidro). A fase fecha com a medida e a rodada final de folhas.
-- **Agora:** o plano está aprovado, e a próxima é a 23.1.
-- **Decisões que esperam você:** nenhuma. A fase para nos quatro marcos: o protótipo, a amostra da cabana, as folhas da luz da casa e a rodada final.
+- **Agora:** o protótipo passou: com o vidro, a casa roda a ~200–220 FPS na Alta (hoje ~255). Andam a 23.2 (o endereço) e a 23.3 (o elevador).
+- **Decisões que esperam você:** nenhuma. A fase para nos três marcos que faltam: a amostra da cabana, as folhas da luz da casa e a rodada final.
 
 ## Contexto
 É o [item 5 da ROADMAP](../ROADMAP.md#5-a-janela-de-verdade), pedido pelo dono em 2026-11-14 e escolhido como Fase 23 em 2026-12-19, durante a 22. Hoje a casa fica a 1,5 km da cidade (`HOME_ORIGIN`), a porta "Casa" da praça é um teletransporte com tela preta, e a janela mostra um retrato da cidade tirado de um ponto alto. A revisão de risco da 22.2 achou o problema de fundo: dentro de casa, a câmera troca para o ambiente da casa, a Godot para de medir a luz, e a saída não mostra o "olho se acostumando".
@@ -36,7 +36,11 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
 - **O endereço é dado do tema, e o lugar é da cidade.**
   - O perfil do tema (`HomeProfile`) ganha o campo `address`: `"torre"` no loft e `"trilha"` na cabana, escrito pelos geradores (`gerar_perfis_casa.gd`, `gerar_cabana.gd`), nunca à mão.
   - A cidade tem uma tabela "tipo de endereço → onde fica", no padrão do `_shells` (nenhum `match` por tema). Endereço desconhecido, ou `"trilha"` sem montanha, cai em `"torre"`.
-  - **A torre:** na beira da praça, do lado oposto à montanha, com o andar da casa a uns 30 m (acima das placas dos bairros). A janela olha a praça e, atrás, a montanha; sem montanha, olha para o norte. O lugar exato sai do protótipo, porque a praça tem só 28 m de lado.
+  - **A torre (os números da 23.1):**
+    - um núcleo de 6 x 6 m com o centro em `(sx·9, 0, sz·9)` a partir do centro da praça, no canto oposto à montanha: `sx = −sinal(para.x)`, `sz = −sinal(para.z)`, com `para` = a direção da praça até o `tower_spot()` da montanha, no chão. Com 200 jogos, é o canto sudoeste, (−9, 0, 9);
+    - o chão da sala a **30 m**; a sala fica em balanço em cima do núcleo, girada com a janela;
+    - a guinada: `rotation.y = atan2(−para.x, −para.z)`, e a janela olha a praça e, atrás, a montanha; sem montanha, `para = (0, −1)` e a janela olha o norte. Com 200 jogos, dá −20,2°;
+    - **as placas dos bairros** ficam de 40,7 a 51,2 m (o prédio mais alto mais 5 m), acima da janela. Em vez de subir a casa (mais de ~56 m, e o número muda com a biblioteca), **a câmera do jogador não desenha a camada das placas (`DistrictSign.RENDER_LAYER`) enquanto ele está em casa**, o mesmo critério do retrato (`hidden_layers`).
   - **A trilha:** no pé da trilha do RPG, na neve, junto do vão da mureta, com a janela virada para a praça. O `BackdropTerrain` passa a oferecer esse lugar (o worker escolhe o nome do método).
   Descartado: um endereço fixo por tema no código (quebraria a regra 4) e a casa numa colina fora da cidade (toda abertura começaria com uma caminhada).
 - **`Home.move_to(endereço: Transform3D)` é o único jeito de a casa mudar de lugar.**
@@ -68,15 +72,16 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
   - **Nenhum booleano do Environment muda ao entrar ou sair** (regra da 22: troca de variante de shader dá tranco). Como o ambiente não troca mais, isso sai de graça.
 - **A luz da sala vem de luzes e de uma sonda.**
   - Uma `ReflectionProbe` com `interior = true` cobre a sala e dá a ela a luz ambiente do tema (as cores de dia e de noite do perfil), para o céu não iluminar a sala por igual.
-  - As luminárias são recalibradas, e o sol de verdade entra pela janela, com a mancha no chão andando com a hora. As paredes e o teto fazem a sombra.
-  - O "sol falso" e a luz do dia falsa da casa saem, se o sol de verdade fizer o papel deles. O SSAO e o SSIL seguem o ambiente da cidade em cada qualidade.
-  - Onde não houver sombra (a conferir na Leve), o sol continua fora da camada do interior, como hoje.
+  - **A sonda (os números da 23.1):** `size = ROOM_SIZE + 0,4`, o centro em `y = ROOM_SIZE.y / 2`, `interior = true`, `box_projection = true`, `ambient_mode = COLOR` (as cores e forças de dia e de noite do perfil, com fator 1,0), `update_mode = ONCE` e `cull_mask` só na camada do interior.
+  - **As luminárias** ficam com a força de hoje de dia e com ~0,5x à noite (com o ambiente da cidade e o glow largo da noite, elas estouram); o valor final sai das folhas da 23.5.
+  - **O sol continua fora da sala, e o sol falso fica (mudou na 23.1).** O sol de verdade quase nunca entra: no céu de fotos ele passa pelo sul, e a janela olha a montanha. E a sombra da cidade tem opacidade de 0,5 a 0,85 (`day_cycle.tres`), então ele atravessaria as paredes com 15% a 50% da força; pôr 1 deixaria a rua com sombras pretas. Por isso o sol da cidade continua fora da camada do interior (`_setup_sky_light`), e o `SpotLight3D` com sombra da casa fica, **apontado pela direção do sol de verdade e aceso só quando o sol está do lado da janela**. A luz do dia falsa da casa sai, porque a sonda faz o papel dela. O SSAO e o SSIL seguem o ambiente da cidade em cada qualidade.
+- **O olho se acostumando (a 23.1 mediu):** com os números da 22 (velocidade 2,0, sensibilidade de 50 a 400), o olho se acerta em menos de 0,25 s e às 13h trava no mesmo limite dentro e fora. Com a **velocidade 0,7 e a sensibilidade de 25 a 1600**, a saída de dia começa clara e assenta em ~3 s. A faixa larga escurece um pouco a rua de dia (o brilho médio vai de 0,456 para 0,396), e a 23.5 confere a rua de novo nas folhas.
 - **O retrato fica só para a Leve e para a reserva.**
   - Na Alta e na Média, o vidro é transparente, e as gotas no vidro (19.6.1) continuam.
   - Na Leve, o vidro mostra o retrato, tirado agora do próprio vidro (o ponto de vista fica na janela, virado para fora). O ponto alto da cidade (`_add_window_view_point`) sai.
   - Na abertura, a reserva do shader fica até o `city_ready`; depois o vidro aparece em ~1,5 s, junto do som "A cidade está pronta".
-- **Tampas de oclusão:** as paredes, o chão e o teto da casa viram `OccluderInstance3D` de caixa, com a janela aberta na Alta e na Média e fechada na Leve. Elas só entram se o protótipo mostrar que a oclusão compensa: ela custa CPU em toda a cidade.
-- **O espelho** mostra a cidade pela janela se o protótipo mostrar que o custo cabe. Se não couber, a câmera do espelho vê o retrato no lugar do vidro.
+- **Tampas de oclusão (entram; a 23.1 mediu):** as paredes, o chão e o teto da casa viram `OccluderInstance3D` de caixa, com a janela aberta na Alta e na Média e fechada na Leve. O `project.godot` liga `rendering/occlusion_culling/use_occlusion_culling`, mas o viewport só usa a oclusão (`use_occlusion_culling`) **com o jogador em casa**: lá dentro ela leva a casa de ~150 para ~200–220 FPS (os desenhos por quadro vão de ~3.000 para ~1.500–1.900); na rua ela custa 1,5–2,5% e não ajuda.
+- **O espelho não vê a cidade (a 23.1 mediu):** vendo a cidade, mesmo com as tampas, ele cobra ~70 FPS a mais e sai estourado. A câmera do espelho vê o retrato no lugar do vidro.
 - **A chuva para no telhado:** quando você está dentro, a chuva e a neve não somem mais (hoje elas têm a `INDOOR_PRESENCE`). As gotas que entrariam na sala morrem no telhado: o worker escolhe entre um `GPUParticlesCollisionBox3D` que esconde as gotas ao tocar e o shader da chuva descartando o que fica dentro da caixa, e fica com a que o teste consegue conferir. A névoa volumétrica fica fora com um `FogVolume` de densidade negativa do tamanho da sala (só na Média e na Alta). O som continua abafado como hoje.
 - **A neve no vidro vem do que cai lá fora**, e não de um campo no perfil. A cidade já passa o tempo à casa: quando o que cai no endereço é neve (a zona do RPG), o vidro mostra flocos. A cabana na torre, sem montanha, mostra gotas.
   Descartado: o `rain_kind` no perfil, da nota da ideia (daria flocos na cabana mesmo com chuva lá fora).
@@ -94,7 +99,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 - **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro.
 
 **O portão**
-- [ ] **23.1 O protótipo da janela de verdade** (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-23`, branch local `prototipo/fase-23`, que nunca entra na `main`)
+- [x] **23.1 O protótipo da janela de verdade** — `c896258`, 2026-12-20 (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-23`, branch local `prototipo/fase-23`, que nunca entra na `main`)
   - Faz: um protótipo para aprender rápido, sem testes e sem polimento (skill `prototype`):
     - o loft de hoje num lugar candidato da beira da praça, com o andar a ~30 m. Uma caixa embaixo basta como torre;
     - a janela virada para a montanha, do outro lado da praça;
@@ -110,6 +115,21 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Arquivos: livres, só no worktree. Nada vai para a `fase-23`.
   - Entrega: o veredito por pergunta, os números, as folhas em `game-hub-referencias/fase-23/23.1/` e os trechos que fixam uma decisão (o lugar e a altura da torre, os valores da sonda e da exposição). A coordenadora os registra neste plano, e o protótipo fica na branch local como fonte.
   - **Marco do dono:** aprova a aparência, o custo e o lugar, e diz "segue".
+  - **Resultado (2026-12-20):** o dono disse "pode continuar", com as recomendações do protótipo. O relatório, as folhas e as medidas estão em `game-hub-referencias/fase-23/23.1/`, e o código, na branch local `prototipo/fase-23` (`c896258`), com tudo ligado por variáveis de ambiente (`PROTO_*`). Os números que fixam decisão entraram nas decisões de arquitetura. Na Alta, com 200 jogos, sem vsync:
+
+    | trecho | hora | hoje | vidro sem oclusão | vidro com oclusão |
+    |---|---|---|---|---|
+    | rua | 13h | 172,6 | 174,0 | 171,3 |
+    | rua | 22h | 157,1 | 156,3 | 153,2 |
+    | casa | 13h | 251,4 | 153,8 | 219,8 |
+    | casa | 22h | 262,0 | 144,0 | 200,9 |
+    | espelho | 13h | 285,7 | 170,5 | 246,8 |
+    | espelho | 22h | 296,7 | 153,5 | 223,0 |
+    | montanha | 13h | 176,7 | 176,8 | 175,7 |
+
+    - Ao entrar e sair, a imagem não pisca: nenhum booleano do ambiente muda.
+    - Nas emendas das paredes, a luz não vaza; o que vaza é a opacidade da sombra do sol (veja "A luz da sala").
+    - O `medir_desempenho` mede a casa pelo `get_spawn_transform()`, então segue a casa no lugar novo sem adaptação.
 
 **Trilha A: o mundo**
 - [ ] **23.2 O endereço da casa** (tamanho: grande, contrato entre sistemas e `.tres` · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
@@ -145,6 +165,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **A torre segue o endereço:** ela só existe com o endereço `"torre"`, e a troca de tema a põe e a tira.
     - **A tua janela acende à noite** e aparece da praça.
     - A escala é de gente real: portas, degraus e corrimões.
+    - **O canto da praça (achado da 23.1):** a floreira do canto (−10, 10) fica dentro do núcleo e sai do canto da torre; o núcleo entra em `_plaza_reserved`, porque o 3º anel da roda de amigos (8,5 m de raio) encosta nele; a sala passa ~0,8 m da borda da praça, a 30 m de altura, e a 23.4 confere que nada da rua a atravessa.
   - Arquivos: `worlds/city/home_tower.gd` (novo), `worlds/city/city.gd`, `worlds/home/home.gd` (a porta), `worlds/city/home_door_facade.gd` (sai), `tests/check_torre_casa.gd` (novo), `tests/check_endereco_casa.gd`.
   - Teste:
     - **`check_torre_casa`:** o caminho praça → saguão → elevador → sala e a volta, com o jogador andando por código; o elevador trancado durante a montagem; a torre some com a cabana e volta com o loft; o néon e o painel no mundo.
@@ -155,19 +176,23 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 - [ ] **23.5 O vidro e a luz de dentro** (tamanho: grande, integração entre câmera, ambiente, luz e shader · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz:
     - **Um ambiente só:** a sala usa o ambiente e os atributos da cidade; o `set_indoors` só liga o "estar dentro"; saem o `Environment` da casa, os atributos neutros da casa e o `INDOOR_CAMERA_FAR`.
-    - **A luz refeita:** a sonda interior, as luminárias recalibradas, o sol de verdade pela janela e o fim do sol falso (pelos achados da 23.1).
+    - **A luz refeita (pelos números da 23.1):** a sonda interior; as luminárias a ~0,5x à noite; o sol falso apontado pelo sol de verdade e aceso só do lado da janela; o sol da cidade fora da sala; sai a luz do dia falsa.
+    - **O olho:** a velocidade 0,7 e a sensibilidade de 25 a 1600, conferindo a rua de dia de novo.
     - **O vidro:** transparente na Alta e na Média, com as gotas; o retrato tirado do próprio vidro na Leve; sai o ponto alto da cidade.
-    - **As tampas de oclusão,** se a 23.1 mostrar que compensam.
+    - **As placas escondidas em casa:** a câmera do jogador tira a camada das placas ao entrar e a devolve ao sair.
+    - **As tampas de oclusão,** com o viewport usando a oclusão só com o jogador em casa.
     - **A abertura:** a reserva até o `city_ready`, e depois o vidro aparece em ~1,5 s.
-    - **O espelho,** pelo achado da 23.1.
-  - Arquivos: `player/player.gd`, `worlds/home/home.gd`, `worlds/home/home_window.gdshader` (ou um shader novo de vidro), `components/window_view/window_view.gd`, `worlds/home/home_mirror.gd`, `worlds/city/city.gd` (a máscara do sol, o ponto da janela), `autoload/graphics_quality.gd` (se preciso), `project.godot` (só se a oclusão entrar), `tests/check_janela_de_verdade.gd` (novo), `tests/check_luz_de_cinema.gd`, `tests/run_tests.sh` (`GRUPO_MATRIZ`).
+    - **O espelho** vê o retrato no lugar do vidro.
+  - Arquivos: `player/player.gd`, `worlds/home/home.gd`, `worlds/home/home_window.gdshader` (ou um shader novo de vidro), `components/window_view/window_view.gd`, `worlds/home/home_mirror.gd`, `worlds/city/city.gd` (a máscara do sol, o ponto da janela), `autoload/graphics_quality.gd` (se preciso), `project.godot` (a oclusão), `tests/check_janela_de_verdade.gd` (novo), `tests/check_luz_de_cinema.gd`, `tests/run_tests.sh` (`GRUPO_MATRIZ`).
   - Teste:
     - **`check_janela_de_verdade`:**
       - na Alta e na Média: dentro de casa a câmera recebe o ambiente e os atributos da cidade, com o automático ligado, e o vidro está transparente;
       - na Leve: o vidro mostra o retrato tirado do vidro;
       - nenhum booleano do Environment muda ao entrar ou sair;
       - a abertura mostra a reserva até o `city_ready`;
-      - o espelho fica na camada certa.
+      - em casa, a câmera não vê a camada das placas e o viewport usa a oclusão; na rua, as duas coisas voltam;
+      - o sol falso só acende com o sol do lado da janela;
+      - o espelho fica na camada certa e vê o retrato no lugar do vidro.
     - **O `check_luz_de_cinema`:** as checagens "atributos neutros na casa" viram "a casa usa os atributos da cidade". O retrato e o espelho seguem neutros. A revisão confere que a checagem mudou de sentido, e não sumiu.
     - `check_home`, `check_home_start`, `check_home_view`, `check_window_view`, `check_mirror`, `check_footsteps`, `check_sky3d`, a bateria completa e o `--matriz`.
   - Captura: a sala às 13h, 17h30 e 22h, no loft (na torre) e na cabana (por dentro, na torre, até a 23.8), na Alta, na Média e na Leve; a saída de casa a 0 s, 1 s e 3 s; o espelho.
@@ -225,7 +250,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - as medidas casam com a sala da `Home` (`ROOM_SIZE`, a janela e a porta);
     - uma malha por material e um orçamento de ~800 KB (FLUXO);
     - uma folha de amostra, com a cabana de frente, de lado e à noite, com a janela acesa.
-  - Arquivos: `tools/blender/gerar_cabana_fora.py` (novo), `assets/models/casa/cabana_fora.glb` (e o `.import`), `tests/check_home_models.gd` (o modelo carrega e cabe no orçamento).
+  - Arquivos: `tools/blender/gerar_cabana_fora.py` (novo), `assets/models/home/cabin_exterior.glb` (e o `.import`; na pasta e no padrão de nome dos modelos da casa, como o `fireplace.glb`), `tests/check_home_models.gd` (o modelo carrega e cabe no orçamento).
   - Teste: `check_home_models`.
   - **Marco do dono:** aprova a amostra antes da 23.8. Sem aprovação, a amostra volta para ajuste.
   - Commit: `Fase 23.7: a amostra da cabana por fora`
@@ -259,8 +284,9 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 
 ## Riscos
 - **O `move_to` com o jogador dentro:** o tranco da câmera suavizada, o braço da 3ª pessoa batendo em algo no meio do caminho, ou o jogador caindo um quadro fora da sala. Pega-se no `check_endereco_casa` e em captura; a 23.2 tem revisão de risco.
-- **A luz vazando:** o sol de verdade pode passar nas emendas de paredes de 0,3 m (sombra descolada). O protótipo mostra; as saídas são paredes mais grossas, o viés da sombra, ou o sol fora do interior onde não há sombra.
-- **O custo lá de cima:** a 30 m se vê mais cidade que da rua, e o espelho desenha mais uma vez. A oclusão custa CPU em toda a cidade. O protótipo mede tudo antes de decidir.
+- **A luz vazando:** resolvida pela 23.1. As emendas não vazam; o que vazava era a opacidade da sombra do sol, e o sol da cidade fica fora da sala.
+- **O custo lá de cima:** medido pela 23.1. A casa cai de ~255 para ~200–220 FPS na Alta com as tampas, e a rua não muda. A 23.10 mede de novo com tudo pronto.
+- **A rua de dia com o olho novo:** a faixa de 25 a 1600 escurece um pouco a rua às 13h. A 23.5 confere nas folhas, e a 23.10 na rodada final.
 - **A sala escura de dia:** com a exposição da cidade, o vidro claro faz a sala parecer escura (como numa câmera de verdade). A calibragem vem da sonda, das luminárias e da sensibilidade mínima, conferida nas folhas da 23.5.
 - **A praça pequena (28 m):** a torre pode brigar com o chafariz, a torre do relógio, a estação Central, a roda de amigos e o lugar onde quem sai aparece. O protótipo acha o canto.
 - **A montanha refeita na troca de qualidade:** a cabana tem de continuar no pé da trilha, e os pinheiros não podem nascer dentro dela.
@@ -309,6 +335,15 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - a costura de teste "onde a casa está e o que o jogador recebe";
     - os papéis e os commits.
   - **Na escrita do plano,** a tabela da rodada 3 virou dez itens: o elevador (23.3, trilha B) e a torre (23.4) ficaram separados, assim como a amostra da cabana (23.7) e o lugar dela (23.8). A neve no vidro passou a vir do tempo do endereço, e não do perfil.
+- 2026-12-20: **o portão passou.** O dono disse "pode continuar", com as recomendações do protótipo:
+  - **a altura:** a casa a 30 m, com as placas escondidas da câmera em casa, em vez de subir a torre;
+  - **o sol:** o falso fica, guiado pelo de verdade, e a luz do dia falsa sai;
+  - **o espelho:** vê o retrato no lugar do vidro;
+  - **a oclusão:** entra, só com o jogador em casa;
+  - **o olho:** a velocidade 0,7 e a faixa de 25 a 1600.
+- 2026-12-20: **as duas trilhas rodam em worktrees do Orca.** O checkout `C:\Projetos\game-hub` é dividido com outras sessões, que podem trocar a branch dele. A coordenadora junta cada entrega na `fase-23` nesse checkout, conferindo a branch no mesmo comando, e roda lá a bateria completa.
+- 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
+- 2026-12-20: o modelo da 23.7 vai para `assets/models/home/cabin_exterior.glb`, na pasta e no padrão de nome dos modelos da casa, em vez de `assets/models/casa/cabana_fora.glb`.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub na Alta com o loft. Você nasce em casa, e a janela mostra a vista desenhada até "A cidade está pronta". Aí a cidade de verdade aparece no vidro.
