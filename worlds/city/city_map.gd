@@ -115,6 +115,19 @@ func add_landmark(kind: String, landmark_name: String, position: Vector2, color:
 	_landmarks.append({"kind": kind, "name": landmark_name, "pos": position, "color": color})
 
 
+## Um marco que anda (Fase 23.2: a casa muda de endereço): troca o primeiro
+## marco deste tipo, no mesmo lugar da lista (a ordem de desenho não muda), ou
+## acrescenta, se ainda não houver.
+func set_landmark(kind: String, landmark_name: String, position: Vector2, color: Color) -> void:
+	for landmark: Dictionary in _landmarks:
+		if landmark["kind"] == kind:
+			landmark["name"] = landmark_name
+			landmark["pos"] = position
+			landmark["color"] = color
+			return
+	add_landmark(kind, landmark_name, position, color)
+
+
 func get_map_data() -> Dictionary:
 	return {"bounds": _bounds, "plaza": _plaza, "areas": _areas, "landmarks": _landmarks,
 			"gap": CityLayout.STREET_WIDTH}

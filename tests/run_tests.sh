@@ -97,6 +97,10 @@ GRUPO_MATRIZ=(
 	check_home                   # a casa montada e o jogador dentro
 	check_home_profile           # a luz do loft por qualidade
 	check_mirror                 # o espelho: a camada que ele vê e a qualidade
+	# O endereço da casa (23.2): a torre olha a montanha e a cabana mora no pé
+	# da trilha, que muda com as horas (a montanha cresce) e com a qualidade (a
+	# montanha é refeita); o move_to leva o jogador nas duas vistas.
+	check_endereco_casa          # onde a casa está e o que o jogador recebe
 	# A luz de cinema (Fase 22): o glow largo só na Alta e na Média, e a Leve
 	# igual a antes da fase.
 	check_luz_de_cinema          # o glow por hora, partindo de cada qualidade

@@ -57,8 +57,11 @@ func _run() -> void:
 	var show_map: bool = root.get_node("AppConfig").get_show_map()
 
 	print("== Montagem ==")
-	_check("a casa existe, no grupo home, longe da cidade", home != null and home.is_in_group("home")
-			and home.global_position.length() > 1000.0)
+	# 23.2: a casa mora no endereço do tema (o loft, no alto da torre da praça);
+	# o lugar exato é do check_endereco_casa.
+	_check("a casa existe, no grupo home, no alto da torre da praça", home != null and home.is_in_group("home")
+			and is_equal_approx(home.global_position.y, city.HOME_TOWER_FLOOR)
+			and absf(home.global_position.x) < 14.0 and absf(home.global_position.z) < 14.0)
 	var sun: DirectionalLight3D = city.get_node("Sun")
 	_check("o sol não ilumina a camada do interior", sun.light_cull_mask & INTERIOR_MASK == 0)
 	_check("o sol continua iluminando a cidade (camada 1)", sun.light_cull_mask & 1 == 1)
@@ -115,7 +118,8 @@ func _run() -> void:
 	_check("sem bússola", not hud.get_compass().visible)
 	_check("sem minimapa", not hud.get_minimap().visible)
 	_check("som do mundo abafado", _ambience_muffled())
-	var forward: Vector3 = -player.global_basis.z
+	# O "norte" é o da sala (a parede da janela, o -Z da casa; 23.2: a casa gira).
+	var forward: Vector3 = home.global_basis.inverse() * -player.global_basis.z
 	# Fase 10.8: virado ~35° do norte para o oeste, entre a janela e a estante.
 	var from_north := absf(rad_to_deg(Vector2(forward.x, forward.z).angle_to(Vector2(0.0, -1.0))))
 	_check("entre a janela e a estante (%.0f° do norte para o oeste)" % from_north,
@@ -245,11 +249,13 @@ func _check_facade(city: Node, door: Node3D) -> void:
 	_check("à noite o néon CASA brilha mais", neon.modulate.get_luminance() > day_neon * 2.0)
 	city._on_night_changed(city._day_night.get_night())
 
-	# Mapa: um marco "home" na porta.
+	# Mapa: um marco "home" na porta da casa (23.2: ele fica na porta da rua da
+	# casa, no endereço dela, e não mais no quiosque).
 	var homes: Array = get_first_node_in_group("world_map").get_map_data()["landmarks"] \
 			.filter(func(landmark: Dictionary) -> bool: return landmark["kind"] == "home")
-	_check("a porta Casa é um marco no mapa", homes.size() == 1
-			and (homes[0]["pos"] as Vector2).distance_to(Vector2(door.global_position.x, door.global_position.z)) < 0.1)
+	var home_door: Vector3 = city.get_home().get_front_door().global_position
+	_check("a porta da casa é um marco no mapa", homes.size() == 1
+			and (homes[0]["pos"] as Vector2).distance_to(Vector2(home_door.x, home_door.z)) < 0.1)
 
 
 ## O retângulo (x, z) do mundo ocupado por um retângulo local de um nó (girado
@@ -314,8 +320,8 @@ func _check_loft(home: Node3D, player: CharacterBody3D, title: String = "O loft"
 		if mesh.name.begins_with("Floor") or mesh.name.begins_with("Ceiling") or mesh.name.begins_with("Wall"):
 			continue  # a casca da sala fica do lado de fora de propósito
 		pieces += 1
-		var box: AABB = mesh.global_transform * mesh.get_aabb()
-		box.position -= home.global_position
+		# 23.2: em coordenadas da casa (ela mora girada, olhando a montanha).
+		var box: AABB = (home.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
 		if not inner.encloses(box):
 			outside.append(String(mesh.name))
 	if not outside.is_empty():
@@ -555,8 +561,7 @@ func _bounds(piece: Node3D, home: Node3D) -> AABB:
 	for mesh in _geometry(piece):
 		if not mesh.is_visible_in_tree():
 			continue  # o corpo do espelho, escondido enquanto ninguém se olha
-		var box: AABB = mesh.global_transform * mesh.get_aabb()
-		box.position -= home.global_position
+		var box: AABB = (home.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
 		result = box if first else result.merge(box)
 		first = false
 	return result

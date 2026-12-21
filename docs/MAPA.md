@@ -221,7 +221,7 @@
 - `tools/gerar_estrelas.gd` — Gera as duas imagens do céu noturno usadas pelo Sky3D, no lugar da Via
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
-- `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres e profiles/home_catalog.tres (Fase 13.1) pela
+- `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
 - `tools/linux/testar_compositor.gd` — Teste manual do compositor (Fase 14): um quadro 3D com um app dentro.

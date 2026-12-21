@@ -179,6 +179,9 @@ var in_intro: bool = false
 var world_loading: bool = false
 ## true durante uma viagem rápida (travel_to): sem andar, sem busca, sem menu.
 var _traveling: bool = false
+## Para onde a viagem rápida leva (a casa pode mudar de lugar no meio dela:
+## retarget_travel).
+var _travel_target: Transform3D = Transform3D.IDENTITY
 ## Dentro de casa (veja set_indoors).
 var _indoors: bool = false
 ## Até onde a câmera enxerga fora de casa (o valor da cena).
@@ -746,6 +749,26 @@ func teleport_to(target: Transform3D) -> void:
 		_camera.transform = _view_rest()
 
 
+## A CASA LEVOU O JOGADOR (Fase 23.2, Home.move_to): o corpo recebe o mesmo
+## deslocamento rígido "motion" (no mundo) que a sala, no mesmo quadro de
+## física. Em relação à sala, nada muda: o olhar para cima e para baixo (a
+## cabeça), a câmera dentro da cabeça (o balanço do CameraFeel é local) e a
+## ponta do braço da terceira pessoa. A velocidade e o corpo da terceira pessoa
+## giram junto, o braço mede de novo no lugar novo (as paredes vieram junto) e
+## o deslizar da câmera no foco (a mesa do computador) vai junto.
+## Pronto para VR: é a sala que se move com quem está nela; a vista não é girada.
+func shift_by(motion: Transform3D) -> void:
+	var moved := motion * global_transform
+	global_transform = Transform3D(moved.basis.orthonormalized(), moved.origin)
+	velocity = motion.basis * velocity
+	var turn := motion.basis.get_euler().y
+	_facing = wrapf(_facing + turn, -PI, PI)
+	_arm_fresh_frames = 2
+	if _slide_t < 1.0:
+		_slide_from = motion * _slide_from
+		_slide_to = motion * _slide_to
+
+
 ## EM CASA: quem cobre um interior (a Home) chama isto quando o jogador entra
 ## (com o ambiente e os atributos de câmera de dentro) e quando sai (null nos
 ## dois). Dentro:
@@ -826,6 +849,18 @@ func _echo_footsteps(on: bool) -> void:
 
 func is_traveling() -> bool:
 	return _traveling
+
+
+## Para onde a viagem rápida de agora leva (sem viagem, a última).
+func get_travel_target() -> Transform3D:
+	return _travel_target
+
+
+## A casa mudou de lugar com o jogador a caminho dela (Home.move_to): a
+## chegada vai junto. Fora de uma viagem, não faz nada.
+func retarget_travel(target: Transform3D) -> void:
+	if _traveling:
+		_travel_target = target
 
 
 ## Viajando ou usando uma tela 3D: o jogador não anda nem pula.
@@ -958,11 +993,12 @@ func travel_to(target: Transform3D, message: String = "", fade_seconds: float = 
 	if _traveling:
 		return
 	_traveling = true
+	_travel_target = target
 	velocity = Vector3.ZERO
 	ScreenFade.set_message(message)
 	ScreenFade.fade_out(fade_seconds)
 	await get_tree().create_timer(fade_seconds).timeout
-	teleport_to(target)
+	teleport_to(_travel_target)
 	get_tree().call_group("route_guide", "clear_route")
 	await get_tree().create_timer(hold_seconds).timeout
 	ScreenFade.set_message("")

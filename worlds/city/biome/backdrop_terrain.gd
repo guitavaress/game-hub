@@ -59,6 +59,10 @@ const AIM_SHIFTS: Array[float] = [deg_to_rad(12.0), deg_to_rad(18.0), deg_to_rad
 ## A torre fica atrás do meio do mirante, do lado longe da praça (a frente
 ## fica livre para a plataforma e a vista).
 const TOWER_BACK_SHARE: float = 0.5
+## O pé da trilha (23.2, trailhead_spot): a folga (m) da linha da borda (a
+## mureta tem 0,6 m: 0,3 para fora) e a do acostamento da trilha.
+const TRAILHEAD_WALL_GAP: float = 1.0
+const TRAILHEAD_TRAIL_GAP: float = 1.0
 const TERRAIN_SHADER: Shader = preload("res://worlds/city/biome/terrain.gdshader")
 
 ## --- A encosta (19.12) ---
@@ -257,6 +261,75 @@ func get_openings() -> Array[Rect2]:
 	var across := trail.outward.abs()
 	var size := along * width + across * OPENING_DEPTH
 	return [Rect2(trail.start - size / 2.0, size)]
+
+
+## O PÉ DA TRILHA (Fase 23.2): um lugar para uma construção de "footprint"
+## metros (x = largura, z = fundo) do lado de fora da mureta, ao lado da reta do
+## começo da trilha (na faixa plana: MountainTrail.FLAT_METERS), sem encostar na
+## mureta nem no acostamento da trilha. A frente da construção (o -Z dela) fica
+## virada para o centro da praça. Dos dois lados da trilha, fica o mais para
+## dentro da cunha (o mais longe da beirada dela, onde a neve é do bairro). A
+## altura é a do chão mais alto debaixo dela (nunca abaixo de 0).
+## Quem usa: a cidade, para o endereço "trilha" da casa.
+func trailhead_spot(footprint: Vector2) -> Transform3D:
+	var lateral := Vector2(-trail.outward.y, trail.outward.x)
+	var best := Transform3D()
+	var best_inside := -INF
+	for side in [1.0, -1.0]:
+		var spot := _trailhead_on_side(footprint, lateral * side)
+		var center := Vector2(spot.origin.x, spot.origin.z)
+		var inside := field.edge_distance(center)
+		if inside > best_inside:
+			best_inside = inside
+			best = spot
+	var center := Vector2(best.origin.x, best.origin.z)
+	best.origin.y = maxf(0.0, _highest_ground(center, best.basis, footprint))
+	return best
+
+
+## O lugar de um lado da trilha ("away" = para que lado, no chão). A frente
+## olha a praça, então o giro depende do lugar e o lugar do giro (o retângulo
+## girado ocupa mais): duas voltas bastam (o giro muda pouco).
+func _trailhead_on_side(footprint: Vector2, away: Vector2) -> Transform3D:
+	var from_wall := TRAILHEAD_WALL_GAP
+	var from_trail := field.trail_width / 2.0 + Heightfield.SHOULDER + TRAILHEAD_TRAIL_GAP
+	var basis := Basis.IDENTITY
+	var center := trail.start
+	for pass_index in 2:
+		var reach_out := _half_extent(basis, footprint, trail.outward)
+		var reach_side := _half_extent(basis, footprint, away)
+		center = trail.start + trail.outward * (from_wall + reach_out) + away * (from_trail + reach_side)
+		var toward := -center.normalized()  # para o centro da praça
+		basis = Basis(Vector3.UP, atan2(-toward.x, -toward.y))
+	return Transform3D(basis, Vector3(center.x, 0.0, center.y))
+
+
+## Meia medida (m) do retângulo girado, ao longo de uma direção do chão.
+static func _half_extent(basis: Basis, footprint: Vector2, direction: Vector2) -> float:
+	var along_x := absf(Vector2(basis.x.x, basis.x.z).dot(direction))
+	var along_z := absf(Vector2(basis.z.x, basis.z.z).dot(direction))
+	return along_x * footprint.x / 2.0 + along_z * footprint.y / 2.0
+
+
+## O chão mais alto (m) debaixo do retângulo (amostrado de metro em metro).
+func _highest_ground(center: Vector2, basis: Basis, footprint: Vector2) -> float:
+	var highest := -INF
+	for point in footprint_points(center, basis, footprint):
+		highest = maxf(highest, field.surface_at(point))
+	return highest
+
+
+## Os pontos (no chão) de um retângulo girado, de metro em metro, com as bordas.
+static func footprint_points(center: Vector2, basis: Basis, footprint: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var steps := Vector2i(ceili(footprint.x), ceili(footprint.y))
+	var axis_x := Vector2(basis.x.x, basis.x.z)
+	var axis_z := Vector2(basis.z.x, basis.z.z)
+	for i in steps.x + 1:
+		for j in steps.y + 1:
+			var local := Vector2(-footprint.x / 2.0 + footprint.x * i / steps.x, -footprint.y / 2.0 + footprint.y * j / steps.y)
+			points.append(center + axis_x * local.x + axis_z * local.y)
+	return points
 
 
 ## A altura do chão (montanha, rampa e trilha) num ponto do mundo.

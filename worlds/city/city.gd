@@ -63,9 +63,18 @@ const METRO_CENTRAL_SPOT: Vector3 = Vector3(-6.0, 0.0, -6.0)
 ## 20 s correndo (9 m/s).
 const METRO_MAX_WALK: float = 180.0
 const METRO_MAX_PER_DISTRICT: int = 4
-## A CASA (Fase 9): fica longe da cidade (fora de qualquer tamanho de
-## cidade), ao sul. Ninguém a vê de fora: entra-se pela porta "Casa" da praça.
-const HOME_ORIGIN: Vector3 = Vector3(0.0, 0.0, 1500.0)
+## O ENDEREÇO DA CASA (Fase 23.2; os números do protótipo, a 23.1). O tema
+## diz o tipo (HomeProfile.address) e a cidade diz onde fica (_home_addresses).
+## A TORRE: o núcleo fica num canto da praça, HOME_TOWER_CORNER m do centro em
+## x e em z, no canto oposto à montanha (sem montanha, o sudoeste), e o chão da
+## sala fica a HOME_TOWER_FLOOR m, com a janela olhando a montanha (sem ela, o
+## norte). Tipo desconhecido, ou sem lugar nesta cidade, vai para a torre.
+const HOME_TOWER_CORNER: float = 9.0
+const HOME_TOWER_FLOOR: float = 30.0
+const DEFAULT_HOME_ADDRESS: String = "torre"
+## A troca de tema com o jogador em casa: a tela escurece este tanto (s), a casa
+## muda de endereço e a tela clareia no mesmo tanto (~0,5 s ao todo).
+const HOME_MOVE_FADE: float = 0.25
 ## A chuva da cidade (19.6): o nó que mostra o tempo fora dos bairros com
 ## clima próprio. E o nome de cada tempo no aviso do tempo acelerado.
 const CITY_WEATHER_NAME: String = "DistrictWeather_cidade"
@@ -117,6 +126,16 @@ var _shells: Dictionary[String, GDScript] = {
 	"building": CityBuilding,
 	"arch": ArchShell,
 }
+## Os endereços que a cidade sabe dar à casa (Fase 23.2), no mesmo padrão: o
+## tipo que vem no perfil do tema (HomeProfile.address) → o método que diz onde
+## fica (um Transform3D, ou null se não há lugar nesta cidade). Endereço novo =
+## uma linha aqui e um método; nenhum tema tem nome no código.
+var _home_addresses: Dictionary[String, StringName] = {
+	"torre": &"_tower_home_address",
+	"trilha": &"_trail_home_address",
+}
+## A casa está no meio de um escurecer de troca de endereço (_place_home).
+var _home_fading: bool = false
 var _ambience_bed: AudioStreamPlayer
 ## Bonequinhos dos amigos que estão na praça.
 var _plaza_friends: Array[FriendNpc] = []
@@ -200,11 +219,15 @@ func _ready() -> void:
 	var half := CityLayout.half_extent(cells)
 	_map.set_bounds(half)
 	await _build_metro(districts)
-	# A porta "Casa" vira um marco nos mapas (depois das estações: fica por cima).
-	_map.add_landmark("home", "Casa", Vector2(HOME_DOOR_SPOT.x, HOME_DOOR_SPOT.z), HomeDoorFacade.NEON_COLOR)
+	# A porta da casa vira um marco nos mapas (depois das estações: fica por
+	# cima). Ele anda com a casa (_publish_home_place).
+	_publish_home_place()
 	await _keep_frame_light()
 	# A montanha vem antes da mureta: a trilha abre um vão nela.
 	var openings := await _build_backdrop(districts, half)
+	# Agora a cidade tem forma (os bairros e a montanha): a casa sai do endereço
+	# provisório e vai ao do tema. O jogador em casa vai junto, sem perceber.
+	_place_home()
 	# Os marcos sem telhado (a torre do RPG) vêm depois da montanha (eles ficam
 	# no mirante) e antes dos pinheiros (que não nascem na base deles).
 	_build_anchored_landmarks(districts)
@@ -414,6 +437,8 @@ func _rebuild_backdrop() -> void:
 		fresh.visible = true
 		fresh.get_dressing().set_night(_day_night.get_night())
 		_backdrop_cell = fresh.cell_meters
+		# O pé da trilha é lido da montanha nova (23.2): a casa vai para lá.
+		_place_home()
 	_backdrop_rebuilding = false
 
 
@@ -1198,15 +1223,20 @@ func get_ambience_bed() -> AudioStreamPlayer:
 
 # --- Casa ----------------------------------------------------------------------
 
-## A casa fica longe, em HOME_ORIGIN, e a porta "Casa" fica na praça. As duas
-## portas se ligam: a da praça leva para dentro de casa, e a da casa traz de
-## volta para a frente da porta da praça. O sol da cidade não ilumina dentro.
+## A casa mora no endereço do tema (23.2). Ela monta antes de a biblioteca ser
+## lida, então nasce no endereço provisório: a torre virada para o norte (a
+## cidade ainda não sabe onde fica a montanha). Quando sabe, _place_home a leva.
+## Até a 23.4, a porta "Casa" da praça (o quiosque) leva para dentro de casa,
+## onde quer que ela esteja, e a porta da rua traz de volta para a frente do
+## quiosque. O sol da cidade não ilumina dentro.
 func _build_home() -> void:
 	_home = Home.new()
 	_home.name = "Home"
-	_home.position = HOME_ORIGIN
 	add_child(_home)
 	# O sol da cidade não entra em casa: veja _setup_sky_light.
+	_home.moved.connect(_publish_home_place)
+	# Tema novo (o config.cfg ou a visita): talvez outro endereço.
+	_home.choices_changed.connect(_place_home.bind(true))
 
 	_home_door = TravelDoor.new()
 	_home_door.name = "HomeDoor"
@@ -1216,7 +1246,8 @@ func _build_home() -> void:
 	_home_door.position = HOME_DOOR_SPOT
 	_home_door.rotation.y = PI  # a frente (+Z) da porta aponta para o chafariz (norte)
 	add_child(_home_door)
-	_home_door.set_destination(_home.get_spawn_transform())
+	# O endereço provisório (a casa avisa moved, e a porta passa a levar a ela).
+	_place_home()
 	# A aparência é da cidade (o TravelDoor só tem a lógica): o quiosque com o
 	# néon "CASA", no mesmo lugar e virado para o mesmo lado.
 	var facade := HomeDoorFacade.new()
@@ -1236,15 +1267,101 @@ func get_home() -> Home:
 	return _home
 
 
-## O ponto de vista da janela da casa (veja WINDOW_VIEW_REACH). Entra só com a
-## cidade pronta: até lá, a janela fica com a vista de reserva.
-func _add_window_view_point(half: float) -> void:
-	var toward := Vector2(0.0, -1.0)  # sem montanha: para o norte
-	var terrain := get_node_or_null("BackdropTerrain_%s" % _backdrop_district) as BackdropTerrain
+## ONDE A CASA MORA (Fase 23.2): o lugar do endereço "kind" nesta cidade, agora
+## (a origem da casa, no chão da sala, e para onde a janela olha, o -Z). Tipo
+## desconhecido, vazio, ou sem lugar (a trilha sem montanha) = a torre.
+func home_address(kind: String) -> Transform3D:
+	var spot: Variant = null
+	if _home_addresses.has(kind):
+		spot = call(_home_addresses[kind])
+	if spot == null:
+		spot = call(_home_addresses[DEFAULT_HOME_ADDRESS])
+	return spot
+
+
+## A torre: o canto da praça oposto à montanha, com a janela olhando para ela.
+## Sem montanha, o canto sudoeste, olhando o norte.
+func _tower_home_address() -> Variant:
+	var toward := _toward_mountain()
+	var sx := -signf(toward.x) if absf(toward.x) > 0.01 else -1.0
+	var sz := -signf(toward.y) if absf(toward.y) > 0.01 else 1.0
+	var spot := Vector3(sx * HOME_TOWER_CORNER, HOME_TOWER_FLOOR, sz * HOME_TOWER_CORNER)
+	# Girar em Y leva o -Z (a janela) para "toward".
+	return Transform3D(Basis(Vector3.UP, atan2(-toward.x, -toward.y)), spot)
+
+
+## A trilha: o pé da trilha da montanha (a montanha oferece o lugar). Sem
+## montanha, null (a casa vai para a torre).
+func _trail_home_address() -> Variant:
+	var terrain := _backdrop_terrain()
+	if terrain == null:
+		return null
+	return terrain.trailhead_spot(Home.outer_footprint())
+
+
+## A montanha de agora (null sem montanha, ou antes de ela existir).
+func _backdrop_terrain() -> BackdropTerrain:
+	if _backdrop_district.is_empty():
+		return null
+	return get_node_or_null("BackdropTerrain_%s" % _backdrop_district) as BackdropTerrain
+
+
+## Para onde fica a montanha, vista do centro da praça (no chão, Vector2(x, z),
+## de tamanho 1): a direção da torre do mirante. Sem montanha (ou com a torre a
+## menos de 1 m do centro), o norte.
+func _toward_mountain() -> Vector2:
+	var terrain := _backdrop_terrain()
 	if terrain != null:
 		var tower := terrain.tower_spot()
 		if Vector2(tower.x, tower.z).length() > 1.0:
-			toward = Vector2(tower.x, tower.z).normalized()
+			return Vector2(tower.x, tower.z).normalized()
+	return Vector2(0.0, -1.0)
+
+
+## A casa vai ao endereço do tema dela (todas as portas de entrada passam por
+## aqui: a abertura, a troca de tema, a visita e a montanha refeita). Quem move
+## é a casa (Home.move_to), levando junto quem está dentro; a cidade nunca move
+## o jogador por causa da casa. Com "fade_if_inside" (a troca de tema e a
+## visita) e o jogador dentro, a tela escurece (HOME_MOVE_FADE), a casa muda de
+## lugar e a tela clareia: a vista da janela não pula (Pronto para VR). Uma
+## troca no meio do escurecer é lida no fim dele.
+func _place_home(fade_if_inside: bool = false) -> void:
+	if _home == null or _home_fading:
+		return
+	var target := home_address(_home.get_profile().address)
+	if _home.global_transform.is_equal_approx(target):
+		return
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if not fade_if_inside or player == null or player.is_traveling() or not _home.holds(player.global_position):
+		_home.move_to(target)
+		return
+	_home_fading = true
+	ScreenFade.fade_out(HOME_MOVE_FADE)
+	await get_tree().create_timer(HOME_MOVE_FADE).timeout
+	_home_fading = false
+	# A vista da janela pula com a tela toda preta (o fim do escurecer).
+	ScreenFade.set_amount(1.0)
+	_home.move_to(home_address(_home.get_profile().address))
+	# Uma viagem que começou no escuro clareia sozinha, no fim dela.
+	if not player.is_traveling():
+		ScreenFade.fade_in(HOME_MOVE_FADE)
+
+
+## Quem guarda um lugar da casa lê de novo (Home.moved): a porta "Casa" da
+## praça leva ao ponto de nascer, e o marco "Casa" do mapa fica na porta da rua
+## da casa.
+func _publish_home_place() -> void:
+	if _home_door != null:
+		_home_door.set_destination(_home.get_spawn_transform())
+	if _map != null:
+		var door := _home.get_front_door().global_position
+		_map.set_landmark("home", "Casa", Vector2(door.x, door.z), HomeDoorFacade.NEON_COLOR)
+
+
+## O ponto de vista da janela da casa (veja WINDOW_VIEW_REACH). Entra só com a
+## cidade pronta: até lá, a janela fica com a vista de reserva.
+func _add_window_view_point(half: float) -> void:
+	var toward := _toward_mountain()  # sem montanha: para o norte
 	var reach := maxf(half * WINDOW_VIEW_REACH, WINDOW_VIEW_MIN_REACH)
 	var height := maxf(half * WINDOW_VIEW_HEIGHT, WINDOW_VIEW_MIN_HEIGHT)
 	var point := WindowViewPoint.new()
