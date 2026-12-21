@@ -9,7 +9,8 @@
 - **O que muda junto:** a luz de dentro é refeita (você aprova pelas folhas), a chuva para no telhado, e trocar o tema leva a casa, e você junto, ao outro endereço. Na Leve, a janela mostra a foto.
 - **A ordem:** primeiro um protótipo descartável (o custo, a aparência e o lugar da torre), que você aprova. Depois vêm duas trilhas: A (endereço → torre → vidro e luz → chuva → cabana no lugar) e B (elevador → amostra da cabana → neve no vidro). A fase fecha com a medida e a rodada final de folhas.
 - **Agora:** o protótipo passou: com o vidro, a casa roda a ~200–220 FPS na Alta (hoje ~255). Andam a 23.2 (o endereço) e a 23.3 (o elevador).
-- **Decisões que esperam você:** nenhuma. A fase para nos três marcos que faltam: a amostra da cabana, as folhas da luz da casa e a rodada final.
+- **A cama (pedida por você):** em todas as versões da casa, deitar e deixar os olhos fecharem fecha o hub (23.11 e 23.12).
+- **Decisões que esperam você:** nenhuma agora. A fase para nos marcos que faltam: a amostra nova da cabana (23.7.1), a amostra da cama (23.11), as folhas da luz da casa (23.5) e a rodada final.
 
 ## Contexto
 É o [item 5 da ROADMAP](../ROADMAP.md#5-a-janela-de-verdade), pedido pelo dono em 2026-11-14 e escolhido como Fase 23 em 2026-12-19, durante a 22. Hoje a casa fica a 1,5 km da cidade (`HOME_ORIGIN`), a porta "Casa" da praça é um teletransporte com tela preta, e a janela mostra um retrato da cidade tirado de um ponto alto. A revisão de risco da 22.2 achou o problema de fundo: dentro de casa, a câmera troca para o ambiente da casa, a Godot para de medir a luz, e a saída não mostra o "olho se acostumando".
@@ -30,6 +31,7 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
 - **O tema e a visita:** trocar o tema leva a casa, e você, ao outro endereço; a visita continua funcionando.
 - **A medida:** o `medir_desempenho` no desktop (Alta, 200 jogos, 13h e 22h; casa, espelho, rua e montanha), na `main` e na `fase-23`, com o número mostrado ao dono. Não há teto fixo: o dono decide vendo.
 - **Os testes:** a bateria completa e o `--matriz` passam, e cada recurso novo tem o seu `check_*`.
+- **A cama:** nos dois temas, deitar na cama e deixar os olhos fecharem fecha o hub; mexer-se antes cancela.
 - **As folhas:** o dono aprova a rodada final.
 
 ## Decisões de arquitetura
@@ -94,9 +96,9 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
 ## Subetapas
 O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto anda com o lote aprovado. A coordenadora dispara cada subetapa assim que a anterior passa nos testes, nomeia a aba (`<trilha> · 23.N <assunto> (<modelo>)`) e manda as folhas a cada entrega. No máximo dois workers grandes ao mesmo tempo. As trilhas se juntam na `fase-23`, e a coordenadora roda a bateria completa a cada junção.
 
-- **Trilha A (o mundo, em sequência):** 23.2 → 23.4 → 23.5 → 23.6 → 23.8 → 23.10.
-- **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.7.1 (o ajuste pedido pelo dono) → 23.9.
-- **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro.
+- **Trilha A (o mundo, em sequência):** 23.2 → 23.4 → 23.5 → 23.6 → 23.8 → 23.12 (a cama, pedida pelo dono) → 23.10.
+- **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.7.1 (o ajuste pedido pelo dono) → 23.11 (o modelo da cama) → 23.9.
+- **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro; a 23.12 espera a 23.8 juntada e a amostra da 23.11 aprovada.
 
 **O portão**
 - [x] **23.1 O protótipo da janela de verdade** — `c896258`, 2026-12-20 (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-23`, branch local `prototipo/fase-23`, que nunca entra na `main`)
@@ -289,6 +291,44 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Captura: o vidro da cabana na neve e o do loft na chuva.
   - Commit: `Fase 23.9: a neve no vidro da cabana`
 
+**A cama (pedida pelo dono em 2026-12-21)**
+- [ ] **23.11 A amostra da cama** (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cama`)
+  - Faz:
+    - um script de Blender refazível (`tools/blender/gerar_cama.py`, com as peças comuns de `comum.py`), no padrão da poltrona e da lareira;
+    - **duas camas de casal** (~1,4 × 1,9 m, a cabeceira a ~1 m), uma por tema:
+      - a do loft: baixa, de plataforma;
+      - a da cabana: de madeira rústica, com colcha (no tom da cabana mais rústica da 23.7.1);
+    - o colchão, o travesseiro e a roupa de cama em malhas próprias, para o corpo deitar no lugar certo;
+    - uma malha por material, ~300 KiB por cama;
+    - uma folha de amostra com as duas camas, com a pessoa de 1,75 m para a escala.
+  - Arquivos: `tools/blender/gerar_cama.py` (novo), `assets/models/home/bed_loft.glb` e `assets/models/home/bed_cabin.glb` (e os `.import`), `assets/models/home/README.md`, `tools/blender/README.md`, `tests/check_home_models.gd`.
+  - Teste: `check_home_models` (carrega, cabe no orçamento, as malhas, a altura do colchão).
+  - **Marco do dono:** aprova a amostra antes da 23.12.
+  - Commit: `Fase 23.11: a amostra da cama`
+- [ ] **23.12 Dormir para fechar o hub** (tamanho: grande, uma interação nova com o corpo, a câmera e o fechar do hub · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.8 juntada e da 23.11 aprovada)
+  - Faz:
+    - **a cama em todas as versões da casa:** no loft e na cabana, em todas as disposições do catálogo, num lugar livre que não tape a janela nem o caminho da porta. Se nenhum lugar fixo couber, nasce uma âncora nova no `HomeLayout`, pelos geradores;
+    - **a interação:** olhar a cama e apertar E ("E para dormir"):
+      - **na 3ª pessoa:** o corpo vai até a beirada, senta e deita, com a cabeça no travesseiro. O modelo de hoje (Quaternius) não tem um clipe de deitar: as poses são feitas por código no esqueleto, e a fase do corpo (item 11) refina. A câmera fica com o jogador;
+      - **na 1ª pessoa:** uma piscada (a tela escurece rápido) e o jogador abre os olhos já deitado, olhando o teto e a janela. A câmera nunca é levada até o travesseiro: ela troca de lugar no escuro (Pronto para VR);
+      - **os olhos fechando:** as pálpebras (duas faixas escuras, de cima e de baixo, com uma piscada no meio) fecham devagar em ~3 s, e o hub fecha pelo mesmo caminho do menu (`HubWindow.quit_hub`);
+    - **para não fechar sem querer:** mexer-se (andar, olhar, Esc) enquanto os olhos fecham levanta o jogador e cancela. Com apps abertos, o cartão avisa "N apps abertos vão fechar", como o menu, e pede um segundo E;
+    - **a visita:** os amigos veem o seu avatar deitado (a pose vai na receita da visita); fechar o hub encerra a visita como o menu já faz.
+  - Arquivos: `worlds/home/home.gd`, `worlds/home/themes/*_decor.gd`, `worlds/home/home_bed.gd` (novo, o nome final é do worker), `profiles/home_layout.gd` e o catálogo (se nascer âncora, pelos geradores), `player/player.gd` e `player/player_avatar.gd` (deitar), `components/avatar/avatar_body.gd` (as poses), `ui/screen_fade.gd` ou um efeito novo de pálpebras, `worlds/home/home_visit.gd` (a pose deitada), `tests/check_cama.gd` (novo).
+  - Teste:
+    - **`check_cama`:**
+      - a cama existe nos dois temas e em todas as disposições, sem tapar a janela nem a porta;
+      - olhar e apertar E deita o jogador;
+      - na 1ª pessoa, a câmera só troca de lugar com a tela escura;
+      - mexer-se durante os olhos fechando cancela e nada fecha;
+      - sem cancelar, o caminho do `quit_hub` é chamado (com um gancho de teste, sem fechar a bateria);
+      - com apps abertos, o primeiro E só avisa.
+    - Sabotar uma cópia para ver o teste ficar vermelho.
+    - `check_home`, `check_home_visit`, `check_mirror`, `check_input_device` e a bateria completa.
+  - Captura: a cama no loft e na cabana; o deitar em 3ª pessoa; a vista deitada em 1ª pessoa; os olhos fechando.
+  - Manual: em casa, olhe a cama e aperte E: o personagem deita e os olhos fecham devagar. Mexa o mouse antes de fecharem: ele levanta. Repita sem mexer: o hub fecha.
+  - Commit: `Fase 23.12: dormir para fechar o hub`
+
 **Fechamento**
 - [ ] **23.10 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
@@ -368,6 +408,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - **o olho:** a velocidade 0,7 e a faixa de 25 a 1600.
 - 2026-12-20: **as duas trilhas rodam em worktrees do Orca.** O checkout `C:\Projetos\game-hub` é dividido com outras sessões, que podem trocar a branch dele. A coordenadora junta cada entrega na `fase-23` nesse checkout, conferindo a branch no mesmo comando, e roda lá a bateria completa.
 - 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
+- 2026-12-21: **a cama entra na fase (pedido do dono).** Em todas as versões da casa, deitar na cama e fechar os olhos fecha o hub. O modelo é a 23.11 (trilha B, com amostra) e a interação é a 23.12 (trilha A, depois da 23.8), antes do fechamento. O corpo deita por poses feitas por código, porque o modelo da Quaternius não tem um clipe de deitar. Na 1ª pessoa, a câmera troca de lugar numa piscada, sem ser levada (Pronto para VR).
 - 2026-12-21: **a amostra da cabana (23.7) voltou para ajuste.** O dono pediu "mais rústica", e o ajuste é a 23.7.1. O orçamento do modelo cede para ~1 MB.
 - 2026-12-20: o modelo da 23.7 vai para `assets/models/home/cabin_exterior.glb`, na pasta e no padrão de nome dos modelos da casa, em vez de `assets/models/casa/cabana_fora.glb`.
 
@@ -382,3 +423,4 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 8. Abra o mapa (M) e a busca: "Casa" leva para dentro da casa.
 9. Abra uma visita com duas janelas (`bash tools/abrir_segunda_janela.sh`): quem visita entra na sala com o tema de quem convidou.
 10. Olhe o espelho: ele reflete a sala e a janela.
+11. Olhe a cama e aperte E: o personagem deita e os olhos fecham devagar. Mexa o mouse antes: ele levanta. Repita sem mexer: o hub fecha.
