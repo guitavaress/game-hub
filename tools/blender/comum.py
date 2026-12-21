@@ -1347,3 +1347,40 @@ def manta_de_neve(comprimento, largura, espessura, semente, passo=0.45,
         bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     bm.normal_update()
     return bm
+
+
+# --- Cabana mais rústica (23.7.1): acréscimos, sem alterar o que já existe ------
+
+def seixo(largura, altura, saliencia, semente, lados=8, quadrado=2.6, enterra=0.03):
+    """Um seixo de rio visto de frente: uma cúpula lisa e baixa (x = largura,
+    y = altura, z = para fora), com a base no plano z = 0 e a borda enterrada
+    "enterra" metros nele (o miolo de argamassa esconde o fundo, que não existe).
+    O contorno é uma elipse meio quadrada ("quadrado": 2 = elipse, maior =
+    mais cheia nos cantos) e ondulada; o alto, um pouco fora do meio. Poucos
+    triângulos (3 x lados): a forma redonda vem das normais lisas."""
+    rnd = random.Random(semente)
+    desvio = Vector((rnd.uniform(-90, 90), rnd.uniform(-90, 90), rnd.uniform(-90, 90)))
+    bm = bmesh.new()
+    a0 = rnd.uniform(0.0, math.tau)
+    topo = Vector((rnd.uniform(-0.12, 0.12) * largura, rnd.uniform(-0.1, 0.1) * altura, 0.0))
+    fora, dentro = [], []
+    for k in range(lados):
+        a = a0 + math.tau * k / lados
+        c, s = math.cos(a), math.sin(a)
+        ex = 2.0 / quadrado
+        x = math.copysign(abs(c) ** ex, c) * largura / 2.0
+        y = math.copysign(abs(s) ** ex, s) * altura / 2.0
+        onda = 1.0 + 0.09 * noise.noise(Vector((c * 1.3, s * 1.3, 0.0)) + desvio)
+        fora.append(bm.verts.new((x * onda, y * onda, -enterra)))
+        # O anel de dentro puxa para o alto (fora do meio): a pedra não é simétrica.
+        p = Vector((x * onda, y * onda, 0.0)) * 0.62 + topo * 0.38
+        dentro.append(bm.verts.new((p.x, p.y, saliencia * rnd.uniform(0.72, 0.84))))
+    centro = bm.verts.new((topo.x, topo.y, saliencia * rnd.uniform(0.95, 1.05)))
+    for k in range(lados):
+        k2 = (k + 1) % lados
+        bm.faces.new((centro, dentro[k], dentro[k2]))
+        bm.faces.new((dentro[k], fora[k], fora[k2], dentro[k2]))
+    for f in bm.faces:
+        f.smooth = True
+    bm.normal_update()
+    return bm

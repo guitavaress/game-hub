@@ -142,10 +142,12 @@ func _model(file: String, names: Array[String], budget: int, expected: AABB) -> 
 ## sala mudar, o teste avisa que a casca não casa mais.
 func _check_exterior() -> void:
 	# A AABB é a do gerar_cabana_fora.py: x ±5,79 (o beiral), da base de pedra
-	# (10 cm dentro da neve, que fica em -0,51) à neve da cumeeira, e do pé da
-	# chaminé (norte) ao pé da escada (sul).
-	var shell: Dictionary = _model("cabin_exterior", ["wood", "stone", "roof", "snow", "chinking"], 800 * 1024,
-			AABB(Vector3(-5.7855, -0.61, -5.018), Vector3(11.571, 7.4164, 11.6451)))
+	# (10 cm dentro da neve, que fica em -0,51) à neve da cumeeira, e do monte
+	# de neve do norte (na linha do beiral) ao pé da escada (sul). 23.7.1: o
+	# orçamento cedeu para 1 MiB (a cabana mais rústica: troncos tortos, a
+	# chaminé de seixos, mais neve e pingentes, o cepo com o machado).
+	var shell: Dictionary = _model("cabin_exterior", ["wood", "stone", "roof", "snow", "chinking"], 1024 * 1024,
+			AABB(Vector3(-5.7855, -0.61, -5.6), Vector3(11.571, 7.5708, 12.223)))
 	if shell.size() != 5:
 		return
 	# As constantes lidas do script (sem compilar a Home, que pede os autoloads).
