@@ -95,7 +95,7 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
 O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto anda com o lote aprovado. A coordenadora dispara cada subetapa assim que a anterior passa nos testes, nomeia a aba (`<trilha> · 23.N <assunto> (<modelo>)`) e manda as folhas a cada entrega. No máximo dois workers grandes ao mesmo tempo. As trilhas se juntam na `fase-23`, e a coordenadora roda a bateria completa a cada junção.
 
 - **Trilha A (o mundo, em sequência):** 23.2 → 23.4 → 23.5 → 23.6 → 23.8 → 23.10.
-- **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.9.
+- **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.7.1 (o ajuste pedido pelo dono) → 23.9.
 - **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro.
 
 **O portão**
@@ -132,7 +132,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - O `medir_desempenho` mede a casa pelo `get_spawn_transform()`, então segue a casa no lugar novo sem adaptação.
 
 **Trilha A: o mundo**
-- [ ] **23.2 O endereço da casa** (tamanho: grande, contrato entre sistemas e `.tres` · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+- [x] **23.2 O endereço da casa** — `5954c4a`, 2026-12-21 (tamanho: grande, contrato entre sistemas e `.tres` · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz:
     - **O campo `address`:** no `HomeProfile`, nos dois geradores e nos dois `.tres`, refeitos pelos geradores.
     - **A tabela de endereços da cidade:** `"torre"`, com o lugar da 23.1, e `"trilha"`, com o pé da trilha. Sem montanha, `"trilha"` cai em `"torre"`.
@@ -155,6 +155,13 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - `check_home`, `check_home_start`, `check_home_visit`, `check_meeting_view`, `check_city_map`, `check_mountain_fallback`, `check_footsteps`, a bateria completa e o `--matriz` do `check_endereco_casa`.
   - Manual: na aba CASA, troque o tema dentro de casa: a tela escurece rápido e você continua no mesmo lugar da sala. Pelo mapa, o marco "Casa" está na torre da praça (loft) ou no pé da trilha (cabana).
   - Commit: `Fase 23.2: o endereço da casa`
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`cd19aae`), com a bateria completa TUDO OK e a matriz do `check_endereco_casa` 8 de 8. A revisão de risco está rodando.
+    - **A API:** `HomeProfile.address`; `City.home_address(tipo)` com a tabela `_home_addresses`; `BackdropTerrain.trailhead_spot(medidas)`; `Home.move_to`, o sinal `moved`, `holds(ponto)` e `outer_footprint()`; `Player.shift_by`, `get_travel_target` e `retarget_travel`.
+    - **Os geradores dos perfis da casa** estavam defasados dos `.tres`, que tinham sido afinados à mão nas 17.x. Eles foram reescritos com os valores de hoje, e uma comparação campo a campo deu 0 diferenças.
+    - **O Jolt** dá uma saída e uma entrada falsas na área "em casa" no quadro seguinte ao `move_to`. A área agora confere `holds` antes de aceitar a saída, porque sem isso a visita acabava sozinha.
+    - **A troca de tema dentro de casa:** a sala troca de tema na hora, como hoje, e o escurecer cobre a mudança de lugar, que é quando a vista da janela pula. Escurecer antes de trocar a sala quebraria a troca imediata da visita.
+    - **Com a biblioteca de teste,** a montanha fica do outro lado, e o canto da torre é (9, 9). O quiosque e o ponto de chegada da porta caem dentro do núcleo: os dois saem na 23.4.
+    - **Para a 23.8:** a cabana flutua 12 a 30 cm acima da neve, e a janela dela fica a ~1 m da mureta. A névoa e os postes do bioma perto dela ainda não foram conferidos.
 - [ ] **23.4 A torre da casa** (tamanho: grande, geometria · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.3 juntada)
   - Faz:
     - **A torre por código** (`worlds/city/home_tower.gd`) no endereço `"torre"`: a fachada como os prédios da cidade, o néon "CASA" no alto e o saguão térreo aberto para a praça.
@@ -259,6 +266,19 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_home_models`.
   - **Marco do dono:** aprova a amostra antes da 23.8. Sem aprovação, a amostra volta para ajuste.
   - Commit: `Fase 23.7: a amostra da cabana por fora`
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`ef0efa0`). O modelo tem 794 KiB e 17.473 triângulos, em cinco malhas (`wood`, `stone`, `roof`, `snow`, `chinking`). A folha está em `game-hub-referencias/fase-23/23.7/`. **O dono pediu "mais rústica"**, e o ajuste é a 23.7.1.
+- [ ] **23.7.1 A cabana mais rústica** (tamanho: pequena, ajuste do modelo · quem: Opus, worker novo · esforço: high · trilha B, worktree `cabana2`)
+  - Faz, no `gerar_cabana_fora.py`:
+    - troncos mais tortos e variados, com as pontas dos cantos de comprimentos diferentes;
+    - a massa entre os troncos mais larga e irregular;
+    - a chaminé de pedras de rio, maiores e mais redondas;
+    - mais neve e mais pingentes;
+    - uma tora de rachar lenha com um machado.
+    As medidas que casam com a sala não mudam.
+  - **O orçamento cede para ~1 MB** (decisão da coordenadora, 2026-12-21): o modelo tinha só 6 KiB de folga, e o pedido acrescenta peças.
+  - Teste: `check_home_models`. Captura: a mesma folha, "antes | depois".
+  - **Marco do dono:** aprova a amostra nova antes da 23.8.
+  - Commit: `Fase 23.7.1: a cabana mais rústica`
 - [ ] **23.9 A neve no vidro da cabana** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `neve-vidro`, depois da 23.5 juntada)
   - Faz:
     - quando o que cai no endereço é neve, o vidro mostra flocos grudados e flocos caindo de lado, sem gota escorrendo nem lente;
@@ -348,6 +368,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - **o olho:** a velocidade 0,7 e a faixa de 25 a 1600.
 - 2026-12-20: **as duas trilhas rodam em worktrees do Orca.** O checkout `C:\Projetos\game-hub` é dividido com outras sessões, que podem trocar a branch dele. A coordenadora junta cada entrega na `fase-23` nesse checkout, conferindo a branch no mesmo comando, e roda lá a bateria completa.
 - 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
+- 2026-12-21: **a amostra da cabana (23.7) voltou para ajuste.** O dono pediu "mais rústica", e o ajuste é a 23.7.1. O orçamento do modelo cede para ~1 MB.
 - 2026-12-20: o modelo da 23.7 vai para `assets/models/home/cabin_exterior.glb`, na pasta e no padrão de nome dos modelos da casa, em vez de `assets/models/casa/cabana_fora.glb`.
 
 ## Checklist de teste manual (fim da fase)
