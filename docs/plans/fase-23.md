@@ -198,7 +198,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **A floreira do canto da torre** virou um nó separado, que sai e volta com a torre. Um vazamento dela ao fechar a cidade foi corrigido.
     - **O `check_phase6_audio`** ganhou outra linha de corrida de passos (z = 4), porque a de antes batia no núcleo.
     - **Para conferir no fim:** o saguão parece escuro à noite, de longe, e o canto da floreira solta é escolhido uma vez, quando a praça é montada. Fica para as folhas da 23.10.
-- [ ] **23.5 O vidro e a luz de dentro** (tamanho: grande, integração entre câmera, ambiente, luz e shader · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+- [x] **23.5 O vidro e a luz de dentro** — `6dc874f`, 2026-12-21 (tamanho: grande, integração entre câmera, ambiente, luz e shader · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz:
     - **Um ambiente só:** a sala usa o ambiente e os atributos da cidade; o `set_indoors` só liga o "estar dentro"; saem o `Environment` da casa, os atributos neutros da casa e o `INDOOR_CAMERA_FAR`.
     - **A luz refeita (pelos números da 23.1):** a sonda interior; as luminárias a ~0,5x à noite; o sol falso apontado pelo sol de verdade e aceso só do lado da janela; o sol da cidade fora da sala; sai a luz do dia falsa.
@@ -224,6 +224,32 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - **Marco do dono:** as folhas "antes | depois" da luz da casa.
   - Manual: de dentro de casa, ande olhando a janela: a vista não deforma. Ponha a noite e veja as luzes acenderem lá fora. Saia e veja a imagem se acertar em ~2 s.
   - Commit: `Fase 23.5: o vidro e a luz de dentro`
+  - **Resultado (2026-12-21):** `6dc874f` e `2877c4e` (o atlas de reflexos), juntados na `fase-23` em `00d674f`. A bateria completa e a matriz (`check_janela_de_verdade` e `check_endereco_casa`) deram TUDO OK. A revisão de risco está rodando, e as folhas aguardam o dono.
+    - **O que saiu:**
+      - da casa: o `Environment` e os atributos próprios, a luz do dia falsa (`Daylight`, `COVERED_DAYLIGHT`) e o `set_framing`;
+      - do jogador: o `INDOOR_CAMERA_FAR`;
+      - da cidade: o `_add_window_view_point` e as `WINDOW_VIEW_*`;
+      - da qualidade: o `GraphicsQuality.apply_indoor_light`.
+    - **A assinatura nova:** `set_indoors(on: bool, hidden_layers: int = 0)`.
+    - **Os valores finais:**
+      - o olho: de 25 a 1600, com velocidade 0,7;
+      - `SUN_FACING_FADE` 0,12 e `LAMP_NIGHT_SCALE` 0,5;
+      - `PROBE_MARGIN` 0,4 e `GLASS_FADE_SECONDS` 1,5;
+      - `WindowView.FADE_IN_SECONDS` 1,5 (era 3,5).
+    - **O atlas de reflexos (decisão da coordenadora):** uma sonda só criava o atlas padrão da Godot, com 64 lugares e ~490 MB de memória de vídeo. Com `rendering/reflections/reflection_atlas/reflection_count=8` no `project.godot`, a sonda custa ~67 MB: a casa vai de 535 MB na base para 602 MB. A sonda da casa é a única do projeto, e o `check_janela_de_verdade` confere os 8 lugares.
+    - **A medida** (desktop, Alta, 200 jogos, sem vsync, três rodadas alternadas; FPS médio):
+
+      | trecho | 13h antes → depois | 22h antes → depois |
+      |---|---|---|
+      | rua | 305 → 296 | 281 → 280 |
+      | casa | 381 → 336 | 375 → 273 |
+      | espelho | 377 → 346 | 384 → 307 |
+      | montanha | 390 → 390 | 354 → 354 |
+
+      A casa desenha ~600 objetos a mais por quadro, e o pior quadro dela é de 10 ms.
+    - **Para a 23.8:** pela janela da cabana, no pé da trilha, aparece a mureta, uma grade escura a ~1 m, bem na frente da vista.
+    - **Para as folhas do dono:** às 22h, na Alta, as luminárias ganham um halo forte, principalmente na cabana, porque o olho abre na sala escura e o glow da noite entra. Às 13h, o lado de fora fica estourado.
+    - **Para a 23.10:** os campos do perfil que ninguém lê mais (`window_view_zoom`, `window_view_pitch_degrees`, `daylight_energy`, `daylight_color`) saem pelos geradores. O retrato continua sendo tirado na Alta e na Média, só para o espelho.
 - [ ] **23.6 A chuva para no telhado** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz:
     - dentro de casa, a chuva e a neve continuam caindo lá fora; sai a `INDOOR_PRESENCE` que as escondia;
