@@ -7,9 +7,9 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 ## Agora
 - **Em andamento:** [Fase 23, A janela de verdade](plans/fase-23.md), aprovada em 2026-12-19, com o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
-  - **Agora:** prontos o protótipo (23.1), o endereço da casa (23.2: o loft a 30 m num canto da praça, a cabana no pé da trilha), o elevador (23.3) e a torre (23.4: o prédio com o néon "CASA", o saguão, o elevador e o patamar, sem tela preta). A cabana mais rústica (23.7.1) foi aprovada por você. Andam o vidro e a luz de dentro (23.5, a maior da fase) e a amostra da cama (23.11).
+  - **Agora:** prontos o protótipo (23.1), o endereço da casa (23.2: o loft a 30 m num canto da praça, a cabana no pé da trilha), o elevador (23.3) e a torre (23.4: o prédio com o néon "CASA", o saguão, o elevador e o patamar, sem tela preta). A cabana mais rústica (23.7.1) e as camas (23.11) foram aprovadas por você. Anda o vidro e a luz de dentro (23.5, a maior da fase).
   - **Nova, a seu pedido:** a cama em todas as versões da casa. Deitar e deixar os olhos fecharem fecha o hub (23.11, o modelo; 23.12, a interação, antes do fechamento).
-  - **Espera você:** nada até a amostra da cama (23.11) e as folhas da luz da casa (23.5).
+  - **Espera você:** nada até as folhas da luz da casa (23.5).
 - **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.

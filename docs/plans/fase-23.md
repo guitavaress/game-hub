@@ -310,7 +310,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Commit: `Fase 23.9: a neve no vidro da cabana`
 
 **A cama (pedida pelo dono em 2026-12-21)**
-- [ ] **23.11 A amostra da cama** (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cama`)
+- [x] **23.11 A amostra da cama** — `93eabad`, 2026-12-21 (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cama`)
   - Faz:
     - um script de Blender refazível (`tools/blender/gerar_cama.py`, com as peças comuns de `comum.py`), no padrão da poltrona e da lareira;
     - **duas camas de casal** (~1,4 × 1,9 m, a cabeceira a ~1 m), uma por tema:
@@ -323,6 +323,10 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_home_models` (carrega, cabe no orçamento, as malhas, a altura do colchão).
   - **Marco do dono:** aprova a amostra antes da 23.12.
   - Commit: `Fase 23.11: a amostra da cama`
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`06aac10`) e **aprovada pelo dono**. A folha está em `game-hub-referencias/fase-23/23.11/`.
+    - **Os arquivos:** `bed_loft.glb` (214 KiB) e `bed_cabin.glb` (273 KiB). Os tampos dos colchões ficam a 0,45 e 0,55 m, e o topo dos travesseiros a (±0,335; 0,586; −1,76) e (±0,335; 0,686; −1,825).
+    - **O contrato** fica no README dos modelos: a origem no chão, no meio do pé da cama, e a cabeceira no −Z. As malhas são `wood`, `fabric`, `mattress`, `sheet`, `pillow`, `blanket` e `quilt`, e o `home_models.gd` não precisou mudar.
+    - **Os tons definitivos** de cada peça ficam nos `*_decor.gd`, pela 23.12.
 - [ ] **23.12 Dormir para fechar o hub** (tamanho: grande, uma interação nova com o corpo, a câmera e o fechar do hub · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.8 juntada e da 23.11 aprovada)
   - Faz:
     - **a cama em todas as versões da casa:** no loft e na cabana, em todas as disposições do catálogo, num lugar livre que não tape a janela nem o caminho da porta. Se nenhum lugar fixo couber, nasce uma âncora nova no `HomeLayout`, pelos geradores;
