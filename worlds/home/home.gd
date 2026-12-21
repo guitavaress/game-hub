@@ -2,8 +2,13 @@ class_name Home
 extends Node3D
 ## A CASA (Fase 9): o loft onde o jogador mora. É uma cena própria e não
 ## conhece nenhum mundo: quem a usa (hoje a cidade) põe a casa no endereço
-## (move_to), liga a porta da rua a algum lugar (get_front_door) e põe o jogador
-## no ponto de nascer (get_spawn_transform).
+## (move_to), monta o prédio por fora em volta dela, diz o que a porta da rua
+## mostra (get_front_door) e põe o jogador no ponto de nascer (get_spawn_transform).
+##
+## A PORTA DA RUA (Fase 23.4) é uma passagem de verdade: um vão na parede sul
+## com uma folha de correr que abre sozinha quando o jogador chega perto (e não
+## abre trancada). Do outro lado fica o que o mundo pôs lá (o patamar do
+## elevador, na torre). Não há mais viagem pela porta.
 ##
 ## O ENDEREÇO (Fase 23.2): o tema diz o tipo (HomeProfile.address) e o mundo
 ## diz onde fica. move_to é o único jeito de a casa mudar de lugar: ele leva
@@ -70,6 +75,20 @@ const WIDE_PIECE: float = 4.6
 const DOOR_WIDTH: float = 1.3
 const DOOR_CORNER_GAP: float = 0.15
 const DOOR_X: float = ROOM_SIZE.x / 2.0 - DOOR_CORNER_GAP - DOOR_WIDTH / 2.0
+## O vão da porta (Fase 23.4: a porta é uma passagem de verdade): a largura
+## livre entre os batentes e a altura até a verga. Medida de gente real.
+const DOOR_JAMB: float = 0.1
+const DOOR_CLEAR_WIDTH: float = DOOR_WIDTH - DOOR_JAMB * 2.0
+const DOOR_CLEAR_HEIGHT: float = 2.25
+## A folha de correr: entra na parede para o oeste (como numa porta de embutir)
+## em DOOR_SLIDE_SECONDS, quando o jogador chega a menos de DOOR_NEAR (m, de
+## lado e de frente) do meio do vão, dos dois lados. Trancada, não abre. A
+## folga é a de quem chega andando (5 m/s): a folha já sumiu quando ele passa.
+const DOOR_LEAF_SIZE: Vector3 = Vector3(DOOR_CLEAR_WIDTH + 0.04, DOOR_CLEAR_HEIGHT - 0.01, 0.06)
+const DOOR_SLIDE: float = DOOR_CLEAR_WIDTH + 0.06
+const DOOR_SLIDE_SECONDS: float = 0.45
+const DOOR_NEAR: Vector2 = Vector2(1.4, 2.5)
+const DOOR_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/doorOpen_000.ogg")
 ## A placa da porta (set_door_status): na altura dos olhos, quase da largura
 ## da folha, em letras que se leem do meio da sala.
 const DOOR_STATUS_HEIGHT: float = 1.55
@@ -142,6 +161,22 @@ const SIDE_ANCHOR_Z: float = 0.3
 const SPAWN_SPOT: Vector3 = Vector3(ROOM_SIZE.x / 10.0, 0.1, ROOM_SIZE.z / 7.0)
 const SPAWN_TURN_DEGREES: float = 35.0
 
+## A PORTA DA RUA (Fase 23.4): uma passagem de verdade, e não mais uma viagem.
+## Ela guarda o que a porta mostra no cartão do olhar (o nome, o detalhe e o
+## motivo de estar trancada, como a TravelDoor) e o "destination", que agora é
+## só o lugar da praça para onde a porta dá (a viagem rápida do mural de
+## amigos usa). O E não faz nada: a folha abre sozinha quando o jogador chega
+## perto (veja _update_front_door).
+class FrontDoor extends TravelDoor:
+	func get_look_info() -> Dictionary:
+		if not locked_reason.is_empty():
+			return {"title": door_name, "detail": locked_reason}
+		return {"title": door_name, "detail": detail}
+
+	func interact(_player: Node) -> void:
+		pass
+
+
 ## O tema da casa (cores, materiais, luz, enfeite).
 var _profile: HomeProfile
 ## A disposição dos móveis (lugares prontos).
@@ -156,7 +191,13 @@ var _environment: Environment
 ## automática. A câmera de quem entra usa estes no lugar dos do mundo, e a
 ## luz de dentro fica exatamente a calibrada à mão (a de antes da fase).
 var _camera_attributes: CameraAttributesPractical = CameraAttributesPractical.new()
-var _front_door: TravelDoor
+var _front_door: FrontDoor
+## A folha de correr da porta da rua (fica de tema em tema: só a aparência é
+## da casca), o quanto ela está aberta (0 a 1) e o som dela.
+var _door_leaf: AnimatableBody3D
+var _door_open: float = 0.0
+var _door_target: float = 0.0
+var _door_player: AudioStreamPlayer3D
 ## A placa da porta da rua (Fase 18.3): o que está acontecendo lá fora. Ela
 ## junta duas linhas: a da visita (set_visit_status, em cima) e a do mundo
 ## (set_door_status); uma não apaga a outra.
@@ -550,7 +591,15 @@ func _build_room() -> void:
 	_add_box("Ceiling", Vector3(w + t * 2.0, t, d + t * 2.0), Vector3(0.0, h + t / 2.0, 0.0), _material_of(_profile.ceiling))
 	var walls := _material_of(_profile.walls)
 	_build_north_wall(_material_of(_profile.feature_wall))
-	_add_box("WallSouth", Vector3(w + t * 2.0, h, t), Vector3(0.0, h / 2.0, d / 2.0 + t / 2.0), walls)
+	# A parede sul em três pedaços em volta do vão da porta (23.4: a porta é uma
+	# passagem): a oeste, a leste e a verga em cima.
+	var door_west := DOOR_X - DOOR_CLEAR_WIDTH / 2.0
+	var door_east := DOOR_X + DOOR_CLEAR_WIDTH / 2.0
+	var south_z := d / 2.0 + t / 2.0
+	_add_box("WallSouth", Vector3(door_west + w / 2.0 + t, h, t), Vector3((door_west - w / 2.0 - t) / 2.0, h / 2.0, south_z), walls)
+	_add_box("WallSouthEast", Vector3(w / 2.0 + t - door_east, h, t), Vector3((door_east + w / 2.0 + t) / 2.0, h / 2.0, south_z), walls)
+	_add_box("WallSouthHead", Vector3(DOOR_CLEAR_WIDTH, h - DOOR_CLEAR_HEIGHT, t),
+			Vector3(DOOR_X, (DOOR_CLEAR_HEIGHT + h) / 2.0, south_z), walls)
 	_add_box("WallWest", Vector3(t, h, d), Vector3(-w / 2.0 - t / 2.0, h / 2.0, 0.0), walls)
 	_add_box("WallEast", Vector3(t, h, d), Vector3(w / 2.0 + t / 2.0, h / 2.0, 0.0), walls)
 
@@ -764,15 +813,17 @@ func _reflect_lamps_in_window() -> void:
 ## jogador vem). Para onde ela leva quem decide é o mundo. Esta é a porta que
 ## funciona (não é refeita ao trocar de tema); a aparência é da casca.
 func _build_front_door() -> void:
-	_front_door = TravelDoor.new()
+	_front_door = FrontDoor.new()
 	_front_door.name = "FrontDoor"
 	_front_door.door_name = "Porta da rua"
-	_front_door.action_text = "{interact} para sair"  # vista de dentro, ela leva para fora
+	_front_door.action_text = ""  # 23.4: ela abre sozinha (não há E)
 	_front_door.position = Vector3(DOOR_X, 0.0, ROOM_SIZE.z / 2.0 - 0.1)
 	_front_door.rotation.y = PI  # a frente (+Z) da porta aponta para dentro da sala
 	add_child(_front_door)
-	# A placa fica na folha da porta, na altura dos olhos, virada para a sala
-	# (a origem da porta já fica uns centímetros à frente da folha).
+	_build_door_leaf()
+	# A placa fica na folha da porta, na altura dos olhos, virada para a sala:
+	# trancada (a folha fechada), ela se lê de dentro; aberta, vai junto com a
+	# folha para dentro da parede.
 	_door_status = Label3D.new()
 	_door_status.name = "DoorStatus"
 	_door_status.font_size = DOOR_STATUS_FONT_SIZE
@@ -782,10 +833,89 @@ func _build_front_door() -> void:
 	_door_status.modulate = DOOR_STATUS_COLOR
 	_door_status.outline_size = 8
 	_door_status.outline_modulate = Color(0.05, 0.04, 0.05)
-	_door_status.position = Vector3(0.0, DOOR_STATUS_HEIGHT, 0.01)
+	_door_status.position = Vector3(0.0, DOOR_STATUS_HEIGHT - DOOR_LEAF_SIZE.y / 2.0, DOOR_LEAF_SIZE.z / 2.0 + 0.01)
 	_door_status.layers = INTERIOR_LAYER_MASK
 	_door_status.visible = false
-	_front_door.add_child(_door_status)
+	_door_leaf.add_child(_door_status)
+
+
+## A FOLHA DE CORRER da porta da rua (Fase 23.4): um corpo que se move
+## (AnimatableBody3D), no meio da espessura da parede sul. Fechada, ela tapa o
+## vão (e segura quem anda); aberta, ela some dentro da parede, para o oeste. As
+## puxadores ficam dos dois lados, à altura da mão.
+func _build_door_leaf() -> void:
+	_door_leaf = AnimatableBody3D.new()
+	_door_leaf.name = "DoorLeaf"
+	_door_leaf.collision_mask = 0
+	# Quem anda com ela é o _physics_process da casa (sem esperar a física).
+	_door_leaf.sync_to_physics = false
+	_door_leaf.rotation.y = PI  # o +Z da folha olha a sala
+	add_child(_door_leaf)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = DOOR_LEAF_SIZE
+	shape.shape = box
+	_door_leaf.add_child(shape)
+	var panel := MeshInstance3D.new()
+	panel.name = "DoorPanel"
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = DOOR_LEAF_SIZE
+	panel.mesh = panel_mesh
+	_door_leaf.add_child(panel)
+	# O puxador: uma barra em pé perto da borda que abre (a leste), a 1 m do chão.
+	var edge := -(DOOR_LEAF_SIZE.x / 2.0 - 0.12)
+	for side: float in [1.0, -1.0]:
+		var handle := MeshInstance3D.new()
+		handle.name = "DoorHandleIn" if side > 0.0 else "DoorHandleOut"
+		var handle_mesh := BoxMesh.new()
+		handle_mesh.size = Vector3(0.03, 0.32, 0.03)
+		handle.mesh = handle_mesh
+		handle.position = Vector3(edge, 1.0 - DOOR_LEAF_SIZE.y / 2.0, side * (DOOR_LEAF_SIZE.z / 2.0 + 0.02))
+		_door_leaf.add_child(handle)
+	_door_player = AudioStreamPlayer3D.new()
+	_door_player.name = "DoorSound"
+	_door_player.stream = DOOR_SOUND
+	_door_player.bus = &"Efeitos"
+	_door_player.volume_db = -12.0
+	_door_player.unit_size = 3.0
+	_door_player.position = Vector3(DOOR_X, 2.0, ROOM_SIZE.z / 2.0)
+	add_child(_door_player)
+	_apply_door_leaf()
+
+
+## Põe a folha no lugar (0 = fechada; 1 = dentro da parede), com um andar suave.
+func _apply_door_leaf() -> void:
+	var eased := smoothstep(0.0, 1.0, _door_open)
+	_door_leaf.position = Vector3(DOOR_X - DOOR_SLIDE * eased, DOOR_LEAF_SIZE.y / 2.0,
+			ROOM_SIZE.z / 2.0 + WALL_THICKNESS / 2.0)
+
+
+## A porta abre sozinha: o jogador perto do vão (de dentro ou de fora) e a
+## porta destrancada. Longe, ou trancada, ela fecha. Pronto para VR: não há
+## nada a apertar, e nada mexe na câmera.
+func _physics_process(delta: float) -> void:
+	var target := 1.0 if _player_near_door() and _front_door.locked_reason.is_empty() else 0.0
+	if target != _door_target:
+		_door_target = target
+		_door_player.pitch_scale = 1.1 if target > 0.0 else 1.0
+		_door_player.play()
+	if _door_open != _door_target:
+		_door_open = move_toward(_door_open, _door_target, delta / DOOR_SLIDE_SECONDS)
+		_apply_door_leaf()
+
+
+func _player_near_door() -> bool:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return false
+	var spot := to_local(player.global_position)
+	return absf(spot.x - DOOR_X) < DOOR_NEAR.x and absf(spot.z - ROOM_SIZE.z / 2.0 - WALL_THICKNESS / 2.0) < DOOR_NEAR.y \
+			and spot.y > -1.0 and spot.y < ROOM_SIZE.y
+
+
+## Quanto a folha da porta da rua está aberta (0 = fechada, 1 = dentro da parede).
+func get_door_amount() -> float:
+	return _door_open
 
 
 ## A aparência da porta da rua: folha, batente, maçaneta e uma arandela
@@ -793,13 +923,15 @@ func _build_front_door() -> void:
 func _build_door_look() -> void:
 	var z := ROOM_SIZE.z / 2.0
 	var x := DOOR_X
-	var jamb := 0.1
-	_add_box("DoorPanel", Vector3(DOOR_WIDTH - jamb * 2.0, 2.2, 0.06), Vector3(x, 1.1, z - 0.03), _material_of(_profile.door), false)
+	var jamb := DOOR_JAMB
 	var frame := _material_of(_profile.door_frame)
 	for side in [-1.0, 1.0]:
 		_add_box("DoorJamb", Vector3(jamb, 2.3, 0.1), Vector3(x + side * (DOOR_WIDTH - jamb) / 2.0, 1.15, z - 0.05), frame, false)
 	_add_box("DoorHead", Vector3(DOOR_WIDTH, 0.1, 0.1), Vector3(x, 2.3, z - 0.05), frame, false)
-	_add_box("DoorHandle", Vector3(0.12, 0.03, 0.05), Vector3(x - 0.4, 1.0, z - 0.09), _material_of(_profile.door_handle), false)
+	# A folha (de correr) fica de tema em tema; aqui ela só troca de roupa.
+	(_door_leaf.get_node("DoorPanel") as MeshInstance3D).material_override = _material_of(_profile.door)
+	for handle_name in ["DoorHandleIn", "DoorHandleOut"]:
+		(_door_leaf.get_node(handle_name) as MeshInstance3D).material_override = _material_of(_profile.door_handle)
 	_add_box("DoorSconce", Vector3(0.36, 0.08, 0.1), Vector3(x, 2.55, z - 0.05), HomeMaterials.glow(_profile.lamp_color, 4.0), false)
 	var sconce := OmniLight3D.new()
 	sconce.name = "DoorLight"

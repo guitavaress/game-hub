@@ -41,6 +41,8 @@ const PLANT_COLORS: Dictionary[String, Color] = {
 const SIDEWALK_WIDTH: float = 1.5
 ## Largura da borda de pedra em volta do piso da praça.
 const PLAZA_BORDER: float = 1.0
+## O nome do nó da floreira solta da praça (a do canto da torre da casa, 23.4).
+const PLAZA_LOOSE_PLANTER: String = "PlazaCornerPlanter"
 const GRASS_COLOR: Color = Color(0.12, 0.2, 0.12)
 const LANE_MARK_COLOR: Color = Color(0.85, 0.83, 0.76)
 const LANE_DASH_LENGTH: float = 2.5
@@ -278,7 +280,8 @@ static func add_bench(parent: Node3D, where: Transform3D) -> void:
 # --- Praça -------------------------------------------------------------------
 
 ## Praça: piso de pedra, chafariz de concreto com água, floreiras e postes.
-static func add_plaza(parent: Node3D) -> void:
+## Devolve o nó da floreira do canto "loose_corner" (null se nenhum).
+static func add_plaza(parent: Node3D, loose_corner: Vector2 = Vector2.ZERO) -> Node3D:
 	var size := CityLayout.BLOCK_SIZE
 	# Borda de 1 m em outra pedra, e o miolo com placas grandes (a textura
 	# repete a cada 4 m, o dobro da calçada: a repetição quase não aparece).
@@ -318,14 +321,25 @@ static func add_plaza(parent: Node3D) -> void:
 	water.material_override = water_material
 	parent.add_child(water)
 
-	# Floreiras com arbustos nos quatro cantos, e os postes.
+	# Floreiras com arbustos nos quatro cantos, e os postes. A do canto da
+	# torre da casa (23.4: "loose_corner", com os sinais de x e z) fica num nó
+	# próprio, com a árvore dela à parte: a cidade a tira quando a torre está
+	# ali (ela cairia dentro do núcleo) e a põe de volta quando a torre sai.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	var corner := size / 2.0 - 4.0
+	var loose: Node3D = null
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			add_planter(parent, Vector3(sx * corner, 0.0, sz * corner), rng, false)
+			var holder := parent
+			if Vector2(sx, sz) == loose_corner:
+				loose = Node3D.new()
+				loose.name = PLAZA_LOOSE_PLANTER
+				parent.add_child(loose)
+				holder = loose
+			add_planter(holder, Vector3(sx * corner, 0.0, sz * corner), rng, false)
 	add_block_lights(parent, Vector3.ZERO)
+	return loose
 
 
 # --- Ruas --------------------------------------------------------------------
