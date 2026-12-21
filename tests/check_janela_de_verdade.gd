@@ -280,6 +280,10 @@ func _check_probe(city: Node) -> void:
 	_check("desenhada uma vez, só com a camada da casa", probe.update_mode == ReflectionProbe.UPDATE_ONCE
 			and probe.cull_mask == home.INTERIOR_LAYER_MASK)
 	_check("a luz ambiente é a cor do tema", probe.ambient_mode == ReflectionProbe.AMBIENT_COLOR)
+	# A primeira sonda cria o atlas inteiro de reflexos; com o padrão (64 lugares) ele
+	# ocupa ~500 MB de vídeo. A casa tem a única sonda do projeto: 8 lugares bastam.
+	var atlas_count: int = ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_count", 64)
+	_check("o atlas de reflexos tem 8 lugares (%d), e não os 64 do padrão (~500 MB)" % atlas_count, atlas_count == 8)
 	var night: float = home.get_night()
 	home.set_night(0.0)
 	var day_ok: bool = probe.ambient_color.is_equal_approx(profile.ambient_day_color) \

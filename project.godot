@@ -205,3 +205,4 @@ voice_mic={
 [rendering]
 
 occlusion_culling/use_occlusion_culling=true
+reflections/reflection_atlas/reflection_count=8
