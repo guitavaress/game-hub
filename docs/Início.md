@@ -7,7 +7,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 ## Agora
 - **Em andamento:** [Fase 23, A janela de verdade](plans/fase-23.md), aprovada em 2026-12-19, com o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
-  - **Agora:** o protótipo (23.1) passou: com o vidro, a casa roda a ~200–220 FPS na Alta. Andam a 23.2 (o endereço da casa) e a 23.3 (o elevador), em paralelo.
+  - **Agora:** o protótipo (23.1) passou: com o vidro, a casa roda a ~200–220 FPS na Alta. O elevador (23.3) está pronto. Andam a 23.2 (o endereço da casa) e a 23.7 (a amostra da cabana por fora).
   - **Espera você:** nada até o próximo marco: a amostra da cabana (23.7).
 - **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.

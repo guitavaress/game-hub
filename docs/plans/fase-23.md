@@ -225,7 +225,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Commit: `Fase 23.8: a cabana no pé da trilha`
 
 **Trilha B: as peças** (num worktree, em paralelo com a A)
-- [ ] **23.3 O elevador** (tamanho: grande, uma peça nova com o jogador e a física · quem: Opus, worker novo · esforço: high · trilha B, worktree `elevador`)
+- [x] **23.3 O elevador** — `e099b75`, 2026-12-21 (tamanho: grande, uma peça nova com o jogador e a física · quem: Opus, worker novo · esforço: high · trilha B, worktree `elevador`)
   - Faz: `components/elevator/`, a peça genérica das decisões de arquitetura:
     - as duas cabines, com as portas fechando sozinhas;
     - a viagem de ~4 s com zumbido, "plim" e número do andar;
@@ -244,6 +244,11 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - `check_theme`, se o painel usar texto de UI.
   - Captura: a cabine por dentro, com as portas abertas e fechadas, em 1ª e 3ª pessoa.
   - Commit: `Fase 23.3: o elevador`
+  - **Resultado (2026-12-21):** juntada na `fase-23` (`50c7516`), com a bateria completa TUDO OK.
+    - **A API:** `Elevator.setup(cabine_de_baixo, cabine_de_cima, "T", "10")`, `locked_reason`, os sinais `departed`/`arrived` e o estático `Elevator.carry(corpo, de, para)`.
+    - **As medidas:** a cabine tem 1,6 × 1,6 m por dentro (~2,2 × 1,9 m por fora), com a porta virada para +Z e o painel a 1,15 m. O poço da torre não pode ter piso embaixo da cabine.
+    - **Os sons:** `elevator_hum.wav` e `elevator_chime.wav`, gerados pelo `make_sounds.py`. Folha em `game-hub-referencias/fase-23/23.3/`.
+    - **Pendência:** o `Player` não tem um "mover mantendo a pose". O `carry` usa o `teleport_to` e devolve o olhar e a velocidade. Um `Player.carry_by()` único serviria ao elevador e ao `move_to` da casa: fica com a 23.2/23.4. O `teleport_to` também zera o giro do avatar na 3ª pessoa "livre".
 - [ ] **23.7 A amostra da cabana por fora** (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cabana`)
   - Faz:
     - um script de Blender refazível (`tools/blender/gerar_cabana_fora.py`, com as peças comuns de `comum.py`) que gera a casca de fora da cabana: troncos, telhado com neve, varanda e chaminé;
