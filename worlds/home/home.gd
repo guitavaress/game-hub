@@ -53,6 +53,12 @@ extends Node3D
 ## o retrato no lugar do vidro (um quadro atrás do vidro, na camada que só o
 ## espelho vê). A casa não sabe que mundo é esse.
 ##
+## UMA JANELA SÓ (Fase 24.2): o vidro, as gotas e o caixilho ficam na face de
+## FORA da parede (WINDOW_Z). O vão (os lados, o alto e o peitoril) é da sala:
+## seco, com o material da parede e a luz de dentro. Quem monta o prédio por fora
+## só põe o que se vê da rua: o vidro que acende e o caixilho de uma face só
+## (outer_window_frame), que não aparecem de dentro.
+##
 ## As TAMPAS de oclusão (Fase 23.5): cada parede, o chão e o teto têm uma caixa
 ## de oclusão (OccluderInstance3D). Com o jogador em casa, o viewport usa a
 ## oclusão, e o que fica atrás das paredes não é desenhado. O vão da janela
@@ -141,6 +147,17 @@ const WINDOW_RIGHT: float = COMPUTER_SPOT.x - ComputerDesk.DESK_SIZE.x / 2.0 - W
 const WINDOW_SIZE: Vector2 = Vector2(WINDOW_RIGHT - WINDOW_LEFT, ROOM_SIZE.y - WINDOW_HEAD_GAP - WINDOW_SILL_Y)
 const WINDOW_CENTER_X: float = (WINDOW_LEFT + WINDOW_RIGHT) / 2.0
 const WINDOW_CENTER_Y: float = WINDOW_SILL_Y + WINDOW_SIZE.y / 2.0
+## A PROFUNDIDADE DO VIDRO (Fase 24.2): a face de fora da parede. Quem depende
+## do lugar do vidro lê daqui: o caixilho, o peitoril, o quadro do espelho, o
+## ponto do retrato, o alvo do sol falso, a sonda, a tampa de oclusão e o vidro
+## de fora do prédio (a torre e a cabana).
+const WINDOW_Z: float = -(ROOM_SIZE.z / 2.0 + WALL_THICKNESS)
+## O caixilho (largura e fundura de cada barra) e o peitoril: a espessura da
+## beirada, a da parte que forra o vão e quanto ele avança para dentro da sala.
+const WINDOW_BAR: float = 0.06
+const SILL_THICKNESS: float = 0.06
+const SILL_REVEAL_THICKNESS: float = 0.03
+const SILL_OVERHANG: float = 0.22
 ## Quantas lâmpadas da sala aparecem refletidas no vidro (o shader aceita 4).
 const WINDOW_REFLECTED_LAMPS: int = 4
 ## Largura, mais ou menos, de cada quadro do vidro, e a travessa de cima (do topo).
@@ -187,6 +204,9 @@ const SHADE_NIGHT_SCALE: float = 0.6
 const FIRE_NIGHT_SCALE: float = 0.5
 ## A sonda de interior cobre a sala com esta folga (m) em cada eixo.
 const PROBE_MARGIN: float = 0.4
+## Fase 24.2: do lado da janela ela vai um pouco mais longe, até 1 cm depois do
+## vidro: o vão também é da sala.
+const PROBE_WINDOW_REACH: float = -ROOM_SIZE.z / 2.0 - PROBE_MARGIN / 2.0 - WINDOW_Z + 0.01
 ## A vista entra no vidro em tantos segundos quando o mundo fica pronto
 ## (show_outside), da vista de reserva para o mundo de verdade.
 const GLASS_FADE_SECONDS: float = 1.5
@@ -419,6 +439,45 @@ func holds(point: Vector3) -> bool:
 			and spot.y >= -0.5 and spot.y <= ROOM_SIZE.y
 
 
+## O meio do vidro da janela (no espaço da casa).
+static func window_center() -> Vector3:
+	return Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, WINDOW_Z)
+
+
+## As barras do caixilho, no plano do vidro (x e y da casa): as deitadas (o pé, a
+## travessa e o alto) e as em pé, com "bar" m de largura. É uma divisão só para
+## quem olha de dentro e para quem olha da rua.
+static func window_bars(bar: float) -> Array[Rect2]:
+	var bars: Array[Rect2] = []
+	var head := WINDOW_SILL_Y + WINDOW_SIZE.y
+	for y: float in [WINDOW_SILL_Y, head - WINDOW_TRANSOM, head]:
+		bars.append(Rect2(WINDOW_LEFT - bar / 2.0, y - bar / 2.0, WINDOW_SIZE.x + bar, bar))
+	var panes := maxi(roundi(WINDOW_SIZE.x / WINDOW_PANE), 1)
+	for i in panes + 1:
+		var x := WINDOW_LEFT + i * WINDOW_SIZE.x / panes
+		bars.append(Rect2(x - bar / 2.0, WINDOW_SILL_Y, bar, WINDOW_SIZE.y))
+	return bars
+
+
+## O CAIXILHO VISTO DA RUA (Fase 24.2), para quem monta o prédio por fora: as
+## mesmas barras, a "z" (no espaço da casa), só com a face de fora, numa malha
+## só. De dentro ele não aparece, e não faz sombra (a sombra na sala é a do
+## caixilho da casa).
+static func outer_window_frame(bar: float, z: float, material: Material) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	for rect in window_bars(bar):
+		var quad := QuadMesh.new()
+		quad.size = rect.size
+		var center := rect.get_center()
+		tool.append_from(quad, 0, Transform3D(Basis(Vector3.UP, PI), Vector3(center.x, center.y, z)))
+	var frame := MeshInstance3D.new()
+	frame.name = "WindowBars"
+	frame.mesh = tool.commit()
+	frame.material_override = material
+	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return frame
+
+
 ## O tamanho da casa por fora, no chão (x = largura, y = fundo, em metros):
 ## a sala e as paredes. Quem procura lugar para ela (o mundo) usa isto.
 static func outer_footprint() -> Vector2:
@@ -621,8 +680,8 @@ func show_outside() -> void:
 	_view_point = WindowViewPoint.new()
 	_view_point.name = "WindowViewPoint"
 	_view_point.hidden_layers = outside_hidden_layers
-	# No meio do vidro, por dentro, virado para fora (o -Z da casa).
-	_view_point.position = Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, -ROOM_SIZE.z / 2.0)
+	# No meio do vidro, virado para fora (o -Z da casa).
+	_view_point.position = window_center()
 	add_child(_view_point)
 	if _glass_tween != null:
 		_glass_tween.kill()
@@ -907,7 +966,8 @@ func _build_room() -> void:
 ## de dia, e a parede faz a sombra em volta (o desenho da janela no chão). O
 ## vidro tapa o vão para quem olha de dentro, e uma colisão sem desenho tapa
 ## para quem anda. As texturas são projetadas pela posição no mundo: os pedaços
-## se emendam sem costura.
+## se emendam sem costura. O pedaço de baixo para no pé do peitoril, que entra
+## pelo vão até o vidro (Fase 24.2).
 func _build_north_wall(material: Material) -> void:
 	var w := ROOM_SIZE.x
 	var h := ROOM_SIZE.y
@@ -915,33 +975,38 @@ func _build_north_wall(material: Material) -> void:
 	var z := -ROOM_SIZE.z / 2.0 - t / 2.0
 	var outer_left := -w / 2.0 - t
 	var outer_right := w / 2.0 + t
+	var foot := WINDOW_SILL_Y - SILL_REVEAL_THICKNESS
 	var head := WINDOW_SILL_Y + WINDOW_SIZE.y
-	_add_wall("WallNorth", Vector3(w + t * 2.0, WINDOW_SILL_Y, t), Vector3(0.0, WINDOW_SILL_Y / 2.0, z), material)
+	var hole := Vector3(WINDOW_SIZE.x, head - foot, t)
+	var middle_y := (foot + head) / 2.0
+	_add_wall("WallNorth", Vector3(w + t * 2.0, foot, t), Vector3(0.0, foot / 2.0, z), material)
 	_add_wall("WallNorthTop", Vector3(w + t * 2.0, h - head, t), Vector3(0.0, (head + h) / 2.0, z), material)
-	_add_wall("WallNorthWest", Vector3(WINDOW_LEFT - outer_left, WINDOW_SIZE.y, t),
-			Vector3((outer_left + WINDOW_LEFT) / 2.0, WINDOW_CENTER_Y, z), material)
-	_add_wall("WallNorthEast", Vector3(outer_right - WINDOW_RIGHT, WINDOW_SIZE.y, t),
-			Vector3((WINDOW_RIGHT + outer_right) / 2.0, WINDOW_CENTER_Y, z), material)
+	_add_wall("WallNorthWest", Vector3(WINDOW_LEFT - outer_left, hole.y, t),
+			Vector3((outer_left + WINDOW_LEFT) / 2.0, middle_y, z), material)
+	_add_wall("WallNorthEast", Vector3(outer_right - WINDOW_RIGHT, hole.y, t),
+			Vector3((WINDOW_RIGHT + outer_right) / 2.0, middle_y, z), material)
 	# A tampa do vão: fechada só na Leve (_apply_quality), onde o vidro é foto.
-	_window_occluder = _add_occluder("Window", Vector3(WINDOW_SIZE.x, WINDOW_SIZE.y, t), Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, z))
+	# Ela fica logo ATRÁS do vidro (24.2): dentro do vão, ela esconderia o próprio
+	# vidro e o caixilho.
+	_window_occluder = _add_occluder("Window", hole, Vector3(WINDOW_CENTER_X, middle_y, WINDOW_Z - MIRROR_VIEW_GAP - t / 2.0))
 	var block := StaticBody3D.new()
 	block.name = "WindowBlock"
 	block.set_meta("footstep", _profile.footstep)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(WINDOW_SIZE.x, WINDOW_SIZE.y, t)
+	box.size = hole
 	shape.shape = box
 	block.add_child(shape)
-	block.position = Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, z)
+	block.position = Vector3(WINDOW_CENTER_X, middle_y, z)
 	add_child(block)
 
 
-## O janelão da parede norte, com a moldura que o divide em quadros de mais ou
-## menos WINDOW_PANE. Fase 23.5: o vidro tem dois materiais do shader do tema
-## (veja _window_material e _glass_material), e atrás dele fica o quadro do
-## retrato que só o espelho vê. O sol falso entra por ele.
+## O janelão da parede norte, com o caixilho que o divide em quadros de mais ou
+## menos WINDOW_PANE, na face de fora da parede (WINDOW_Z; Fase 24.2). Fase
+## 23.5: o vidro tem dois materiais do shader do tema (veja _window_material e
+## _glass_material), e atrás dele fica o quadro do retrato que só o espelho vê.
+## O sol falso entra por ele.
 func _build_window() -> void:
-	var inner_z := -ROOM_SIZE.z / 2.0
 	var shader := load(_profile.window_shader) as Shader
 	_window_material = ShaderMaterial.new()
 	_window_material.shader = shader
@@ -961,7 +1026,7 @@ func _build_window() -> void:
 	glass.mesh = quad
 	glass.material_override = _glass_material
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glass.position = Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, inner_z + 0.01)
+	glass.position = window_center()
 	add_child(glass)
 	_window_glass = glass
 	# O retrato que só o espelho vê, logo atrás do vidro (a camada do reflexo:
@@ -972,27 +1037,31 @@ func _build_window() -> void:
 	_mirror_view.mesh = quad
 	_mirror_view.material_override = _window_material
 	_mirror_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mirror_view.position = Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, inner_z - MIRROR_VIEW_GAP)
+	_mirror_view.position = window_center() + Vector3.FORWARD * MIRROR_VIEW_GAP
 	_mirror_view.layers = AvatarBody.reflection_layers()
 	_mirror_view.set_meta(KEEP_LAYERS_META, true)
 	add_child(_mirror_view)
 	_window_view.set_material(_window_material)  # o retrato do mundo vai para este
 
+	# O caixilho: encostado no vidro, do lado da sala.
 	var steel := _material_of(_profile.window_frame)
-	var half := WINDOW_SIZE / 2.0
-	var bar := 0.06
-	var depth := 0.06
-	var z := inner_z + depth / 2.0
-	# Bordas e travessas (horizontais) e montantes (verticais).
-	var panes := maxi(roundi(WINDOW_SIZE.x / WINDOW_PANE), 1)
-	for y in [-half.y, half.y, half.y - WINDOW_TRANSOM]:
-		_add_box("WindowBar", Vector3(WINDOW_SIZE.x + bar, bar, depth), Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y + y, z), steel, false)
-	for i in panes + 1:
-		var x := WINDOW_CENTER_X - half.x + i * WINDOW_SIZE.x / panes
-		_add_box("WindowPost", Vector3(bar, WINDOW_SIZE.y, depth), Vector3(x, WINDOW_CENTER_Y, z), steel, false)
-	# Peitoril embaixo.
-	_add_box("WindowSill", Vector3(WINDOW_SIZE.x + 0.3, 0.06, 0.22),
-			Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y - half.y - 0.03, inner_z + 0.11), _material_of(_profile.window_sill))
+	var bars := window_bars(WINDOW_BAR)
+	for i in bars.size():
+		var bar := bars[i]
+		var center := bar.get_center()
+		var piece := _add_box("WindowBar%d" % i, Vector3(bar.size.x, bar.size.y, WINDOW_BAR),
+				Vector3(center.x, center.y, WINDOW_Z + WINDOW_BAR / 2.0), steel, false)
+		# As barras das beiradas ficam metade dentro da parede, que é uma tampa de
+		# oclusão: sem isto, a conta (de pouca resolução) poderia apagá-las.
+		piece.ignore_occlusion_culling = true
+	# O peitoril, em duas peças no mesmo nível: a beirada, que avança para a sala,
+	# e a que forra o vão até o vidro, só na largura dele. A textura vem da posição
+	# no mundo: as duas se emendam sem costura.
+	var sill := _material_of(_profile.window_sill)
+	_add_box("WindowSill", Vector3(WINDOW_SIZE.x + 0.3, SILL_THICKNESS, SILL_OVERHANG),
+			Vector3(WINDOW_CENTER_X, WINDOW_SILL_Y - SILL_THICKNESS / 2.0, (SILL_OVERHANG - ROOM_SIZE.z) / 2.0), sill)
+	_add_box("WindowSillReveal", Vector3(WINDOW_SIZE.x, SILL_REVEAL_THICKNESS, WALL_THICKNESS),
+			Vector3(WINDOW_CENTER_X, WINDOW_SILL_Y - SILL_REVEAL_THICKNESS / 2.0, WINDOW_Z + WALL_THICKNESS / 2.0), sill)
 	_build_sun()
 	_apply_glass_mode()
 	set_night(_night)
@@ -1009,11 +1078,14 @@ func _build_window() -> void:
 ## As paredes, o chão e o teto ficam todos a 20 cm da borda, então a sonda
 ## quase não pesava neles, e quem iluminava a sala era o céu da cidade (a
 ## medida: tools/medir_sonda.gd).
+## Fase 24.2: do lado da janela a caixa vai até o vidro (PROBE_WINDOW_REACH), para
+## o vão ter a luz da sala. O ponto de onde ela "olha" continua no meio da sala.
 func _build_probe() -> void:
 	_probe = ReflectionProbe.new()
 	_probe.name = "RoomProbe"
-	_probe.size = ROOM_SIZE + Vector3.ONE * PROBE_MARGIN
-	_probe.position = Vector3(0.0, ROOM_SIZE.y / 2.0, 0.0)
+	_probe.size = ROOM_SIZE + Vector3.ONE * PROBE_MARGIN + Vector3.BACK * PROBE_WINDOW_REACH
+	_probe.position = Vector3(0.0, ROOM_SIZE.y / 2.0, -PROBE_WINDOW_REACH / 2.0)
+	_probe.origin_offset = Vector3.BACK * PROBE_WINDOW_REACH / 2.0
 	_probe.interior = true
 	_probe.box_projection = true
 	_probe.blend_distance = 0.0
@@ -1062,7 +1134,7 @@ func _update_sun() -> void:
 	if _sunlight == null or _profile == null:
 		return
 	var travel := sun_travel_local()
-	var window := Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, -ROOM_SIZE.z / 2.0)
+	var window := window_center()
 	# Com o sol quase a pino, o "para cima" da luz não pode ser o próprio eixo.
 	var up := Vector3.UP if absf(travel.y) < 0.99 else Vector3.BACK
 	_sunlight.transform = Transform3D(Basis.looking_at(travel, up), window - travel * SUN_DISTANCE)
@@ -1464,7 +1536,7 @@ func _build_bed() -> void:
 	_bed.name = "HomeBed"
 	_bed.position = Vector3(BED_SPOT.x, 0.0, BED_SPOT.y)
 	_bed.rotation.y = PI  # a cabeceira no sul: quem deita olha para a janela
-	_bed.gaze = Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, -ROOM_SIZE.z / 2.0)
+	_bed.gaze = window_center()
 	add_child(_bed)
 
 

@@ -323,7 +323,7 @@ func _check_daylight(home: Node3D, title: String) -> void:
 	_check("o sol fica do lado de fora e entra para baixo e para dentro", sun != null
 			and sun.position.z < -room.z / 2.0 - 1.0 and travel.y < -0.3 and travel.z > 0.3)
 	# O raio do meio do sol passa pelo meio da janela.
-	var window := Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, -room.z / 2.0)
+	var window := Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, home.WINDOW_Z)
 	var to_window := (window - sun.position).normalized() if sun != null else Vector3.ZERO
 	_check("o sol mira o meio da janela", to_window.dot(travel) > 0.999)
 	# O vão: nenhum pedaço de parede tapa a janela, e uma colisão sem desenho
