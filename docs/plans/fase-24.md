@@ -1,6 +1,6 @@
 # Fase 24: O corpo com peso
 
-**Status:** escrito em 2026-12-22, com as decisões aprovadas pelo dono no grilling (duas rodadas). Nenhuma subetapa começou: a 24.1 e a 24.2 esperam o "pode disparar".
+**Status:** em andamento. As decisões foram aprovadas pelo dono no grilling de 2026-12-22 (duas rodadas), e no mesmo dia ele pediu a fase inteira.
 **Branch:** `fase-24`, criada da `main` em `a82f06b` (depois do Release 0.23.0).
 
 ## Para o dono (até 10 linhas)
@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** o plano e o [spec](fase-24-spec.md) estão escritos.
-- **Decisões que esperam você:** o "pode disparar" da 24.1 e da 24.2, e o `project.godot` (veja [Riscos](#riscos)).
+- **Agora:** a 24.1, a 24.2 e o protótipo (24.4) estão sendo feitos. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** o `project.godot` (veja [Riscos](#riscos)) e, quando o protótipo ficar pronto, o peso e as duas danças.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -314,6 +314,10 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - só o número do gesto pela rede, com a versão do protocolo nova;
     - os critérios: 3 cm de escorregão, 2 cm de afundamento, vídeos e FPS antes e depois.
 - 2026-12-22: **dois consertos entram na fase (pedido do dono):** o crash ao trocar de casa estando na praça (24.1) e a janela dupla (24.2).
+
+- 2026-12-22: **o dono pediu a Fase 24 inteira,** com os workers no Orca e os modelos e esforços deste plano (o Opus no 5.6, o Sonnet no 5.5). Vale como o "pode disparar" do lote.
+- 2026-12-22: **o protótipo (24.4) começa junto com os consertos,** porque não depende deles. A versão 0.23.1 continua saindo antes do resto.
+- 2026-12-22: **o `project.godot` do editor foi comparado:** as mesmas 65 chaves com os mesmos valores; só o formato mudou.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub com o loft, saia até a praça e troque a casa para a cabana e de volta. O hub continua aberto.
