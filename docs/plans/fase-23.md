@@ -297,7 +297,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **O que mudou:** saíram a `INDOOR_PRESENCE` e o "não emite em casa" do `DistrictWeather`; em casa, só os respingos do chão ficam desligados, porque nascem na altura dos pés. O `RoomFogCut` (um `FogVolume` negativo do tamanho da sala) existe na Alta e na Média e sai na Leve. A torre ganhou as caixas `CoreRainRoof` e `LandingRainRoof`, porque a chuva atravessava o saguão e o patamar.
     - **A folga de 3 m** veio da captura: com 0,7 m ainda passavam gotas sob o teto. Fica uma coluna seca de ~3 m acima do telhado, que não se nota de fora.
     - **Para a 23.8:** a caixa da cabana tem de cobrir também a varanda, e a chuva no endereço da trilha não foi capturada. O volume negativo foi conferido só pelo teste.
-- [ ] **23.8 A cabana no pé da trilha** (tamanho: grande, geometria e integração com a montanha · quem: Opus, worker novo · esforço: high · trilha A, depois da amostra da 23.7 aprovada)
+- [x] **23.8 A cabana no pé da trilha** — `b4c2f62`, 2026-12-22 (tamanho: grande, geometria e integração com a montanha · quem: Opus, worker novo · esforço: high · trilha A, depois da amostra da 23.7 aprovada)
   - Faz:
     - o modelo da 23.7 em volta da sala, no endereço `"trilha"`, sobre um chão plano na neve;
     - a porta de verdade para a neve, trancada enquanto a cidade monta;
@@ -311,6 +311,17 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Captura: a cabana de fora, de dia e à noite; a vista da janela da cabana.
   - Manual: com a cabana, saia pela porta, ande na neve até a trilha e volte.
   - Commit: `Fase 23.8: a cabana no pé da trilha`
+  - **Resultado (2026-12-22):** `b4c2f62`, juntado na `fase-23` em `5a55c7e`. No worktree, a bateria completa (120 testes) e a matriz do `check_endereco_casa` e do `check_cabana_trilha` deram TUDO OK; quatro sabotagens ficaram vermelhas. As folhas estão em `game-hub-referencias/fase-23/23.8/`.
+    - **Como funciona:** a cidade cria a cabana por fora (`worlds/city/home_cabin.gd`, `_sync_home_cabin`) quando a casa está em `"trilha"` e a tira quando ela sai: troca de tema, visita e troca de qualidade. A montanha reserva uma clareira plana de 19 × 22 m (`BackdropTerrain.reserve_trailhead`), sem pinheiro nem rocha, com o chão da sala 0,51 m acima da neve. A parede invisível da trilha ganhou um portão que só abre com a cabana lá.
+    - **A janela** ficou a ~8 m da mureta: a grade aparece embaixo, e a cidade fica livre. O vão da casca deixa o retrato da Leve e o espelho verem a cidade.
+    - **Corrigido no caminho:** quem saísse da cabana de um amigo ficaria preso no quintal ao fim da visita (agora entra em casa, como na torre); a luz de dentro da porta vazava para o forro da varanda.
+    - **Fora da lista de arquivos:** `heightfield.gd`, `terrain_mesh.gd` e `trail_dressing.gd`, porque a clareira e o portão dependem deles.
+    - **Para a 23.10:** a cabana na chuva e na neve não foi capturada; o custo dela na Alta não foi medido; o `check_cabana_trilha` entra no `GRUPO_MATRIZ`. A Godot cai se o tema muda no mesmo quadro em que o programa fecha (só visto em script; a saída normal deu certo em 3 de 3).
+- [ ] **23.8.1 O buraco na neve do portão** (tamanho: pequena, achado da coordenadora nas folhas da 23.8 · quem: Opus, o mesmo worker da 23.8 · esforço: high · em paralelo com a 23.12)
+  - Faz: na entrada da trilha, à esquerda de quem passa o portão, falta um pedaço do terreno, e aparece o chão cinza (grande na Leve, um canto na Alta); a neve cobre tudo até a mureta, nas três qualidades; o `check_cabana_trilha` entra no `GRUPO_MATRIZ`.
+  - Teste: uma checagem que fica vermelha com o buraco de volta, `check_cabana_trilha`, `check_backdrop_scatter`, `check_mountain_trail`, `check_mountain_fallback`.
+  - Captura: o portão na Leve, na Média e na Alta, antes e depois.
+  - Commit: `Fase 23.8.1: o buraco na neve do portão`
 
 **Trilha B: as peças** (num worktree, em paralelo com a A)
 - [x] **23.3 O elevador** — `e099b75`, 2026-12-21 (tamanho: grande, uma peça nova com o jogador e a física · quem: Opus, worker novo · esforço: high · trilha B, worktree `elevador`)
@@ -427,6 +438,11 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - o `capturar_casa.gd` deixa de cair ao fechar.
   - Teste: `check_home_profile`, `check_home`, `check_janela_de_verdade`.
   - Commit: `Fase 23.10.1: a faxina antes da conferência`
+- [ ] **23.10.2 O som de porta de verdade** (tamanho: pequena, pedido do dono · quem: a coordenadora · worktree `som-porta`)
+  - Faz: a porta da rua da casa (loft e cabana) troca o som de porta de nave pelo de uma porta de madeira: o trinco ao abrir e a batida quando a folha encosta. O elevador e a entrada dos jogos ficam como estão.
+  - Os sons: `doorOpen_1.ogg` e `doorClose_4.ogg`, do RPG Audio da Kenney (CC0, 2014), que o dono mandou baixar e aprovou de ouvido.
+  - Teste: `check_home` (o trinco e a batida na hora certa), `check_torre_casa`.
+  - Commit: `Fase 23.10.2: o som de porta de verdade`
 - [ ] **23.10 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
     - **a rodada final de folhas para o dono:**
@@ -507,6 +523,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 - 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
 - 2026-12-21: **o dono aprovou as folhas da luz da casa (23.5)**, pedindo menos halo à noite e o lado de fora menos claro às 13h: é a 23.5.1, junto com os achados da revisão de risco da 23.5.
 - 2026-12-22: **a 23.5.1 achou que a sonda da sala quase não ilumina a sala.** A decisão "A luz da sala" conta com ela, então nasce a 23.5.2 (diagnóstico e ajuste), na trilha B, em paralelo com a 23.8. Ela leva junto a força da chama da lareira e a espera do olho no `capturar_casa.gd`, de que a rodada final precisa.
+- 2026-12-22: **o som da porta da casa (pedido do dono)** entra na fase como 23.10.2, só na porta da rua da casa. Ele autorizou baixar o RPG Audio da Kenney (CC0), do OpenGameArt.
 - 2026-12-22: **o dono atualizou para o Opus 5.6.** Os workers Opus passam ao `claude-opus-5-6`: a 23.8 e a 23.5.2 trocaram no meio do trabalho (pelo `/model`; cada uma repetiu só o passo interrompido), e a 23.12 e as próximas já nascem nele. O Sonnet continua no 5.5.
 - 2026-12-21: **a cota de 5 h do Claude esgotou às ~13h e voltou às 16h.** Os workers da 23.6 e da revisão da 23.5 pararam e seguiram sozinhos, sem perder trabalho.
 - 2026-12-21: **a cama entra na fase (pedido do dono).** Em todas as versões da casa, deitar na cama e fechar os olhos fecha o hub. O modelo é a 23.11 (trilha B, com amostra) e a interação é a 23.12 (trilha A, depois da 23.8), antes do fechamento. O corpo deita por poses feitas por código, porque o modelo da Quaternius não tem um clipe de deitar. Na 1ª pessoa, a câmera troca de lugar numa piscada, sem ser levada (Pronto para VR).
