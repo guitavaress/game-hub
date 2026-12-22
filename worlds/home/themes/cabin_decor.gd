@@ -113,10 +113,13 @@ const WICKER_COLOR: Color = Color(0.22, 0.16, 0.1)
 const WAX_COLOR: Color = Color(0.86, 0.8, 0.68)
 
 ## O fogo: duas folhas cruzadas com este shader (feito aqui, uma vez só).
+## Fase 23.5.2: "strength" é a força da chama (1 = a do desenho). A luz do fogo
+## (FireLight) a acerta junto com a força dela, e a sala baixa as duas à noite.
 const FLAME_CODE: String = """
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float seed = 0.0;
+uniform float strength = 1.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p);
@@ -135,7 +138,7 @@ void fragment() {
 	float flame = (1.0 - smoothstep(width * 0.45, width, x)) * (1.0 - smoothstep(0.25, 1.0, uv.y + (n - 0.5) * 0.6));
 	flame *= smoothstep(0.0, 0.1, uv.y);
 	vec3 color = mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.78, 0.35), smoothstep(0.25, 0.85, flame));
-	ALBEDO = color * 4.0;
+	ALBEDO = color * 4.0 * strength;
 	ALPHA = clamp(flame, 0.0, 1.0);
 }
 """
@@ -288,6 +291,7 @@ func _add_fire(parent: Node3D, at: Vector3) -> void:
 	if _flame_shader == null:
 		_flame_shader = Shader.new()
 		_flame_shader.code = FLAME_CODE
+	var light := FireLight.new()
 	for i in 2:
 		var flame := MeshInstance3D.new()
 		flame.name = "Flame"
@@ -298,13 +302,13 @@ func _add_fire(parent: Node3D, at: Vector3) -> void:
 		material.shader = _flame_shader
 		material.set_shader_parameter("seed", float(i) * 7.3)
 		flame.material_override = material
+		light.flames.append(material)
 		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		flame.position = at + Vector3(0.0, 0.36, 0.0)
 		# A folha olha para dentro da sala (+X), e a segunda fica cruzada.
 		flame.rotation.y = PI / 2.0 + (0.0 if i == 0 else 0.6)
 		parent.add_child(flame)
 
-	var light := FireLight.new()
 	light.name = "FireLight"
 	light.light_color = FIRE_COLOR
 	light.base_energy = FIRE_ENERGY
@@ -623,7 +627,16 @@ func _relative_transform(node: Node3D, ancestor: Node3D) -> Transform3D:
 class FireLight:
 	extends OmniLight3D
 
-	var base_energy: float = 2.0
+	## As chamas desta luz (Fase 23.5.2): os materiais das folhas do fogo.
+	var flames: Array[ShaderMaterial] = []
+	## A força da luz (a sala a baixa à noite: Home.FIRE_NIGHT_SCALE). A chama
+	## acompanha, na mesma proporção da força do desenho (FIRE_ENERGY): com a
+	## luz pela metade, a chama brilha pela metade, e o halo dela também.
+	var base_energy: float = FIRE_ENERGY:
+		set(value):
+			base_energy = value
+			for flame in flames:
+				flame.set_shader_parameter("strength", value / FIRE_ENERGY)
 	var _time: float = 0.0
 	var _origin: Vector3
 

@@ -986,6 +986,11 @@ func _build_window() -> void:
 ## houvesse teto. Com a projeção na caixa, o reflexo da sala no chão fica no
 ## lugar. Ela é desenhada uma vez (e de novo quando a casa muda de lugar ou de
 ## tema: a casca é refeita), só com a camada da casa.
+## Fase 23.5.2: SEM MISTURA NA BORDA (blend_distance = 0). A Godot põe 1 m: a
+## menos de 1 m da borda da caixa, a sonda some aos poucos e volta a luz do céu.
+## As paredes, o chão e o teto ficam todos a 20 cm da borda, então a sonda
+## quase não pesava neles, e quem iluminava a sala era o céu da cidade (a
+## medida: tools/medir_sonda.gd).
 func _build_probe() -> void:
 	_probe = ReflectionProbe.new()
 	_probe.name = "RoomProbe"
@@ -993,6 +998,7 @@ func _build_probe() -> void:
 	_probe.position = Vector3(0.0, ROOM_SIZE.y / 2.0, 0.0)
 	_probe.interior = true
 	_probe.box_projection = true
+	_probe.blend_distance = 0.0
 	_probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	_probe.cull_mask = INTERIOR_LAYER_MASK

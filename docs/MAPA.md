@@ -229,6 +229,7 @@
 - `tools/medir_arvores.gd` — A MEDIDA das árvores (Fase 19.2; 19.3: o jogo como está, com o TreeModel
 - `tools/medir_desempenho.gd` — Mede o desempenho da cidade andando (Fase 8). Rode COM JANELA, à mão:
 - `tools/medir_encontro_casa.gd` — MEDIDA DO ENCONTRO NA CASA (Fase 21.10): a casa com 3 visitantes custa
+- `tools/medir_sonda.gd` — MEDE quanto a luz ambiente da sonda da sala muda a imagem (Fase 23.5.2), para
 - `tools/medir_voz_casa.gd` — MEDIDA DA VOZ NA CASA (Fase 21.8): quanto a voz custa no quadro do jogo.
 - `tools/pacote/licenca_godot.gd` — Gera a licença da Godot para o pacote do Windows (Fase 18.6).
 - `tools/pacote/listar_pck.gd` — Lista tudo o que está dentro de um pck e procura segredos nele (Fase 18.6).

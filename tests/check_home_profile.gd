@@ -386,9 +386,12 @@ func _check_daylight(home: Node3D, title: String) -> void:
 	_check("à noite tudo o que brilha na sala baixa (%d materiais), e a emissão continua ligada" % glows.size(),
 			glows.size() >= 3 and _glows_at(home, glows, home.GLOW_NIGHT_SCALE, home.SHADE_NIGHT_SCALE))
 	_check("à noite o fogo baixa (%d)" % fires.size(), _fires_at(home, fires, home.FIRE_NIGHT_SCALE))
+	# 23.5.2: a chama (o shader aditivo da lareira) baixa junto com a luz do fogo.
+	_check("à noite a chama da lareira baixa junto (%s)" % str(_flame_strengths(fires)),
+			_flames_at(fires, home.FIRE_NIGHT_SCALE))
 	home.set_night(0.0)
-	_check("de dia o que brilha e o fogo voltam inteiros",
-			_glows_at(home, glows, 1.0, 1.0) and _fires_at(home, fires, 1.0))
+	_check("de dia o que brilha, o fogo e a chama voltam inteiros",
+			_glows_at(home, glows, 1.0, 1.0) and _fires_at(home, fires, 1.0) and _flames_at(fires, 1.0))
 	var shade: MeshInstance3D = home.find_child("TableLampShade", true, false)
 	if shade != null:
 		_check("a cúpula do abajur (sem sombra, cor acima de 1) está entre o que brilha",
@@ -411,6 +414,24 @@ func _glows_at(home: Node3D, glows: Array[BaseMaterial3D], glow_scale: float, sh
 func _fires_at(home: Node3D, fires: Array[Light3D], fire_scale: float) -> bool:
 	return fires.all(func(f: Light3D) -> bool:
 		return is_equal_approx(float(f.get("base_energy")), float(f.get_meta(home.FIRE_ENERGY_META)) * fire_scale))
+
+
+## A força das chamas de cada luz de fogo (23.5.2): as folhas que a luz guarda.
+func _flame_strengths(fires: Array[Light3D]) -> Array[float]:
+	var strengths: Array[float] = []
+	for fire in fires:
+		for flame: ShaderMaterial in fire.get("flames"):
+			strengths.append(snappedf(float(flame.get_shader_parameter("strength")), 0.01))
+	return strengths
+
+
+## Toda chama na escala pedida (23.5.2), e a luz de fogo tem chamas (a da
+## lareira tem duas folhas). Sem fogo (o loft), não há o que conferir.
+func _flames_at(fires: Array[Light3D], fire_scale: float) -> bool:
+	return fires.all(func(f: Light3D) -> bool:
+		var flames: Array = f.get("flames")
+		return not flames.is_empty() and flames.all(func(m: ShaderMaterial) -> bool:
+			return is_equal_approx(float(m.get_shader_parameter("strength")), fire_scale)))
 
 
 ## A vista da cabana (17.9.1; 17.9.2): a do perfil é o retrato do mundo (o mesmo

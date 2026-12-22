@@ -313,6 +313,13 @@ func _check_probe(city: Node) -> void:
 	_check("do tamanho da sala com folga (%s), no meio da altura" % str(probe.size),
 			probe.size.is_equal_approx(home.ROOM_SIZE + Vector3.ONE * home.PROBE_MARGIN)
 			and is_equal_approx(probe.position.y, home.ROOM_SIZE.y / 2.0))
+	# 23.5.2: a menos de blend_distance da borda, a sonda some e volta a luz do
+	# céu. Com 1 m (o padrão da Godot), as paredes, o chão e o teto caíam nessa
+	# faixa, e a luz ambiente do tema não chegava à sala.
+	var full_box := AABB(probe.position - probe.size / 2.0, probe.size).grow(-probe.blend_distance)
+	var room_box := AABB(Vector3(-home.ROOM_SIZE.x / 2.0, 0.0, -home.ROOM_SIZE.z / 2.0), home.ROOM_SIZE)
+	_check("a sonda ilumina a sala por inteiro, até as paredes, o chão e o teto (borda de %.2f m)" % probe.blend_distance,
+			full_box.encloses(room_box) and probe.reflection_mask & home.INTERIOR_LAYER_MASK != 0)
 	_check("desenhada uma vez, só com a camada da casa", probe.update_mode == ReflectionProbe.UPDATE_ONCE
 			and probe.cull_mask == home.INTERIOR_LAYER_MASK)
 	_check("a luz ambiente é a cor do tema", probe.ambient_mode == ReflectionProbe.AMBIENT_COLOR)

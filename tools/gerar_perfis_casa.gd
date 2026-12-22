@@ -37,10 +37,12 @@ func _run() -> void:
 	loft.lamp_color = Color(1.0, 0.7, 0.42)
 	loft.lamp_energy = 7.0
 	loft.background_color = Color(0.015, 0.015, 0.02)
+	# A força é a da sonda da sala (23.5.2, medida com tools/medir_sonda.gd):
+	# perto da claridade de antes, agora com a cor do tema e sem a luz do céu.
 	loft.ambient_night_color = Color(0.3, 0.36, 0.48)
-	loft.ambient_night_energy = 0.32
+	loft.ambient_night_energy = 0.9
 	loft.ambient_day_color = Color(0.62, 0.64, 0.68)
-	loft.ambient_day_energy = 1.2
+	loft.ambient_day_energy = 3.0
 	loft.daylight_color = Color(0.86, 0.9, 0.98)
 	loft.daylight_energy = 3.0
 	loft.sun_color = Color(1.0, 0.95, 0.86)
