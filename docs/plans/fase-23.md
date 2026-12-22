@@ -326,6 +326,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **A causa** era antiga, de antes da 23.8: a faixa plana entre a mureta e a montanha ficava 25 cm embaixo do chão cinza de fora da cidade. Só a trilha e a clareira da cabana escapavam.
     - **O conserto** (`heightfield.gd`, `foot_snow`): a neve cobre o pé da montanha até a mureta, nas três qualidades, sem plantar mais árvores.
     - **O teste** (`check_mountain_trail`) olha os triângulos da malha nas três qualidades, e ficou vermelho com o terreno antigo de volta. O `check_cabana_trilha` entrou no `GRUPO_MATRIZ`.
+    - **O risco escuro atrás da cerca** (`7882935`, juntado em `335b848`): nasceu na 23.8. O corte da clareira no morro ficava tão íngreme que o shader trocava a neve por rocha. Agora o barranco sobe no máximo 0,64 m por metro, só até 30 m da clareira. O `check_terrain` cobra o contrato novo do pé da montanha. Os 29 testes que tocam o terreno deram TUDO OK, e cada checagem nova ficou vermelha com o defeito de volta.
 
 **Trilha B: as peças** (num worktree, em paralelo com a A)
 - [x] **23.3 O elevador** — `e099b75`, 2026-12-21 (tamanho: grande, uma peça nova com o jogador e a física · quem: Opus, worker novo · esforço: high · trilha B, worktree `elevador`)
