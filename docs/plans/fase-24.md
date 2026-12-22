@@ -207,7 +207,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **O puxador:** a 1 m do chão, ele some da tela na 1ª pessoa antes de a mão chegar. Com a barra comprida, a mão aparece inteira.
 
 **Depois do "segue"**
-- [ ] **24.5 O esqueleto e as animações** (tamanho: grande, asset e importação · quem: Opus, worker novo · esforço: high · trilha A)
+- [x] **24.5 O esqueleto e as animações** — `2d4e2b0`, 2026-12-22 (tamanho: grande, asset e importação · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz:
     - `tools/blender/juntar_animacoes.py` gera `assets/models/avatar/movimentos.glb` com os clipes escolhidos, com a licença de cada fonte ao lado.
     - O modelo de hoje passa a ter os nomes humanoides na importação.
