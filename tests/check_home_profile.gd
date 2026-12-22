@@ -75,8 +75,6 @@ func _run() -> void:
 	_check("só as paredes comuns são pintáveis", loft.walls.paintable and not loft.floor.paintable
 			and not loft.feature_wall.paintable and not loft.ceiling.paintable)
 	_check("o shader da janela existe", ResourceLoader.exists(loft.window_shader))
-	_check("a vista do loft com o enquadramento de sempre (17.9.2: zoom 1, 0°)",
-			loft.window_view_zoom == 1.0 and loft.window_view_pitch_degrees == 0.0)
 	_check("marca de passos de madeira", loft.footstep == "wood")
 	_check("lâmpada quente (mais vermelho que azul)", loft.lamp_color.r > loft.lamp_color.b * 1.8 and loft.lamp_energy > 0.0)
 	_check("a sombra da noite puxa para o azul e é mais fraca que a do dia", loft.ambient_night_color.b > loft.ambient_night_color.r
