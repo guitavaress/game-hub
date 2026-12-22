@@ -230,7 +230,7 @@ A Leve fica igual, e a casa mantém a luz dela.
 **É a [Fase 24](plans/fase-24.md)**, com o [spec](plans/fase-24-spec.md). O plano saiu do grilling com o dono (2026-12-22), em duas rodadas.
 
 **O que o plano mudou ou acertou neste item:**
-- **Dois consertos entram antes,** a pedido do dono: o hub que fechava ao trocar a casa estando na praça e a janela que parecia dupla. Eles saem na versão 0.23.1.
+- **Dois consertos entram antes,** a pedido do dono: o hub que fechava ao trocar a casa estando na praça e a janela que parecia dupla. Saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1) (2026-12-22).
 - **As animações:** a versão grátis da Quaternius tem 43 + 43 clipes, e não 250 (o número é do pacote pago). O Mesh2Motion (CC0) completa o que falta, sem comprar nada.
 - **Os vídeos** abrem uma janela da Godot: sem janela, a 4.7.2 cai ao gravar.
 - **O portão** é um protótipo jogável em três pesos, e o resto anda depois do "segue" do dono.
