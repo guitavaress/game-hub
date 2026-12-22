@@ -601,17 +601,18 @@ func slope_accepts(spot: Vector2, footprint: float, crown: float, height: float,
 	if not _on_slope(spot):
 		return false
 	# Fora da clareira do pé da trilha (23.8) e da faixa em volta dela, com a
-	# peça inteira (a copa também).
+	# peça inteira (a copa também). Rocha, nem no barranco dela: na dobra do
+	# corte, a pedra ficava enterrada (23.8.1).
+	var rock := spec.kind == "mesh"
 	var spread := maxf(footprint, crown)
 	for k in 5:
 		var probe := spot if k == 4 else spot + Vector2.from_angle(TAU * k / 4.0) * spread
-		if field.clearing_weight(probe) > 0.0:
+		if field.clearing_weight(probe) > 0.0 or (rock and field.clearing_cuts(probe)):
 			return false
 	for k in 4:
 		if not _on_slope(spot + Vector2.from_angle(TAU * k / 4.0) * footprint):
 			return false
 	# Árvore só na neve (o chão que não é paredão de rocha); rocha, até o íngreme.
-	var rock := spec.kind == "mesh"
 	var up := BiomeScatter.ground_normal(field.surface_at, spot, maxf(footprint, 1.0)).y
 	if up < (ROCK_MIN_UP if rock else _snow_slope) or (rock and up > ROCK_MAX_UP):
 		return false

@@ -45,6 +45,12 @@ const FOOT_SNOW_COVER: float = 0.1
 const SHOULDER: float = 3.0
 ## Com menos espaço que isto entre a borda da cidade e o raio de fora, não há montanha.
 const MIN_ROOM: float = 80.0
+## O barranco em volta da clareira sobe no máximo isto por metro (23.8.1): mais
+## íngreme que 0,67, o shader troca a neve por rocha, e saía um risco escuro.
+const CLEARING_GRADE: float = 0.64
+## ...e o corte acaba a esta distância dela (some na segunda metade): sem isso,
+## o limite fatiava a montanha íngreme lá longe.
+const CLEARING_REACH: float = 30.0
 ## A rampa da trilha some nestes metros antes da beirada da cunha e do raio de fora.
 const RAMP_EDGE: float = 6.0
 ## Relevo miúdo da rampa (metros), para ela não parecer um plano liso.
@@ -135,24 +141,36 @@ func get_trail() -> MountainTrail:
 ## construção no pé da trilha. "place" diz o meio (x, z), a altura do chão
 ## (y) e o giro; "rect" é o retângulo no espaço da construção (x = largura,
 ## y = o z dela), contado da origem de "place". Dentro dele o chão fica na
-## altura da clareira (cortando o morro ou aterrando); numa faixa de SHOULDER
-## em volta, volta para a montanha. A trilha manda onde as duas se encostam:
-## a clareira não mexe no chão da trilha. Sem clareira (o padrão), nada muda.
+## altura da clareira (cortando o morro ou aterrando); em volta, volta para a
+## montanha subindo (ou descendo) no máximo CLEARING_GRADE. A trilha manda onde
+## as duas se encostam: a clareira não mexe no chão da trilha. Sem clareira (o
+## padrão), nada muda.
 func set_clearing(place: Transform3D, rect: Rect2) -> void:
 	_clearing_place = place
 	_clearing_rect = rect
 
 
-## Quanto a clareira manda neste ponto (0 a 1): 1 dentro do retângulo.
+## Quanto a clareira manda neste ponto (0 a 1): 1 dentro do retângulo, sumindo
+## numa faixa de SHOULDER em volta.
 func clearing_weight(p: Vector2) -> float:
+	return 1.0 - smoothstep(0.0, SHOULDER, clearing_distance(p))
+
+
+## A distância (m) até o retângulo da clareira: 0 dentro, INF sem clareira.
+func clearing_distance(p: Vector2) -> float:
 	if not _clearing_rect.has_area():
-		return 0.0
+		return INF
 	var local := _clearing_place.affine_inverse() * Vector3(p.x, _clearing_place.origin.y, p.y)
 	var from := _clearing_rect.position
 	var to := _clearing_rect.end
-	var outside := Vector2(maxf(maxf(from.x - local.x, local.x - to.x), 0.0),
+	return Vector2(maxf(maxf(from.x - local.x, local.x - to.x), 0.0),
 			maxf(maxf(from.y - local.z, local.z - to.y), 0.0)).length()
-	return 1.0 - smoothstep(0.0, SHOULDER, outside)
+
+
+## A clareira cortou (ou aterrou) o morro neste ponto?
+func clearing_cuts(p: Vector2) -> bool:
+	var away := clearing_distance(p)
+	return away < CLEARING_REACH and absf(uncarved_height(p) - _clearing_place.origin.y) > CLEARING_GRADE * away
 
 
 ## O retângulo (no chão do mundo) que cobre a clareira e a faixa em volta
@@ -314,13 +332,16 @@ func _evaluate(p: Vector2) -> Vector4:
 		height = lerpf(height, ramp.y + detail, weight)
 		coverage = maxf(coverage, weight)
 	var natural := height
+	# A clareira (23.8) aplaina o chão e corta o morro em volta; a trilha manda
+	# onde as duas se encostam.
+	var away := clearing_distance(p)
+	if away < CLEARING_REACH:
+		var bank := CLEARING_GRADE * away
+		var cut := clampf(height, _clearing_place.origin.y - bank, _clearing_place.origin.y + bank)
+		height = lerpf(cut, height, smoothstep(CLEARING_REACH / 2.0, CLEARING_REACH, away))
 	var carve := carve_at(p)
 	height = lerpf(height, carve.y, carve.x)
-	# A clareira (23.8) aplaina o chão, menos onde a trilha manda.
-	var flat := clearing_weight(p) * (1.0 - carve.x)
-	if flat > 0.0:
-		height = lerpf(height, _clearing_place.origin.y, flat)
-		coverage = maxf(coverage, flat)
+	coverage = maxf(coverage, clearing_weight(p) * (1.0 - carve.x))
 	return Vector4(height, carve.x, natural, maxf(coverage, carve.x))
 
 
