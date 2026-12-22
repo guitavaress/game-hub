@@ -96,7 +96,7 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
 ## Subetapas
 O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto anda com o lote aprovado. A coordenadora dispara cada subetapa assim que a anterior passa nos testes, nomeia a aba (`<trilha> · 23.N <assunto> (<modelo>)`) e manda as folhas a cada entrega. No máximo dois workers grandes ao mesmo tempo. As trilhas se juntam na `fase-23`, e a coordenadora roda a bateria completa a cada junção.
 
-- **Trilha A (o mundo, em sequência):** 23.2 → 23.4 → 23.5 → 23.6 → 23.8 → 23.12 (a cama, pedida pelo dono) → 23.10.
+- **Trilha A (o mundo, em sequência):** 23.2 → 23.4 → 23.5 → 23.6 → 23.5.1 (o ajuste da luz) → 23.8 → 23.12 (a cama, pedida pelo dono) → 23.10.
 - **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.7.1 (o ajuste pedido pelo dono) → 23.11 (o modelo da cama) → 23.9.
 - **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro; a 23.12 espera a 23.8 juntada e a amostra da 23.11 aprovada.
 
@@ -224,7 +224,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - **Marco do dono:** as folhas "antes | depois" da luz da casa.
   - Manual: de dentro de casa, ande olhando a janela: a vista não deforma. Ponha a noite e veja as luzes acenderem lá fora. Saia e veja a imagem se acertar em ~2 s.
   - Commit: `Fase 23.5: o vidro e a luz de dentro`
-  - **Resultado (2026-12-21):** `6dc874f` e `2877c4e` (o atlas de reflexos), juntados na `fase-23` em `00d674f`. A bateria completa e a matriz (`check_janela_de_verdade` e `check_endereco_casa`) deram TUDO OK. A revisão de risco está rodando, e as folhas aguardam o dono.
+  - **Resultado (2026-12-21):** `6dc874f` e `2877c4e` (o atlas de reflexos), juntados na `fase-23` em `00d674f`. A bateria completa e a matriz (`check_janela_de_verdade` e `check_endereco_casa`) deram TUDO OK. **O dono aprovou as folhas, com o halo da noite mais calmo** (a 23.5.1). A revisão de risco está rodando.
     - **O que saiu:**
       - da casa: o `Environment` e os atributos próprios, a luz do dia falsa (`Daylight`, `COVERED_DAYLIGHT`) e o `set_framing`;
       - do jogador: o `INDOOR_CAMERA_FAR`;
@@ -250,6 +250,14 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **Para a 23.8:** pela janela da cabana, no pé da trilha, aparece a mureta, uma grade escura a ~1 m, bem na frente da vista.
     - **Para as folhas do dono:** às 22h, na Alta, as luminárias ganham um halo forte, principalmente na cabana, porque o olho abre na sala escura e o glow da noite entra. Às 13h, o lado de fora fica estourado.
     - **Para a 23.10:** os campos do perfil que ninguém lê mais (`window_view_zoom`, `window_view_pitch_degrees`, `daylight_energy`, `daylight_color`) saem pelos geradores. O retrato continua sendo tirado na Alta e na Média, só para o espelho.
+- [ ] **23.5.1 A luz da noite mais calma** (tamanho: pequena, ajuste de valor · quem: Sonnet, worker; ou Opus, se a revisão de risco da 23.5 pedir correção de código · esforço: medium · trilha A)
+  - Faz:
+    - às 22h, na Alta e na Média, as luminárias e a lareira com menos halo dentro de casa, principalmente na cabana: a força delas à noite e, se preciso, o glow dentro de casa;
+    - às 13h, o lado de fora um pouco menos claro visto de dentro, pela sensibilidade mínima ou pela sonda, sem escurecer a rua;
+    - os achados da revisão de risco da 23.5, se houver.
+  - Teste: `check_janela_de_verdade`, `check_luz_de_cinema`, `check_home` e a matriz do `check_janela_de_verdade`.
+  - Captura: a folha "antes | depois" da sala às 13h e às 22h, no loft e na cabana, na Alta. O dono confere na rodada final.
+  - Commit: `Fase 23.5.1: a luz da noite mais calma`
 - [ ] **23.6 A chuva para no telhado** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz:
     - dentro de casa, a chuva e a neve continuam caindo lá fora; sai a `INDOOR_PRESENCE` que as escondia;
@@ -456,6 +464,8 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - **o olho:** a velocidade 0,7 e a faixa de 25 a 1600.
 - 2026-12-20: **as duas trilhas rodam em worktrees do Orca.** O checkout `C:\Projetos\game-hub` é dividido com outras sessões, que podem trocar a branch dele. A coordenadora junta cada entrega na `fase-23` nesse checkout, conferindo a branch no mesmo comando, e roda lá a bateria completa.
 - 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
+- 2026-12-21: **o dono aprovou as folhas da luz da casa (23.5)**, pedindo menos halo à noite e o lado de fora menos claro às 13h: é a 23.5.1, junto com os achados da revisão de risco da 23.5.
+- 2026-12-21: **a cota de 5 h do Claude esgotou às ~13h e voltou às 16h.** Os workers da 23.6 e da revisão da 23.5 pararam e seguiram sozinhos, sem perder trabalho.
 - 2026-12-21: **a cama entra na fase (pedido do dono).** Em todas as versões da casa, deitar na cama e fechar os olhos fecha o hub. O modelo é a 23.11 (trilha B, com amostra) e a interação é a 23.12 (trilha A, depois da 23.8), antes do fechamento. O corpo deita por poses feitas por código, porque o modelo da Quaternius não tem um clipe de deitar. Na 1ª pessoa, a câmera troca de lugar numa piscada, sem ser levada (Pronto para VR).
 - 2026-12-21: **a amostra da cabana (23.7) voltou para ajuste.** O dono pediu "mais rústica", e o ajuste é a 23.7.1. O orçamento do modelo cede para ~1 MB.
 - 2026-12-20: o modelo da 23.7 vai para `assets/models/home/cabin_exterior.glb`, na pasta e no padrão de nome dos modelos da casa, em vez de `assets/models/casa/cabana_fora.glb`.
