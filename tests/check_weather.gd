@@ -9,7 +9,9 @@ extends SceneTree
 ##      da fraca à forte em linha reta;
 ##   4. as camadas por qualidade; o chão molha e o céu fecha pela cidade toda;
 ##      voltar ao limpo devolve tudo (a névoa, o asfalto, as poças, o som);
-##   5. neve e nevasca, folhas e poeira; nenhuma luz nova.
+##   5. neve e nevasca, folhas e poeira; nenhuma luz nova;
+##   6. o vidro da casa mostra neve quando o que cai no endereço dela é neve
+##      (a cabana no pé da trilha), e gotas no resto (23.9).
 
 const CONFIG := "user://config.cfg"
 
@@ -157,6 +159,7 @@ func _run() -> void:
 	await _check_world(city, director, weather, player, plaza, config)
 	_check_indoors(weather, player, plaza, city, config)
 	_check_snow(weather_script, city, player, config)
+	_check_glass_kind(city, config)
 	_check_leaves_and_dust(weather_script, city, player)
 	var no_lights := true
 	for node: Node in city.get_children():
@@ -301,6 +304,44 @@ static func _inside_roof(roof: GPUParticlesCollisionBox3D, point: Vector3) -> bo
 	var local := roof.to_local(point)
 	var half := roof.size / 2.0
 	return absf(local.x) <= half.x and absf(local.y) <= half.y and absf(local.z) <= half.z
+
+
+## O tipo do que cai no endereço da casa chega ao vidro (23.9): o loft na
+## torre (praça) recebe "garoa" e o vidro mostra gotas; a cabana no pé da
+## trilha, na zona do RPG, recebe "neve" e o vidro mostra flocos; trocar o
+## endereço (o move_to) troca o tipo.
+func _check_glass_kind(city: Node, config: Node) -> void:
+	print("== o vidro da casa: gotas ou flocos ==")
+	var home: Node3D = city.get_home()
+	var snow_zone: Node = city.get_node_or_null("DistrictWeather_rpg")
+	if snow_zone == null:
+		print("(sem o bairro do RPG: nada a conferir)")
+		return
+	var glass: ShaderMaterial = home.get_glass_material()
+	_check("o loft na torre: cai garoa, e o vidro mostra gotas",
+			home.get_weather_kind() == "garoa" and not home.is_snowing_on_glass()
+			and float(glass.get_shader_parameter("snow")) == 0.0)
+	config.set_home_theme("cabana")
+	var here := Vector2(home.global_position.x, home.global_position.z)
+	if not snow_zone.covers_point(here):
+		print("(a cabana ficou na torre, sem montanha: a garoa continua)")
+		_check("a cabana na torre mostra gotas", home.get_weather_kind() == "garoa")
+		config.set_home_theme("")
+		return
+	glass = home.get_glass_material()
+	_check("a cabana no pé da trilha: cai neve, e o vidro mostra flocos",
+			home.get_weather_kind() == "neve" and home.is_snowing_on_glass()
+			and float(glass.get_shader_parameter("snow")) == 1.0)
+	home.set_weather_rain(0.7)
+	_check("a força continua pelo caminho da chuva",
+			is_equal_approx(float(glass.get_shader_parameter("rain")), 0.7))
+	home.move_to(city.home_address("torre"))
+	_check("trocando o endereço para a torre, o tipo vira garoa e o vidro mostra gotas",
+			home.get_weather_kind() == "garoa" and float(glass.get_shader_parameter("snow")) == 0.0)
+	home.move_to(city.home_address("trilha"))
+	_check("de volta ao pé da trilha, volta a neve", home.get_weather_kind() == "neve")
+	home.set_weather_rain(0.0)
+	config.set_home_theme("")
 
 
 func _check_snow(weather_script: GDScript, city: Node, player: Node3D, config: Node) -> void:
