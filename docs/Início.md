@@ -5,7 +5,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Feita (2026-12-22):** [Fase 23, A janela de verdade](plans/fase-23.md), com as folhas finais aprovadas sem ajuste e o merge na `main` pelo PR #14. Tem o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
+- **Feita (2026-12-22):** [Fase 23, A janela de verdade](plans/fase-23.md), com as folhas finais aprovadas sem ajuste e o merge na `main` pelo PR #14. É o [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0). Tem o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
   - **O que ficou pronto:**
     - **A casa na cidade:** o loft no alto da torre da praça, com saguão e elevador; a cabana de toras no pé da trilha, com varanda, neve e lampião. Você sai andando dos dois, sem tela preta.
@@ -14,7 +14,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
     - **A cama, a seu pedido:** olhar e apertar E deita você, os olhos fecham devagar e o hub fecha. Mexer-se cancela.
     - **O som da porta, a seu pedido:** a porta da casa agora soa como uma porta de madeira.
   - **A medida (desktop, Alta):** a rua ficou igual (−1%; −9% com a cabana). A casa foi de ~700 para ~330–390 FPS, porque agora desenha a cidade ao vivo.
-  - **Espera você:** dizer quando sai o Release 0.23.0 e quando começa a próxima fase, [o corpo com peso](ROADMAP.md#11-o-corpo-com-peso). O teste manual está no fim do [plano](plans/fase-23.md), e a Leve no notebook ainda não foi conferida.
+  - **Espera você:** dizer quando começa a próxima fase, [o corpo com peso](ROADMAP.md#11-o-corpo-com-peso). O teste manual está no fim do [plano](plans/fase-23.md), e a Leve no notebook ainda não foi conferida.
 - **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.

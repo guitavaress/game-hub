@@ -10,7 +10,7 @@
 - **A ordem:** primeiro um protótipo descartável (o custo, a aparência e o lugar da torre), que você aprova. Depois vêm duas trilhas: A (endereço → torre → vidro e luz → chuva → cabana no lugar) e B (elevador → amostra da cabana → neve no vidro). A fase fecha com a medida e a rodada final de folhas.
 - **Agora:** tudo pronto, com a bateria completa (121 testes) e a matriz passando. Na Alta, a rua custa ~1% a mais e a casa roda a ~360–390 FPS (era ~700, porque não desenhava a cidade).
 - **A cama (pedida por você):** em todas as versões da casa, deitar e deixar os olhos fecharem fecha o hub (23.11 e 23.12).
-- **Decisões que esperam você:** nenhuma da fase. Falta só dizer quando sai o Release 0.23.0.
+- **Decisões que esperam você:** nenhuma. A fase está na `main` e no [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0).
 
 ## Contexto
 É o [item 5 da ROADMAP](../ROADMAP.md#5-a-janela-de-verdade--feita-na-fase-23), pedido pelo dono em 2026-11-14 e escolhido como Fase 23 em 2026-12-19, durante a 22. Hoje a casa fica a 1,5 km da cidade (`HOME_ORIGIN`), a porta "Casa" da praça é um teletransporte com tela preta, e a janela mostra um retrato da cidade tirado de um ponto alto. A revisão de risco da 22.2 achou o problema de fundo: dentro de casa, a câmera troca para o ambiente da casa, a Godot para de medir a luz, e a saída não mostra o "olho se acostumando".
@@ -491,7 +491,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **As folhas** (`game-hub-referencias/fase-23/23.10/`): 1 a torre, 2 a casa por dentro, 3 a cabana por fora, 4 a chuva e a neve, 5 as qualidades, 6 o olho se acostumando, 7 a 3ª pessoa e o espelho, 8 dormir para fechar.
     - **O dono viu e aprovou como está:** a cama no meio da sala; a nevasca densa no vidro da cabana, que de perto também cobre a parede do vão; a sala troca de tema um instante antes de a tela escurecer.
     - **Conhecido:** a Godot escreve avisos internos ao fechar com a casa montada; a `main` faz igual, e com o hub aberto a troca de tema (8 vezes seguidas) não deu erro.
-- O PR para a `main` é o #14 (2026-12-22). O Release 0.23.0 fica para quando o dono pedir.
+- O PR para a `main` é o #14 (2026-12-22), e o [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0) saiu no mesmo dia, a pedido do dono.
 
 ## Riscos
 - **O `move_to` com o jogador dentro:** o tranco da câmera suavizada, o braço da 3ª pessoa batendo em algo no meio do caminho, ou o jogador caindo um quadro fora da sala. Pega-se no `check_endereco_casa` e em captura; a 23.2 tem revisão de risco.
