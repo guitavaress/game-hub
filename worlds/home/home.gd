@@ -291,6 +291,9 @@ var _weather_cover: float = 0.0
 ## pelo mesmo grupo, set_weather_rain): o vidro da janela mostra a chuva caindo
 ## e as gotas escorrendo (Fase 19.6.1). A casa não sabe o que é o clima.
 var _weather_rain: float = 0.0
+## O que cai lá fora, no endereço da casa ("garoa", "neve"...; a cidade avisa
+## pelo set_weather_kind). Neve põe flocos no vidro no lugar das gotas (23.9).
+var _weather_kind: String = "garoa"
 ## A caixa que para a chuva no telhado e o volume que tira a névoa da sala (23.6).
 var _rain_roof: GPUParticlesCollisionBox3D
 var _room_fog: FogVolume
@@ -497,6 +500,22 @@ func set_weather_rain(strength: float) -> void:
 
 func get_weather_rain() -> float:
 	return _weather_rain
+
+
+## O que cai lá fora no endereço da casa (o tipo do DistrictWeather que cobre
+## o lugar; a cidade diz, a casa não conhece o bioma). Só "neve" muda o vidro.
+func set_weather_kind(kind: String) -> void:
+	_weather_kind = kind
+	_apply_rain()
+
+
+func get_weather_kind() -> String:
+	return _weather_kind
+
+
+## O vidro mostra flocos em vez de gotas?
+func is_snowing_on_glass() -> bool:
+	return _weather_kind == "neve"
 
 
 ## O sol que entra pela janela de dia (Fase 17.9.1; os testes conferem).
@@ -758,6 +777,9 @@ func _apply_rain() -> void:
 		return
 	var live := get_glass_material() == _glass_material
 	_glass_material.set_shader_parameter("rain", _weather_rain)
+	var snow := 1.0 if is_snowing_on_glass() else 0.0
+	_glass_material.set_shader_parameter("snow", snow)
+	_window_material.set_shader_parameter("snow", snow)
 	_window_material.set_shader_parameter("rain", 0.0 if live else _weather_rain)
 
 

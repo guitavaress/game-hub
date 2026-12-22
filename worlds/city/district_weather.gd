@@ -253,6 +253,12 @@ func _indoors() -> bool:
 	return _player != null and _player.has_method("is_indoors") and bool(_player.call("is_indoors"))
 
 
+## O lugar (x, z) é deste tempo? A cidade usa para dizer à casa o que cai
+## no endereço dela (Fase 23.9).
+func covers_point(point: Vector2) -> bool:
+	return _covers(point)
+
+
 func _covers(point: Vector2) -> bool:
 	for rect in exclude:
 		if rect.has_point(point):

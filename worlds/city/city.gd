@@ -669,6 +669,7 @@ func _build_weather(districts: Array[Dictionary]) -> void:
 	_add_weather(CITY_WEATHER_NAME, WeatherSpec.new(), [], own)
 	# Os que acabaram de nascer recebem o tempo de agora.
 	_weather_director.publish(true)
+	_tell_home_weather_kind()
 
 
 func _add_weather(node_name: String, spec: WeatherSpec, areas: Array[Rect2], exclude: Array[Rect2]) -> void:
@@ -1392,6 +1393,22 @@ func _is_aloft(player: Node3D) -> bool:
 func _on_home_moved() -> void:
 	_sync_home_tower()
 	_publish_home_place()
+	_tell_home_weather_kind()
+
+
+## Diz à casa o que cai no endereço dela (o tipo do DistrictWeather que cobre o
+## lugar: neve na zona do RPG, garoa no resto). Só o tipo viaja; a força segue
+## pelo grupo, como sempre, e a casa não conhece o bioma (Fase 23.9).
+func _tell_home_weather_kind() -> void:
+	if _home == null:
+		return
+	var here := Vector2(_home.global_position.x, _home.global_position.z)
+	var kind := "garoa"
+	for child in get_children():
+		if child is DistrictWeather and (child as DistrictWeather).covers_point(here):
+			kind = (child as DistrictWeather).current_kind()
+			break
+	_home.set_weather_kind(kind)
 
 
 ## A TORRE DA CASA (23.4) existe só com a casa no endereço "torre", e em volta
