@@ -97,8 +97,8 @@ Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o c�
 O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto anda com o lote aprovado. A coordenadora dispara cada subetapa assim que a anterior passa nos testes, nomeia a aba (`<trilha> · 23.N <assunto> (<modelo>)`) e manda as folhas a cada entrega. No máximo dois workers grandes ao mesmo tempo. As trilhas se juntam na `fase-23`, e a coordenadora roda a bateria completa a cada junção.
 
 - **Trilha A (o mundo, em sequência):** 23.2 → 23.4 → 23.5 → 23.6 → 23.5.1 (o ajuste da luz) → 23.8 → 23.12 (a cama, pedida pelo dono) → 23.10.
-- **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.7.1 (o ajuste pedido pelo dono) → 23.11 (o modelo da cama) → 23.9.
-- **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro; a 23.12 espera a 23.8 juntada e a amostra da 23.11 aprovada.
+- **Trilha B (peças separadas, num worktree):** 23.3 → 23.7 → 23.7.1 (o ajuste pedido pelo dono) → 23.11 (o modelo da cama) → 23.9 → 23.5.2 (a sonda da sala, achado da 23.5.1).
+- **As esperas:** a 23.4 espera a 23.3 juntada; a 23.8 espera a amostra da 23.7 aprovada; a 23.9 espera a 23.5 juntada, porque mexe no shader do vidro; a 23.12 espera a 23.8 juntada e a amostra da 23.11 aprovada; a 23.10 espera a 23.5.2 juntada, porque as folhas da rodada final precisam do olho assentado.
 
 **O portão**
 - [x] **23.1 O protótipo da janela de verdade** — `c896258`, 2026-12-20 (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-23`, branch local `prototipo/fase-23`, que nunca entra na `main`)
@@ -250,7 +250,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **Para a 23.8:** pela janela da cabana, no pé da trilha, aparece a mureta, uma grade escura a ~1 m, bem na frente da vista.
     - **Para as folhas do dono:** às 22h, na Alta, as luminárias ganham um halo forte, principalmente na cabana, porque o olho abre na sala escura e o glow da noite entra. Às 13h, o lado de fora fica estourado.
     - **Para a 23.10:** os campos do perfil que ninguém lê mais (`window_view_zoom`, `window_view_pitch_degrees`, `daylight_energy`, `daylight_color`) saem pelos geradores. O retrato continua sendo tirado na Alta e na Média, só para o espelho.
-- [ ] **23.5.1 A luz da noite mais calma** (tamanho: pequena, ajuste de valor · quem: Sonnet, worker; ou Opus, se a revisão de risco da 23.5 pedir correção de código · esforço: medium · trilha A)
+- [x] **23.5.1 A luz da noite mais calma** — `965dc6b`, 2026-12-22 (tamanho: pequena, ajuste de valor · quem: Sonnet, worker; ou Opus, se a revisão de risco da 23.5 pedir correção de código · esforço: medium · trilha A)
   - Faz:
     - às 22h, na Alta e na Média, as luminárias e a lareira com menos halo dentro de casa, principalmente na cabana: a força delas à noite e, se preciso, o glow dentro de casa;
     - às 13h, o lado de fora um pouco menos claro visto de dentro, pela sensibilidade mínima ou pela sonda, sem escurecer a rua;
@@ -258,6 +258,23 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_janela_de_verdade`, `check_luz_de_cinema`, `check_home` e a matriz do `check_janela_de_verdade`.
   - Captura: a folha "antes | depois" da sala às 13h e às 22h, no loft e na cabana, na Alta. O dono confere na rodada final.
   - Commit: `Fase 23.5.1: a luz da noite mais calma`
+  - **Resultado (2026-12-22):** `965dc6b`, juntado na `fase-23` em `5c1c8b2`. Os testes do pedido e a matriz do `check_janela_de_verdade` deram TUDO OK; as folhas estão em `game-hub-referencias/fase-23/23.5.1/`.
+    - **Os valores:**
+      - as luminárias de dia (`lamp_day_scale`, pelos geradores) foram de 0,5 para 0,9, e as da noite ficaram em 0,5 (`LAMP_NIGHT_SCALE`);
+      - à noite, o que brilha na sala baixa: o emissivo a 0,35 (`GLOW_NIGHT_SCALE`), as cúpulas sem sombra do loft a 0,6 (`SHADE_NIGHT_SCALE`) e o fogo da lareira a 0,5 (`FIRE_NIGHT_SCALE`);
+      - o olho e a sonda ficaram como estavam.
+    - **Por quê:** baixar as luminárias à noite piorava, porque o olho abre mais na sala escura. Quem vira halo é o que brilha, e é isso que desce. A sala mais clara de dia faz o olho abrir menos às 13h.
+    - **A medida:** o halo às 22h foi de 1,6% para 0,5% da tela no loft e de 4,8% para 3,9% na cabana. Às 13h, o brilho da janela do loft caiu ~7%. A rua ficou igual.
+    - **Os achados da revisão da 23.5:** o `check_weather_director` repõe o sol depois de cada `force` e confere a proporção exata; a sabotagem ficou vermelha em qualquer hora. O `check_janela_de_verdade` confere o sol falso depois do `move_to` e com o Sky3D.
+    - **Os achados para a 23.5.2:** a sonda da sala quase não ilumina a sala (com a luz ambiente em 0 ou em 5, as capturas saem quase iguais); o halo que sobra na cabana é a chama da lareira, cujo shader não tem força regulável; o `capturar_casa.gd` não espera o olho se acertar (90 quadros, com o olho a meio caminho).
+- [ ] **23.5.2 A sonda que ilumina a sala** (tamanho: pequena, diagnóstico e ajuste · quem: Opus, worker · esforço: high · trilha B, worktree `sonda`, em paralelo com a 23.8)
+  - Faz:
+    - acha por que a `ReflectionProbe` da sala (`_build_probe`, interior, `AMBIENT_COLOR`) quase não muda a luz da sala, e conserta; ou, se a sonda não serve à luz ambiente aqui, diz por quê e decide com a coordenadora se ela fica só para os reflexos;
+    - a chama da lareira da cabana (`cabin_decor.gd`, aditiva, `ALBEDO * 4`) ganha uma força regulável, e baixa à noite com o `FIRE_NIGHT_SCALE`;
+    - o `capturar_casa.gd` espera o olho se acertar antes de cada foto, para as folhas da rodada final compararem o olho assentado.
+  - Teste: `check_janela_de_verdade` (a luz ambiente da sonda muda a sala, medida), `check_home_profile`, `check_home`, `check_luz_de_cinema` e a matriz do `check_janela_de_verdade`.
+  - Captura: a sala às 13h e às 22h, no loft e na cabana, na Alta, antes e depois.
+  - Commit: `Fase 23.5.2: a sonda que ilumina a sala`
 - [x] **23.6 A chuva para no telhado** — `9f857e9`, 2026-12-21 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz:
     - dentro de casa, a chuva e a neve continuam caindo lá fora; sai a `INDOOR_PRESENCE` que as escondia;
@@ -475,6 +492,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 - 2026-12-20: **as duas trilhas rodam em worktrees do Orca.** O checkout `C:\Projetos\game-hub` é dividido com outras sessões, que podem trocar a branch dele. A coordenadora junta cada entrega na `fase-23` nesse checkout, conferindo a branch no mesmo comando, e roda lá a bateria completa.
 - 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
 - 2026-12-21: **o dono aprovou as folhas da luz da casa (23.5)**, pedindo menos halo à noite e o lado de fora menos claro às 13h: é a 23.5.1, junto com os achados da revisão de risco da 23.5.
+- 2026-12-22: **a 23.5.1 achou que a sonda da sala quase não ilumina a sala.** A decisão "A luz da sala" conta com ela, então nasce a 23.5.2 (diagnóstico e ajuste), na trilha B, em paralelo com a 23.8. Ela leva junto a força da chama da lareira e a espera do olho no `capturar_casa.gd`, de que a rodada final precisa.
 - 2026-12-21: **a cota de 5 h do Claude esgotou às ~13h e voltou às 16h.** Os workers da 23.6 e da revisão da 23.5 pararam e seguiram sozinhos, sem perder trabalho.
 - 2026-12-21: **a cama entra na fase (pedido do dono).** Em todas as versões da casa, deitar na cama e fechar os olhos fecha o hub. O modelo é a 23.11 (trilha B, com amostra) e a interação é a 23.12 (trilha A, depois da 23.8), antes do fechamento. O corpo deita por poses feitas por código, porque o modelo da Quaternius não tem um clipe de deitar. Na 1ª pessoa, a câmera troca de lugar numa piscada, sem ser levada (Pronto para VR).
 - 2026-12-21: **a amostra da cabana (23.7) voltou para ajuste.** O dono pediu "mais rústica", e o ajuste é a 23.7.1. O orçamento do modelo cede para ~1 MB.
