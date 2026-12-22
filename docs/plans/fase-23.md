@@ -438,11 +438,12 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - o `capturar_casa.gd` deixa de cair ao fechar.
   - Teste: `check_home_profile`, `check_home`, `check_janela_de_verdade`.
   - Commit: `Fase 23.10.1: a faxina antes da conferência`
-- [ ] **23.10.2 O som de porta de verdade** (tamanho: pequena, pedido do dono · quem: a coordenadora · worktree `som-porta`)
+- [x] **23.10.2 O som de porta de verdade** — `594ca33`, 2026-12-22 (tamanho: pequena, pedido do dono · quem: a coordenadora · worktree `som-porta`)
   - Faz: a porta da rua da casa (loft e cabana) troca o som de porta de nave pelo de uma porta de madeira: o trinco ao abrir e a batida quando a folha encosta. O elevador e a entrada dos jogos ficam como estão.
   - Os sons: `doorOpen_1.ogg` e `doorClose_4.ogg`, do RPG Audio da Kenney (CC0, 2014), que o dono mandou baixar e aprovou de ouvido.
   - Teste: `check_home` (o trinco e a batida na hora certa), `check_torre_casa`.
   - Commit: `Fase 23.10.2: o som de porta de verdade`
+  - **Resultado (2026-12-22):** `594ca33`, juntado em `8740a1c`. `check_home`, `check_torre_casa` e `check_elevador` deram TUDO OK, e a sabotagem (a batida cedo demais) ficou vermelha. A batida começa 0,12 s antes de a folha encostar; quem volta no meio do caminho não ouve o trinco nem a batida.
 - [ ] **23.10 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
     - **a rodada final de folhas para o dono:**
