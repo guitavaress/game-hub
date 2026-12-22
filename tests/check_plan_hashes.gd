@@ -7,6 +7,7 @@ extends SceneTree
 ## hash curto -> motivo. Sem entradas = nenhum hash sumido.
 const EXCECOES := {
 	"c8ca17e": "spike da voz (21.7), nunca juntada; a branch spike-voz foi apagada em 2026-12-14",
+	"5c9e6c0": "protótipo descartável da 24.4: só existe na branch local prototipo/fase-24, que nunca entra na main",
 }
 
 var failures := 0

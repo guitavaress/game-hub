@@ -10,7 +10,7 @@
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
 - **Agora:** a 24.1 e a 24.2 estão juntadas, e a 0.23.1 passa pelos últimos testes. O protótipo (24.4) foi aprovado, com o peso médio, e a 24.5 (o esqueleto e as animações) está sendo feita. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** o `project.godot` (veja [Riscos](#riscos)) e, quando o protótipo ficar pronto, o peso e as duas danças.
+- **Decisões que esperam você:** nenhuma por enquanto.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
