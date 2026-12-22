@@ -146,9 +146,11 @@ var _photo_sky: Sky
 var _sky3d: Sky3D
 ## O luar que acompanha o Sky3D (veja DayNight.MOONLIGHT_ENERGY).
 var _moonlight: DirectionalLight3D
-## A casa do jogador e, com o endereço "torre", o prédio dela por fora (23.4).
+## A casa do jogador e o prédio dela por fora: a torre, com o endereço "torre"
+## (23.4), ou a cabana, com o endereço "trilha" (23.8).
 var _home: Home
 var _home_tower: HomeTower
+var _home_cabin: HomeCabin
 ## Os trechos da torre em _plaza_reserved (para tirar quando ela sai).
 var _tower_reserved: Array[Array] = []
 ## A floreira do canto da torre (fica fora da cena enquanto a torre está lá).
@@ -438,6 +440,7 @@ func _rebuild_backdrop() -> void:
 				_sectors[_backdrop_district], _backdrop_half, level)
 		if fresh == null:
 			break
+		fresh.reserve_trailhead(HomeCabin.yard())
 		fresh.visible = false
 		while fresh.build_next():
 			await get_tree().process_frame
@@ -450,8 +453,11 @@ func _rebuild_backdrop() -> void:
 		fresh.visible = true
 		fresh.get_dressing().set_night(_day_night.get_night())
 		_backdrop_cell = fresh.cell_meters
-		# O pé da trilha é lido da montanha nova (23.2): a casa vai para lá.
+		# O pé da trilha é lido da montanha nova (23.2): a casa vai para lá. A
+		# cabana é refeita em cima da clareira nova (23.8), mesmo que o lugar
+		# não mude (o portão da trilha e o chão são da montanha nova).
 		_place_home()
+		_sync_home_cabin()
 	_backdrop_rebuilding = false
 
 
@@ -636,6 +642,9 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 				AppConfig.get_quality())
 		if terrain == null:
 			return []
+		# A clareira do pé da trilha (23.8): o lugar da cabana, reservado antes
+		# da montagem (o chão plano, a colisão e a folga dos pinheiros).
+		terrain.reserve_trailhead(HomeCabin.yard())
 		_backdrop_district = district["id"]
 		_backdrop_half = half
 		_backdrop_cell = terrain.cell_meters
@@ -1322,11 +1331,15 @@ func _tower_corner() -> Vector2:
 
 ## A trilha: o pé da trilha da montanha (a montanha oferece o lugar). Sem
 ## montanha, null (a casa vai para a torre).
+## 23.8: a montanha reserva ali uma clareira para a cabana (HomeCabin.yard),
+## e o chão da sala fica HomeCabin.FLOOR_LIFT acima da neve dela.
 func _trail_home_address() -> Variant:
 	var terrain := _backdrop_terrain()
-	if terrain == null:
+	if terrain == null or not terrain.has_trailhead():
 		return null
-	return terrain.trailhead_spot(Home.outer_footprint())
+	var spot := terrain.trailhead_spot()
+	spot.origin.y += HomeCabin.FLOOR_LIFT
+	return spot
 
 
 ## A montanha de agora (null sem montanha, ou antes de ela existir).
@@ -1363,7 +1376,7 @@ func _place_home(fade_if_inside: bool = false) -> void:
 		return
 	var player := get_tree().get_first_node_in_group("player") as Player
 	var inside := player != null and _home.holds(player.global_position)
-	if not fade_if_inside or player == null or player.is_traveling() or not (inside or _is_aloft(player)):
+	if not fade_if_inside or player == null or player.is_traveling() or not (inside or _is_at_doorstep(player)):
 		_home.move_to(target)
 		return
 	_home_fading = true
@@ -1372,26 +1385,33 @@ func _place_home(fade_if_inside: bool = false) -> void:
 	_home_fading = false
 	# A vista da janela pula com a tela toda preta (o fim do escurecer).
 	ScreenFade.set_amount(1.0)
-	# Quem estava no patamar da torre (ou na cabine de cima) não está na sala, e
-	# o patamar vai embora com a casa: ele entra em casa, no escuro (23.4).
-	var aloft := _is_aloft(player)
+	# Quem estava no patamar da torre (ou na cabine de cima) ou no quintal da
+	# cabana não está na sala, e o patamar (ou a saída do quintal) vai embora com
+	# a casa: ele entra em casa, no escuro (23.4 e 23.8). É o caso de quem sai
+	# pela porta da cabana de um amigo e encerra a visita.
+	var at_doorstep := _is_at_doorstep(player)
 	_home.move_to(home_address(_home.get_profile().address))
-	if aloft and not player.is_traveling():
+	if at_doorstep and not player.is_traveling():
 		player.teleport_to(_home.get_spawn_transform())
 	# Uma viagem que começou no escuro clareia sozinha, no fim dela.
 	if not player.is_traveling():
 		ScreenFade.fade_in(HOME_MOVE_FADE)
 
 
-## O jogador está no alto da torre, fora da sala (no patamar ou na cabine de cima)?
-func _is_aloft(player: Node3D) -> bool:
-	return player != null and _home_tower != null and _home_tower.holds_upper(player.global_position)
+## O jogador está fora da sala, mas num lugar que só existe com a casa ali: no
+## alto da torre (o patamar ou a cabine de cima) ou no quintal da cabana?
+func _is_at_doorstep(player: Node3D) -> bool:
+	if player == null:
+		return false
+	return (_home_tower != null and _home_tower.holds_upper(player.global_position)) \
+			or (_home_cabin != null and _home_cabin.holds_yard(player.global_position))
 
 
 ## A casa mudou de lugar (Home.moved): a torre vem, vai ou muda de canto junto,
 ## e quem guarda um lugar da casa lê de novo.
 func _on_home_moved() -> void:
 	_sync_home_tower()
+	_sync_home_cabin()
 	_publish_home_place()
 	_tell_home_weather_kind()
 
@@ -1435,6 +1455,38 @@ func _sync_home_tower() -> void:
 	_refresh_home_locks()
 	if _is_ready:
 		_update_plaza_friends()
+
+
+## A CABANA POR FORA (23.8) existe só com a casa no endereço "trilha", em volta
+## dela e em cima da clareira da montanha de agora. Mudou o lugar, ou a
+## montanha foi refeita, a cabana é refeita; saiu da trilha, ela sai (e o
+## portão da trilha fecha). Com a cabana, a caixa da chuva da sala desce até
+## embaixo do telhado dela.
+func _sync_home_cabin() -> void:
+	var terrain := _backdrop_terrain()
+	var address: Variant = _trail_home_address()
+	var here: bool = address != null and _home.global_transform.is_equal_approx(address)
+	if _home_cabin != null and (not here or _home_cabin.terrain != terrain
+			or not _home_cabin.home_place.is_equal_approx(_home.global_transform)):
+		remove_child(_home_cabin)
+		_home_cabin.queue_free()
+		_home_cabin = null
+		if terrain != null:
+			terrain.set_trailhead_gate_open(false)
+	if here and _home_cabin == null:
+		_home_cabin = HomeCabin.new()
+		_home_cabin.name = "HomeCabin"
+		_home_cabin.home_place = _home.global_transform
+		_home_cabin.terrain = terrain
+		add_child(_home_cabin)
+		terrain.set_trailhead_gate_open(true)
+		_home_cabin.set_night(_day_night.get_night())
+	_home.set_rain_roof_top(HomeCabin.ROOM_RAIN_TOP if _home_cabin != null else -1.0)
+
+
+## A cabana da casa por fora (null fora do endereço "trilha").
+func get_home_cabin() -> HomeCabin:
+	return _home_cabin
 
 
 ## A floreira do canto da torre: fora da cena com a torre lá, de volta sem ela.

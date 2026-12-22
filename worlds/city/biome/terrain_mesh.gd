@@ -116,6 +116,9 @@ static func _may_cover(field: Heightfield, rect: Rect2) -> bool:
 	# Inteiro dentro do quadrado da cidade.
 	if maxf(maxf(absf(rect.position.x), absf(rect.end.x)), maxf(absf(rect.position.y), absf(rect.end.y))) <= field.half:
 		return false
+	# A clareira do pé da trilha (23.8) tem chão mesmo fora da cunha.
+	if field.clearing_bounds().intersects(rect):
+		return true
 	# Algum canto dentro da cunha, ou a cunha (as beiradas e o meio) passando por ele.
 	for corner in [rect.position, Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), rect.end]:
 		if field.edge_distance(corner) > -Heightfield.SHOULDER:

@@ -69,6 +69,9 @@ var _rise_length: float = 1.0
 var _fall_length: float = 1.0
 var _noise: FastNoiseLite
 var _trail: MountainTrail
+## A clareira do pé da trilha (23.8, set_clearing): o lugar e o retângulo.
+var _clearing_place: Transform3D = Transform3D.IDENTITY
+var _clearing_rect: Rect2 = Rect2()
 
 
 ## Copia os valores do TerrainSpec (só os campos que ele tiver).
@@ -120,6 +123,47 @@ func set_trail(trail: MountainTrail) -> void:
 
 func get_trail() -> MountainTrail:
 	return _trail
+
+
+## A CLAREIRA (Fase 23.8): um retângulo de chão plano, girado, para uma
+## construção no pé da trilha. "place" diz o meio (x, z), a altura do chão
+## (y) e o giro; "rect" é o retângulo no espaço da construção (x = largura,
+## y = o z dela), contado da origem de "place". Dentro dele o chão fica na
+## altura da clareira (cortando o morro ou aterrando); numa faixa de SHOULDER
+## em volta, volta para a montanha. A trilha manda onde as duas se encostam:
+## a clareira não mexe no chão da trilha. Sem clareira (o padrão), nada muda.
+func set_clearing(place: Transform3D, rect: Rect2) -> void:
+	_clearing_place = place
+	_clearing_rect = rect
+
+
+## Quanto a clareira manda neste ponto (0 a 1): 1 dentro do retângulo.
+func clearing_weight(p: Vector2) -> float:
+	if not _clearing_rect.has_area():
+		return 0.0
+	var local := _clearing_place.affine_inverse() * Vector3(p.x, _clearing_place.origin.y, p.y)
+	var from := _clearing_rect.position
+	var to := _clearing_rect.end
+	var outside := Vector2(maxf(maxf(from.x - local.x, local.x - to.x), 0.0),
+			maxf(maxf(from.y - local.z, local.z - to.y), 0.0)).length()
+	return 1.0 - smoothstep(0.0, SHOULDER, outside)
+
+
+## O retângulo (no chão do mundo) que cobre a clareira e a faixa em volta
+## dela (Rect2() sem clareira).
+func clearing_bounds() -> Rect2:
+	if not _clearing_rect.has_area():
+		return Rect2()
+	var rect := _clearing_rect.grow(SHOULDER)
+	var bounds := Rect2()
+	for i in 4:
+		var corner := Vector3(rect.position.x + rect.size.x * (i % 2), 0.0, rect.position.y + rect.size.y * floori(i / 2.0))
+		var world := _clearing_place * corner
+		if i == 0:
+			bounds = Rect2(Vector2(world.x, world.z), Vector2.ZERO)
+		else:
+			bounds = bounds.expand(Vector2(world.x, world.z))
+	return bounds
 
 
 # --- Geometria da cunha e do quadrado -----------------------------------------
@@ -206,13 +250,17 @@ func height_at(p: Vector2) -> float:
 ##   w = cobertura: 0 quer dizer que aqui não há montanha, rampa nem trilha.
 func sample(p: Vector2) -> Vector4:
 	if square_distance(p) <= 0.0:
-		# Dentro da cidade: não há malha; só a beirada da trilha encosta em y = 0.
+		# Dentro da cidade: não há malha; só a beirada da trilha e a da clareira
+		# (23.8) encostam em y = 0.
 		var path := carve_at(p).x
-		return Vector4(-SINK * (1.0 - path), path, 0.0, 0.0)
+		return Vector4(-SINK * (1.0 - maxf(path, clearing_weight(p))), path, 0.0, 0.0)
 	var result := _evaluate(p)
 	var height := result.x
-	var sink := SINK * (1.0 - smoothstep(0.0, SINK_BLEND, height)) * (1.0 - result.y)
-	var foot := (1.0 - smoothstep(0.0, FOOT_SHADE_HEIGHT, result.z)) * (1.0 - result.y)
+	# Na trilha e na clareira (23.8), o chão fica na altura dela: sem afundar
+	# e sem escurecer como o pé da montanha.
+	var open := (1.0 - result.y) * (1.0 - clearing_weight(p) * (1.0 - result.y))
+	var sink := SINK * (1.0 - smoothstep(0.0, SINK_BLEND, height)) * open
+	var foot := (1.0 - smoothstep(0.0, FOOT_SHADE_HEIGHT, result.z)) * open
 	return Vector4(height - sink, result.y, foot, result.w)
 
 
@@ -247,6 +295,11 @@ func _evaluate(p: Vector2) -> Vector4:
 	var natural := height
 	var carve := carve_at(p)
 	height = lerpf(height, carve.y, carve.x)
+	# A clareira (23.8) aplaina o chão, menos onde a trilha manda.
+	var flat := clearing_weight(p) * (1.0 - carve.x)
+	if flat > 0.0:
+		height = lerpf(height, _clearing_place.origin.y, flat)
+		coverage = maxf(coverage, flat)
 	return Vector4(height, carve.x, natural, maxf(coverage, carve.x))
 
 

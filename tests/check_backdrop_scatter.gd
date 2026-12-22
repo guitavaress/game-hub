@@ -5,7 +5,8 @@ extends SceneTree
 ##     e só elas (a cidade não ganha as da encosta);
 ##   - todas as peças ficam na encosta: fora da cidade, com montanha embaixo;
 ##   - nenhuma na trilha (os pinheiros com a folga do perfil além das paredes),
-##     nas paradas, no mirante, na plataforma dele nem no cone da luneta;
+##     nas paradas, no mirante, na plataforma dele, no cone da luneta nem na
+##     clareira da cabana (23.8);
 ##   - as rochas: só no chão inclinado, longe do mirante, cada uma diferente;
 ##   - cada peça assenta no chão: a árvore em pé, sem pé no ar e sem afundar
 ##     demais; a rocha com a base embaixo do chão, o topo para fora e deitada
@@ -118,6 +119,7 @@ func _check_places(terrain, scatter, field: Heightfield, trail: MountainTrail, b
 	var deck_polygon := PackedVector2Array()
 	for p in deck:
 		deck_polygon.append(Vector2(p.x, p.z))
+	_check("a clareira da cabana está reservada no pé da trilha (23.8)", terrain.has_trailhead())
 	var stops: Array[Dictionary] = _dressing.stop_spots(field, trail)
 	_check("as quatro paradas existem", stops.size() == 4)
 	var layout: Dictionary = terrain.get_deck().get_layout()
@@ -138,6 +140,7 @@ func _check_places(terrain, scatter, field: Heightfield, trail: MountainTrail, b
 		var on_lookout := 0
 		var on_deck := 0
 		var in_view := 0
+		var in_clearing := 0
 		var closest := INF
 		for item: Transform3D in built[index]:
 			var spot := Vector2(item.origin.x, item.origin.z)
@@ -160,6 +163,8 @@ func _check_places(terrain, scatter, field: Heightfield, trail: MountainTrail, b
 				on_lookout += 1
 			if deck_polygon.size() >= 3 and Geometry2D.is_point_in_polygon(spot, deck_polygon):
 				on_deck += 1
+			if field.clearing_weight(spot) > 0.0:
+				in_clearing += 1
 			var top := _top(scatter, spec, index, item)
 			for k in 9:
 				var p := item.origin.lerp(top, k / 8.0)
@@ -178,6 +183,7 @@ func _check_places(terrain, scatter, field: Heightfield, trail: MountainTrail, b
 		_check("%s: nenhum no mirante (%d)" % [label, on_lookout], on_lookout == 0)
 		_check("%s: nenhum na plataforma (%d)" % [label, on_deck], on_deck == 0)
 		_check("%s: nenhum na frente da luneta (%d)" % [label, in_view], in_view == 0)
+		_check("%s: nenhum na clareira da cabana (%d)" % [label, in_clearing], in_clearing == 0)
 
 
 ## As rochas: só no chão inclinado (nada no chão plano de neve), longe do
@@ -282,6 +288,8 @@ func _check_same(terrain, city: Node, families: Array[int], built: Dictionary) -
 	twin.biome = terrain.biome
 	twin.scatter_amount = terrain.scatter_amount
 	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], terrain.field.half)
+	# Como a cidade faz (23.8): a clareira da cabana faz parte da montanha.
+	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
 	var twin_plan: Dictionary = twin.scatter_plan(terrain.scatter_amount) if ok else {}
 	var equal := ok
 	for index in families:
