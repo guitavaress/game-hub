@@ -102,6 +102,7 @@ GRUPO_MATRIZ=(
 	# da trilha, que muda com as horas (a montanha cresce) e com a qualidade (a
 	# montanha é refeita); o move_to leva o jogador nas duas vistas.
 	check_endereco_casa          # onde a casa está e o que o jogador recebe
+	check_cabana_trilha          # a cabana por fora (23.8): assentada na malha de cada qualidade
 	# A luz de cinema (Fase 22): o glow largo só na Alta e na Média, e a Leve
 	# igual a antes da fase.
 	check_luz_de_cinema          # o glow por hora, partindo de cada qualidade
