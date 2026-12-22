@@ -89,6 +89,12 @@ const WINDOW_NIGHT_ENERGY: float = 1.6
 const LAMP_COLOR: Color = Color(1.0, 0.84, 0.62)
 const LAMP_DAY: float = 0.5
 const LAMP_NIGHT: float = 1.4
+## No saguão, à noite, a luz é bem mais forte e cai menos com a distância
+## (23.10): as paredes são escuras, e com a do patamar só a luminária aparecia.
+## O patamar fica com a de sempre: mais claro que isso, o olho fecha e a sala,
+## vista pela porta, escurece.
+const LOBBY_NIGHT: float = 7.0
+const LOBBY_ATTENUATION: float = 0.5
 
 ## Onde a casa está (o endereço "torre"), preenchido antes de entrar na cena.
 var home_place: Transform3D = Transform3D.IDENTITY
@@ -210,7 +216,8 @@ func set_night(night: float) -> void:
 	_neon.modulate = Color(NEON_COLOR.r * glow, NEON_COLOR.g * glow, NEON_COLOR.b * glow)
 	for lamp in _lamps:
 		lamp.light_energy = lerpf(LAMP_DAY, LAMP_NIGHT, on)
-	_lamp_panel_material.emission_energy_multiplier = lerpf(1.0, 3.0, on)
+	get_lobby_light().light_energy = lerpf(LAMP_DAY, LOBBY_NIGHT, on)
+	_lamp_panel_material.emission_energy_multiplier = lerpf(1.0, 1.6, on)
 
 
 # --- O núcleo e o saguão ---------------------------------------------------------
@@ -266,6 +273,7 @@ func _build_lobby() -> void:
 	var ceiling := CityDecor.pbr_material("Concrete034", 2.0, Color(0.55, 0.55, 0.56))
 	_core_box(self, Vector3(-inner, LOBBY_HEIGHT, -inner), Vector3(inner, LOBBY_HEIGHT + 0.2, inner), ceiling)
 	_add_lamp(self, _core(0.5, LOBBY_HEIGHT - 0.3, 0.5), 7.0)
+	get_lobby_light().omni_attenuation = LOBBY_ATTENUATION
 	_mesh(self, Vector3(1.4, 0.03, 1.4), _core(0.5, LOBBY_HEIGHT - 0.015, 0.5), _lamp_panel())
 
 

@@ -175,13 +175,15 @@ func _run() -> void:
 				failed = true
 			else:
 				print("Captura: ", file)
-	_restore_settings()
 	# Desmonta antes de sair: fechar com a cidade montada derrubava a Godot
-	# (código 139, depois de salvar as fotos), como no medir_sonda.
+	# (código 139, depois de salvar as fotos), como no medir_sonda. As escolhas
+	# voltam só depois: devolver o tema (a casa se refaz) com a cidade saindo de
+	# cena também a derrubava (23.10).
 	frame.queue_free()
 	city.queue_free()
 	for i: int in 3:
 		await process_frame
+	_restore_settings()
 	quit(1 if failed else 0)
 
 

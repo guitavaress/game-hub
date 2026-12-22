@@ -92,7 +92,8 @@ uniform float view_gain = 1.25;
 // montanha com cara de dia.
 uniform float view_night_gain = 1.6;
 // As luzes mais fortes do retrato (néon, janelas acesas) passam do branco e
-// acendem o brilho (glow) da casa: a partir de que claridade, e quanto.
+// acendem o brilho (glow) da casa: a partir de que claridade, e quanto. Só à
+// noite (23.10): de dia, quem é claro é a neve, e a janela estourava.
 uniform float view_glow_from = 0.55;
 uniform float view_glow = 1.6;
 
@@ -413,7 +414,7 @@ vec3 portrait_view(vec3 dir, out float lights, out float outside) {
 	// O que já era claro no retrato passa do branco e brilha (glow).
 	float bright = max(max(color.r, color.g), color.b);
 	lights = smoothstep(0.25, 0.6, bright);
-	color *= 1.0 + view_glow * smoothstep(view_glow_from, 1.0, bright);
+	color *= 1.0 + view_glow * night * smoothstep(view_glow_from, 1.0, bright);
 	return color;
 }
 
