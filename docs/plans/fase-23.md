@@ -258,7 +258,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_janela_de_verdade`, `check_luz_de_cinema`, `check_home` e a matriz do `check_janela_de_verdade`.
   - Captura: a folha "antes | depois" da sala às 13h e às 22h, no loft e na cabana, na Alta. O dono confere na rodada final.
   - Commit: `Fase 23.5.1: a luz da noite mais calma`
-  - **Resultado (2026-12-22):** `965dc6b`, juntado na `fase-23` em `5c1c8b2`. Os testes do pedido e a matriz do `check_janela_de_verdade` deram TUDO OK; as folhas estão em `game-hub-referencias/fase-23/23.5.1/`.
+  - **Resultado (2026-12-22):** `965dc6b`, juntado na `fase-23` em `5c1c8b2`. Os testes do pedido, a matriz do `check_janela_de_verdade` e a bateria completa (já com a 23.9) deram TUDO OK; as folhas estão em `game-hub-referencias/fase-23/23.5.1/`.
     - **Os valores:**
       - as luminárias de dia (`lamp_day_scale`, pelos geradores) foram de 0,5 para 0,9, e as da noite ficaram em 0,5 (`LAMP_NIGHT_SCALE`);
       - à noite, o que brilha na sala baixa: o emissivo a 0,35 (`GLOW_NIGHT_SCALE`), as cúpulas sem sombra do loft a 0,6 (`SHADE_NIGHT_SCALE`) e o fogo da lareira a 0,5 (`FIRE_NIGHT_SCALE`);
