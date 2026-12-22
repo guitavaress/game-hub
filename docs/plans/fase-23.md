@@ -420,6 +420,13 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Commit: `Fase 23.12: dormir para fechar o hub`
 
 **Fechamento**
+- [ ] **23.10.1 A faxina antes da conferência** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `faxina`, em paralelo com a 23.8)
+  - Faz:
+    - saem do perfil da casa os campos que ninguém lê mais (`window_view_zoom`, `window_view_pitch_degrees`, `daylight_energy`, `daylight_color`), pelos geradores;
+    - o `capturar_pontos.gd` e o `capturar_terceira.gd` esperam o olho se acertar, como o `capturar_casa.gd` (23.5.2);
+    - o `capturar_casa.gd` deixa de cair ao fechar.
+  - Teste: `check_home_profile`, `check_home`, `check_janela_de_verdade`.
+  - Commit: `Fase 23.10.1: a faxina antes da conferência`
 - [ ] **23.10 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
     - **a rodada final de folhas para o dono:**
