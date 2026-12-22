@@ -145,7 +145,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - **Resultado (2026-12-22):** juntada na `fase-24` (`31c6986`), com a bateria completa TUDO OK (121 testes).
     - **A prova com janela:** antes, 6 avisos e a queda na 1ª troca; depois, 4 trocas, 0 avisos, saída 0 (`game-hub-referencias/fase-24/24.1/`).
     - **Para as próximas:** `bash tools/provar_troca_de_casa.sh` roda antes de cada merge que mexe em corpo, luz ou camada. O `check_avatar` só aceita a escrita de `layers` dentro do `AvatarBody._swap`.
-- [ ] **24.2 Uma janela só** (tamanho: grande, geometria e shader · quem: Opus, worker · esforço: high · trilha B, worktree `janela-unica`)
+- [x] **24.2 Uma janela só** — `4cf2c8a`, 2026-12-22 (tamanho: grande, geometria e shader · quem: Opus, worker · esforço: high · trilha B, worktree `janela-unica`)
   - Faz:
     - **O vidro, o quadro do espelho e o caixilho da casa** vão para a face de fora da parede; o peitoril cobre o vão.
     - **O vão** (os lados, o alto e o peitoril) é da sala: seco, com o material da parede e a luz de dentro.
@@ -159,6 +159,11 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Captura: folha "antes | depois", pelo ambiente da bateria: de frente, de lado e de perto; seco e com chuva forte; loft e cabana; 13h e 22h; Alta e Leve; a janela vista da praça; o espelho.
   - Manual: ponha chuva forte, fique de lado para a janela e olhe o vão. O tijolo está seco, e há um caixilho só.
   - Commit: `Fase 24.2: uma janela só`
+  - **Resultado (2026-12-22):** juntada na `fase-24` (`a59f1bb`), com um conserto (`68987a7`, junção `8ae59b0`) e a bateria completa TUDO OK (121 testes).
+    - O vidro, o caixilho, o peitoril e o quadro do espelho leem a mesma constante (`Home.WINDOW_Z`), e o caixilho visto da rua sai de `Home.outer_window_frame`, só com a face de fora.
+    - A luz da sala variou no máximo 1,4%. As folhas estão em `game-hub-referencias/fase-24/24.2/`.
+    - **O conserto:** a prova com janela, rodada às 17h35, deu 10 avisos. Não vinham da janela: já existiam na 24.1, e só apareciam com as luzes da praça acesas. O `HomeModels` liberava um modelo com `free()` no meio da montagem da sala, e as peças novas viravam par das luzes da torre do relógio antes de irem para a camada da casa. Virou `queue_free()`.
+    - **Para as próximas:** nada da casa usa `free()` na hora (o `check_home_models` confere), e a prova com janela roda sempre às 22h do hub e falha se não houver luz acesa na praça.
 - [ ] **24.3 A versão 0.23.1** (tamanho: pequena · quem: a coordenadora · esforço: medium · trilha A, depois da 24.1 e da 24.2 juntadas)
   - Faz: a versão no `project.godot`, o LEIA-ME do pacote, o README e a ROADMAP; a bateria completa e a `--matriz`; o PR da `fase-24` para a `main` só com os dois consertos e estes docs; o pacote (`tools/empacotar_windows.sh`) e o Release 0.23.1. O dono autorizou em 2026-12-22 (rodada 2). A folha da janela vai para ele antes do merge.
   - Antes: o `project.godot` do checkout principal precisa estar limpo (veja [Riscos](#riscos)).
