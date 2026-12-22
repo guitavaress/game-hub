@@ -184,10 +184,26 @@ func get_animation_player() -> AnimationPlayer:
 	return _animation_player
 
 
+## A ÚNICA porta para mudar a camada de uma malha (Fase 24.1). A Godot 4.7.2
+## (Forward+) tem um defeito: uma malha pareada com uma luz de máscara
+## restrita que muda "layers" ainda perto dela, para uma camada que a luz não
+## vê, deixa uma ligação velha. Quando a luz sai (trocar a casa refaz as luzes),
+## a Godot acusa "indexing did not unpair geometries from light" e cai.
+## Por isso a instância se esconde no servidor de desenho antes (isso desfaz o
+## par), a camada troca, e ela volta a aparecer só se já estava visível.
+## Ninguém escreve "layers" direto: o check_avatar confere.
+func _swap(mesh: MeshInstance3D, layers: int) -> void:
+	if mesh.layers == layers:
+		return
+	RenderingServer.instance_set_visible(mesh.get_instance(), false)
+	mesh.layers = layers
+	RenderingServer.instance_set_visible(mesh.get_instance(), mesh.is_visible_in_tree())
+
+
 ## Em quais camadas o corpo é desenhado (ex.: reflection_layers()).
 func set_render_layers(layers: int) -> void:
 	for mesh in _meshes:
-		mesh.layers = layers
+		_swap(mesh, layers)
 
 
 ## Parado, respirando. start = de onde começar (0 a 1), para dois corpos
@@ -296,7 +312,9 @@ func set_shadow_twin_layers(layers: int) -> void:
 			_shadow_twins.append(twin)
 	for twin in _shadow_twins:
 		twin.visible = layers != 0
-		twin.layers = layers if layers != 0 else twin.layers
+		# Com 0 a cópia fica escondida e na camada que tinha: não troca.
+		if layers != 0:
+			_swap(twin, layers)
 
 
 ## As camadas da sombra à parte (0 = sem ela).

@@ -37,3 +37,49 @@ _Evite_: foto, vista, snapshot
 **Vista de reserva**:
 O horizonte desenhado pelo próprio shader da janela, que aparece quando ainda não há cidade para ver.
 _Evite_: fallback, horizonte
+
+**Caixilho**:
+A armação que segura o **Vidro**: as bordas, os montantes e as travessas. Cada janela tem um só.
+_Evite_: moldura, esquadria, grade
+
+**Vão da janela**:
+O túnel que a janela abre na espessura da parede, entre a sala e o **Vidro**. Ele fica do lado de dentro, seco.
+_Evite_: nicho, buraco
+
+## O corpo
+
+**Corpo**:
+A pessoa que se vê andar no hub: a sua, a de uma visita ou a de um **Holograma**. Os três se movem do mesmo jeito.
+_Evite_: boneco, personagem, avatar (o avatar é a aparência escolhida, e não o corpo que anda)
+
+**Holograma**:
+O **Corpo** translúcido de um amigo da Steam, na praça ou na porta do jogo que ele está jogando. Não é um amigo no encontro: ninguém controla o holograma.
+_Evite_: NPC, amigo virtual
+
+**Peso**:
+A sensação de que o **Corpo** tem massa: ele demora um pouco para acelerar e para frear, se inclina na curva e afunda ao pousar. Peso não é atraso: a resposta ao comando começa na hora.
+_Evite_: inércia, lentidão
+
+**Passo**:
+Um ciclo dos dois pés ao andar ou correr.
+_Evite_: passada, stride
+
+**Contato**:
+O trecho do **Passo** em que um pé está apoiado no chão. Nele, o pé não sai do lugar.
+_Evite_: pisada, apoio
+
+**Giro parado**:
+Virar sem sair do lugar: a cabeça vai primeiro, depois o tronco e, por fim, os pés, com um passo.
+_Evite_: rotação, turn
+
+**Gesto**:
+Um movimento que o jogador escolhe para se expressar, como acenar ou dançar. Andar acaba com ele.
+_Evite_: emote, animação, ação
+
+**Roda de gestos**:
+O círculo que aparece enquanto se segura a tecla dos gestos, para escolher um **Gesto**.
+_Evite_: menu de emotes, menu rápido
+
+**Dançar junto**:
+Dois **Corpos** próximos na mesma dança e no mesmo compasso.
+_Evite_: dança em grupo, sincronizar

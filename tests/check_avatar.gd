@@ -23,6 +23,8 @@ func _run() -> void:
 	_check_config()
 	await _check_body()
 	await _check_motion()
+	await _check_layer_swap()
+	_check_no_direct_layers()
 	_check_zones()
 	await _check_friend_npc()
 
@@ -282,6 +284,71 @@ func _check_motion() -> void:
 			.all(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
 	quiet.queue_free()
 	await process_frame
+
+## 24.1: a troca de camada segura (o _swap do AvatarBody). A Godot 4.7.2 deixa
+## uma ligação velha com a luz se a malha muda de camada visível; o corpo esconde
+## a instância no servidor antes. Aqui: a camada muda, e a visibilidade não.
+func _check_layer_swap() -> void:
+	print("== AvatarBody: troca de camada segura (24.1) ==")
+	var body := AvatarBody.new()
+	root.add_child(body)
+	await process_frame
+	var meshes := body.get_meshes()
+	var view := AvatarBody.view_layers(false)
+	var other := AvatarBody.view_layers(true)
+	body.set_render_layers(view)
+	body.set_shadow_twin_layers(view)
+	body.set_render_layers(other)
+	_check("a troca muda a camada das malhas", not meshes.is_empty() and meshes.all(
+			func(m: MeshInstance3D) -> bool: return m.layers == other))
+	body.set_shadow_twin_layers(other)
+	_check("a troca muda a camada das cópias", body.get_shadow_twin_layers() == other)
+	_check("malha visível continua visível", meshes.all(
+			func(m: MeshInstance3D) -> bool: return m.visible and m.is_visible_in_tree()))
+	for m in meshes:
+		m.visible = false
+	body.set_render_layers(view)
+	_check("malha escondida continua escondida", meshes.all(
+			func(m: MeshInstance3D) -> bool: return m.layers == view and not m.visible))
+	for m in meshes:
+		m.visible = true
+	# A cópia "só sombra" escondida (layers == 0) não muda de camada.
+	var twin_layers: Array[int] = []
+	for t in body.get_shadow_twins():
+		twin_layers.append(t.layers)
+	body.set_shadow_twin_layers(0)
+	var kept := true
+	for i in body.get_shadow_twins().size():
+		var t: MeshInstance3D = body.get_shadow_twins()[i]
+		kept = kept and t.layers == twin_layers[i] and not t.visible
+	_check("cópia escondida (0) não muda de camada", kept)
+	body.queue_free()
+	await process_frame
+
+
+## 24.1: ninguém escreve "layers" direto nas malhas do corpo: tudo passa pelo
+## _swap do AvatarBody (dentro dele, a única escrita permitida).
+func _check_no_direct_layers() -> void:
+	print("== ninguém escreve layers direto (24.1) ==")
+	var files: Array[String] = []
+	for dir in ["res://components/avatar", "res://player", "res://components/remote_avatar"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				files.append(dir + "/" + f)
+	_check("a lista de arquivos lidos não está vazia", files.size() >= 3)
+	var re := RegEx.new()
+	re.compile("\\.layers\\s*=[^=]")
+	var offenders: Array[String] = []
+	for path in files:
+		var n := 0
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			n += 1
+			if re.search(line.split("#")[0]) != null:
+				# A única escrita permitida: a do próprio _swap.
+				if path.ends_with("avatar_body.gd") and line.strip_edges() == "mesh.layers = layers":
+					continue
+				offenders.append("%s:%d" % [path, n])
+	_check("nenhuma escrita direta de layers (%s)" % ", ".join(offenders), offenders.is_empty())
 
 
 ## Cada faixa do UV é a parte do corpo do nome: confere pelos ossos dos vértices.

@@ -19,7 +19,12 @@ extends SceneTree
 ##     na rua, as duas coisas voltam;
 ##   - O SOL FALSO só acende com o sol do lado da janela e acima do horizonte, e
 ##     a cidade passa à casa a direção do sol de verdade;
-##   - a SONDA de interior cobre a sala, com a luz ambiente do tema;
+##   - a SONDA de interior cobre a sala e o vão da janela, com a luz ambiente do
+##     tema;
+##   - UMA JANELA SÓ (24.2): o vidro e o caixilho ficam na face de fora da
+##     parede, o peitoril cobre o vão, a tampa de oclusão fica atrás do vidro, e
+##     nada do prédio (a torre ou a cabana) no vão tem face virada para a sala,
+##     nos dois temas e nos dois endereços;
 ##   - O ESPELHO fica na camada certa (vê o interior e a camada do reflexo, não
 ##     a cidade) e vê o retrato no lugar do vidro.
 ## Roda no GRUPO_MATRIZ: a qualidade de partida vem da combinação, e o teste
@@ -44,6 +49,7 @@ func _run() -> void:
 	for setter in ["set_home_theme", "set_home_layout", "set_home_wall_color", "set_home_neon_color"]:
 		app.call(setter, "")
 	load("res://tests/quiet_friends.gd").install(root)
+	await _check_one_window()
 	print("== partindo da qualidade %s, vista %s ==" % [start_quality, app.get_view()])
 
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
@@ -81,6 +87,135 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
+## Atrás do vidro, a no máximo 5 cm?
+func _is_just_behind_glass(home: Node3D, node: Node3D) -> bool:
+	var gap: float = home.to_local(home.get_node("WindowView").global_position).z - home.to_local(node.global_position).z
+	return gap > 0.0 and gap <= 0.05
+
+
+## O meio do vidro, no mundo: na face de fora da parede da janela (a conta é
+## feita aqui, e não lida da WINDOW_Z, para o teste não concordar com um erro dela).
+func _glass_center(home: Node3D) -> Vector3:
+	return home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, -home.ROOM_SIZE.z / 2.0 - home.WALL_THICKNESS))
+
+
+## UMA JANELA SÓ (24.2): a casa e o prédio por fora, sem a cidade, nos dois temas
+## e nos dois prédios (a cabana sem montanha mora na torre).
+func _check_one_window() -> void:
+	var home_script: GDScript = load("res://worlds/home/home.gd")
+	var buildings := {"torre": "res://worlds/city/home_tower.gd", "cabana": "res://worlds/city/home_cabin.gd"}
+	for theme: String in ["loft", "cabana"]:
+		print("== uma janela só (o tema %s) ==" % theme)
+		var home: Node3D = home_script.new()
+		home.set_choices({"theme": theme})
+		root.add_child(home)
+		await process_frame
+		_check("%s: a casa montou com o tema" % theme, home.get_profile().id == theme)
+		_check_window_place(home, theme)
+		for kind: String in buildings:
+			var building: Node3D = (load(buildings[kind]) as GDScript).new()
+			building.home_place = home.global_transform
+			root.add_child(building)
+			await process_frame
+			_check_seen_from_inside(home, building, "%s no prédio %s" % [theme, kind])
+			building.queue_free()
+			await process_frame
+		home.queue_free()
+		await process_frame
+
+
+## O vidro, o caixilho, o peitoril, o quadro do espelho, a colisão e a tampa.
+func _check_window_place(home: Node3D, tag: String) -> void:
+	var inner: float = -home.ROOM_SIZE.z / 2.0
+	var outer: float = inner - home.WALL_THICKNESS
+	var left: float = home.WINDOW_LEFT
+	var right: float = home.WINDOW_RIGHT
+	var sill_y: float = home.WINDOW_SILL_Y
+	var glass: MeshInstance3D = home.get_node("WindowView")
+	_check("%s: o vidro fica na face de fora da parede (z %.2f)" % [tag, glass.position.z],
+			glass.position.distance_to(home.to_local(_glass_center(home))) < 0.02)
+	var bars: Array[AABB] = []
+	for child in home.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).material_override == home._material_of(home.get_profile().window_frame):
+			var box := _box_of(child)
+			if box.end.z < inner + 0.1 and box.get_center().x > left - 0.1 and box.get_center().x < right + 0.1 and box.position.y > sill_y - 0.1:
+				bars.append(box)
+	# 3 deitadas (o pé, a travessa e o alto) e uma em pé a cada quadro do vidro.
+	var expected: int = 3 + roundi(home.WINDOW_SIZE.x / home.WINDOW_PANE) + 1
+	_check("%s: um caixilho só (%d barras de %d), encostado no vidro, na face de fora" % [tag, bars.size(), expected],
+			bars.size() == expected and bars.all(func(b: AABB) -> bool:
+				return b.position.z >= outer - 0.001 and b.end.z <= outer + 0.1))
+	var edge := _box_of(home.get_node("WindowSill"))
+	var sill := _box_of(home.get_node("WindowSillReveal"))
+	_check("%s: o peitoril cobre o vão, do vidro até a beirada na sala, na altura de sempre" % tag,
+			sill.position.z <= outer + 0.001 and sill.end.z >= edge.position.z - 0.001 and edge.end.z >= inner + 0.2
+			and sill.position.x <= left + 0.001 and sill.end.x >= right - 0.001
+			and is_equal_approx(sill.end.y, sill_y) and is_equal_approx(edge.end.y, sill_y))
+	# Nada da parede chega à altura do peitoril no vão (brigaria com ele).
+	var under := _box_of(home.get_node("WallNorth"))
+	_check("%s: a parede de baixo encosta no pé do peitoril" % tag, is_equal_approx(under.end.y, sill.position.y))
+	var mirror_view: MeshInstance3D = home.get_mirror_view()
+	var behind := glass.position.z - mirror_view.position.z
+	_check("%s: o quadro do espelho fica logo atrás do vidro (%.2f m)" % [tag, behind], behind > 0.0 and behind <= 0.05)
+	# A colisão enche o vão inteiro: ninguém entra nele.
+	var block: StaticBody3D = home.get_node("WindowBlock")
+	var solid: Vector3 = ((block.get_child(0) as CollisionShape3D).shape as BoxShape3D).size
+	var stop := AABB(block.position - solid / 2.0, solid).grow(0.001)
+	_check("%s: a colisão enche o vão, da parede de baixo à de cima" % tag, stop.encloses(
+			AABB(Vector3(left, under.end.y, outer), Vector3(right - left, home.WINDOW_SIZE.y + sill_y - under.end.y, inner - outer))))
+	# A tampa da Leve: atrás do vidro (na frente, ela o apagaria).
+	var cover: OccluderInstance3D = home.get_window_occluder()
+	var cover_front: float = cover.position.z + (cover.occluder as BoxOccluder3D).size.z / 2.0
+	_check("%s: a tampa de oclusão fica atrás do vidro (%.2f)" % [tag, cover_front],
+			cover_front < glass.position.z and cover_front > glass.position.z - 0.1)
+
+
+## O PRÉDIO NÃO APARECE NO VÃO: nenhum triângulo dele, dentro do vão da janela,
+## mostra a face para alguém na sala. Olha os triângulos, e não o tipo da malha:
+## uma caixa tem lados, e os lados aparecem.
+func _check_seen_from_inside(home: Node3D, building: Node3D, tag: String) -> void:
+	var outer: float = -home.ROOM_SIZE.z / 2.0 - home.WALL_THICKNESS
+	# Só o vão (as beiradas do prédio em volta dele podem aparecer), até 30 cm.
+	var hole := AABB(Vector3(home.WINDOW_LEFT, home.WINDOW_SILL_Y, outer - 0.3),
+			Vector3(home.WINDOW_SIZE.x, home.WINDOW_SIZE.y, 0.3)).grow(-0.04)
+	var eyes: Array[Vector3] = []
+	for x: float in [-4.0, home.WINDOW_CENTER_X, 4.0]:
+		for y: float in [0.3, 1.7, 2.8]:
+			for z: float in [-home.ROOM_SIZE.z / 2.0 + 0.4, 2.0]:
+				eyes.append(Vector3(x, y, z))
+	var in_hole := 0
+	var seen := {}
+	for node: Node in building.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		var to_home: Transform3D = home.global_transform.affine_inverse() * piece.global_transform
+		if piece.mesh == null or not (to_home * piece.mesh.get_aabb()).grow(0.001).intersects(hole):
+			continue
+		var material := piece.material_override as BaseMaterial3D
+		var both_sides := material != null and material.cull_mode != BaseMaterial3D.CULL_BACK
+		var faces := piece.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := to_home * faces[i]
+			var b := to_home * faces[i + 1]
+			var c := to_home * faces[i + 2]
+			if not AABB(a, Vector3.ZERO).expand(b).expand(c).grow(0.001).intersects(hole):
+				continue
+			in_hole += 1
+			# Na Godot, a frente do triângulo é a do sentido horário.
+			var front := (c - a).cross(b - a)
+			if both_sides or eyes.any(func(eye: Vector3) -> bool: return front.dot(eye - a) > 0.0):
+				seen[str(building.get_path_to(node))] = true
+	# O vidro (2 triângulos) e as barras (2 cada uma; as das beiradas ficam na borda).
+	var bars: MeshInstance3D = building.find_child("WindowBars", true, false)
+	_check("%s: o caixilho de fora é uma malha só, com as barras do da casa" % tag, bars != null
+			and bars.mesh.get_faces().size() == home.window_bars(home.WINDOW_BAR).size() * 6)
+	_check("%s: o vidro e o caixilho de fora estão no vão (%d triângulos)" % [tag, in_hole], in_hole >= 10)
+	_check("%s: e nada deles tem face virada para a sala %s" % [tag, str(seen.keys())], seen.is_empty())
+
+
+func _box_of(mesh: MeshInstance3D) -> AABB:
+	return mesh.transform * mesh.get_aabb()
+
+
 ## A ABERTURA: quadro a quadro até a cidade ficar pronta, o vidro fica na
 ## reserva; depois, a vista abre em ~1,5 s.
 func _check_opening(city: Node, level: String) -> void:
@@ -109,7 +244,7 @@ func _check_opening(city: Node, level: String) -> void:
 	var point: Node3D = home.get_view_point()
 	_check("um ponto de retrato só, o da casa", points.size() == 1 and point != null and points[0] == point)
 	if point != null:
-		var glass_center: Vector3 = home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, -home.ROOM_SIZE.z / 2.0))
+		var glass_center: Vector3 = _glass_center(home)
 		_check("o ponto fica no meio do vidro", point.global_position.distance_to(glass_center) < 0.05)
 		_check("o ponto olha para fora, para onde a janela olha",
 				(-point.global_basis.z).dot(-home.global_basis.z) > 0.999)
@@ -149,7 +284,7 @@ func _check_glass(city: Node, level: String) -> void:
 	# conferida enquanto ele é tirado.
 	view.on_world_changed()
 	var camera: Camera3D = view.get_capture_camera()
-	var glass_center: Vector3 = home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, -home.ROOM_SIZE.z / 2.0))
+	var glass_center: Vector3 = _glass_center(home)
 	_check("%s: a foto é tirada do meio do vidro, virada para fora" % level, camera != null
 			and camera.global_position.distance_to(glass_center) < 0.05
 			and (-camera.global_basis.z).dot(-home.global_basis.z) > 0.999)
@@ -178,7 +313,7 @@ func _check_glass(city: Node, level: String) -> void:
 			and is_equal_approx(float(portrait_material.get_shader_parameter("view_mix")), 1.0))
 	if live:
 		_check("%s: o quadro fica aceso, logo atrás do vidro (o espelho vê o retrato)" % level,
-				mirror_view.visible and home.to_local(mirror_view.global_position).z < home.to_local(home.get_node("WindowView").global_position).z)
+				mirror_view.visible and _is_just_behind_glass(home, mirror_view))
 	else:
 		_check("%s: sem o quadro (o vidro já é o retrato, e o espelho vê o vidro)" % level, not mirror_view.visible
 				and home.get_node("WindowView").layers == home.INTERIOR_LAYER_MASK)
@@ -256,6 +391,7 @@ func _check_sun(city: Node) -> void:
 				sun.visible == on and (sun.light_energy > 0.0 if on else true))
 		if on:
 			var aim := -sun.transform.basis.z
+			_check("   e mirando o meio do vidro", (-sun.transform.basis.z).dot((home.to_local(_glass_center(home)) - sun.position).normalized()) > 0.99999)
 			_check("   e apontado pela direção do sol (%.3f)" % aim.dot((case[1] as Vector3).normalized()),
 					aim.dot((case[1] as Vector3).normalized()) > 0.999)
 	home.set_sun_direction(home.global_basis * Vector3(0.1, -0.6, 0.8).normalized())
@@ -310,13 +446,24 @@ func _check_probe(city: Node) -> void:
 	_check("a sonda existe, de interior, com a projeção na caixa", probe != null and probe.interior and probe.box_projection)
 	if probe == null:
 		return
-	_check("do tamanho da sala com folga (%s), no meio da altura" % str(probe.size),
-			probe.size.is_equal_approx(home.ROOM_SIZE + Vector3.ONE * home.PROBE_MARGIN)
-			and is_equal_approx(probe.position.y, home.ROOM_SIZE.y / 2.0))
+	# 24.2: ela só cresce para o lado da janela, até o vidro; nos outros lados, a
+	# caixa aprovada na 23.5.2. O ponto de onde ela olha não sai do meio da sala.
+	var box := AABB(probe.position - probe.size / 2.0, probe.size)
+	# (A folga é escrita aqui, e não lida da casa: mudar a PROBE_MARGIN tem de falhar.)
+	var approved_size: Vector3 = home.ROOM_SIZE + Vector3.ONE * 0.4
+	var approved := AABB(Vector3(0.0, home.ROOM_SIZE.y / 2.0, 0.0) - approved_size / 2.0, approved_size)
+	_check("do tamanho da sala com folga (%s), igual à de antes fora do lado da janela" % str(probe.size),
+			box.end.is_equal_approx(approved.end) and is_equal_approx(box.position.x, approved.position.x)
+			and is_equal_approx(box.position.y, approved.position.y))
+	var glass_z: float = home.to_local(_glass_center(home)).z
+	_check("do lado da janela, ela vai até o vidro, sem passar dele mais que 2 cm (%.2f)" % box.position.z,
+			box.position.z < glass_z and box.position.z >= glass_z - 0.02)
+	_check("e continua olhando do meio da sala",
+			(probe.position + probe.origin_offset).is_equal_approx(Vector3(0.0, home.ROOM_SIZE.y / 2.0, 0.0)))
 	# 23.5.2: a menos de blend_distance da borda, a sonda some e volta a luz do
 	# céu. Com 1 m (o padrão da Godot), as paredes, o chão e o teto caíam nessa
 	# faixa, e a luz ambiente do tema não chegava à sala.
-	var full_box := AABB(probe.position - probe.size / 2.0, probe.size).grow(-probe.blend_distance)
+	var full_box := box.grow(-probe.blend_distance)
 	var room_box := AABB(Vector3(-home.ROOM_SIZE.x / 2.0, 0.0, -home.ROOM_SIZE.z / 2.0), home.ROOM_SIZE)
 	_check("a sonda ilumina a sala por inteiro, até as paredes, o chão e o teto (borda de %.2f m)" % probe.blend_distance,
 			full_box.encloses(room_box) and probe.reflection_mask & home.INTERIOR_LAYER_MASK != 0)

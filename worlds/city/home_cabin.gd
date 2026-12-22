@@ -366,10 +366,11 @@ func _build_window() -> void:
 	glass.mesh = quad
 	glass.material_override = _window_material
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var z := -Home.ROOM_SIZE.z / 2.0 - Home.WALL_THICKNESS - 0.12
+	var z := Home.WINDOW_Z - 0.12
 	glass.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_CENTER_Y, z))
 	add_child(glass)
-	_build_window_bars(z)
+	# O caixilho por fora (a ripa é um tico mais larga que a da casa).
+	add_child(Home.outer_window_frame(WINDOW_BAR, z - 0.02, CityDecor.make_material(WINDOW_BAR_COLOR)))
 
 
 ## O brilho da sala no vidro: um degradê redondo.
@@ -385,25 +386,6 @@ func _room_glow() -> GradientTexture2D:
 	texture.fill_from = Vector2(0.62, 0.62)
 	texture.fill_to = Vector2(0.0, 0.0)
 	return texture
-
-
-## Os caixilhos por fora, na mesma divisão dos da casa (home.gd, _build_window):
-## ripas que só têm a face de fora, para não dobrarem as de dentro na vista de
-## quem está na sala.
-func _build_window_bars(glass_z: float) -> void:
-	var out := Basis(Vector3.UP, PI)
-	var half := Home.WINDOW_SIZE / 2.0
-	var bars: Array[Transform3D] = []
-	for y: float in [-half.y, half.y - Home.WINDOW_TRANSOM, half.y]:
-		bars.append(Transform3D(out * Basis.from_scale(Vector3(Home.WINDOW_SIZE.x + WINDOW_BAR, WINDOW_BAR, 1.0)),
-				Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_CENTER_Y + y, glass_z - 0.02)))
-	var panes := maxi(roundi(Home.WINDOW_SIZE.x / Home.WINDOW_PANE), 1)
-	for i in panes + 1:
-		bars.append(Transform3D(out * Basis.from_scale(Vector3(WINDOW_BAR, Home.WINDOW_SIZE.y, 1.0)),
-				Vector3(Home.WINDOW_CENTER_X - half.x + i * Home.WINDOW_SIZE.x / panes, Home.WINDOW_CENTER_Y, glass_z - 0.02)))
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	_add_multimesh("WindowBars", quad, CityDecor.make_material(WINDOW_BAR_COLOR), bars)
 
 
 ## As luzes de fora, sem sombra (baratas) e fora da camada da casa (elas não

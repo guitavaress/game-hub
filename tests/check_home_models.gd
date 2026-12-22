@@ -66,6 +66,7 @@ func _run() -> void:
 				top != null and absf(top.y - 1.57) < TOLERANCE)
 	_check_exterior()
 	_check_beds()
+	_check_no_instant_free()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
 
@@ -309,6 +310,29 @@ func _hit(mesh: Mesh, from: Vector3, to: Vector3) -> Variant:
 				nearest = distance
 				result = point
 	return result
+
+
+## Nada da casa libera um nó na hora (24.2): um free() no meio da montagem deixa
+## as peças novas ligadas às luzes da praça ("did not unpair"), e a Godot pode
+## cair. Sem janela ela não acusa, então aqui se confere o código; quem vê o
+## defeito de verdade é tools/provar_troca_de_casa.sh.
+func _check_no_instant_free() -> void:
+	print("== a casa só libera com queue_free ==")
+	var re := RegEx.new()
+	re.compile("\\bfree\\b")  # não pega queue_free: o "_" faz parte da palavra
+	var read: Array[String] = []
+	var offenders: Array[String] = []
+	for folder: String in ["res://worlds/home", "res://worlds/home/themes"]:
+		for file in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd"):
+				continue
+			read.append(file)
+			var lines := FileAccess.get_file_as_string(folder + "/" + file).split("\n")
+			for i in lines.size():
+				if re.search(lines[i].split("#")[0]) != null:
+					offenders.append("%s:%d" % [file, i + 1])
+	_check("leu os scripts da casa (%d)" % read.size(), "home_models.gd" in read and "cabin_decor.gd" in read)
+	_check("nenhum free() na hora (%s)" % ", ".join(offenders), offenders.is_empty())
 
 
 func _check(label: String, ok: bool) -> void:

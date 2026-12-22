@@ -208,6 +208,11 @@ func _check_loft(home: Node3D, player: CharacterBody3D, title: String = "O loft"
 	print("== %s ==" % title)
 	var room: Vector3 = home.ROOM_SIZE
 	var inner := AABB(Vector3(-room.x / 2.0, 0.0, -room.z / 2.0), room).grow(0.03)
+	# 24.2: a janela mora na face de fora da parede. Só as peças "Window*" podem
+	# entrar no vão: o retângulo dela, na espessura da parede norte (a mesma folga).
+	var reveal := AABB(Vector3(home.WINDOW_LEFT, home.WINDOW_SILL_Y, -room.z / 2.0 - home.WALL_THICKNESS),
+			Vector3(home.WINDOW_SIZE.x, home.WINDOW_SIZE.y, home.WALL_THICKNESS)).grow(0.0301)
+	var in_reveal := 0
 	var outside: Array[String] = []
 	var pieces := 0
 	for mesh in _geometry(home):
@@ -218,10 +223,14 @@ func _check_loft(home: Node3D, player: CharacterBody3D, title: String = "O loft"
 		pieces += 1
 		# 23.2: em coordenadas da casa (ela mora girada, olhando a montanha).
 		var box: AABB = (home.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+		if String(mesh.name).begins_with("Window") and reveal.encloses(box):
+			in_reveal += 1
+			continue
 		if not inner.encloses(box):
 			outside.append(String(mesh.name))
 	if not outside.is_empty():
 		print("   fora da sala: ", outside)
+	_check("a janela fica no vão da parede (%d peças)" % in_reveal, in_reveal > 0)
 	_check("nada fica fora da sala (%d peças)" % pieces, outside.is_empty())
 
 	# Passagens: o corpo do jogador anda em linha reta de ponto em ponto

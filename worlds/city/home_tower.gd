@@ -81,6 +81,9 @@ const PLATE_COLOR: Color = Color("16181D")
 ## O estilo da parede (um dos CityBuilding.WALL_STYLES) e o tom do vidro.
 const WALL_STYLE: int = 1
 const GLASS_COLOR: int = 2
+## O caixilho visto da rua fica isto à frente do vidro de fora: 5 mm para fora do
+## revestimento.
+const WINDOW_FRAME_GAP: float = CLADDING / 2.0 + 0.005
 ## A luz da sala vista de fora: o vidro de fora acende à noite (quente, como as
 ## janelas dos prédios).
 const LIT_COLOR: Color = Color(1.0, 0.78, 0.5)
@@ -355,7 +358,8 @@ func _build_crown() -> void:
 
 ## O vidro de fora da janela da casa: um quadro virado para fora (de dentro ele
 ## não aparece: só tem a face de fora), escuro e liso de dia e aceso à noite (a
-## luz da sala vista da praça), com os montantes nos mesmos lugares dos de dentro.
+## luz da sala vista da praça), com o caixilho nos mesmos lugares do da casa. Fase
+## 24.2: o caixilho também só tem a face de fora, para a casa ter uma janela só.
 func _build_window() -> void:
 	_window_material = StandardMaterial3D.new()
 	_window_material.albedo_color = CityBuilding.GLASS_COLORS[GLASS_COLOR]
@@ -370,18 +374,10 @@ func _build_window() -> void:
 	glass.mesh = quad
 	glass.material_override = _window_material
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var z := -_room_half().y - CLADDING_GAP - CLADDING / 2.0
+	var z := Home.WINDOW_Z - CLADDING_GAP - CLADDING / 2.0
 	glass.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_CENTER_Y, z))
 	_upper.add_child(glass)
-	var metal := _metal()
-	var half := Home.WINDOW_SIZE / 2.0
-	var panes := maxi(roundi(Home.WINDOW_SIZE.x / Home.WINDOW_PANE), 1)
-	var face := z - 0.03
-	for i in panes + 1:
-		var x := Home.WINDOW_CENTER_X - half.x + i * Home.WINDOW_SIZE.x / panes
-		_mesh(_upper, Vector3(0.06, Home.WINDOW_SIZE.y, 0.05), Vector3(x, Home.WINDOW_CENTER_Y, face), metal)
-	for y: float in [-half.y, half.y, half.y - Home.WINDOW_TRANSOM]:
-		_mesh(_upper, Vector3(Home.WINDOW_SIZE.x + 0.06, 0.06, 0.05), Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_CENTER_Y + y, face), metal)
+	_upper.add_child(Home.outer_window_frame(Home.WINDOW_BAR, z - WINDOW_FRAME_GAP, _metal()))
 
 
 ## O néon "CASA" no telhado, na beira da janela (de frente para a praça e para a

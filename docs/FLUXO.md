@@ -61,6 +61,8 @@ orca agent launch --agent claude --worktree path:C:/Projetos/game-hub \
 ## A fila da Godot
 O `user://` real é um só para todos os worktrees, e a fila deixa uma Godot de teste por vez. O `run_tests.sh` entra nela sozinho; capturas, medidas e todo `godot -s` à mão rodam por `bash tools/com_trava.sh <comando...>`. Quem chega com a vez ocupada avisa e espera sozinho. Detalhes em [tests/README.md](../tests/README.md).
 
+**A prova com janela da troca de casa (Fase 24.1).** A bateria roda sem janela, e sem janela a Godot não acusa o defeito de camada e luz que fecha o hub ao trocar a casa. Por isso, **no desktop, antes de cada merge que mexe em corpo (`AvatarBody`, `PlayerAvatar`), luz da casa ou camada de desenho**, rode `bash tools/provar_troca_de_casa.sh` (com janela, ~1 minuto, na fila, sempre às 22h do hub: de dia as luzes da praça estão apagadas e o defeito não aparece). Ela termina com `PROVA OK` ou com `FALHOU` e o motivo (aviso "did not unpair", queda, praça sem luz acesa ou falta da linha final).
+
 ## Modelo de prompt de worker
 O prompt vai num arquivo fora do repositório. Ele nunca leva nada de `user://`, do `config.cfg`, chave, SteamID, nome de amigo ou caminho pessoal.
 
