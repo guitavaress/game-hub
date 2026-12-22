@@ -140,6 +140,20 @@ func build() -> void:
 	_add_picture(Vector3(SOFA_SPOT.x, PICTURE_Y, inner_z))
 	_add_sideboard(Vector3(Home.WINDOW_CENTER_X, 0.0, inner_z + SIDEBOARD_SIZE.z / 2.0 + 0.02))
 	_add_plants()
+	_dress_bed()
+
+
+## A cama do loft (Fase 23.12): a nogueira do aparador, o linho cru do sofá na
+## cabeceira, roupa clara e o cobertor grafite da manta. Tons lineares.
+func _dress_bed() -> void:
+	(target as Home).get_bed().dress("bed_loft", {
+		"wood": HomeModels.wood(Color(0.24, 0.145, 0.085), 0.55),
+		"fabric": HomeModels.fabric(Color(0.2, 0.17, 0.14), 0.45),
+		"mattress": HomeModels.fabric(Color(0.34, 0.32, 0.29), 0.3),
+		"sheet": HomeModels.fabric(Color(0.36, 0.34, 0.31), 0.2),
+		"pillow": HomeModels.fabric(Color(0.38, 0.36, 0.33), 0.2),
+		"blanket": HomeModels.fabric(Color(0.08, 0.1, 0.13), 0.5),
+	})
 
 
 ## Pendente: fio, cúpula de metal, lâmpada e duas luzes: um cone para baixo

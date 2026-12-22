@@ -56,6 +56,7 @@
 - `components/ambient_emitter/ambient_emitter.gd` — Som ambiente em 3D: ouvido de perto e sumindo com a distância.
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
+- `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do
@@ -89,6 +90,7 @@
 - `ui/controls_hint.gd` — Cartão de controles da PRIMEIRA VEZ (Fase 10.7): uma faixa no pé da tela
 - `ui/district_title.gd` — Título ao entrar num BAIRRO (Fase 11.11): o nome grande, na cor néon, e
 - `ui/door_charge.gd` — O que aparece enquanto o jogador espera na porta de um jogo (1,5 s):
+- `ui/eyelids.gd` — AS PÁLPEBRAS (Fase 23.12): os olhos de quem dorme, por cima da imagem.
 - `ui/feedback_view.gd` — Conteúdo para o menu de pausa. O hospedeiro cuida da pausa e do mouse.
 - `ui/game_screen.gd` — Tela de um jogo, mostrada por cima de tudo (dentro da "cortina" do ScreenFade)
 - `ui/game_search.gd` — Busca de jogos (Tab): um campo de 500 px no alto da tela e, embaixo, os
@@ -171,6 +173,7 @@
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,
 - `worlds/home/home.gd` — A CASA (Fase 9): o loft onde o jogador mora. É uma cena própria e não
+- `worlds/home/home_bed.gd` — A CAMA (Fase 23.12): dormir fecha o hub. Olhar e apertar E deita o jogador, os
 - `worlds/home/home_decor.gd` — O ENFEITE de um tema da casa (Fase 13): os móveis de enfeite e as luminárias
 - `worlds/home/home_materials.gd` — Os materiais da casa (Fase 9.9), num lugar só: a casa e os móveis usam os
 - `worlds/home/home_mirror.gd` — O ESPELHO da casa (Fase 13.10): você se vê nele, com o avatar escolhido.

@@ -161,6 +161,20 @@ func build() -> void:
 			Vector2(Home.WINDOW_CENTER_X, Home.BEAM_Z[0])]:
 		_add_hanging_lantern(Vector3(spot.x, 0.0, spot.y))
 	_add_plant(Vector3(PLANT_SPOT.x, 0.0, PLANT_SPOT.y))
+	_dress_bed()
+
+
+## A cama da cabana (Fase 23.12): a madeira das poltronas e roupa de lã crua. A
+## colcha e a manta já trazem as cores nos vértices (tom branco).
+func _dress_bed() -> void:
+	(target as Home).get_bed().dress("bed_cabin", {
+		"wood": HomeModels.wood(Color(0.2, 0.125, 0.075), 0.6),
+		"mattress": HomeModels.fabric(Color(0.42, 0.38, 0.32), 0.3),
+		"sheet": HomeModels.fabric(Color(0.5, 0.46, 0.4), 0.25),
+		"pillow": HomeModels.fabric(Color(0.55, 0.51, 0.45), 0.25),
+		"quilt": HomeModels.fabric(Color.WHITE, 0.4),
+		"blanket": HomeModels.fabric(Color.WHITE, 0.5),
+	})
 
 
 ## Um nó-pai para as peças de um móvel, com a marca do teste.

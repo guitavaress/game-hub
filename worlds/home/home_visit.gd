@@ -89,6 +89,17 @@ func _process(_delta: float) -> void:
 		if not pose.is_empty():
 			_meeting.call("send_pose", pose)
 	_check_left_house()
+	_rest_visitors()
+
+
+## Quem está no lugar de sentar ou de deitar da cama aparece sentado ou deitado
+## (Fase 23.12). O lugar já vem na pose de sempre: nenhum campo novo vai pela rede.
+func _rest_visitors() -> void:
+	if home == null:
+		return
+	var bed := home.get_bed()
+	for visitor: RemoteAvatar in _visitors.values():
+		visitor.get_body().set_rest(bed.amount_at(visitor.global_position), bed.get_mattress_top())
 
 
 ## O RemoteAvatar de quem está presente (null se não estiver), para o teste.
@@ -299,7 +310,7 @@ func _player_pose() -> Dictionary:
 	return {
 		"p": spot,
 		"y": atan2(forward.x, forward.z),
-		"v": 0.0 if posed else Vector2(velocity.x, velocity.z).length(),
+		"v": float(avatar.call("get_pose_speed")) if posed else Vector2(velocity.x, velocity.z).length(),
 		"f": true if posed else on_floor,
 	}
 

@@ -94,9 +94,16 @@ func set_fullscreen(fullscreen: bool) -> void:
 				DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-## Fecha o hub (botão "Sair do hub" do menu de pausa), do mesmo jeito calmo
-## que o X da janela.
+## Só para os testes: quando vale, o quit_hub() chama isto em vez de fechar.
+var quit_override: Callable
+
+
+## Fecha o hub ("Sair do hub" do menu de pausa, ou dormir na cama), do mesmo
+## jeito calmo que o X da janela.
 func quit_hub() -> void:
+	if quit_override.is_valid():
+		quit_override.call()
+		return
 	_close_hub()
 
 

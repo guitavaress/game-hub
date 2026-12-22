@@ -341,6 +341,7 @@ func _ready() -> void:
 	_read_choices()
 	_build_window_view()
 	_build_front_door()
+	_build_bed()
 	_build_shell()
 	_build_furniture()
 	_build_indoor_area()
@@ -714,6 +715,7 @@ func _apply_choices() -> void:
 	_build_shell()
 	for node in _shell_nodes:
 		_put_on_interior_layer(node)
+	_put_on_interior_layer(_bed)
 	_place_furniture()
 	_reflect_lamps_in_window()
 	_collect_lamps()
@@ -1423,6 +1425,11 @@ const COMPUTER_ANCHOR: String = "norte_direita"
 ## Os móveis que já existem (id → nó), para a disposição só movê-los.
 var _furniture: Dictionary[String, Node3D] = {}
 var _system_panel: SystemPanel
+## O pé da cama (x, z). As paredes são todas dos móveis: ela fica no meio da
+## sala, no vão entre a passagem da janela e a do computador, livre em todas as
+## disposições e nos dois temas, com espaço para levantar dos dois lados.
+const BED_SPOT: Vector2 = Vector2(ROOM_SIZE.x / 6.0, -1.7)
+var _bed: HomeBed
 
 
 ## Os móveis: cada um é um script em worlds/home/. Os que mudam de lugar
@@ -1448,6 +1455,21 @@ func _build_furniture() -> void:
 	add_child(_system_panel)
 	_system_panel.set_accent(_neon_color())
 	_place_furniture()
+
+
+## A cama (Fase 23.12), solta no meio da sala e fixa em todas as disposições. Nasce
+## antes do enfeite do tema, que a veste (HomeBed.dress).
+func _build_bed() -> void:
+	_bed = HomeBed.new()
+	_bed.name = "HomeBed"
+	_bed.position = Vector3(BED_SPOT.x, 0.0, BED_SPOT.y)
+	_bed.rotation.y = PI  # a cabeceira no sul: quem deita olha para a janela
+	_bed.gaze = Vector3(WINDOW_CENTER_X, WINDOW_CENTER_Y, -ROOM_SIZE.z / 2.0)
+	add_child(_bed)
+
+
+func get_bed() -> HomeBed:
+	return _bed
 
 
 ## O painel do sistema (hora, bateria, Wi-Fi, volume), fixo na parede norte.
