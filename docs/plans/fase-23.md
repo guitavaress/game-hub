@@ -258,7 +258,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_janela_de_verdade`, `check_luz_de_cinema`, `check_home` e a matriz do `check_janela_de_verdade`.
   - Captura: a folha "antes | depois" da sala às 13h e às 22h, no loft e na cabana, na Alta. O dono confere na rodada final.
   - Commit: `Fase 23.5.1: a luz da noite mais calma`
-- [ ] **23.6 A chuva para no telhado** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
+- [x] **23.6 A chuva para no telhado** — `9f857e9`, 2026-12-21 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz:
     - dentro de casa, a chuva e a neve continuam caindo lá fora; sai a `INDOOR_PRESENCE` que as escondia;
     - as gotas morrem no telhado (a caixa da casa: colisão das partículas ou descarte no shader);
@@ -268,6 +268,11 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_weather` (dentro de casa, com chuva, a chuva emite e a caixa da casa existe; o volume negativo existe na Média e na Alta), `check_weather_director`, `check_home`.
   - Captura: a janela na chuva forte, de dentro, na Alta.
   - Commit: `Fase 23.6: a chuva para no telhado`
+  - **Resultado (2026-12-21):** `9f857e9`, juntado na `fase-23` em `47abe6b`; a bateria completa deu TUDO OK.
+    - **A escolha:** a colisão das partículas, e não o shader. Uma caixa `GPUParticlesCollisionBox3D` (`RainRoof`, filha da casa, 3 m acima do teto) serve à chuva, à neve, às folhas e à poeira; a partícula some ao tocar nela, e a cidade não conhece a casa. O teste confere o nó e o lugar dele, inclusive depois do `move_to`.
+    - **O que mudou:** saíram a `INDOOR_PRESENCE` e o "não emite em casa" do `DistrictWeather`; em casa, só os respingos do chão ficam desligados, porque nascem na altura dos pés. O `RoomFogCut` (um `FogVolume` negativo do tamanho da sala) existe na Alta e na Média e sai na Leve. A torre ganhou as caixas `CoreRainRoof` e `LandingRainRoof`, porque a chuva atravessava o saguão e o patamar.
+    - **A folga de 3 m** veio da captura: com 0,7 m ainda passavam gotas sob o teto. Fica uma coluna seca de ~3 m acima do telhado, que não se nota de fora.
+    - **Para a 23.8:** a caixa da cabana tem de cobrir também a varanda, e a chuva no endereço da trilha não foi capturada. O volume negativo foi conferido só pelo teste.
 - [ ] **23.8 A cabana no pé da trilha** (tamanho: grande, geometria e integração com a montanha · quem: Opus, worker novo · esforço: high · trilha A, depois da amostra da 23.7 aprovada)
   - Faz:
     - o modelo da 23.7 em volta da sala, no endereço `"trilha"`, sobre um chão plano na neve;
