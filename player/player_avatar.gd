@@ -38,12 +38,12 @@ extends Node3D
 ## (medido: topo da mão em 66% da altura andando, 61% correndo) e olhando para
 ## baixo o corpo continua lá.
 const FIRST_PERSON_BACK: float = 0.3
-## Onde o pé toca o chão no ciclo de cada animação (fração de 0 a 1; medido no
-## osso do pé do modelo da Quaternius na 20.5: o pé chega ao chão descendo).
-## O som dos passos da terceira pessoa sai nesses pontos (take_step).
-const STEP_CONTACTS: Dictionary[String, Array] = {
-	AvatarBody.WALK_ANIMATION: [0.1, 0.6],
-	AvatarBody.RUN_ANIMATION: [0.2, 0.7],
+## Onde cada pé toca o chão no ciclo de cada animação (fração de 0 a 1), medido na
+## sola e guardado na tabela dos movimentos (AvatarClips, Fase 24.5). O som dos
+## passos da terceira pessoa sai nesses pontos (take_step).
+static var STEP_CONTACTS: Dictionary[String, Array] = {
+	AvatarBody.WALK_ANIMATION: AvatarClips.contacts(AvatarClips.WALK),
+	AvatarBody.RUN_ANIMATION: AvatarClips.contacts(AvatarClips.RUN),
 }
 
 var _first: AvatarBody
