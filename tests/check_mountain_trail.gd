@@ -13,6 +13,8 @@ extends SceneTree
 ##   - 15.9.2: o mirante fora da linha do obelisco; a montanha é zona do bairro;
 ##   - 15.9.3: paredes dos dois lados e em volta do mirante, estacas, lampiões,
 ##     placa, marco no mapa, neve e rocha, e uma subida de verdade até 10 m;
+##   - 23.8.1: a neve cobre o chão da montanha até a mureta e o portão, na
+##     malha das três qualidades (sem buraco para o chão cinza de fora);
 ##   - sem espaço (cidade grande demais), não há montanha (com a cidade
 ##     inteira: check_mountain_fallback).
 ## (Scripts que usam autoloads vão por load(), sem o nome da classe: em -s,
@@ -163,6 +165,7 @@ func _run() -> void:
 	await _check_limits(city, terrain, points)
 	_check_deck(terrain, tower)
 	_check_signs(city, terrain, points)
+	_check_snow_to_wall(city, terrain)
 	await _check_climb(city, points)
 	await _check_quality_swap(city, tower)
 	await _check_swap_during_build(city)
@@ -174,6 +177,64 @@ func _run() -> void:
 	_check("com a borda a 300 m, a montanha não cabe", not crowded.setup(spec, sector, 300.0))
 	crowded.free()
 	_finish()
+
+
+## 23.8.1: a faixa plana entre a mureta e a montanha é neve. Olha os triângulos
+## da malha (os mesmos da colisão), com o quadrado de cada qualidade, ao longo da
+## mureta toda do bairro: nenhum triângulo falta, nenhum mergulha embaixo do chão
+## cinza de fora (o Outskirts) e nenhum é pintado da cor dele. E a neve nova não
+## planta árvores: a faixa não conta como encosta.
+func _check_snow_to_wall(city: Node, terrain: Node) -> void:
+	print("\n== a neve até a mureta (23.8.1) ==")
+	var field: Heightfield = terrain.field
+	var outskirts := city.find_child("Outskirts", true, false) as Node3D
+	_check("o chão de fora existe", outskirts != null)
+	if outskirts == null:
+		return
+	# A mureta do bairro inteira, em blocos de 12 m (linhas da grade nos três
+	# passos), menos os últimos metros da cunha, onde a neve some; 12 m para fora.
+	var trail: MountainTrail = terrain.trail
+	var side := Vector2(absf(trail.outward.y), absf(trail.outward.x))
+	var strip := Rect2()
+	for i in floori(field.half * 2.0 / 12.0):
+		var corner: Vector2 = trail.outward * field.half + side * (-field.half + i * 12.0)
+		var inside := true
+		for p: Vector2 in [corner, corner + side * 12.0]:
+			inside = inside and field.edge_distance(p) > Heightfield.RAMP_EDGE
+		if inside:
+			var block := Rect2(corner, side * 12.0 + trail.outward * 12.0).abs()
+			strip = strip.merge(block) if strip.has_area() else block
+	print("   a faixa: %s" % strip)
+	_check("a faixa cobre a saída da trilha e o quintal da cabana", strip.grow(0.1).has_point(trail.start)
+			and strip.get_area() >= 96.0 * 12.0 and strip.intersects(field.clearing_bounds()))
+	# Onde só a neve do pé cobre (fora da rampa e da clareira), a cobertura fica
+	# abaixo da que planta: com ela cheia, a encosta ganhava 74% mais peças.
+	var only_snow := 0
+	var plantable := 0
+	for i in roundi(strip.get_area() / 12.0):
+		var p: Vector2 = strip.position + side * (i + 0.5) + trail.outward.abs() * 6.0
+		if trail.ramp_at(p).x <= 0.0 and field.clearing_weight(p) <= 0.0:
+			only_snow += 1
+			plantable += 1 if field.sample(p).w >= terrain.SLOPE_MIN_COVER else 0
+	_check("a neve do pé não vira encosta para plantar (%d de %d pontos)" % [plantable, only_snow],
+			only_snow > 0 and plantable == 0)
+	for cell: float in [4.0, 3.0, 2.0]:
+		var shape := TerrainCollision.build(field, strip, cell)
+		var faces := shape.get_faces() if shape != null else PackedVector3Array()
+		var area := 0.0
+		var lowest := INF
+		var grayest := 0.0
+		for i in range(0, faces.size(), 3):
+			var a := Vector2(faces[i].x, faces[i].z)
+			area += absf((Vector2(faces[i + 1].x, faces[i + 1].z) - a).cross(Vector2(faces[i + 2].x, faces[i + 2].z) - a)) / 2.0
+		for v in faces:
+			lowest = minf(lowest, v.y)
+			grayest = maxf(grayest, field.sample(Vector2(v.x, v.z)).z)
+		_check("quadrados de %.0f m: a malha cobre a faixa toda (%.0f de %.0f m²)" % [cell, area, strip.get_area()],
+				absf(area - strip.get_area()) < 0.5)
+		_check("e fica acima do chão de fora (%.2f m; ele está em %.2f)" % [lowest, outskirts.global_position.y],
+				lowest > outskirts.global_position.y + 0.02)
+		_check("e é neve, sem o cinza do pé da montanha (%.2f)" % grayest, grayest < 0.15)
 
 
 ## 15.9.3: as paredes seguram dos dois lados da trilha e em volta do mirante,

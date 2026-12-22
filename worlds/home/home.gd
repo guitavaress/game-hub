@@ -107,7 +107,12 @@ const DOOR_LEAF_SIZE: Vector3 = Vector3(DOOR_CLEAR_WIDTH + 0.04, DOOR_CLEAR_HEIG
 const DOOR_SLIDE: float = DOOR_CLEAR_WIDTH + 0.06
 const DOOR_SLIDE_SECONDS: float = 0.45
 const DOOR_NEAR: Vector2 = Vector2(1.4, 2.5)
-const DOOR_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/doorOpen_000.ogg")
+## O som é o de uma porta de madeira (23.10.2): o trinco quando ela começa a
+## abrir, e a batida quando ela acaba de fechar. A batida vem DOOR_SLAM_LEAD
+## segundos depois do começo do arquivo, então ele começa esse tanto antes do fim.
+const DOOR_OPEN_SOUND: AudioStream = preload("res://assets/kenney/rpg-audio/doorOpen_1.ogg")
+const DOOR_CLOSE_SOUND: AudioStream = preload("res://assets/kenney/rpg-audio/doorClose_4.ogg")
+const DOOR_SLAM_LEAD: float = 0.12
 ## A placa da porta (set_door_status): na altura dos olhos, quase da largura
 ## da folha, em letras que se leem do meio da sala.
 const DOOR_STATUS_HEIGHT: float = 1.55
@@ -1256,7 +1261,7 @@ func _build_door_leaf() -> void:
 		_door_leaf.add_child(handle)
 	_door_player = AudioStreamPlayer3D.new()
 	_door_player.name = "DoorSound"
-	_door_player.stream = DOOR_SOUND
+	_door_player.stream = DOOR_OPEN_SOUND
 	_door_player.bus = &"Efeitos"
 	_door_player.volume_db = -12.0
 	_door_player.unit_size = 3.0
@@ -1279,11 +1284,22 @@ func _physics_process(delta: float) -> void:
 	var target := 1.0 if _player_near_door() and _front_door.locked_reason.is_empty() else 0.0
 	if target != _door_target:
 		_door_target = target
-		_door_player.pitch_scale = 1.1 if target > 0.0 else 1.0
-		_door_player.play()
+		# O trinco só soa com a porta fechada: quem volta no meio do caminho
+		# pega a folha ainda solta.
+		if target > 0.0 and _door_open == 0.0:
+			_play_door(DOOR_OPEN_SOUND)
 	if _door_open != _door_target:
+		var before := _door_open
 		_door_open = move_toward(_door_open, _door_target, delta / DOOR_SLIDE_SECONDS)
 		_apply_door_leaf()
+		var slam_at := DOOR_SLAM_LEAD / DOOR_SLIDE_SECONDS
+		if _door_target == 0.0 and before > slam_at and _door_open <= slam_at:
+			_play_door(DOOR_CLOSE_SOUND)
+
+
+func _play_door(sound: AudioStream) -> void:
+	_door_player.stream = sound
+	_door_player.play()
 
 
 func _player_near_door() -> bool:

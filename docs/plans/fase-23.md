@@ -317,11 +317,15 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **Corrigido no caminho:** quem saísse da cabana de um amigo ficaria preso no quintal ao fim da visita (agora entra em casa, como na torre); a luz de dentro da porta vazava para o forro da varanda.
     - **Fora da lista de arquivos:** `heightfield.gd`, `terrain_mesh.gd` e `trail_dressing.gd`, porque a clareira e o portão dependem deles.
     - **Para a 23.10:** a cabana na chuva e na neve não foi capturada; o custo dela na Alta não foi medido; o `check_cabana_trilha` entra no `GRUPO_MATRIZ`. A Godot cai se o tema muda no mesmo quadro em que o programa fecha (só visto em script; a saída normal deu certo em 3 de 3).
-- [ ] **23.8.1 O buraco na neve do portão** (tamanho: pequena, achado da coordenadora nas folhas da 23.8 · quem: Opus, o mesmo worker da 23.8 · esforço: high · em paralelo com a 23.12)
+- [x] **23.8.1 O buraco na neve do portão** — `f059132`, 2026-12-22 (tamanho: pequena, achado da coordenadora nas folhas da 23.8 · quem: Opus, o mesmo worker da 23.8 · esforço: high · em paralelo com a 23.12)
   - Faz: na entrada da trilha, à esquerda de quem passa o portão, falta um pedaço do terreno, e aparece o chão cinza (grande na Leve, um canto na Alta); a neve cobre tudo até a mureta, nas três qualidades; o `check_cabana_trilha` entra no `GRUPO_MATRIZ`.
   - Teste: uma checagem que fica vermelha com o buraco de volta, `check_cabana_trilha`, `check_backdrop_scatter`, `check_mountain_trail`, `check_mountain_fallback`.
   - Captura: o portão na Leve, na Média e na Alta, antes e depois.
   - Commit: `Fase 23.8.1: o buraco na neve do portão`
+  - **Resultado (2026-12-22):** `f059132`, juntado em `8e0bf66`. As folhas estão em `game-hub-referencias/fase-23/23.8.1/`.
+    - **A causa** era antiga, de antes da 23.8: a faixa plana entre a mureta e a montanha ficava 25 cm embaixo do chão cinza de fora da cidade. Só a trilha e a clareira da cabana escapavam.
+    - **O conserto** (`heightfield.gd`, `foot_snow`): a neve cobre o pé da montanha até a mureta, nas três qualidades, sem plantar mais árvores.
+    - **O teste** (`check_mountain_trail`) olha os triângulos da malha nas três qualidades, e ficou vermelho com o terreno antigo de volta. O `check_cabana_trilha` entrou no `GRUPO_MATRIZ`.
 
 **Trilha B: as peças** (num worktree, em paralelo com a A)
 - [x] **23.3 O elevador** — `e099b75`, 2026-12-21 (tamanho: grande, uma peça nova com o jogador e a física · quem: Opus, worker novo · esforço: high · trilha B, worktree `elevador`)
@@ -431,18 +435,20 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Commit: `Fase 23.12: dormir para fechar o hub`
 
 **Fechamento**
-- [ ] **23.10.1 A faxina antes da conferência** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `faxina`, em paralelo com a 23.8)
+- [x] **23.10.1 A faxina antes da conferência** — `26cd79c`, 2026-12-22 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `faxina`, em paralelo com a 23.8)
   - Faz:
     - saem do perfil da casa os campos que ninguém lê mais (`window_view_zoom`, `window_view_pitch_degrees`, `daylight_energy`, `daylight_color`), pelos geradores;
     - o `capturar_pontos.gd` e o `capturar_terceira.gd` esperam o olho se acertar, como o `capturar_casa.gd` (23.5.2);
     - o `capturar_casa.gd` deixa de cair ao fechar.
   - Teste: `check_home_profile`, `check_home`, `check_janela_de_verdade`.
   - Commit: `Fase 23.10.1: a faxina antes da conferência`
-- [ ] **23.10.2 O som de porta de verdade** (tamanho: pequena, pedido do dono · quem: a coordenadora · worktree `som-porta`)
+  - **Resultado (2026-12-22):** `26cd79c`, juntado em `cbca311`. Os testes do pedido deram TUDO OK. Nos `.tres`, só saíram as linhas dos quatro campos. As três ferramentas de captura caíam ao fechar (código 139) com a cidade montada; agora desmontam a cidade antes e saem com 0. Na rua e na 3ª pessoa, as fotos paradas esperam o olho; as de movimento ficam como estavam.
+- [x] **23.10.2 O som de porta de verdade** — `594ca33`, 2026-12-22 (tamanho: pequena, pedido do dono · quem: a coordenadora · worktree `som-porta`)
   - Faz: a porta da rua da casa (loft e cabana) troca o som de porta de nave pelo de uma porta de madeira: o trinco ao abrir e a batida quando a folha encosta. O elevador e a entrada dos jogos ficam como estão.
   - Os sons: `doorOpen_1.ogg` e `doorClose_4.ogg`, do RPG Audio da Kenney (CC0, 2014), que o dono mandou baixar e aprovou de ouvido.
   - Teste: `check_home` (o trinco e a batida na hora certa), `check_torre_casa`.
   - Commit: `Fase 23.10.2: o som de porta de verdade`
+  - **Resultado (2026-12-22):** `594ca33`, juntado em `8740a1c`. `check_home`, `check_torre_casa` e `check_elevador` deram TUDO OK, e a sabotagem (a batida cedo demais) ficou vermelha. A batida começa 0,12 s antes de a folha encostar; quem volta no meio do caminho não ouve o trinco nem a batida.
 - [ ] **23.10 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
     - **a rodada final de folhas para o dono:**

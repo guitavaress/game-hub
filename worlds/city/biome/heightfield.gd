@@ -34,6 +34,12 @@ const SINK: float = 0.3
 const SINK_BLEND: float = 1.0
 ## Até esta altura, a base escurece até a cor do chão de fora.
 const FOOT_SHADE_HEIGHT: float = 4.0
+## Na beirada da neve do pé (foot_snow), ela só afunda com menos peso que isto:
+## a cor chega ao cinza de fora antes, e a neve some sem um corte reto.
+const FOOT_SNOW_SINK: float = 0.35
+## A cobertura que ela dá: o bastante para a malha existir, e pouco para virar
+## encosta (a mata do bioma só nasce com mais: BackdropTerrain.SLOPE_MIN_COVER).
+const FOOT_SNOW_COVER: float = 0.1
 ## De cada lado da trilha (e em volta do mirante), a faixa em que o chão
 ## volta da altura da trilha para a altura da montanha.
 const SHOULDER: float = 3.0
@@ -243,24 +249,39 @@ func height_at(p: Vector2) -> float:
 	return _evaluate(p).x
 
 
+## A NEVE DO PÉ (23.8.1): quanto o chão nevado da montanha cobre este ponto (0
+## a 1): a cunha inteira, da mureta até perto do raio de fora, sumindo nos
+## últimos RAMP_EDGE m das beiradas. Onde ele cobre, há malha até a mureta, e o
+## pé da montanha não afunda nem escurece. Antes, só a trilha escapava disso: a
+## faixa plana em frente à mureta ficava 25 cm embaixo do chão cinza de fora,
+## como um buraco ao lado do portão.
+func foot_snow(p: Vector2) -> float:
+	if _trail == null:
+		return 0.0
+	return clampf(edge_distance(p) / RAMP_EDGE, 0.0, 1.0) \
+			* (1.0 - smoothstep(outer_radius - RAMP_EDGE, outer_radius, p.length()))
+
+
 ## Tudo o que a malha precisa de um ponto:
 ##   x = a altura desenhada (com a base afundada 0,3 m);
 ##   y = quanto é trilha ou mirante (0 a 1);
 ##   z = quanto escurece no pé da montanha (0 a 1);
 ##   w = cobertura: 0 quer dizer que aqui não há montanha, rampa nem trilha.
 func sample(p: Vector2) -> Vector4:
+	var snow := foot_snow(p)
+	var sinks := 1.0 - smoothstep(0.0, FOOT_SNOW_SINK, snow)
 	if square_distance(p) <= 0.0:
-		# Dentro da cidade: não há malha; só a beirada da trilha e a da clareira
-		# (23.8) encostam em y = 0.
+		# Dentro da cidade: não há malha; na linha da mureta, a trilha, a clareira
+		# (23.8) e a neve do pé (23.8.1) encostam em y = 0.
 		var path := carve_at(p).x
-		return Vector4(-SINK * (1.0 - maxf(path, clearing_weight(p))), path, 0.0, 0.0)
+		return Vector4(-SINK * (1.0 - maxf(path, clearing_weight(p))) * sinks, path, 0.0, 0.0)
 	var result := _evaluate(p)
 	var height := result.x
-	# Na trilha e na clareira (23.8), o chão fica na altura dela: sem afundar
-	# e sem escurecer como o pé da montanha.
+	# Na trilha, na clareira (23.8) e na neve do pé (23.8.1), o chão fica na
+	# altura dele: sem afundar e sem escurecer como o resto do pé da montanha.
 	var open := (1.0 - result.y) * (1.0 - clearing_weight(p) * (1.0 - result.y))
-	var sink := SINK * (1.0 - smoothstep(0.0, SINK_BLEND, height)) * open
-	var foot := (1.0 - smoothstep(0.0, FOOT_SHADE_HEIGHT, result.z)) * open
+	var sink := SINK * (1.0 - smoothstep(0.0, SINK_BLEND, height)) * open * sinks
+	var foot := (1.0 - smoothstep(0.0, FOOT_SHADE_HEIGHT, result.z)) * open * (1.0 - snow)
 	return Vector4(height - sink, result.y, foot, result.w)
 
 
@@ -284,11 +305,11 @@ func _evaluate(p: Vector2) -> Vector4:
 	var height := _height_from_mask(p, mask)
 	if _trail == null:
 		return Vector4(height, 0.0, height, mask)
-	var coverage := mask
+	var snow := foot_snow(p)
+	var coverage := maxf(mask, snow * FOOT_SNOW_COVER)
 	var ramp := _trail.ramp_at(p)
 	if ramp.x > 0.0:
-		var weight := ramp.x * clampf(edge_distance(p) / RAMP_EDGE, 0.0, 1.0)
-		weight *= 1.0 - smoothstep(outer_radius - RAMP_EDGE, outer_radius, p.length())
+		var weight := ramp.x * snow
 		var detail := RAMP_DETAIL * _noise.get_noise_2d(p.x * 4.0, p.y * 4.0) * smoothstep(0.0, 3.0, ramp.y)
 		height = lerpf(height, ramp.y + detail, weight)
 		coverage = maxf(coverage, weight)

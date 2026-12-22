@@ -5,6 +5,7 @@ extends SceneTree
 ##     minimapa, som do mundo abafado;
 ##   - a porta da rua é uma passagem (23.4): o cartão não pede tecla, e quem sai
 ##     andando por ela chega ao patamar da torre, e tudo volta ao normal;
+##   - o som da porta da rua (23.10.2): o trinco ao abrir e a batida ao fechar;
 ##   - o sol da cidade não ilumina a camada do interior;
 ##   - o loft (9.9): nada fica fora da sala, dá para andar do ponto de nascer
 ##     até cada móvel e até a porta, e a janela acompanha a hora.
@@ -126,6 +127,7 @@ func _run() -> void:
 	player.teleport_to(home.get_spawn_transform())
 	await _frames(5)
 
+	await _check_door_sound(home, player)
 	_check_anchors(home)
 	await _check_loft(home, player)
 	await _check_layouts(home, player)
@@ -136,6 +138,31 @@ func _run() -> void:
 	restore.close()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
+
+
+## O som da porta da rua (23.10.2): o trinco quando ela sai do fechado, e a
+## batida perto do fim do caminho, para soar junto com a folha encostando.
+func _check_door_sound(home: Node3D, player: CharacterBody3D) -> void:
+	print("== O som da porta da rua ==")
+	var sound: AudioStreamPlayer3D = home.get_node("DoorSound")
+	await create_timer(1.5).timeout
+	_check("longe dela, a porta está fechada e em silêncio", home.get_door_amount() == 0.0 and not sound.playing)
+	player.teleport_to(home.global_transform * Transform3D(Basis.IDENTITY, Vector3(home.DOOR_X, 0.1, 2.0)))
+	while home.get_door_amount() == 0.0:
+		await physics_frame
+	_check("ao abrir, soa o trinco", sound.playing and sound.stream == home.DOOR_OPEN_SOUND)
+	while home.get_door_amount() < 1.0:
+		await physics_frame
+	player.teleport_to(home.get_spawn_transform())
+	while home.get_door_amount() == 1.0:
+		await physics_frame
+	_check("começando a fechar, a batida ainda não soa", sound.stream == home.DOOR_OPEN_SOUND)
+	while sound.stream != home.DOOR_CLOSE_SOUND and home.get_door_amount() > 0.0:
+		await physics_frame
+	var left: float = home.get_door_amount() * home.DOOR_SLIDE_SECONDS
+	_check("a batida começa um instante antes de a folha encostar (%.2f s)" % left,
+			sound.playing and sound.stream == home.DOOR_CLOSE_SOUND
+			and left <= home.DOOR_SLAM_LEAD and left > home.DOOR_SLAM_LEAD - 0.05)
 
 
 ## Tema, disposição e cores da casa no padrão (só na memória e no arquivo do teste).

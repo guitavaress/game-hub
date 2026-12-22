@@ -176,6 +176,12 @@ func _run() -> void:
 			else:
 				print("Captura: ", file)
 	_restore_settings()
+	# Desmonta antes de sair: fechar com a cidade montada derrubava a Godot
+	# (código 139, depois de salvar as fotos), como no medir_sonda.
+	frame.queue_free()
+	city.queue_free()
+	for i: int in 3:
+		await process_frame
 	quit(1 if failed else 0)
 
 
