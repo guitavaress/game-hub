@@ -9,7 +9,7 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** a 24.1, a 24.2 e o protótipo (24.4) estão sendo feitos. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Agora:** a 24.1 está pronta. O protótipo (24.4) espera você jogar e escolher. A 24.2 voltou para um conserto: a prova com janela achou avisos ao fechar o hub, e a 0.23.1 espera por ele. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
 - **Decisões que esperam você:** o `project.godot` (veja [Riscos](#riscos)) e, quando o protótipo ficar pronto, o peso e as duas danças.
 
 ## Contexto
@@ -183,6 +183,18 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Arquivos: livres, só no worktree. Nada vai para a `fase-24`.
   - Entrega: o comando que abre a pista, os vídeos em `game-hub-referencias/fase-24/24.4/`, o veredito por pergunta e os números que fixam decisão. A coordenadora os registra aqui.
   - **Marco do dono:** joga os três pesos, escolhe o peso e as duas danças, e diz "segue".
+  - **Resultado (2026-12-22):** o protótipo está pronto na branch local `prototipo/fase-24` (`5c9e6c0`). O relatório inteiro, os vídeos e o atalho estão em `game-hub-referencias/fase-24/24.4/`. Falta a escolha do dono.
+    1. **O peso:** os três valores de partida ficaram. A recomendação é o médio (0,30 s para arrancar, 0,25 s para frear, 5° de inclinação).
+    2. **A receita de passo:** o andar e o correr do modelo de hoje, com a corrida da Quaternius só acima de 5,4 m/s. Só com a Quaternius, 3,5 e 6,5 m/s parecem câmera lenta.
+    3. **As velocidades ficam.** Com 200 jogos, o portal mais longe fica a 291 m: 58 s hoje andando, 83 s a 3,5 m/s e 45 s correndo a 6,5. O do meio leva 47 s andando e 25 s correndo.
+    4. **As animações:** a importação da Godot com o `BoneMap`, depois de regravar o modelo de hoje com o descanso em T. Assim o pior osso erra 1,8°; sem a troca, a canela torce 67°. Falta conferir os clipes do Mesh2Motion por esse caminho (24.5).
+    5. **O pé:** a 60 quadros por segundo, 2,3 cm de escorregão e 0,9 cm de afundamento no pior caso, nos três pesos (sem a trava, 24 a 66 cm; o andar de hoje, 44 a 87 cm). **A 144, ainda falha em 7 de 27 situações** (degraus, guia e de lado, até 6,4 cm): o pé trava no quadro em que o chão dele cai da quina. A correção é da 24.8.
+    6. **A câmera pela cabeça:** teto de 1,8 cm para o lado, 2,8 na altura e 1,5 para a frente.
+    7. **As danças:** seis vídeos, sem braço torcido. As que mais se leem de longe são a 2 (Body Roll) e a 4 (Reach Hip).
+    8. **O custo:** cerca de 0,3 ms de processador por corpo completo na Alta. Um corpo não aparece no quadro; dez somam 2,6 a 2,9 ms.
+    - **Correções no plano:** a corrida de hoje anda sem escorregar a ~5,4 m/s, e não a 3,78 (a medida antiga olhava o tornozelo), e o corpo tem 1,80 m, e não 1,70.
+    - **Para as próximas:** o `check_passo` mede a 30, 60 e 144 quadros; de lado, o quadril gira 55% (os clipes de lado são lentos demais); os giros são passinhos calculados (os clipes levam 2 a 3 s); a física anda a 60 por segundo sem suavizar a posição, e a 24.7 conserta isso.
+    - **Escolha nova para o dono:** a 1 m do chão, o puxador some da tela na 1ª pessoa antes de a mão chegar. Com uma barra comprida, pega a 1,25 m, a mão aparece inteira.
 
 **Depois do "segue"**
 - [ ] **24.5 O esqueleto e as animações** (tamanho: grande, asset e importação · quem: Opus, worker novo · esforço: high · trilha A)
