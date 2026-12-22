@@ -19,7 +19,7 @@ A cabana é a casa da montanha, e na montanha a chuva da cidade vira neve. Hoje 
 - O `cabana.tres` muda pelo gerador (`gerar_cabana.gd`), nunca à mão.
 
 ## Dúvidas
-- A vista da cabana mostra a cidade (que chove). Neve no vidro com chuva na vista pode ficar estranho; talvez só valha junto com a [janela de verdade](../ROADMAP.md#5-a-janela-de-verdade).
+- A vista da cabana mostra a cidade (que chove). Neve no vidro com chuva na vista pode ficar estranho; talvez só valha junto com a [janela de verdade](../ROADMAP.md#5-a-janela-de-verdade--feita-na-fase-23).
 
 ## Feita (2026-12-21)
 É a subetapa 23.9 (`645ea13`): no pé da trilha, o vidro mostra flocos grudados e flocos caindo de lado; o loft e a cabana na torre continuam com gotas.

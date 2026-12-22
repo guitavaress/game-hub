@@ -1,6 +1,6 @@
 # Fase 23: A janela de verdade
 
-**Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). O portão (a 23.1) passou em 2026-12-20. **Todas as subetapas estão feitas desde 2026-12-22; falta o dono aprovar a rodada final de folhas** e pedir o merge na `main`.
+**Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). O portão (a 23.1) passou em 2026-12-20. **Feita: o dono aprovou a rodada final de folhas em 2026-12-22**, sem ajuste, e pediu o merge na `main` (PR #14).
 **Branch:** `fase-23`, criada da `main` em `74f891b` (o PR #13, com o "Pronto para VR", depois do Release 0.22.0).
 
 ## Para o dono (até 10 linhas)
@@ -10,10 +10,10 @@
 - **A ordem:** primeiro um protótipo descartável (o custo, a aparência e o lugar da torre), que você aprova. Depois vêm duas trilhas: A (endereço → torre → vidro e luz → chuva → cabana no lugar) e B (elevador → amostra da cabana → neve no vidro). A fase fecha com a medida e a rodada final de folhas.
 - **Agora:** tudo pronto, com a bateria completa (121 testes) e a matriz passando. Na Alta, a rua custa ~1% a mais e a casa roda a ~360–390 FPS (era ~700, porque não desenhava a cidade).
 - **A cama (pedida por você):** em todas as versões da casa, deitar e deixar os olhos fecharem fecha o hub (23.11 e 23.12).
-- **Decisões que esperam você:** aprovar a rodada final de folhas (`C:\Projetos\game-hub-referencias\fase-23\23.10\`) e dizer quando a fase vai para a `main`.
+- **Decisões que esperam você:** nenhuma da fase. Falta só dizer quando sai o Release 0.23.0.
 
 ## Contexto
-É o [item 5 da ROADMAP](../ROADMAP.md#5-a-janela-de-verdade), pedido pelo dono em 2026-11-14 e escolhido como Fase 23 em 2026-12-19, durante a 22. Hoje a casa fica a 1,5 km da cidade (`HOME_ORIGIN`), a porta "Casa" da praça é um teletransporte com tela preta, e a janela mostra um retrato da cidade tirado de um ponto alto. A revisão de risco da 22.2 achou o problema de fundo: dentro de casa, a câmera troca para o ambiente da casa, a Godot para de medir a luz, e a saída não mostra o "olho se acostumando".
+É o [item 5 da ROADMAP](../ROADMAP.md#5-a-janela-de-verdade--feita-na-fase-23), pedido pelo dono em 2026-11-14 e escolhido como Fase 23 em 2026-12-19, durante a 22. Hoje a casa fica a 1,5 km da cidade (`HOME_ORIGIN`), a porta "Casa" da praça é um teletransporte com tela preta, e a janela mostra um retrato da cidade tirado de um ponto alto. A revisão de risco da 22.2 achou o problema de fundo: dentro de casa, a câmera troca para o ambiente da casa, a Godot para de medir a luz, e a saída não mostra o "olho se acostumando".
 
 Esta fase põe a casa dentro da cidade: o vidro é transparente, a sala usa o céu, a névoa e a exposição da cidade, e o tema decide o endereço (o loft na torre da praça, a cabana no pé da trilha). Também vale a regra nova [Pronto para VR](../INVARIANTES.md#pronto-para-vr): na VR, um retrato chapado parece infinitamente longe, e o vidro dá a profundidade certa a cada olho.
 
@@ -472,7 +472,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - o README, a ROADMAP e o `docs/Início.md` atualizados;
     - a ideia "neve no vidro da cabana" marcada como feita.
   - Commit: `Fase 23.10: ajuste fino da janela de verdade`, ou só `Docs:` se não houver ajuste.
-  - **Resultado (2026-12-22):** `766d8a2`. **Falta o dono aprovar as folhas.**
+  - **Resultado (2026-12-22):** `766d8a2`. **O dono aprovou as folhas, sem ajuste.**
     - **O ajuste fino** (achado nas folhas):
       - o saguão da torre às 22h: a luz foi de 1,4 para 7,0 (`LOBBY_NIGHT`), porque as paredes escuras sumiam;
       - a janela na Leve às 13h: o brilho extra das luzes do retrato (`view_glow`) agora vale só à noite; de dia ele estourava a neve, e a janela ficava quase branca;
@@ -489,9 +489,9 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 
       Com a cabana (uma rodada): a rua foi de 358 para 326 às 13h e de 333 para 304 às 22h (−9%), e a casa, de 663 para 348 e de 644 para 329. A casa passa a custar o mesmo que a rua, porque desenha a cidade ao vivo; o pior quadro dentro dela foi de 11 ms. A cidade monta em ~7,2 s (eram ~6,1), e a memória de textura sobe ~55 MB. O monitor estava desligado durante a medida: os números servem para comparar as duas versões, e não com medidas antigas.
     - **As folhas** (`game-hub-referencias/fase-23/23.10/`): 1 a torre, 2 a casa por dentro, 3 a cabana por fora, 4 a chuva e a neve, 5 as qualidades, 6 o olho se acostumando, 7 a 3ª pessoa e o espelho, 8 dormir para fechar.
-    - **Fica para o dono olhar:** a cama no meio da sala; a nevasca densa no vidro da cabana, que de perto também cobre a parede do vão; a sala troca de tema um instante antes de a tela escurecer.
+    - **O dono viu e aprovou como está:** a cama no meio da sala; a nevasca densa no vidro da cabana, que de perto também cobre a parede do vão; a sala troca de tema um instante antes de a tela escurecer.
     - **Conhecido:** a Godot escreve avisos internos ao fechar com a casa montada; a `main` faz igual, e com o hub aberto a troca de tema (8 vezes seguidas) não deu erro.
-- O PR para a `main` e o Release 0.23.0 ficam para quando o dono pedir.
+- O PR para a `main` é o #14 (2026-12-22). O Release 0.23.0 fica para quando o dono pedir.
 
 ## Riscos
 - **O `move_to` com o jogador dentro:** o tranco da câmera suavizada, o braço da 3ª pessoa batendo em algo no meio do caminho, ou o jogador caindo um quadro fora da sala. Pega-se no `check_endereco_casa` e em captura; a 23.2 tem revisão de risco.
@@ -556,6 +556,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
 - 2026-12-20: **as capturas da fase rodam sempre pelo `tools/godot_da_bateria.sh`.** Com o `user://` normal, a praça mostra amigos de verdade com nome. A primeira rodada do protótipo saiu assim, e as imagens foram apagadas antes de qualquer folha.
 - 2026-12-21: **o dono aprovou as folhas da luz da casa (23.5)**, pedindo menos halo à noite e o lado de fora menos claro às 13h: é a 23.5.1, junto com os achados da revisão de risco da 23.5.
 - 2026-12-22: **a 23.5.1 achou que a sonda da sala quase não ilumina a sala.** A decisão "A luz da sala" conta com ela, então nasce a 23.5.2 (diagnóstico e ajuste), na trilha B, em paralelo com a 23.8. Ela leva junto a força da chama da lareira e a espera do olho no `capturar_casa.gd`, de que a rodada final precisa.
+- 2026-12-22: **o dono aprovou a rodada final de folhas** e pediu o merge.
 - 2026-12-22: **o som da porta da casa (pedido do dono)** entra na fase como 23.10.2, só na porta da rua da casa. Ele autorizou baixar o RPG Audio da Kenney (CC0), do OpenGameArt.
 - 2026-12-22: **o dono atualizou para o Opus 5.6.** Os workers Opus passam ao `claude-opus-5-6`: a 23.8 e a 23.5.2 trocaram no meio do trabalho (pelo `/model`; cada uma repetiu só o passo interrompido), e a 23.12 e as próximas já nascem nele. O Sonnet continua no 5.5.
 - 2026-12-21: **a cota de 5 h do Claude esgotou às ~13h e voltou às 16h.** Os workers da 23.6 e da revisão da 23.5 pararam e seguiram sozinhos, sem perder trabalho.
