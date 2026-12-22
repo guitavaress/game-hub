@@ -10,6 +10,9 @@ extends Node3D
 ## cabeça (set_head_hidden, para a primeira pessoa) e escolhe como faz sombra
 ## (set_shadow_mode).
 ##
+## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
+## (AvatarRest), sem mudar as animações.
+##
 ## Uso (antes do add_child):
 ##   var body := AvatarBody.new()
 ##   body.spec = AvatarSpec.from_dict(dados)   # null = cores padrão
@@ -88,6 +91,8 @@ var cast_shadows: bool = true
 var _shadow_mode: ShadowMode = ShadowMode.NORMAL
 var _head_hidden: bool = false
 var _head_modifier: HeadHider
+## As poses de sentar e deitar (criado na primeira vez que o corpo deita).
+var _rest_modifier: AvatarRest
 var _model: Node3D
 var _skeleton: Skeleton3D
 var _animation_player: AnimationPlayer
@@ -242,6 +247,25 @@ func set_head_hidden(on: bool) -> void:
 
 func is_head_hidden() -> bool:
 	return _head_hidden
+
+
+## SENTAR E DEITAR (Fase 23.12): 0 = em pé (só a animação), 1 = sentado, 2 =
+## deitado, com o tampo do colchão nesta altura (m acima da origem do corpo). Só a pose: quem põe o corpo no lugar é quem chama.
+func set_rest(amount: float, mattress_top: float = 0.45) -> void:
+	if _rest_modifier == null:
+		if amount <= 0.0 or _skeleton == null:
+			return
+		_rest_modifier = AvatarRest.new()
+		_rest_modifier.name = "Rest"
+		_rest_modifier.body = self
+		_skeleton.add_child(_rest_modifier)
+	_rest_modifier.amount = clampf(amount, 0.0, 2.0)
+	_rest_modifier.mattress_top = mattress_top
+	_rest_modifier.active = amount > 0.0
+
+
+func get_rest() -> float:
+	return _rest_modifier.amount if _rest_modifier != null else 0.0
 
 
 ## Como o corpo faz sombra (ShadowMode). Vale para todas as malhas.

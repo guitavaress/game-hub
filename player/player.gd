@@ -20,6 +20,10 @@ extends CharacterBody3D
 ##   paredes e teto da casa) e encolhe: a câmera se aproxima e não atravessa.
 ##   Encolhido demais (ARM_CLOSE), o corpo some da câmera até haver espaço.
 ##   A escolha fica no config.cfg ([controls] view).
+## - DEITAR (Fase 23.12): quem conduz é a cama (HomeBed). Aqui ficam só as
+##   três portas dela: start_rest (o jogador para), lie_on_pillow (a câmera da
+##   primeira pessoa troca de lugar, com a tela escura) e end_rest (de pé, ao
+##   lado da cama). Nenhuma leva a câmera voando.
 ##
 ## A origem (posição) deste nó fica nos PÉS do jogador.
 
@@ -97,6 +101,9 @@ const AVATAR_TURN_FOLLOW: float = 10.0
 ## Andando para trás: a parte "para trás" do movimento passa desta fração.
 ## Abaixo disso (de lado), o avatar vira para o lado e anda para a frente.
 const BACKWARD_SHARE: float = 0.3
+## Deitado, na primeira pessoa, quanto o olhar começa para cima (graus): o teto
+## em cima e a janela embaixo. Depois quem olha é o jogador.
+const PILLOW_PITCH_DEGREES: float = 18.0
 
 ## Sons (pacotes CC0 da Kenney).
 ## Passos por SUPERFÍCIE. Quem monta um chão diz do que ele é com
@@ -203,6 +210,12 @@ var _slide_elapsed: float = 0.0
 var _slide_t: float = 1.0
 var _slide_done: Callable = Callable()
 var _camera_rest: Transform3D = Transform3D.IDENTITY
+
+## NA CAMA (Fase 23.12): a cama que conduz o deitar (null = de pé) e se a câmera
+## já está no travesseiro (só na primeira pessoa). Contrato da cama:
+## get_pillow_eye() (o ponto do olho, no mundo) e cancel_now().
+var _bed: Node3D = null
+var _on_pillow: bool = false
 
 ## TERCEIRA PESSOA (veja as constantes ARM_*): o braço, a visão escolhida, o
 ## andamento da passagem (0 = primeira pessoa, 1 = terceira), o comprimento do
@@ -318,9 +331,14 @@ func _ready() -> void:
 	# Um jogo que abre (por exemplo, por fora do hub) tira o foco na hora,
 	# como fecha o menu de pausa.
 	GameLauncher.game_started.connect(func(_app_id: int, _source: Node) -> void:
-		leave_focus(true))
+		leave_focus(true)
+		_leave_bed_now())
 	AppLauncher.app_launch_started.connect(func(_app_id: String, _source: Node) -> void:
-		leave_focus(true))
+		leave_focus(true)
+		_leave_bed_now())
+	# Dormiu e acordou por qualquer outro caminho: ninguém volta de um jogo
+	# deitado, com o hub prestes a fechar.
+	HubWindow.woke_up.connect(_leave_bed_now)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -407,7 +425,7 @@ func _physics_process(delta: float) -> void:
 ## Trava nos mesmos casos que o mouse: abertura, foco numa tela 3D e painel
 ## aberto.
 func _look_with_stick(delta: float) -> void:
-	if in_intro or _focus_screen != null or is_overlay_open():
+	if in_intro or _focus_screen != null or (is_overlay_open() and _bed == null):
 		return
 	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if stick == Vector2.ZERO:
@@ -427,7 +445,7 @@ func _process(delta: float) -> void:
 	_advance_slide(delta)
 	_look_with_stick(delta)
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
-	var free := _focus_screen == null and not _traveling and not in_intro
+	var free := _focus_screen == null and not _traveling and not in_intro and _bed == null
 	_update_arm(delta)
 	var rest := _view_rest()
 	_camera_feel.set_rest(rest, 1.0 - _view_blend())
@@ -437,6 +455,8 @@ func _process(delta: float) -> void:
 		# Viagem e abertura: o CameraFeel não mexe, mas a câmera acompanha o
 		# braço (sem isto, chegando perto de uma parede ela ficaria dentro).
 		_camera.transform = rest
+	if _on_pillow:
+		_put_camera_on_pillow()
 	# O raio do olhar sai do ombro, e não da câmera: o que está entre a câmera
 	# e o avatar não conta (na primeira pessoa, o braço é 0 e nada muda).
 	_look_ray.position = Vector3(0.0, 0.0, -_arm_now)
@@ -448,6 +468,8 @@ func _process(delta: float) -> void:
 	var hidden := not free or _is_camera_close()
 	if _focus_screen != null:
 		hidden = not _update_focus_body()
+	elif _bed != null:
+		hidden = _is_camera_close()  # deitando, você vê o seu corpo
 	_avatar.set_hidden(hidden)
 
 
@@ -615,6 +637,11 @@ func get_surface() -> String:
 
 ## Passos: um som a cada "passada" (mais longa correndo); e um "tum" ao cair.
 func _update_footsteps(delta: float, speed: float, falling_speed: float) -> void:
+	if _bed != null:
+		# O corpo anda sozinho até a cama: o passo dele também se ouve.
+		if _avatar.take_step():
+			_play_step()
+		return
 	var on_floor := is_on_floor()
 	if on_floor and not _was_on_floor:
 		_camera_feel.land(falling_speed)
@@ -687,11 +714,11 @@ func get_camera_finish() -> CameraFinish:
 
 
 ## Algum painel por cima do jogo (menu, busca, mapa, metrô) está aberto, ou o
-## jogador está usando uma tela 3D? Cada painel confere isto antes de abrir:
+## jogador está usando uma tela 3D ou na cama? Cada painel confere isto antes de abrir:
 ## só um de cada vez.
 func is_overlay_open() -> bool:
 	return _pause_menu.is_open() or _game_search.is_open() or _world_map.is_open() \
-			or _transit_panel.is_open() or _focus_screen != null
+			or _transit_panel.is_open() or _focus_screen != null or _bed != null
 
 
 ## O ÚNICO lugar que decide se o HUD aparece: fora da abertura, sem foco numa
@@ -871,9 +898,73 @@ func retarget_travel(target: Transform3D) -> void:
 		_travel_target = target
 
 
-## Viajando ou usando uma tela 3D: o jogador não anda nem pula.
+## Viajando, usando uma tela 3D ou na cama: o jogador não anda nem pula.
 func _is_movement_locked() -> bool:
-	return _traveling or _focus_screen != null
+	return _traveling or _focus_screen != null or _bed != null
+
+
+# --- Na cama (Fase 23.12) -------------------------------------------------------
+
+## A cama pede o jogador: ele para, e o HUD, o menu, a busca e o mapa saem do
+## caminho (is_overlay_open). A câmera não muda. Devolve se deu.
+func start_rest(bed: Node3D) -> bool:
+	if _bed != null or not _can_interact():
+		return false
+	_bed = bed
+	_reset_interact_hold()
+	velocity = Vector3(0.0, velocity.y, 0.0)
+	_update_hud_visibility()
+	return true
+
+
+func is_resting() -> bool:
+	return _bed != null
+
+
+## PRIMEIRA PESSOA: os olhos passam para o travesseiro. A cama só chama com a
+## tela toda escura (é uma troca de lugar, e não um passeio da câmera). O
+## jogador (a cápsula) fica de pé em "stand", ao lado da cama, e olha para onde
+## "stand" aponta, um pouco para cima; dali em diante, quem vira o olhar é ele.
+func lie_on_pillow(stand: Transform3D) -> void:
+	if _bed == null:
+		return
+	teleport_to(stand)
+	_head.rotation.x = deg_to_rad(PILLOW_PITCH_DEGREES)
+	_on_pillow = true
+	_put_camera_on_pillow()
+
+
+## A câmera no travesseiro, com o giro da cabeça do jogador (o corpo deitado não
+## a gira). O ponto é lido da cama a cada quadro: se a casa muda de lugar, a
+## câmera vai junto.
+func _put_camera_on_pillow() -> void:
+	_camera.global_transform = Transform3D(_head.global_basis, _bed.call("get_pillow_eye"))
+
+
+## De pé outra vez, em "stand" (ao lado da cama), com os controles e o HUD. A
+## cama chama com a tela escura. O giro é o de agora; na terceira pessoa, o olhar
+## para cima e para baixo também.
+func end_rest(stand: Vector3) -> void:
+	if _bed == null:
+		return
+	var pitch := _head.rotation.x if not _on_pillow else 0.0
+	_on_pillow = false
+	_bed = null
+	_avatar.release_rest()
+	teleport_to(Transform3D(global_basis, stand))
+	_head.rotation.x = pitch
+	_update_hud_visibility()
+
+
+## Tira o jogador da cama já, sem piscada (um jogo abriu, uma viagem começou).
+func _leave_bed_now() -> void:
+	if _bed != null:
+		_bed.call("cancel_now")
+
+
+## O som do lençol (o pano do pulo), ao sentar e ao deitar.
+func play_cloth() -> void:
+	_play_random(_body_player, JUMP_SOUNDS)
 
 
 ## FOCO NUMA TELA 3D: a câmera desliza até a frente da tela
@@ -1000,6 +1091,7 @@ func _end_focus() -> void:
 func travel_to(target: Transform3D, message: String = "", fade_seconds: float = 0.35, hold_seconds: float = 0.15) -> void:
 	if _traveling:
 		return
+	_leave_bed_now()
 	_traveling = true
 	_travel_target = target
 	velocity = Vector3.ZERO
@@ -1019,7 +1111,7 @@ func _update_look_target() -> void:
 	var info := {}
 	# Com o foco numa tela, o cartão some (o raio continua preso à câmera).
 	var hit := _look_target()
-	if _focus_screen == null and hit != null:
+	if _focus_screen == null and _bed == null and hit != null:
 		info = _find_look_info(hit)
 	if info != _current_look_info:
 		_current_look_info = info
