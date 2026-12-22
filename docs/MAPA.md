@@ -157,6 +157,7 @@
 - `worlds/city/district_sector.gd` — Plano espacial de um bairro. O primeiro bloco recebe o pórtico.
 - `worlds/city/district_sign.gd` — Letreiro de um bairro: o nome em néon sobre uma PLACA grafite, com um filete
 - `worlds/city/district_weather.gd` — O que CAI num lugar quando o mundo chove (Fase 7.6; chuva refeita na 19.5;
+- `worlds/city/home_cabin.gd` — A CABANA POR FORA (Fase 23.8): o prédio da casa da cabana, visto de fora, no
 - `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
 - `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.

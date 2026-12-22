@@ -770,6 +770,17 @@ func get_rain_roof() -> GPUParticlesCollisionBox3D:
 	return _rain_roof
 
 
+## Até onde a caixa do telhado sobe (m acima do chão da sala; negativo = o
+## padrão, RAIN_ROOF_RISE acima do teto). Quem monta o prédio por fora diz: a
+## cabana (23.8) tem telhado de duas águas com as caixas dela, e a caixa da
+## sala não pode aparecer por cima do telhado (a neve sumiria no ar).
+func set_rain_roof_top(top: float) -> void:
+	var bottom := -WALL_THICKNESS
+	var high := top if top >= 0.0 else ROOM_SIZE.y + WALL_THICKNESS + RAIN_ROOF_RISE
+	_rain_roof.size.y = high - bottom
+	_rain_roof.position.y = (high + bottom) / 2.0
+
+
 ## A NÉVOA FICA FORA (Fase 23.6): com a névoa volumétrica ligada (Média e
 ## Alta), a cidade enche o ar de névoa, que atravessaria a janela. Um volume de
 ## densidade negativa do tamanho da sala tira a névoa de dentro. Na Leve não há
@@ -1307,6 +1318,9 @@ func _build_door_look() -> void:
 	sconce.light_color = _profile.lamp_color
 	sconce.light_energy = 0.9
 	sconce.omni_range = 3.5
+	# Só a sala: sem sombra, ela atravessaria a parede e acenderia o forro da
+	# varanda da cabana em pleno dia (23.8).
+	sconce.light_cull_mask = light_layers()
 	sconce.position = Vector3(x, 2.4, z - 0.35)
 	add_child(sconce)
 

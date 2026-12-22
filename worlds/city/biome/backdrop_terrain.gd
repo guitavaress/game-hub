@@ -37,6 +37,16 @@ extends Node3D
 ## Uso: setup(); se der true, chamar build_next() até devolver false (um pedaço
 ## por chamada, para a montagem não travar o quadro).
 ##
+## 23.8: a CLAREIRA DO PÉ DA TRILHA. Quem monta pode reservar (antes do
+## primeiro build_next) um lugar para uma construção ao lado do começo da
+## trilha: reserve_trailhead(o quintal que ela pede). A montanha acha o lugar,
+## aplaina o chão ali (Heightfield.set_clearing), põe a colisão e a zona do
+## bairro em cima, tira os pinheiros e as rochas de perto e deixa na parede da
+## trilha um portão do lado (fechado; quem tem a construção abre). A clareira é
+## um retângulo alinhado com a trilha: da mureta até atrás da construção, e da
+## parede da trilha até depois do lado de lá dela. A construção fica dentro,
+## virada para o centro da praça.
+##
 ## Contrato com as ferramentas (tools/medir_desempenho.gd, capturar_pontos.gd):
 ## o nó fica no grupo "mountain_trail" e responde trail_world_points(),
 ## lookout_world() e (15.10) view_world(), o ponto da vista na plataforma.
@@ -59,10 +69,18 @@ const AIM_SHIFTS: Array[float] = [deg_to_rad(12.0), deg_to_rad(18.0), deg_to_rad
 ## A torre fica atrás do meio do mirante, do lado longe da praça (a frente
 ## fica livre para a plataforma e a vista).
 const TOWER_BACK_SHARE: float = 0.5
-## O pé da trilha (23.2, trailhead_spot): a folga (m) da linha da borda (a
-## mureta tem 0,6 m: 0,3 para fora) e a do acostamento da trilha.
-const TRAILHEAD_WALL_GAP: float = 1.0
-const TRAILHEAD_TRAIL_GAP: float = 1.0
+## A clareira (23.8): ela começa logo depois da mureta (que tem 0,6 m: 0,3 para
+## fora), e o portão do lado fica na parede da trilha, a TRAILHEAD_GATE_ALONG m
+## da borda (entre o pilar da entrada e o primeiro lampião), com
+## TRAILHEAD_GATE_RADIUS m para cada lado.
+const TRAILHEAD_BORDER_GAP: float = 0.35
+const TRAILHEAD_GATE_ALONG: float = 2.9
+const TRAILHEAD_GATE_RADIUS: float = 1.5
+## A clareira não chega a menos disto (m) de outra perna da trilha nem das
+## paradas: o lado que não couber é trocado pelo outro.
+const TRAILHEAD_LEG_GAP: float = 4.0
+## Quanto a clareira plana passa da cerca (o maior quadrado da malha, o da Leve).
+const TRAILHEAD_FLAT_MARGIN: float = 4.0
 const TERRAIN_SHADER: Shader = preload("res://worlds/city/biome/terrain.gdshader")
 
 ## --- A encosta (19.12) ---
@@ -148,6 +166,13 @@ var _scatter_cell: int = 0
 var _scatter_items: Array[Dictionary] = []
 var _scatter_occupied: Array[Vector3] = []
 var _scatter_source: Dictionary = {}
+## A clareira do pé da trilha (23.8): onde fica a construção (a origem no chão
+## da clareira, o -Z para a praça), o lado da trilha (1 ou -1, o de
+## TrailDressing) e o meio do portão do lado. Sem reserva, _trailhead_side = 0.
+var _trailhead: Transform3D = Transform3D.IDENTITY
+var _trailhead_side: float = 0.0
+var _trailhead_gate: Vector2 = Vector2.INF
+var _trailhead_area: Rect2 = Rect2()
 
 
 ## Calcula a montanha e a trilha para a cunha do bairro. Falso quando não
@@ -166,7 +191,7 @@ func setup(spec: TerrainSpec, sector: DistrictSector, half: float) -> bool:
 		return false
 	field.set_trail(trail)
 	_coords = TerrainMesh.chunk_coords(field, cell_meters)
-	_collision_rect = TerrainCollision.aligned_rect(field, trail.bounds().grow(COLLISION_MARGIN), cell_meters)
+	_collision_rect = TerrainCollision.aligned_rect(field, _collision_bounds(), cell_meters)
 	_material = ShaderMaterial.new()
 	_material.shader = TERRAIN_SHADER
 	add_to_group(GROUP)
@@ -207,6 +232,8 @@ func build_next() -> bool:
 		return true
 	if get_dressing() == null:
 		var dressing := TrailDressing.new()
+		dressing.gate_center = _trailhead_gate
+		dressing.gate_radius = TRAILHEAD_GATE_RADIUS
 		add_child(dressing)
 		dressing.setup(field, trail, stone_material)
 		_add_safety_floor()
@@ -263,60 +290,156 @@ func get_openings() -> Array[Rect2]:
 	return [Rect2(trail.start - size / 2.0, size)]
 
 
-## O PÉ DA TRILHA (Fase 23.2): um lugar para uma construção de "footprint"
-## metros (x = largura, z = fundo) do lado de fora da mureta, ao lado da reta do
-## começo da trilha (na faixa plana: MountainTrail.FLAT_METERS), sem encostar na
-## mureta nem no acostamento da trilha. A frente da construção (o -Z dela) fica
-## virada para o centro da praça. Dos dois lados da trilha, fica o mais para
-## dentro da cunha (o mais longe da beirada dela, onde a neve é do bairro). A
-## altura é a do chão mais alto debaixo dela (nunca abaixo de 0).
-## Quem usa: a cidade, para o endereço "trilha" da casa.
-func trailhead_spot(footprint: Vector2) -> Transform3D:
-	var lateral := Vector2(-trail.outward.y, trail.outward.x)
-	var best := Transform3D()
-	var best_inside := -INF
-	for side in [1.0, -1.0]:
-		var spot := _trailhead_on_side(footprint, lateral * side)
-		var center := Vector2(spot.origin.x, spot.origin.z)
-		var inside := field.edge_distance(center)
-		if inside > best_inside:
-			best_inside = inside
-			best = spot
-	var center := Vector2(best.origin.x, best.origin.z)
-	best.origin.y = maxf(0.0, _highest_ground(center, best.basis, footprint))
-	return best
+## O PÉ DA TRILHA (Fase 23.2; a clareira, 23.8): reserva um lugar para uma
+## construção do lado de fora da mureta, ao lado da reta do começo da trilha.
+## "yard" é o quintal que a construção pede, no espaço dela (x, z; a origem no
+## chão dela, o -Z virado para o centro da praça). Chame antes do primeiro
+## build_next(). Primeiro tenta o lado +1 da trilha (o de TrailDressing: lá, o
+## +X da construção olha a trilha); se a clareira encostar noutra perna da
+## trilha ou numa parada, o outro lado. Sem lugar, não reserva nada e devolve
+## falso. Quem usa: a cidade, para o endereço "trilha" da casa (a cabana).
+func reserve_trailhead(yard: Rect2) -> bool:
+	_trailhead_side = 0.0
+	_trailhead_gate = Vector2.INF
+	_trailhead_area = Rect2()
+	field.set_clearing(Transform3D.IDENTITY, Rect2())
+	for side: float in [1.0, -1.0]:
+		var site := _site_on_side(yard, side)
+		if not _site_is_clear(site, side):
+			continue
+		_trailhead_side = side
+		_trailhead = site["place"]
+		_trailhead_area = site["area"]
+		field.set_clearing(site["clearing_place"], site["clearing_rect"])
+		_trailhead_gate = trail.start + trail.outward * TRAILHEAD_GATE_ALONG + _away(side) * TrailDressing.WALL_OFFSET
+		break
+	# A malha e a colisão passam a cobrir a clareira (a reserva vem antes da montagem).
+	_coords = TerrainMesh.chunk_coords(field, cell_meters)
+	_collision_rect = TerrainCollision.aligned_rect(field, _collision_bounds(), cell_meters)
+	return has_trailhead()
 
 
-## O lugar de um lado da trilha ("away" = para que lado, no chão). A frente
-## olha a praça, então o giro depende do lugar e o lugar do giro (o retângulo
-## girado ocupa mais): duas voltas bastam (o giro muda pouco).
-func _trailhead_on_side(footprint: Vector2, away: Vector2) -> Transform3D:
-	var from_wall := TRAILHEAD_WALL_GAP
-	var from_trail := field.trail_width / 2.0 + Heightfield.SHOULDER + TRAILHEAD_TRAIL_GAP
+## Há clareira reservada (e coube)?
+func has_trailhead() -> bool:
+	return _trailhead_side != 0.0
+
+
+## Onde fica a construção da clareira: a origem no chão da clareira, com o -Z
+## olhando o centro da praça. Sem clareira, Transform3D.IDENTITY.
+func trailhead_spot() -> Transform3D:
+	return _trailhead
+
+
+## O meio do portão do lado (no mundo, no chão da trilha). Sem clareira, o
+## começo da trilha.
+func trailhead_gate() -> Vector3:
+	if not has_trailhead():
+		return Vector3(trail.start.x, 0.0, trail.start.y)
+	return Vector3(_trailhead_gate.x, trail.height_along(TRAILHEAD_GATE_ALONG), _trailhead_gate.y)
+
+
+## O lado da trilha da clareira (1 ou -1, o de TrailDressing; 0 sem clareira).
+func trailhead_side() -> float:
+	return _trailhead_side
+
+
+## Abre (ou fecha) o portão do lado da trilha, para quem mora na clareira.
+func set_trailhead_gate_open(open: bool) -> void:
+	var dressing := get_dressing()
+	if dressing != null:
+		dressing.set_side_gate_open(open)
+
+
+## A clareira no espaço da trilha, como um retângulo do chão: x = a distância
+## para o lado (a partir do meio da trilha, positiva para o lado da clareira),
+## y = a distância a partir da borda (Rect2() sem clareira).
+func trailhead_area() -> Rect2:
+	return _trailhead_area
+
+
+## Um ponto do chão (no mundo) no espaço da trilha (para o lado, a partir da borda).
+func trail_frame(point: Vector2) -> Vector2:
+	var local := point - trail.start
+	return Vector2(local.dot(_away(_trailhead_side if _trailhead_side != 0.0 else 1.0)), local.dot(trail.outward))
+
+
+## O contrário de trail_frame: o ponto do espaço da trilha no mundo, no chão.
+func trail_frame_point(flat: Vector2) -> Vector3:
+	var side := _trailhead_side if _trailhead_side != 0.0 else 1.0
+	var p := trail.start + _away(side) * flat.x + trail.outward * flat.y
+	return Vector3(p.x, field.surface_at(p), p.y)
+
+
+func _away(side: float) -> Vector2:
+	return Vector2(-trail.outward.y, trail.outward.x) * side
+
+
+## O lugar de um lado da trilha: a construção (girada para a praça) e a
+## clareira que a cobre, alinhada com a trilha: da mureta até depois do fundo
+## do quintal, e da parede da trilha até depois do outro lado. A construção
+## encosta na mureta e na parede da trilha pelos cantos do quintal. O giro
+## depende do lugar e o lugar do giro: três voltas bastam (o giro muda pouco).
+func _site_on_side(yard: Rect2, side: float) -> Dictionary:
+	var away := _away(side)
+	var center := trail.start + trail.outward * 10.0 + away * 10.0
 	var basis := Basis.IDENTITY
-	var center := trail.start
-	for pass_index in 2:
-		var reach_out := _half_extent(basis, footprint, trail.outward)
-		var reach_side := _half_extent(basis, footprint, away)
-		center = trail.start + trail.outward * (from_wall + reach_out) + away * (from_trail + reach_side)
+	var low := Vector2.ZERO
+	var high := Vector2.ZERO
+	for pass_index in 3:
 		var toward := -center.normalized()  # para o centro da praça
 		basis = Basis(Vector3.UP, atan2(-toward.x, -toward.y))
-	return Transform3D(basis, Vector3(center.x, 0.0, center.y))
+		low = Vector2(INF, INF)
+		high = Vector2(-INF, -INF)
+		for i in 4:
+			var corner := Vector3(yard.position.x + yard.size.x * (i % 2), 0.0, yard.position.y + yard.size.y * floori(i / 2.0))
+			var world := basis * corner
+			var flat := Vector2(Vector2(world.x, world.z).dot(away), Vector2(world.x, world.z).dot(trail.outward))
+			low = low.min(flat)
+			high = high.max(flat)
+		center = trail.start + away * (TrailDressing.WALL_OFFSET - low.x) + trail.outward * (TRAILHEAD_BORDER_GAP - low.y)
+	var area := Rect2(Vector2(TrailDressing.WALL_OFFSET, TRAILHEAD_BORDER_GAP), high - low)
+	var ground := trail.height_along(TRAILHEAD_GATE_ALONG)
+	# A clareira no espaço da trilha: -Z para a praça (o -outward), +X para o -away.
+	var trail_basis := Basis.looking_at(Vector3(-trail.outward.x, 0.0, -trail.outward.y))
+	# Ela passa TRAILHEAD_FLAT_MARGIN da cerca no fundo e no lado de lá: na Leve,
+	# a malha tem quadrados de 4 m, e a rampa da volta entraria no quintal.
+	var x_from := -(area.end.x + TRAILHEAD_FLAT_MARGIN) if side > 0.0 else area.position.x
+	var flat_size := area.size + Vector2(TRAILHEAD_FLAT_MARGIN, TRAILHEAD_FLAT_MARGIN)
+	return {
+		"place": Transform3D(basis, Vector3(center.x, ground, center.y)),
+		"area": area,
+		"clearing_place": Transform3D(trail_basis, Vector3(trail.start.x, ground, trail.start.y)),
+		"clearing_rect": Rect2(Vector2(x_from, area.position.y), flat_size),
+	}
 
 
-## Meia medida (m) do retângulo girado, ao longo de uma direção do chão.
-static func _half_extent(basis: Basis, footprint: Vector2, direction: Vector2) -> float:
-	var along_x := absf(Vector2(basis.x.x, basis.x.z).dot(direction))
-	var along_z := absf(Vector2(basis.z.x, basis.z.z).dot(direction))
-	return along_x * footprint.x / 2.0 + along_z * footprint.y / 2.0
+## A clareira deste lado não encosta noutra perna da trilha (um ponto da trilha
+## do lado dela, fora da reta do começo) nem numa parada (o que ela põe do lado
+## de fora da cerca).
+func _site_is_clear(site: Dictionary, side: float) -> bool:
+	var area: Rect2 = site["area"]
+	var keep := area.grow(TrailDressing.WALL_OFFSET + TRAILHEAD_LEG_GAP)
+	for p in trail.points:
+		var local := p - trail.start
+		var flat := Vector2(local.dot(_away(side)), local.dot(trail.outward))
+		if flat.x > 1.0 and keep.has_point(flat):
+			return false
+	for spot in TrailDressing.stop_spots(field, trail):
+		var place: Transform3D = spot["transform"]
+		var points := TrailDressing.outer_points(spot)
+		points.append(Vector2(place.origin.x, place.origin.z))
+		for p in points:
+			var local := p - trail.start
+			if keep.has_point(Vector2(local.dot(_away(side)), local.dot(trail.outward))):
+				return false
+	return true
 
 
-## O chão mais alto (m) debaixo do retângulo (amostrado de metro em metro).
-func _highest_ground(center: Vector2, basis: Basis, footprint: Vector2) -> float:
-	var highest := -INF
-	for point in footprint_points(center, basis, footprint):
-		highest = maxf(highest, field.surface_at(point))
-	return highest
+## O que a colisão do chão cobre: a trilha e o mirante com a margem, e a clareira.
+func _collision_bounds() -> Rect2:
+	var rect := trail.bounds().grow(COLLISION_MARGIN)
+	var clearing := field.clearing_bounds()
+	return rect.merge(clearing) if clearing.has_area() else rect
 
 
 ## Os pontos (no chão) de um retângulo girado, de metro em metro, com as bordas.
@@ -342,6 +465,15 @@ func height_at(point: Vector2) -> float:
 ## mureta (dentro dela, as zonas são os quarteirões e as vagas).
 func get_zone_rects() -> Array[Rect2]:
 	var rect := trail.bounds().grow(COLLISION_MARGIN)
+	# A clareira do pé da trilha (23.8) é da montanha também (a neve, a névoa).
+	var clearing := field.clearing_bounds()
+	if clearing.has_area():
+		rect = rect.merge(clearing)
+	return [_outside_rect(rect)]
+
+
+## O mesmo retângulo, cortado na linha da borda (só o lado de fora da mureta).
+func _outside_rect(rect: Rect2) -> Rect2:
 	var from := rect.position
 	var to := rect.end
 	if trail.outward.x > 0.5:
@@ -352,7 +484,7 @@ func get_zone_rects() -> Array[Rect2]:
 		from.y = maxf(from.y, field.half)
 	else:
 		to.y = minf(to.y, -field.half)
-	return [Rect2(from, to - from)]
+	return Rect2(from, to - from)
 
 
 ## O ângulo do mirante visto do centro da praça, medido a partir da bissetriz
@@ -468,6 +600,13 @@ func slope_accepts(spot: Vector2, footprint: float, crown: float, height: float,
 	# Na encosta: a montanha embaixo da peça inteira, fora do pé liso.
 	if not _on_slope(spot):
 		return false
+	# Fora da clareira do pé da trilha (23.8) e da faixa em volta dela, com a
+	# peça inteira (a copa também).
+	var spread := maxf(footprint, crown)
+	for k in 5:
+		var probe := spot if k == 4 else spot + Vector2.from_angle(TAU * k / 4.0) * spread
+		if field.clearing_weight(probe) > 0.0:
+			return false
 	for k in 4:
 		if not _on_slope(spot + Vector2.from_angle(TAU * k / 4.0) * footprint):
 			return false

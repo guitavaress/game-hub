@@ -5,7 +5,8 @@ extends SceneTree
 ##   - o loft fica na torre: num canto da praça, no lado oposto à montanha, com
 ##     o chão a 30 m e a janela olhando a montanha;
 ##   - a cabana fica no pé da trilha: fora da mureta, fora da trilha, perto do
-##     vão, no chão plano da zona da montanha, com a janela virada para a praça;
+##     vão, no chão plano da zona da montanha, com a janela virada para a praça
+##     e o chão da sala 0,51 m acima da neve (23.8: a cabana assentada);
 ##     trocar o tema fora de casa só muda a casa de lugar (sem escurecer);
 ##   - Home.move_to leva o jogador que está dentro com a mesma pose em relação à
 ##     sala (e o olhar, e a câmera, na 1ª e na 3ª pessoa), e ele continua
@@ -20,7 +21,8 @@ extends SceneTree
 ##     trilha (com o jogador dentro);
 ##   - o marco "Casa" do mapa fica na entrada do saguão da torre (23.4) ou,
 ##     fora da torre, na porta da rua da casa, em todos os endereços; a torre
-##     existe só com a casa nela.
+##     existe só com a casa nela, e a cabana por fora (23.8) só com a casa no
+##     pé da trilha (o resto da cabana: check_cabana_trilha).
 ## Com 1000 jogos falsos (sem montanha): o loft na torre do canto sudoeste,
 ## virado para o norte, e a cabana também na torre.
 ## Guarda o config.cfg no começo e devolve no fim.
@@ -34,6 +36,8 @@ const VISITOR_POSE := {"p": Vector3(-2.0, 0.0, 1.0), "y": -1.0, "v": 0.0, "f": t
 ## Um lugar qualquer, girado, para o move_to direto.
 const SOMEWHERE := Vector3(40.0, 30.0, -25.0)
 const SOMEWHERE_YAW := 1.1
+## 23.8: o chão da sala fica isto acima da neve da clareira (a cabana).
+const HOME_CABIN_LIFT := 0.51
 
 var failures := 0
 
@@ -222,8 +226,10 @@ func _check_trailhead(city: Node, home: Node3D, terrain: Node3D) -> void:
 	_check("perto do vão da trilha (%.1f m)" % center.distance_to(trail.start), center.distance_to(trail.start) < 20.0)
 	var free: float = terrain.field.trail_width / 2.0 + 2.0
 	_check("fora da trilha e do acostamento (%.1f m dela)" % trail_gap, trail_gap > free)
-	_check("num chão plano (de %.2f a %.2f m)" % [lowest, highest], highest - lowest < 0.6)
-	_check("o chão da sala fica em cima do chão (%.2f m)" % origin.y, origin.y >= highest - 0.01 and origin.y - highest < 0.5)
+	_check("num chão plano (de %.2f a %.2f m)" % [lowest, highest], highest - lowest < 0.02)
+	# 23.8: a cabana assenta na neve, três degraus abaixo do chão da sala.
+	_check("o chão da sala fica %.2f m acima da neve (%.3f m)" % [HOME_CABIN_LIFT, origin.y - highest],
+			absf(origin.y - highest - HOME_CABIN_LIFT) < 0.02 and absf(origin.y - lowest - HOME_CABIN_LIFT) < 0.02)
 	var to_plaza := -center.normalized()
 	_check("a janela olha a praça", _window(home).dot(to_plaza) > 0.999)
 	_check("na zona da montanha (a neve do bairro)", city._map.zone_id_at(origin) == city._backdrop_district)
@@ -237,6 +243,12 @@ func _check_door_and_landmark(city: Node, home: Node3D, label: String) -> void:
 	var in_tower: bool = home.global_transform.is_equal_approx(city.home_address("torre"))
 	_check("%s: a torre existe só com a casa nela (%s)" % [label, "na torre" if in_tower else "fora"],
 			(tower != null) == in_tower and (tower == null or tower.home_place.is_equal_approx(home.global_transform)))
+	# 23.8: a cabana por fora existe só com a casa no pé da trilha.
+	var trail: Variant = city.home_address("trilha") if city._backdrop_terrain() != null else null
+	var at_trail: bool = trail != null and home.global_transform.is_equal_approx(trail)
+	var cabin: Node3D = city.get_home_cabin()
+	_check("%s: a cabana existe só com a casa no pé da trilha (%s)" % [label, "lá" if at_trail else "fora"],
+			(cabin != null) == at_trail and (cabin == null or cabin.home_place.is_equal_approx(home.global_transform)))
 	var marks: Array = city._map.get_map_data()["landmarks"].filter(
 			func(l: Dictionary) -> bool: return l["kind"] == "home")
 	var door: Vector3 = home.get_front_door().global_position
@@ -409,7 +421,8 @@ func _check_quality(city: Node, app: Node, home: Node3D, player: Node3D, origina
 	var fresh: Node3D = city._backdrop_terrain()
 	_check("a montanha foi refeita (%s → %s)" % [original_quality, quality], fresh != null and fresh != old_terrain)
 	_check("a cabana continua no pé da trilha da montanha nova",
-			fresh != null and _at(home, fresh.trailhead_spot(home.outer_footprint())))
+			fresh != null and _at(home, _trailhead(city)) and city.get_home_cabin() != null
+			and city.get_home_cabin().terrain == fresh)
 	await _physics(3)
 	_check("e o jogador continua dentro", home.holds(player.global_position) and player.is_indoors())
 	_check_door_and_landmark(city, home, "qualidade trocada")
@@ -457,8 +470,7 @@ class GraphicsQualityLevels:
 
 ## O pé da trilha de agora, para a casa.
 func _trailhead(city: Node) -> Transform3D:
-	var terrain: Node3D = city._backdrop_terrain()
-	return terrain.trailhead_spot(city.get_home().outer_footprint())
+	return city.home_address("trilha")
 
 
 ## A casa está neste endereço?
