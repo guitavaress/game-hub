@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** a 24.1 está pronta. O protótipo (24.4) espera você jogar e escolher. A 24.2 voltou para um conserto: a prova com janela achou avisos ao fechar o hub, e a 0.23.1 espera por ele. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** o `project.godot` (veja [Riscos](#riscos)) e, quando o protótipo ficar pronto, o peso e as duas danças.
+- **Agora:** a 24.1 e a 24.2 estão juntadas, e a 0.23.1 passa pelos últimos testes. O protótipo (24.4) foi aprovado, com o peso médio, e a 24.5 (o esqueleto e as animações) está sendo feita. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** nenhuma por enquanto.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -145,7 +145,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - **Resultado (2026-12-22):** juntada na `fase-24` (`31c6986`), com a bateria completa TUDO OK (121 testes).
     - **A prova com janela:** antes, 6 avisos e a queda na 1ª troca; depois, 4 trocas, 0 avisos, saída 0 (`game-hub-referencias/fase-24/24.1/`).
     - **Para as próximas:** `bash tools/provar_troca_de_casa.sh` roda antes de cada merge que mexe em corpo, luz ou camada. O `check_avatar` só aceita a escrita de `layers` dentro do `AvatarBody._swap`.
-- [ ] **24.2 Uma janela só** (tamanho: grande, geometria e shader · quem: Opus, worker · esforço: high · trilha B, worktree `janela-unica`)
+- [x] **24.2 Uma janela só** — `4cf2c8a`, 2026-12-22 (tamanho: grande, geometria e shader · quem: Opus, worker · esforço: high · trilha B, worktree `janela-unica`)
   - Faz:
     - **O vidro, o quadro do espelho e o caixilho da casa** vão para a face de fora da parede; o peitoril cobre o vão.
     - **O vão** (os lados, o alto e o peitoril) é da sala: seco, com o material da parede e a luz de dentro.
@@ -159,6 +159,11 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Captura: folha "antes | depois", pelo ambiente da bateria: de frente, de lado e de perto; seco e com chuva forte; loft e cabana; 13h e 22h; Alta e Leve; a janela vista da praça; o espelho.
   - Manual: ponha chuva forte, fique de lado para a janela e olhe o vão. O tijolo está seco, e há um caixilho só.
   - Commit: `Fase 24.2: uma janela só`
+  - **Resultado (2026-12-22):** juntada na `fase-24` (`a59f1bb`), com um conserto (`68987a7`, junção `8ae59b0`) e a bateria completa TUDO OK (121 testes).
+    - O vidro, o caixilho, o peitoril e o quadro do espelho leem a mesma constante (`Home.WINDOW_Z`), e o caixilho visto da rua sai de `Home.outer_window_frame`, só com a face de fora.
+    - A luz da sala variou no máximo 1,4%. As folhas estão em `game-hub-referencias/fase-24/24.2/`.
+    - **O conserto:** a prova com janela, rodada às 17h35, deu 10 avisos. Não vinham da janela: já existiam na 24.1, e só apareciam com as luzes da praça acesas. O `HomeModels` liberava um modelo com `free()` no meio da montagem da sala, e as peças novas viravam par das luzes da torre do relógio antes de irem para a camada da casa. Virou `queue_free()`.
+    - **Para as próximas:** nada da casa usa `free()` na hora (o `check_home_models` confere), e a prova com janela roda sempre às 22h do hub e falha se não houver luz acesa na praça.
 - [ ] **24.3 A versão 0.23.1** (tamanho: pequena · quem: a coordenadora · esforço: medium · trilha A, depois da 24.1 e da 24.2 juntadas)
   - Faz: a versão no `project.godot`, o LEIA-ME do pacote, o README e a ROADMAP; a bateria completa e a `--matriz`; o PR da `fase-24` para a `main` só com os dois consertos e estes docs; o pacote (`tools/empacotar_windows.sh`) e o Release 0.23.1. O dono autorizou em 2026-12-22 (rodada 2). A folha da janela vai para ele antes do merge.
   - Antes: o `project.godot` do checkout principal precisa estar limpo (veja [Riscos](#riscos)).
@@ -167,7 +172,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Commit: `Versão 0.23.1: os consertos da troca de casa e da janela`
 
 **O portão**
-- [ ] **24.4 O protótipo do corpo com peso** (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-24`, branch local `prototipo/fase-24`, que nunca entra na `main`)
+- [x] **24.4 O protótipo do corpo com peso** — `5c9e6c0`, 2026-12-22 (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-24`, branch local `prototipo/fase-24`, que nunca entra na `main`)
   - Faz: uma pista para jogar, sem testes e sem polimento (skill `prototype`): calçada com guia, rampa, três degraus, uma porta de correr com puxador, uma curva fechada e uma reta. Abre com um comando.
     - O corpo de hoje, com os clipes novos, o IK dos pés, a cabeça, a câmera e a mão na porta.
     - **Três pesos na tecla 1, 2 e 3.** Partida: o tempo até a velocidade cheia (0,15 / 0,30 / 0,45 s), a freada (0,12 / 0,25 / 0,40 s) e a inclinação (2 / 5 / 8°). A tela mostra o peso, a velocidade, o escorregão e o quanto o pé afunda.
@@ -183,7 +188,8 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Arquivos: livres, só no worktree. Nada vai para a `fase-24`.
   - Entrega: o comando que abre a pista, os vídeos em `game-hub-referencias/fase-24/24.4/`, o veredito por pergunta e os números que fixam decisão. A coordenadora os registra aqui.
   - **Marco do dono:** joga os três pesos, escolhe o peso e as duas danças, e diz "segue".
-  - **Resultado (2026-12-22):** o protótipo está pronto na branch local `prototipo/fase-24` (`5c9e6c0`). O relatório inteiro, os vídeos e o atalho estão em `game-hub-referencias/fase-24/24.4/`. Falta a escolha do dono.
+  - **A escolha do dono (2026-12-22), com o "segue":** o peso **médio**; as danças **2 (Body Roll)** e **4 (Reach Hip)**; a **barra comprida** na porta da casa, com a pega a 1,25 m; a câmera pela cabeça fica.
+  - **Resultado (2026-12-22):** o protótipo está pronto na branch local `prototipo/fase-24` (`5c9e6c0`). O relatório inteiro, os vídeos e o atalho estão em `game-hub-referencias/fase-24/24.4/`.
     1. **O peso:** os três valores de partida ficaram. A recomendação é o médio (0,30 s para arrancar, 0,25 s para frear, 5° de inclinação).
     2. **A receita de passo:** o andar e o correr do modelo de hoje, com a corrida da Quaternius só acima de 5,4 m/s. Só com a Quaternius, 3,5 e 6,5 m/s parecem câmera lenta.
     3. **As velocidades ficam.** Com 200 jogos, o portal mais longe fica a 291 m: 58 s hoje andando, 83 s a 3,5 m/s e 45 s correndo a 6,5. O do meio leva 47 s andando e 25 s correndo.
@@ -194,7 +200,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     8. **O custo:** cerca de 0,3 ms de processador por corpo completo na Alta. Um corpo não aparece no quadro; dez somam 2,6 a 2,9 ms.
     - **Correções no plano:** a corrida de hoje anda sem escorregar a ~5,4 m/s, e não a 3,78 (a medida antiga olhava o tornozelo), e o corpo tem 1,80 m, e não 1,70.
     - **Para as próximas:** o `check_passo` mede a 30, 60 e 144 quadros; de lado, o quadril gira 55% (os clipes de lado são lentos demais); os giros são passinhos calculados (os clipes levam 2 a 3 s); a física anda a 60 por segundo sem suavizar a posição, e a 24.7 conserta isso.
-    - **Escolha nova para o dono:** a 1 m do chão, o puxador some da tela na 1ª pessoa antes de a mão chegar. Com uma barra comprida, pega a 1,25 m, a mão aparece inteira.
+    - **O puxador:** a 1 m do chão, ele some da tela na 1ª pessoa antes de a mão chegar. Com a barra comprida, a mão aparece inteira.
 
 **Depois do "segue"**
 - [ ] **24.5 O esqueleto e as animações** (tamanho: grande, asset e importação · quem: Opus, worker novo · esforço: high · trilha A)
@@ -248,7 +254,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Manual: ande olhando para um letreiro: ele fica firme. Em Esc › Controles, desligue o "Balanço da câmera": a câmera não balança.
   - Commit: `Fase 24.9: a cabeça e a câmera`
 - [ ] **24.10 A mão na porta e no elevador** (tamanho: grande, contrato entre o jogador, a casa e o elevador · quem: Opus, worker novo · esforço: high · trilha B, worktree `maos`)
-  - Faz: o `reach()` do corpo (o braço por `TwoBoneIK3D`, o cotovelo para baixo e para fora, a palma no puxador), o `Player.reach_for()`, a porta da casa que corre com a mão dos dois lados, e o botão do elevador apertado ao entrar na cabine. Escolhe a mão mais perto.
+  - Faz: o puxador da porta da casa vira uma barra comprida, com a pega a 1,25 m, nos dois temas (a escolha do dono na 24.4); o `reach()` do corpo (o braço por `TwoBoneIK3D`, o cotovelo para baixo e para fora, a palma no puxador), o `Player.reach_for()`, a porta da casa que corre com a mão dos dois lados, e o botão do elevador apertado ao entrar na cabine. Escolhe a mão mais perto.
   - Arquivos: `components/avatar/avatar_hand.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `player/player.gd` (`reach_for`), `player/player_avatar.gd`, `worlds/home/home.gd` (a porta), `components/elevator/elevator.gd`, `components/elevator/elevator_cab.gd`, `tests/check_maos.gd` (novo), `tests/check_elevador.gd`, `tests/check_torre_casa.gd`.
   - Teste:
     - **`check_maos`:** a palma chega a até 3 cm do puxador e do botão; a folha corre com a mão e acaba aberta; correndo, de costas, longe ou com gesto, a porta abre como hoje, no mesmo tempo; trancada, a mão não vai; a saída de casa não fica mais lenta que hoje por mais que o prazo da mão; o braço solta se a casa muda de lugar no meio (`move_to`);
@@ -286,7 +292,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Commit: `Fase 24.14: o corpo com peso, pronto`
 
 ## Riscos
-- **O `project.godot` do checkout principal está modificado** pelo editor do dono, que o regravou em 2026-12-22 (a ordem das seções e o formato). A 24.3 e a 24.11 mexem nesse arquivo, e o merge para com ele sujo. Com o editor fechado, `git restore project.godot` resolve. **O dono dá o ok antes**, e o diff é lido de novo na hora.
+- **O editor da Godot regrava o `project.godot`** (a ordem das seções e o formato), e o merge da 24.3 e da 24.11 para com ele sujo. Em 2026-12-22 o dono deixou desfazer, com o editor fechado. Se acontecer de novo: leia o diff, confira que só o formato mudou e use `git restore project.godot`.
 - **Peso virar atraso.** É o erro clássico desta mudança. O portão é jogável, a câmera nunca espera, e o teste cobra o movimento no 1º quadro.
 - **A cidade parecer grande demais a 3,5 m/s** (hoje são 5). O protótipo mede o caminho até o portal mais longe. A saída é subir a corrida, e não encolher a cidade.
 - **Os braços torcidos na passagem das animações.** O modelo de hoje fica em pé meio de lado (as torções de 28° a 50° do `AvatarRest`). O protótipo escolhe o caminho antes, e a cama é conferida por captura.
