@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste do avatar remoto (Fase 21.4): cores pelo dicionário, dado inválido,
-## suavização entre poses, animação pela velocidade e fade sem pose.
+## suavização entre poses, o passo pela velocidade e pelo caminho, e fade sem pose.
 ## Usa o step() do RemoteAvatar (relógio próprio), então não depende do tempo real.
 
 var failures := 0
@@ -15,6 +15,7 @@ func _run() -> void:
 	await _check_colors()
 	await _check_invalid()
 	await _check_motion()
+	await _check_direction()
 	await _check_fade()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -82,13 +83,67 @@ func _check_motion() -> void:
 	r.step(0.5)
 	_check("depois chega à última pose", r.position.is_equal_approx(Vector3(4, 0, 0)))
 	_check("e no giro dela", is_equal_approx(r.rotation.y, 1.0))
-	_check("com velocidade 5 anda (Run)", r.get_body().get_animation_player().current_animation == AvatarBody.RUN_ANIMATION)
+	r.get_body().set_process(false)
+	r.get_body().advance(0.1)
+	_check("com velocidade 5 anda", r.get_body().get_step_phase() >= 0.0)
 
 	r.push_pose({"p": Vector3(4, 0, 0), "y": 1.0, "v": 0.0, "f": true})
 	r.step(0.5)
-	_check("com velocidade 0 fica parado (Idle)", r.get_body().get_animation_player().current_animation == AvatarBody.IDLE_ANIMATION)
+	r.get_body().advance(0.1)
+	_check("com velocidade 0 fica parado", r.get_body().get_step_phase() < 0.0)
 	_check("visível com pose recente", r.visible and r.get_alpha() > 0.99)
 	r.queue_free()
+
+
+## Fase 24.6: a pose não diz para onde a pessoa anda; o caminho entre as posições diz.
+func _check_direction() -> void:
+	print("== De lado, de ré e o salto de lugar ==")
+	for yaw: float in [0.0, 2.0]:
+		var ahead := Vector3.BACK.rotated(Vector3.UP, yaw)
+		var left := Vector3.RIGHT.rotated(Vector3.UP, yaw)
+		var turns: Array[float] = []
+		for way: Vector3 in [ahead, left, -left, -ahead]:
+			var r := await _make()
+			await _walk(r, Vector3.ZERO, way, yaw, 40)
+			turns.append(rad_to_deg(r.get_body().get_hips_turn()))
+			r.queue_free()
+		print("   o quadril, olhando para %.0f°: " % rad_to_deg(yaw), turns)
+		_check("para a frente e de ré, o quadril fica reto", absf(turns[0]) < 6.0 and absf(turns[3]) < 6.0)
+		_check("de lado, ele vira para o lado certo", turns[1] > 35.0 and turns[1] < 65.0 and turns[2] < -35.0 and turns[2] > -65.0)
+	# A pessoa entra no elevador e aparece longe: nem passo gigante, nem inclinação.
+	var far := await _make()
+	await _walk(far, Vector3.ZERO, Vector3.BACK, 0.0, 20)
+	for i in 30:
+		far.push_pose({"p": Vector3(0.0, 0.0, 1.5), "y": 0.0, "v": 0.0, "f": true})
+		_tick(far)
+	var lean := 0.0
+	far.get_body().take_step()
+	var stepped := false
+	for i in 30:
+		far.push_pose({"p": Vector3(30.0, 4.0, -20.0), "y": 2.5, "v": 0.0, "f": true})
+		_tick(far)
+		if far.position.x > 29.9:
+			lean = maxf(lean, far.get_body()._motion.lean.length())
+			stepped = stepped or far.get_body().take_step()
+	_check("a visita que muda de lugar chega reta (%.2f°) e sem andar" % rad_to_deg(lean),
+			far.position.x > 29.9 and lean < 0.002 and not stepped and far.get_body().get_step_phase() < 0.0)
+	far.queue_free()
+
+
+## Anda a 1,5 m/s, com uma pose a cada 0,05 s (como na rede), por "count" quadros a 60.
+func _walk(r: RemoteAvatar, from: Vector3, way: Vector3, yaw: float, count: int) -> void:
+	r.get_body().settle()
+	r.get_body().set_process(false)
+	for i in count:
+		if i % 3 == 0:
+			r.push_pose({"p": from + way * 1.5 * i / 60.0, "y": yaw, "v": 1.5, "f": true})
+		_tick(r)
+	await process_frame
+
+
+func _tick(r: RemoteAvatar) -> void:
+	r.step(1.0 / 60.0)
+	r.get_body().advance(1.0 / 60.0)
 
 
 func _check_fade() -> void:

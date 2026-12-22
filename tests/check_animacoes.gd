@@ -208,7 +208,8 @@ func _measure_step(clip: StringName, length: float, way: float) -> Dictionary:
 
 
 ## O som do passo sai quando um pé encosta: a altura da sola nesse quadro, no corpo
-## inteiro do PlayerAvatar, andando e correndo pelo animate() de verdade.
+## inteiro do PlayerAvatar, andando pelo move() de verdade. A pose de verdade só existe
+## no sinal do esqueleto, depois dos modificadores.
 func _check_step_sound() -> void:
 	print("== O som do passo sai com o pé no chão ==")
 	var avatar: Node3D = load("res://player/player_avatar.gd").new()
@@ -216,23 +217,22 @@ func _check_step_sound() -> void:
 	await process_frame
 	body = avatar.get_full_body()
 	skeleton = body.get_skeleton()
-	player = body.get_animation_player()
+	var low: Array[float] = [1.0]
+	skeleton.skeleton_updated.connect(func() -> void:
+		low[0] = 1.0
+		for side: String in ["left", "right"]:
+			for point in _sole(side):
+				low[0] = minf(low[0], point.y))
+	body.set_process(false)
 	for speed: float in [2.0, 5.0]:
-		avatar.animate(speed, true)
-		await create_timer(0.4).timeout  # a mistura com o parado já acabou
-		avatar.take_step()
 		var heights: Array[float] = []
-		var start := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - start < 2500:
+		for i in 180:
+			avatar.move(Vector3(0.0, 0.0, -speed), true)
+			body.advance(1.0 / 60.0)
 			await process_frame
-			avatar.animate(speed, true)
-			if avatar.take_step():
-				var low := 1.0
-				for side: String in ["left", "right"]:
-					for point in _sole(side):
-						low = minf(low, point.y)
-				heights.append(low * 100.0)
-		_check("a %.0f m/s (%s): %d passos em 2,5 s, a sola entre %.1f e %.1f cm do chão" % [speed, player.current_animation, heights.size(),
+			if avatar.take_step() and i > 30:
+				heights.append(low[0] * 100.0)
+		_check("a %.0f m/s: %d passos em 2,5 s, a sola entre %.1f e %.1f cm do chão" % [speed, heights.size(),
 				heights.min() if not heights.is_empty() else 99.0, heights.max() if not heights.is_empty() else 99.0],
 				heights.size() >= 5 and heights.max() < 3.0 and heights.min() > -1.0)
 	avatar.queue_free()

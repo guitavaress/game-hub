@@ -30,6 +30,10 @@ const FADE_TIME: float = 0.6
 const MAX_SAMPLES: int = 32
 ## Abaixo desta opacidade o corpo não faz sombra (a sombra não tem meio-termo).
 const SHADOW_MIN_ALPHA: float = 0.5
+## Andou menos que isto (m) entre duas amostras: não dá para dizer para onde.
+const MIN_PATH: float = 0.02
+## A queda (m/s) mais rápida que se tira de duas posições.
+const MAX_FALL: float = 10.0
 ## A altura da boca, acima dos pés (m): onde a voz sai (o corpo tem 1,7 m).
 const VOICE_HEIGHT: float = 1.55
 
@@ -41,7 +45,10 @@ var _samples: Array[Dictionary] = []
 var _last_pose_at: float = -1.0
 ## 1 = visível, 0 = sumiu.
 var _alpha: float = 0.0
-var _shown_speed: float = 0.0
+## A velocidade mostrada, no espaço do corpo.
+var _shown_velocity: Vector3 = Vector3.ZERO
+## Para onde ele anda, no espaço do pai (a última direção que se viu).
+var _direction: Vector3 = Vector3.BACK
 var _shown_floor: bool = true
 ## O corpo faz sombra agora (muda na metade do fade).
 var _shadow_on: bool = true
@@ -124,7 +131,7 @@ func step(delta: float) -> void:
 	_alpha = move_toward(_alpha, target, delta / FADE_TIME)
 	_apply_alpha()
 	if _alpha > 0.0:
-		_body.animate(_shown_speed, _shown_floor)
+		_body.move(_shown_velocity, _shown_floor)
 
 
 ## A opacidade atual (0 a 1), para o teste.
@@ -159,8 +166,21 @@ func _apply_sample(time: float) -> void:
 		weight = (time - float(a["t"])) / span if span > 0.0001 else 1.0
 	position = (a["p"] as Vector3).lerp(b["p"], weight)
 	rotation.y = lerp_angle(float(a["y"]), float(b["y"]), weight)
-	_shown_speed = lerpf(float(a["v"]), float(b["v"]), weight)
+	_shown_velocity = _velocity_between(a, b, lerpf(float(a["v"]), float(b["v"]), weight))
 	_shown_floor = bool(a["f"]) if weight < 0.5 else bool(b["f"])
+
+
+## A velocidade no espaço do corpo (Fase 24.6): o "v" da rede diz quanto, e as posições
+## das duas amostras dizem para onde (de lado, de ré, caindo). Não há campo novo. Sem
+## caminho para medir, vale a última direção.
+func _velocity_between(a: Dictionary, b: Dictionary, speed: float) -> Vector3:
+	var path := (b["p"] as Vector3) - (a["p"] as Vector3)
+	var span: float = b["t"] - a["t"]
+	var flat := Vector3(path.x, 0.0, path.z)
+	if flat.length() > MIN_PATH:
+		_direction = flat.normalized()
+	var falling := clampf(path.y / span, -MAX_FALL, MAX_FALL) if span > 0.0001 else 0.0
+	return basis.inverse() * (_direction * speed + Vector3.UP * falling)
 
 
 ## A transparência do corpo (a GeometryInstance3D.transparency vira o ALPHA da

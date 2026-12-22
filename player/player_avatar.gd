@@ -15,15 +15,16 @@ extends Node3D
 ## sim). O Player avisa a troca (set_indoors).
 ##
 ## Quem usa:
-##   - o Player: animate() a cada quadro, set_indoors() ao entrar e sair, e
+##   - o Player: move() a cada quadro, set_indoors() ao entrar e sair, settle() ao
+##     chegar a um lugar novo, e
 ##     set_hidden() no foco numa tela, na viagem e na abertura (o corpo de
 ##     primeira pessoa some; a sombra fica);
 ##   - o espelho: get_full_body() (para ler e conferir) e, no provador,
 ##     hold_pose() e release_pose() (o inteiro fica parado na frente do vidro,
 ##     visto também pela câmera do jogador);
-##   - a terceira pessoa (20.4): set_view() troca quais corpos a câmera vê, e o
-##     Player gira este nó (rotation.y) para o corpo virar para onde anda; de
-##     costas, o passo toca ao contrário (animate com backwards);
+##   - a terceira pessoa (20.4): set_view() troca quais corpos a câmera vê. Este nó
+##     aponta para onde se olha, e o corpo se vira sozinho (AvatarBody.move); só no
+##     jeito "livre" o Player gira este nó (rotation.y);
 ##   - a cama (Fase 23.12): hold_rest() e release_rest(). Os dois corpos ficam
 ##     soltos do jogador e andam, sentam e deitam juntos: na primeira pessoa
 ##     você vê o seu corpo deitado (o sem cabeça), e o espelho vê o inteiro.
@@ -38,26 +39,20 @@ extends Node3D
 ## (medido: topo da mão em 66% da altura andando, 61% correndo) e olhando para
 ## baixo o corpo continua lá.
 const FIRST_PERSON_BACK: float = 0.3
-## Onde cada pé toca o chão no ciclo de cada animação (fração de 0 a 1), medido na
-## sola e guardado na tabela dos movimentos (AvatarClips, Fase 24.5). O som dos
-## passos da terceira pessoa sai nesses pontos (take_step).
-static var STEP_CONTACTS: Dictionary[String, Array] = {
-	AvatarBody.WALK_ANIMATION: AvatarClips.contacts(AvatarClips.WALK),
-	AvatarBody.RUN_ANIMATION: AvatarClips.contacts(AvatarClips.RUN),
-}
-
+## E quanto a mais (m) na corrida rápida: o clipe dela joga o tronco para a frente, e
+## olhando para baixo se via o pescoço aberto do corpo sem cabeça (24.6).
+const SPRINT_BACK: float = 0.17
 var _first: AvatarBody
 var _full: AvatarBody
 var _view: String = AppConfig.VIEW_FIRST
+## A velocidade no plano (m/s) do último move().
+var _speed: float = 0.0
 var _indoors: bool = false
 var _hidden: bool = false
 var _posed: bool = false
 ## Na cama (hold_rest) e a velocidade com que o corpo anda até ela.
 var _resting: bool = false
 var _rest_speed: float = 0.0
-## O passo (take_step): a animação e a fração do ciclo na última conferência.
-var _step_animation: String = ""
-var _step_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -69,67 +64,31 @@ func _ready() -> void:
 	_apply()
 
 
-## Anda, corre ou pula pela velocidade do jogador (AvatarBody.animate). No
-## provador, o inteiro fica parado. "backwards" (terceira pessoa, andando para
-## trás com o corpo virado para a frente): o passo toca de trás para a frente,
-## para o pé não deslizar (o modelo não tem animação de andar de ré).
-func animate(horizontal_speed: float, on_floor: bool, backwards: bool = false) -> void:
-	if _resting:
-		_first.animate(_rest_speed, true)
-		_full.animate(_rest_speed, true)
-		return
-	_first.animate(horizontal_speed, on_floor)
-	_reverse_step(_first, backwards)
-	if _posed:
-		_full.animate(0.0, true)
-	else:
-		_full.animate(horizontal_speed, on_floor)
-		_reverse_step(_full, backwards)
+## O movimento do jogador (a velocidade no mundo e se está no chão), a cada quadro. Os
+## dois corpos recebem sempre o mesmo, até o que ninguém vê: é o que os deixa na mesma
+## fase do passo. No provador os dois ficam parados; na cama, quem manda é ela.
+func move(velocity: Vector3, on_floor: bool) -> void:
+	_speed = Vector2(velocity.x, velocity.z).length()
+	for body: AvatarBody in [_first, _full]:
+		if _resting:
+			body.move(Vector3(0.0, 0.0, _rest_speed), true)
+		elif _posed:
+			body.move(Vector3.ZERO, true)
+		else:
+			body.move(body.global_basis.inverse() * velocity, on_floor)
+	_place_bodies()
 
 
-## Andando ou correndo para trás: a mesma animação, com a cadência negativa.
-func _reverse_step(body: AvatarBody, backwards: bool) -> void:
-	var animation := body.get_animation_player()
-	if not backwards or animation == null:
-		return
-	if animation.current_animation in [AvatarBody.WALK_ANIMATION, AvatarBody.RUN_ANIMATION]:
-		animation.speed_scale = -absf(animation.speed_scale)
+## O jogador chegou a um lugar novo: os corpos recomeçam de frente, sem transição.
+func settle() -> void:
+	_first.settle()
+	_full.settle()
 
 
-## O PÉ TOCOU O CHÃO desde a última chamada? Lê a animação do corpo (Walk ou
-## Run) e vê se ela passou por um dos STEP_CONTACTS, para a frente ou de ré.
-## O Player chama a cada quadro de física na terceira pessoa e toca o som do
-## passo quando dá true: o som cai junto com o pé.
+## O PÉ TOCOU O CHÃO desde a última chamada? O Player pergunta a cada quadro de
+## física e toca o som do passo: o som cai junto com o pé.
 func take_step() -> bool:
-	var body := _first if _posed else _full
-	var animation := body.get_animation_player()
-	if animation == null or not STEP_CONTACTS.has(String(animation.current_animation)):
-		_step_animation = ""
-		return false
-	var current := String(animation.current_animation)
-	var length := animation.current_animation_length
-	if length <= 0.0:
-		return false
-	var phase := fposmod(animation.current_animation_position / length, 1.0)
-	if current != _step_animation:
-		# Começou a andar (ou trocou de animação): só marca onde está.
-		_step_animation = current
-		_step_phase = phase
-		return false
-	var from := _step_phase
-	var to := phase
-	_step_phase = phase
-	if from == to:
-		return false
-	if animation.speed_scale < 0.0:
-		var swap := from
-		from = to
-		to = swap
-	for contact: float in STEP_CONTACTS[current]:
-		# Passou pelo ponto entre "from" (exclusivo) e "to" (inclusivo), com a volta do ciclo.
-		if (from < to and contact > from and contact <= to) or (from > to and (contact > from or contact <= to)):
-			return true
-	return false
+	return _full.take_step()
 
 
 ## Dentro ou fora de casa: troca as camadas (quem acende o corpo muda).
@@ -164,6 +123,7 @@ func set_view(view: String) -> void:
 	if view != _view:
 		_view = view
 		_apply()
+		settle()  # o corpo muda de lugar (o recuo) e troca de quem se vê
 
 
 func get_view() -> String:
@@ -177,7 +137,7 @@ func hold_pose(spot: Transform3D) -> void:
 	_full.top_level = true
 	_full.global_transform = spot
 	# Parado desde o primeiro quadro, sem misturar com o passo de antes.
-	_full.play_idle()
+	settle()
 	_apply()
 
 
@@ -187,6 +147,7 @@ func release_pose() -> void:
 		return
 	_posed = false
 	_full.top_level = false
+	settle()
 	_apply()
 
 
@@ -230,8 +191,7 @@ func release_rest() -> void:
 	for body: AvatarBody in [_first, _full]:
 		body.top_level = false
 		body.set_rest(0.0)
-		body.play_idle()
-	_first.rotation = Vector3(0.0, PI, 0.0)
+	settle()
 	_apply()
 
 
@@ -255,7 +215,7 @@ func _make_body(body_name: String, spec: AvatarSpec) -> AvatarBody:
 	body.spec = spec
 	body.rotation.y = PI  # o corpo olha para +Z; o jogador, para -Z
 	add_child(body)
-	body.play_idle()
+	body.settle()
 	return body
 
 
@@ -269,8 +229,6 @@ func _apply() -> void:
 	_first.visible = _view == AppConfig.VIEW_FIRST and not _hidden and not _posed
 	_first.set_render_layers(view_mask)
 	_first.set_shadow_mode(AvatarBody.ShadowMode.OFF)
-	if not _resting:
-		_first.position = Vector3(0.0, 0.0, FIRST_PERSON_BACK)
 	if full_seen:
 		# Em casa, o espelho também vê (a camada do reflexo vai junto).
 		var reflection := AvatarBody.reflection_layers() if _indoors else 0
@@ -281,9 +239,23 @@ func _apply() -> void:
 		_full.set_render_layers(AvatarBody.reflection_layers())
 		_full.set_shadow_mode(AvatarBody.ShadowMode.OFF)
 		_full.set_shadow_twin_layers(view_mask)
-	if not _posed and not _resting:
-		var back := FIRST_PERSON_BACK if _view == AppConfig.VIEW_FIRST else 0.0
-		_full.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, back))
+	_place_bodies()
+
+
+## Onde os corpos presos ao jogador ficam. Na primeira pessoa eles recuam para trás do
+## QUADRIL, e não da câmera: parado, olhar em volta não arrasta os pés pelo chão.
+func _place_bodies() -> void:
+	if _resting:
+		return
+	var sprint := clampf(inverse_lerp(float(AvatarClips.CLIPS[AvatarClips.RUN]["speed"]),
+			float(AvatarClips.CLIPS[AvatarClips.SPRINT]["speed"]), _speed), 0.0, 1.0)
+	var back := Vector3(0.0, 0.0, FIRST_PERSON_BACK + SPRINT_BACK * sprint)
+	_first.transform = Transform3D(Basis(Vector3.UP, PI), back.rotated(Vector3.UP, _first.get_hips_turn()))
+	if _posed:
+		return
+	if _view != AppConfig.VIEW_FIRST:
+		back = Vector3.ZERO
+	_full.transform = Transform3D(Basis(Vector3.UP, PI), back.rotated(Vector3.UP, _full.get_hips_turn()))
 
 
 func _on_settings_changed(section: String, _key: String) -> void:

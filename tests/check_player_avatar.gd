@@ -8,7 +8,9 @@ extends SceneTree
 ##     janela não vê nenhum;
 ##   - as camadas trocam ao entrar e ao sair de casa; o sol do mundo não acende
 ##     o corpo em casa, e as luzes da casa acendem;
-##   - o corpo anda (e corre) quando o jogador anda, e para quando ele para;
+##   - o corpo anda quando o jogador anda, e para quando ele para; os dois corpos
+##     estão sempre na mesma fase do passo, nas duas visões (24.6);
+##   - parado, olhar em volta não arrasta os corpos (24.6);
 ##   - na viagem e na abertura, o de primeira pessoa some e volta;
 ##   - o provador põe o inteiro no lugar, visto pela câmera, e o devolve;
 ##   - a terceira pessoa (o jogador manda no set_view, 20.4) mostra o inteiro;
@@ -82,18 +84,41 @@ func _run() -> void:
 	_check("a janela da casa não retrata nenhum corpo", window_hidden & (INSIDE | OUTSIDE | REFLECTION) == INSIDE | OUTSIDE | REFLECTION)
 
 	print("== andar ==")
-	var animation: AnimationPlayer = first.get_animation_player()
-	_check("parado: Idle", animation.current_animation == AvatarBody.IDLE_ANIMATION)
+	_check("parado: sem passo", first.get_step_phase() < 0.0 and full.get_step_phase() < 0.0)
 	Input.action_press("move_forward")
 	await create_timer(0.8).timeout
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_check("andando (%.1f m/s): o corpo anda" % speed, speed > 3.0 and animation.current_animation != AvatarBody.IDLE_ANIMATION
-			and animation.speed_scale > 1.0)
-	_check("o inteiro anda junto", full.get_animation_player().current_animation == animation.current_animation)
+	_check("andando (%.1f m/s): o corpo anda" % speed, speed > 3.0 and first.get_step_phase() >= 0.0)
+	_check("os dois na mesma fase do passo", first.get_step_phase() == full.get_step_phase())
 	Input.action_release("move_forward")
 	await create_timer(1.0).timeout
-	_check("parou: Idle de novo", animation.current_animation == AvatarBody.IDLE_ANIMATION
-			and is_equal_approx(animation.speed_scale, 1.0))
+	_check("parou: sem passo de novo", first.get_step_phase() < 0.0 and full.get_step_phase() < 0.0)
+	# Olhar 40° para o lado: o quadril espera, e os corpos ficam atrás dele.
+	var stood: Vector3 = first.global_position
+	player.rotation.y += deg_to_rad(40.0)
+	await _settle()
+	_check("virando 40° parado, o quadril fica (%.0f°)" % rad_to_deg(first.get_hips_turn()),
+			absf(rad_to_deg(first.get_hips_turn()) + 40.0) < 6.0 and first.get_hips_turn() == full.get_hips_turn())
+	_check("e os corpos não são arrastados (%.1f cm)" % (first.global_position.distance_to(stood) * 100.0),
+			first.global_position.distance_to(stood) < 0.02 and full.global_position.is_equal_approx(first.global_position))
+
+	# Na corrida rápida o tronco vai à frente: o pescoço não pode chegar à câmera.
+	var lead := [-1.0]
+	var skeleton: Skeleton3D = first.get_skeleton()
+	var measure := func() -> void:
+		var neck := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.NECK))
+		lead[0] = maxf(lead[0], -(player.global_transform.affine_inverse() * neck.origin).z)
+	skeleton.skeleton_updated.connect(measure)
+	player.teleport_to(player.global_transform)
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await create_timer(0.7).timeout
+	var fastest := Vector2(player.velocity.x, player.velocity.z).length()
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	skeleton.skeleton_updated.disconnect(measure)
+	_check("correndo a %.1f m/s, o pescoço fica atrás da câmera (%.0f cm)" % [fastest, -lead[0] * 100.0], fastest > 7.0 and lead[0] < -0.05)
+	await create_timer(0.6).timeout
 
 	print("== em casa ==")
 	player.teleport_to(home.get_spawn_transform())
@@ -178,8 +203,7 @@ func _run() -> void:
 	_check("terceira pessoa + provador (escondido): o inteiro posado, visto e com sombra",
 			avatar.is_hidden() and avatar.is_posed() and _layers(full) & camera.cull_mask != 0
 			and _all_cast(full.get_meshes(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
-	_check("no provador, o inteiro está parado (Idle)",
-			full.get_animation_player().current_animation == AvatarBody.IDLE_ANIMATION)
+	_check("no provador, o inteiro está parado", full.get_step_phase() < 0.0)
 	player.leave_focus(true)
 	await _settle()
 	_check("saindo do provador na terceira pessoa, o inteiro segue visto", not avatar.is_posed()
@@ -192,15 +216,34 @@ func _run() -> void:
 	_check("de volta à primeira pessoa", first.visible and _layers(full) & camera.cull_mask == 0
 			and full.get_shadow_twin_layers() == INSIDE)
 
-	print("== andar de ré (20.4) ==")
-	avatar.animate(5.0, true, true)
-	_check("de ré, o passo dos dois toca ao contrário", full.get_animation_player().speed_scale < 0.0
-			and first.get_animation_player().speed_scale < 0.0)
-	avatar.animate(5.0, true, false)
-	_check("para a frente, normal", full.get_animation_player().speed_scale > 0.0)
-	avatar.animate(0.0, true, true)
-	_check("parado, de ré não muda nada (Idle a 1,0)", is_equal_approx(full.get_animation_player().speed_scale, 1.0))
-	await _frames(2)
+	print("== de lado, de ré e a troca de visão andando (24.6) ==")
+	player.teleport_to(home.get_spawn_transform())
+	await _settle()
+	Input.action_press("move_right")
+	# O maior giro: logo adiante ele encosta num móvel, e o caminho deixa de ser de lado.
+	var turned := 0.0
+	var together := true
+	for i in 24:
+		await physics_frame
+		turned = minf(turned, rad_to_deg(full.get_hips_turn()))
+		together = together and first.get_hips_turn() == full.get_hips_turn()
+	_check("de lado, o quadril acompanha em parte (%.0f°), nos dois corpos" % turned, turned < -30.0 and turned > -60.0 and together)
+	Input.action_release("move_right")
+	Input.action_press("move_back")
+	await create_timer(0.4).timeout
+	_check("de ré, o corpo não se vira (%.0f°)" % rad_to_deg(full.get_hips_turn()),
+			absf(rad_to_deg(full.get_hips_turn())) < 25.0 and full.get_step_phase() >= 0.0)
+	Input.action_release("move_back")
+	player.teleport_to(home.get_spawn_transform())
+	Input.action_press("move_forward")
+	player.toggle_view()
+	await create_timer(0.5).timeout
+	_check("na terceira pessoa, o corpo escondido segue na mesma fase", not first.visible
+			and first.get_step_phase() >= 0.0 and first.get_step_phase() == full.get_step_phase())
+	player.toggle_view()
+	Input.action_release("move_forward")
+	await create_timer(0.6).timeout
+	_check("e na volta também", first.visible and first.get_step_phase() == full.get_step_phase())
 
 	print("== cores ==")
 	var data: Dictionary = app.get_avatar().duplicate(true)

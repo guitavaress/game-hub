@@ -89,18 +89,17 @@ const THIRD_MAX_PITCH_DEGREES: float = 70.0
 ## O JEITO da terceira pessoa (a decisão do dono, na amostra da 20.4). Para
 ## testar o outro, troque o valor de THIRD_PERSON_STYLE aqui:
 ##   STYLE_SHOULDER ("ombro", o padrão): o avatar fica de costas para a câmera
-##     e gira com o mouse, como na primeira pessoa. Andando de lado, ele vira
-##     para o lado; para trás, anda de ré (o passo ao contrário);
+##     e olha para onde o mouse aponta, como na primeira pessoa. O quadril e os
+##     pés seguem o caminho no tempo deles (AvatarBody.move);
 ##   STYLE_FREE ("livre"): o mouse gira só a câmera, em volta do avatar, e o
 ##     avatar vira para onde anda.
 const STYLE_SHOULDER: String = "ombro"
 const STYLE_FREE: String = "livre"
 const THIRD_PERSON_STYLE: String = STYLE_SHOULDER
-## Rapidez com que o avatar vira para onde anda na terceira pessoa.
+## No jeito "livre": a rapidez com que o avatar vira para onde anda, e a velocidade
+## (m/s) a partir da qual ele vira.
 const AVATAR_TURN_FOLLOW: float = 10.0
-## Andando para trás: a parte "para trás" do movimento passa desta fração.
-## Abaixo disso (de lado), o avatar vira para o lado e anda para a frente.
-const BACKWARD_SHARE: float = 0.3
+const FREE_TURN_SPEED: float = 0.6
 ## Deitado, na primeira pessoa, quanto o olhar começa para cima (graus): o teto
 ## em cima e a janela embaixo. Depois quem olha é o jogador.
 const PILLOW_PITCH_DEGREES: float = 18.0
@@ -234,9 +233,8 @@ var _arm_reach_now: float = ARM_LENGTH_OUTDOOR
 ## (_cast_arm), e a câmera chega no lugar certo já no primeiro quadro.
 var _arm_fresh_frames: int = 0
 var third_person_style: String = THIRD_PERSON_STYLE
-## Para onde o avatar olha no mundo (giro no Y) e se ele anda de ré agora.
+## Para onde o avatar olha no mundo (giro no Y).
 var _facing: float = 0.0
-var _backwards: bool = false
 
 ## INTERAGIR (E): quem está sendo olhado e responde ao E, há quanto tempo o E
 ## está segurado nele, e se o E já disparou nesta segurada.
@@ -463,7 +461,7 @@ func _process(delta: float) -> void:
 	# O corpo anda junto. No foco, na viagem e na abertura ele some da câmera
 	# (ela sai do lugar); na terceira pessoa, também com o braço curto demais.
 	_update_facing(delta)
-	_avatar.animate(horizontal_speed, is_on_floor(), _backwards)
+	_avatar.move(velocity, is_on_floor())
 	_avatar.set_view(AppConfig.VIEW_THIRD if _view_progress > 0.0 else AppConfig.VIEW_FIRST)
 	var hidden := not free or _is_camera_close()
 	if _focus_screen != null:
@@ -584,34 +582,20 @@ func _view_rest() -> Transform3D:
 	return Transform3D(_camera_rest.basis, _camera_rest.origin + _arm.position + Vector3(0.0, 0.0, _arm_now))
 
 
-## Para onde o corpo olha. Na primeira pessoa, para a frente do jogador. Na
-## terceira:
-##   - ombro: de costas para a câmera; andando de lado, vira para o lado; para
-##     trás, olha para a frente e anda de ré;
-##   - livre: vira para onde anda e fica assim parado (a câmera gira em volta).
+## Para onde o avatar olha: para a frente do jogador, nas duas visões. O quadril e os
+## pés se viram sozinhos para o caminho (de lado, de ré, no giro parado: é do corpo).
+## Só no jeito "livre" da terceira pessoa ele vira para onde anda e fica assim parado
+## (a câmera gira em volta).
 func _update_facing(delta: float) -> void:
-	_backwards = false
-	if _view_progress <= 0.0 or _avatar.is_posed():
+	var free_turn := third_person_style == STYLE_FREE and _view_progress > 0.0 and not _avatar.is_posed()
+	if not free_turn:
 		_facing = rotation.y
 		_avatar.rotation.y = 0.0
 		return
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	var moving := flat.length() > AvatarBody.MOVE_THRESHOLD
-	var follow := 1.0 - exp(-AVATAR_TURN_FOLLOW * delta)
-	if third_person_style == STYLE_FREE:
-		if moving:
-			_facing = lerp_angle(_facing, atan2(-flat.x, -flat.z), follow)
-		_avatar.rotation.y = wrapf(_facing - rotation.y, -PI, PI)
-		return
-	var local_yaw := 0.0
-	if moving:
-		var local := global_basis.inverse() * flat  # no espaço do jogador: -Z = frente
-		if local.z > BACKWARD_SHARE * local.length():
-			_backwards = true
-			local = -local
-		local_yaw = atan2(-local.x, -local.z)
-	_avatar.rotation.y = lerp_angle(_avatar.rotation.y, local_yaw, follow)
-	_facing = rotation.y + _avatar.rotation.y
+	if flat.length() > FREE_TURN_SPEED:
+		_facing = lerp_angle(_facing, atan2(-flat.x, -flat.z), 1.0 - exp(-AVATAR_TURN_FOLLOW * delta))
+	_avatar.rotation.y = wrapf(_facing - rotation.y, -PI, PI)
 
 
 ## Lê a marca do chão em que o jogador pisa (a colisão de baixo do
@@ -769,6 +753,7 @@ func teleport_to(target: Transform3D) -> void:
 	# O avatar chega virado para a frente (na terceira pessoa "livre", também).
 	_facing = rotation.y
 	_avatar.rotation.y = 0.0
+	_avatar.settle()
 	# O braço chega medido no lugar novo, e a câmera vai junto já (sem um
 	# quadro dentro de um prédio, nem preso curto na medida do lugar velho).
 	_arm_fresh_frames = 2

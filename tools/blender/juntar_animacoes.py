@@ -49,7 +49,6 @@ CLIPES = [
     ("Run_loop", "hoje", "Run", "tudo", 1),
     ("Sprint_loop", "ual", "Sprint_Loop", "tudo", 1),
     ("WalkBack_loop", "m2m", "walk-backwards", "tudo", -1),
-    ("Jump", "hoje", "Jump", "começo", None),
     ("JumpStart", "ual", "Jump_Start", "começo", None),
     ("JumpAir_loop", "ual", "Jump_Loop", "JumpStart", None),
     ("JumpLand", "ual", "Jump_Land", "fim", None),

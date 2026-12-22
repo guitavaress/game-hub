@@ -6,9 +6,14 @@ extends Node3D
 ## (FriendNpc) usam este corpo com o material de holograma por cima, e o seu
 ## corpo (PlayerAvatar, Fase 20.3: a primeira pessoa e o espelho) usa com as cores.
 ##
-## Fase 20.1: o corpo também anda sozinho pela velocidade (animate), esconde a
-## cabeça (set_head_hidden, para a primeira pessoa) e escolhe como faz sombra
-## (set_shadow_mode).
+## Fase 20.1: o corpo esconde a cabeça (set_head_hidden, para a primeira pessoa) e
+## escolhe como faz sombra (set_shadow_mode).
+##
+## Fase 24.6: o corpo ANDA COM PESO. Quem o usa chama move() a cada quadro, com a
+## velocidade, e o corpo escolhe os passos, se inclina, gira parado com os pés, pula e
+## afunda ao pousar (AvatarMotion e AvatarLegs, que ninguém de fora conhece). A frente
+## do nó é para onde se OLHA; o quadril acompanha no tempo dele. Quem nunca chama
+## move() (o holograma) só toca o play_idle() e não paga nada disto.
 ##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
@@ -25,9 +30,6 @@ const BODY_SCENES: Dictionary[String, PackedScene] = {
 }
 const PALETTE_SHADER: Shader = preload("res://components/avatar/avatar_palette.gdshader")
 const IDLE_ANIMATION: String = AvatarClips.IDLE
-const WALK_ANIMATION: String = AvatarClips.WALK
-const RUN_ANIMATION: String = AvatarClips.RUN
-const JUMP_ANIMATION: String = AvatarClips.JUMP
 ## A altura (m) do topo da cabeça até a sola. O corpo sempre teve este tamanho na
 ## tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
 const DEFAULT_HEIGHT: float = 1.797
@@ -35,30 +37,11 @@ const DEFAULT_HEIGHT: float = 1.797
 ## sombra fica; é como a sombra com cabeça aparece mesmo na primeira pessoa).
 enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
-## Velocidades horizontais (m/s). O jogador anda a 5 e corre a 9.
-## Fase 20.3: a corrida começa em 3,5. Com o Walk até 5 m/s, o passo ficava a
-## 3,15 vezes a velocidade normal (um desenho animado); a 5 m/s o Run fica a
-## 1,32 e a 9 m/s, a 2,38. Andar a 5 m/s é, de fato, um trote.
-const MOVE_THRESHOLD: float = 0.6   # abaixo disto: parado (Idle)
-const RUN_THRESHOLD: float = 3.5
-## A passada que decide a cadência do animate(), medida no TORNOZELO (Fase 20.3).
-## A velocidade certa é a da sola e está no AvatarClips (na corrida, 5,33 m/s, e não
-## 3,78). Estes números ficam até a 24.6 trocar o animate() pela mistura: mudar só
-## eles agora mudaria o ritmo do passo na tela.
-const WALK_STRIDE: float = 1.585    # metros por ciclo do Walk (ciclo de 1,0 s)
-const RUN_STRIDE: float = 2.362     # metros por ciclo do Run (ciclo de 0,625 s)
-const WALK_CYCLE: float = 1.0       # segundos do Walk
-const RUN_CYCLE: float = 0.625      # segundos do Run
-## Limite da cadência: abaixo de 0,5 o passo vira câmera lenta, e acima de 3,2
-## (o jogador andando a 5 m/s) vira desenho animado. Fora disso o pé desliza um
-## pouco, o que é melhor que um corpo ridículo.
-const MIN_SPEED_SCALE: float = 0.5
-const MAX_SPEED_SCALE: float = 3.2
-## Tempo (s) da mistura entre duas animações, para a pose não dar um pulo.
-const BLEND_TIME: float = 0.2
-## Tempo (s) no ar antes de trocar para o Jump (Fase 20.3.1). Descer uma guia
-## tira o pé do chão por um instante, e o corpo pulava por um quadro.
-const AIR_GRACE: float = 0.15
+## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
+## parte da pose que o anterior deixou). Quem entra depois só acha o lugar dele na
+## lista: "Feet" (24.8: o raio e a trava do pé), "Look" (24.9: o tronco e a cabeça) e
+## "Hand" (24.10). Deitado ou sentado, os do meio desligam.
+const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Feet", &"Look", &"Hand", &"HeadHider"]
 ## Quanto o osso da cabeça encolhe ao esconder (não é zero, que quebra a matriz).
 const HIDDEN_HEAD_SCALE: float = 0.001
 ## O osso encolhido ao esconder a cabeça (Fase 20.3): o pescoço, que leva a
@@ -102,8 +85,9 @@ var _meshes: Array[MeshInstance3D] = []
 ## primeira vez que alguém pede.
 var _shadow_twins: Array[MeshInstance3D] = []
 var _palette: ShaderMaterial
-## Quando (ms, Time.get_ticks_msec) o corpo saiu do chão; -1 = no chão.
-var _air_since: int = -1
+## O movimento (criado no primeiro move() ou settle()).
+var _motion: AvatarMotion
+var _legs: AvatarLegs
 
 
 ## A máscara de "layers" que deixa o corpo só no reflexo.
@@ -163,8 +147,13 @@ func _ready() -> void:
 	_head_modifier = HeadHider.new()
 	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
 	_head_modifier.active = _head_hidden
-	_skeleton.add_child(_head_modifier)
+	_add_modifier(&"HeadHider", _head_modifier)
 	_fit()
+	set_process(_motion != null)
+
+
+func _process(delta: float) -> void:
+	advance(delta)
 
 
 ## Troca as cores na hora (o espelho chama a cada amostra clicada).
@@ -210,44 +199,86 @@ func set_render_layers(layers: int) -> void:
 		_swap(mesh, layers)
 
 
-## Parado, respirando. start = de onde começar (0 a 1), para dois corpos
-## lado a lado não respirarem juntos.
+## Parado, respirando, para o corpo que nunca anda (o holograma; quem anda usa o
+## settle). start = de onde começar (0 a 1), para dois corpos lado a lado não
+## respirarem juntos.
 func play_idle(start: float = 0.0) -> void:
-	_play_loop(IDLE_ANIMATION, start)
+	_animation_player.play(IDLE_ANIMATION)
+	_animation_player.seek(start * _animation_player.current_animation_length, true)
 
 
-func play_walk(start: float = 0.0) -> void:
-	_play_loop(WALK_ANIMATION, start)
+## O MOVIMENTO DE AGORA (Fase 24.6), a cada quadro: a velocidade (m/s) no espaço do
+## corpo (+Z para a frente, +X para a esquerda dele, Y para cima) e se está no chão.
+## Se o corpo saltou de lugar desde a última vez, a pose vai junto com ele.
+func move(velocity: Vector3, on_floor: bool) -> void:
+	_make_motion()
+	var jumped := _motion.feed(global_transform.orthonormalized(), velocity, on_floor)
+	if jumped != Transform3D.IDENTITY:
+		_legs.carry(jumped)
 
 
-## Escolhe a animação pelo estado e acerta a cadência pela velocidade real.
-## horizontal_speed = m/s no plano (sem a vertical); on_floor falso = no ar.
-## Pode ser chamada todo quadro: só troca a animação quando o estado muda.
-## No ar, o Jump só entra depois de AIR_GRACE segundos (uma queda curta, como
-## descer uma guia, segue no passo).
-func animate(horizontal_speed: float, on_floor: bool) -> void:
-	if _animation_player == null:
+## Recomeça a pose já, de frente e sem transição: chegou a um lugar novo.
+func settle() -> void:
+	_make_motion()
+	_motion.settle()
+
+
+## Um pé tocou o chão desde a última pergunta? (O som do passo.)
+func take_step() -> bool:
+	return _motion != null and _motion.take_step()
+
+
+## A fase do passo (0 a 1; 0 = o pé esquerdo no chão, debaixo do quadril), ou -1 parado.
+func get_step_phase() -> float:
+	return _motion.phase() if _motion != null else -1.0
+
+
+## No ar de verdade (pulando ou caindo; descer uma guia não conta).
+func is_airborne() -> bool:
+	return _motion != null and _motion.is_airborne()
+
+
+## Quanto (rad) o quadril está virado em relação à frente do corpo: parado, ele espera
+## a câmera; de lado, ele só acompanha em parte.
+func get_hips_turn() -> float:
+	return _motion.hips_turn() if _motion != null else 0.0
+
+
+## Anda o tempo do corpo (o _process chama; o teste também, para escolher a taxa de
+## quadros). As contas correm sempre; a pose, que custa, só no corpo que aparece: ao
+## voltar, ele já está na fase certa do passo.
+func advance(delta: float) -> void:
+	if _motion == null:
 		return
-	var now := Time.get_ticks_msec()
-	if on_floor:
-		_air_since = -1
-	elif _air_since < 0:
-		_air_since = now
-	var animation := IDLE_ANIMATION
-	var cadence := 1.0
-	if not on_floor and now - _air_since >= int(AIR_GRACE * 1000.0):
-		animation = JUMP_ANIMATION
-	elif horizontal_speed >= RUN_THRESHOLD:
-		animation = RUN_ANIMATION
-		cadence = horizontal_speed / (RUN_STRIDE / RUN_CYCLE)
-	elif horizontal_speed >= MOVE_THRESHOLD:
-		animation = WALK_ANIMATION
-		cadence = horizontal_speed / (WALK_STRIDE / WALK_CYCLE)
-	cadence = clampf(cadence, MIN_SPEED_SCALE, MAX_SPEED_SCALE) if animation != IDLE_ANIMATION \
-			and animation != JUMP_ANIMATION else 1.0
-	if _animation_player.has_animation(animation) and _animation_player.current_animation != animation:
-		_animation_player.play(animation, BLEND_TIME)
-	_animation_player.speed_scale = cadence
+	_motion.advance(delta)
+	if is_visible_in_tree():
+		_motion.pose_clips(delta)
+		_skeleton.advance(delta)
+	else:
+		_legs.forget()
+
+
+func _make_motion() -> void:
+	if _motion != null:
+		return
+	_animation_player.stop()
+	_motion = AvatarMotion.new(_model, _animation_player)
+	_legs = AvatarLegs.new()
+	_legs.setup(self, _motion, _skeleton)
+	_add_modifier(&"Legs", _legs)
+	# Os modificadores rodam quando o corpo anda o tempo dele, e não a cada quadro.
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	set_process(true)
+
+
+## Põe um modificador no esqueleto, no lugar dele (MODIFIER_ORDER).
+func _add_modifier(modifier_name: StringName, modifier: SkeletonModifier3D) -> void:
+	modifier.name = modifier_name
+	_skeleton.add_child(modifier)
+	var place := MODIFIER_ORDER.find(modifier_name)
+	for other in _skeleton.get_children():
+		if other is SkeletonModifier3D and MODIFIER_ORDER.find(other.name) > place:
+			_skeleton.move_child(modifier, mini(modifier.get_index(), other.get_index()))
 
 
 ## Esconde a cabeça (a primeira pessoa não pode ver o próprio pescoço por dentro):
@@ -273,9 +304,8 @@ func set_rest(amount: float, mattress_top: float = 0.45) -> void:
 		if amount <= 0.0 or _skeleton == null:
 			return
 		_rest_modifier = AvatarRest.new()
-		_rest_modifier.name = "Rest"
 		_rest_modifier.body = self
-		_skeleton.add_child(_rest_modifier)
+		_add_modifier(&"Rest", _rest_modifier)
 	_rest_modifier.amount = clampf(amount, 0.0, 2.0)
 	_rest_modifier.mattress_top = mattress_top
 	_rest_modifier.active = amount > 0.0
@@ -342,14 +372,6 @@ func _apply_shadow_mode() -> void:
 		setting = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for mesh in _meshes:
 		mesh.cast_shadow = setting
-
-
-func _play_loop(animation: String, start: float) -> void:
-	if not _animation_player.has_animation(animation):
-		return
-	_animation_player.speed_scale = 1.0
-	_animation_player.play(animation)
-	_animation_player.seek(start * _animation_player.current_animation_length, true)
 
 
 ## Deixa o corpo com "height" de altura, em pé na origem deste nó e olhando

@@ -22,8 +22,6 @@ const WALK: StringName = &"Walk"
 const RUN: StringName = &"Run"
 const SPRINT: StringName = &"Sprint"
 const WALK_BACK: StringName = &"WalkBack"
-## O pulo de antes, num clipe só: o animate() ainda o usa, até a mistura da 24.6.
-const JUMP: StringName = &"Jump"
 const JUMP_START: StringName = &"JumpStart"
 const JUMP_AIR: StringName = &"JumpAir"
 const JUMP_LAND: StringName = &"JumpLand"
@@ -53,7 +51,6 @@ const CLIPS: Dictionary[StringName, Dictionary] = {
 			"left": [0.900, 0.250], "right": [0.500, 0.150]},
 	WALK_BACK: {"use": "andar de ré", "loop": true, "speed": 1.12, "cycle": 1.0,
 			"left": [0.733, 0.467], "right": [0.233, 0.467]},
-	JUMP: {"use": "pulo inteiro (até a 24.6)", "loop": false},
 	JUMP_START: {"use": "pulo: saída", "loop": false},
 	JUMP_AIR: {"use": "pulo: no ar", "loop": true},
 	JUMP_LAND: {"use": "pulo: pouso", "loop": false},
