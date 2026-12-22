@@ -410,7 +410,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **Os arquivos:** `bed_loft.glb` (214 KiB) e `bed_cabin.glb` (273 KiB). Os tampos dos colchões ficam a 0,45 e 0,55 m, e o topo dos travesseiros a (±0,335; 0,586; −1,76) e (±0,335; 0,686; −1,825).
     - **O contrato** fica no README dos modelos: a origem no chão, no meio do pé da cama, e a cabeceira no −Z. As malhas são `wood`, `fabric`, `mattress`, `sheet`, `pillow`, `blanket` e `quilt`, e o `home_models.gd` não precisou mudar.
     - **Os tons definitivos** de cada peça ficam nos `*_decor.gd`, pela 23.12.
-- [ ] **23.12 Dormir para fechar o hub** (tamanho: grande, uma interação nova com o corpo, a câmera e o fechar do hub · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.8 juntada e da 23.11 aprovada)
+- [x] **23.12 Dormir para fechar o hub** — `9668f4b`, 2026-12-22 (tamanho: grande, uma interação nova com o corpo, a câmera e o fechar do hub · quem: Opus, worker novo · esforço: high · trilha A, depois da 23.8 juntada e da 23.11 aprovada)
   - Faz:
     - **a cama em todas as versões da casa:** no loft e na cabana, em todas as disposições do catálogo, num lugar livre que não tape a janela nem o caminho da porta. Se nenhum lugar fixo couber, nasce uma âncora nova no `HomeLayout`, pelos geradores;
     - **a interação:** olhar a cama e apertar E ("E para dormir"):
@@ -433,6 +433,13 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Captura: a cama no loft e na cabana; o deitar em 3ª pessoa; a vista deitada em 1ª pessoa; os olhos fechando.
   - Manual: em casa, olhe a cama e aperte E: o personagem deita e os olhos fecham devagar. Mexa o mouse antes de fecharem: ele levanta. Repita sem mexer: o hub fecha.
   - Commit: `Fase 23.12: dormir para fechar o hub`
+  - **Resultado (2026-12-22):** `9668f4b`, juntado na `fase-23` em `dffbaa6`. As folhas estão em `game-hub-referencias/fase-23/23.12/`.
+    - **O lugar:** solta no meio da sala, igual nas três disposições e nos dois temas, no vão entre a passagem da janela e a do computador, com a cabeceira para o sul. As paredes já são todas dos móveis; não nasceu âncora, e o catálogo não mudou.
+    - **Como funciona:** o `HomeBed` (`worlds/home/home_bed.gd`) conduz tudo, e o enfeite de cada tema a veste. O `AvatarRest` faz as poses por código (0 em pé, 1 sentado, 2 deitado). Na 3ª pessoa o corpo contorna, senta e deita em 2,7 s, com a câmera parada; na 1ª, a câmera troca de lugar uma vez, no escuro. As pálpebras fecham em 3 s, e o hub fecha pelo `quit_hub`, com código 0 no loft e na cabana.
+    - **Desistir:** andar, pular, olhar em volta com os olhos fechando, Esc ou trocar de janela. Um jogo que abre ou uma viagem tiram o jogador da cama.
+    - **A visita** vê o amigo deitado pelo lugar dele na cama: nenhum campo novo na rede.
+    - **Os testes:** o `check_cama` e os outros seis da lista deram TUDO OK; três sabotagens ficaram vermelhas. A bateria completa, já com a 23.8.1, deu 119 de 120: o `check_terrain` ainda cobrava o pé da montanha antigo (acertado na 23.8.1).
+    - **Fica como está:** duas pessoas deitadas do mesmo lado ficam uma por cima da outra; em VR, as pálpebras precisam ir para a frente da câmera.
 
 **Fechamento**
 - [x] **23.10.1 A faxina antes da conferência** — `26cd79c`, 2026-12-22 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `faxina`, em paralelo com a 23.8)
