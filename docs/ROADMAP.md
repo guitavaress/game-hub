@@ -47,9 +47,9 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 
 ## Próximas fases
 
-Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 23), com o plano aprovado em `plans/fase-N.md`.
+Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 25), com o plano aprovado em `plans/fase-N.md`.
 
-**A ordem de agora** (2026-12-19; o item 5 ficou pronto na Fase 23): o [item 11](#11-o-corpo-com-peso) → o [item 12](#12-avatares-sem-limite) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
+**A ordem de agora** (2026-12-19; o item 5 ficou pronto na Fase 23): o [item 11](#11-o-corpo-com-peso), que é a [Fase 24](plans/fase-24.md) → o [item 12](#12-avatares-sem-limite) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -227,7 +227,17 @@ A Leve fica igual, e a casa mantém a luz dela.
 **Feita:** a [Fase 22](plans/fase-22.md), aprovada e fechada em 2026-12-19, sem ajuste depois da rodada final de folhas. Ela custou cerca de 2% de FPS médio na Alta, no desktop, com o quadro p99 igual. Entrou na `main` pelo PR #11, com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0). Fica para a Fase 23: o "olho se acostumando" ao sair de casa.
 
 ### 11. O corpo com peso
-**Vem logo depois da Fase 23** (escolha do dono em 2026-12-19).
+**É a [Fase 24](plans/fase-24.md)**, com o [spec](plans/fase-24-spec.md). O plano saiu do grilling com o dono (2026-12-22), em duas rodadas.
+
+**O que o plano mudou ou acertou neste item:**
+- **Dois consertos entram antes,** a pedido do dono: o hub que fechava ao trocar a casa estando na praça e a janela que parecia dupla. Eles saem na versão 0.23.1.
+- **As animações:** a versão grátis da Quaternius tem 43 + 43 clipes, e não 250 (o número é do pacote pago). O Mesh2Motion (CC0) completa o que falta, sem comprar nada.
+- **Os vídeos** abrem uma janela da Godot: sem janela, a 4.7.2 cai ao gravar.
+- **O portão** é um protótipo jogável em três pesos, e o resto anda depois do "segue" do dono.
+- **As mãos** vão à maçaneta da casa e ao botão do elevador; nos portais dos jogos só se entra.
+- **Os hologramas** ganham vida já: olham, acenam uma vez e variam a pose. Andar pela cidade continua no item 6.
+
+**O que segue é o texto de antes do plano; onde os dois diferem, vale o plano.**
 
 **Objetivo:** o seu corpo, o das visitas e o dos hologramas se movem como gente: com peso, sem deslizar e sem atravessar o chão. O balanço da câmera passa a vir do passo. É a tese da abertura do trailer do Home: o avatar anda como você.
 
@@ -252,6 +262,7 @@ O que a fase tem de resolver (o plano decide):
 **Pedida pelo dono em 2026-12-19** ([registro](design/referencia-ps-home-2026-12-19.md)). Hoje o avatar é um corpo só, com as cores de cinco partes.
 
 O que a fase tem de resolver (o plano decide):
+- **o esqueleto:** a [Fase 24](plans/fase-24.md) já deixa o corpo com os nomes de osso do padrão VRM, e o jeito de andar por avatar (relaxado, formal, feliz) ficou para este item;
 - **o formato:** o **VRM**, o padrão aberto dos avatares. Ele traz o cabelo e a roupa com física, as expressões e o modo de primeira pessoa. O corpo padrão do hub também vira VRM. A peça candidata é o godot-vrm (MIT, atualizado para a Godot 4.7 em julho de 2026); antes, a fase conta os commits de código por ano;
 - **o corpo padrão:** semi-realista, como as pessoas do trailer, feito com o MPFB/MakeHuman no Blender. O que ele exporta é CC0; o plugin é GPL e fica só na máquina de quem desenvolve. **A primeira subetapa é uma amostra que você aprova**, antes de construir o resto;
 - **o editor:** os controles de corpo e de rosto e o armário. O provador vira a grade de roupas do "create" do trailer. O avatar continua sendo uma receita (`AvatarSpec`), e não um arquivo 3D;
@@ -336,6 +347,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **2026-12-19:** a Fase 22 é "Luz de cinema" (o item 10), por escolha do dono depois do mock de 2026-12-15: é a mudança visível mais barata para a cidade inteira. Os itens 5 a 7 e 9 seguem na mesma ordem.
 - **2026-12-19:** a [janela de verdade](#5-a-janela-de-verdade--feita-na-fase-23) (o item 5, pelo vidro transparente) será a Fase 23, logo depois da 22. A revisão de risco da 22.2 mostrou que, com a casa fora da cidade, a exposição automática não mostra o "olho se acostumando" ao sair de casa. O dono pediu a casa no mesmo ambiente do mundo, para acabar com os problemas de passagem.
 - **2026-12-19:** o plano da [Fase 23](plans/fase-23.md) foi aprovado pelo dono, em três rodadas de grilling: o tema decide o endereço da casa (o loft na torre da praça, com elevador; a cabana no pé da trilha), o vidro vale na Alta e na Média, e o retrato fica na Leve. A luz de dentro é refeita, e a sala passa a usar o ambiente da cidade. A primeira subetapa é um protótipo que serve de portão, e as palavras novas ficam no [glossário](GLOSSARIO.md).
+- **2026-12-22:** o plano da [Fase 24](plans/fase-24.md) (o item 11, o corpo com peso) saiu do grilling com o dono, em duas rodadas. Entram antes dois consertos pedidos por ele, com a versão 0.23.1: o hub que fechava ao trocar a casa estando na praça (um defeito da Godot, com o contorno provado) e a janela dupla. O portão é um protótipo jogável em três pesos. O corpo de hoje fica: melhorar os modelos em massa é uma fase à parte.
 - **2026-12-22:** a [Fase 23](plans/fase-23.md) está feita: o dono aprovou a rodada final de folhas, sem ajuste, e ela vai para a `main` pelo PR #14. No caminho entraram, a pedido dele, o som de porta de madeira na casa (23.10.2, RPG Audio da Kenney, CC0) e os workers no Opus 5.6.
 - **2026-12-21:** a cama entra na [Fase 23](plans/fase-23.md), a pedido do dono: em todas as versões da casa, deitar na cama e deixar os olhos fecharem fecha o hub (23.11, o modelo; 23.12, a interação). A cabana por fora fica mais rústica (23.7.1).
 - **2026-12-20:** o protótipo da [Fase 23](plans/fase-23.md) passou no portão: o dono aprovou a casa a 30 m com as placas escondidas em casa, o sol falso guiado pelo de verdade, o espelho sem a cidade, a oclusão só em casa e o olho mais lento (0,7, de 25 a 1600).
