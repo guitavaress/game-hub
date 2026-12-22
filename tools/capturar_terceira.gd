@@ -36,6 +36,7 @@ const PASSAGE_SLOW: float = 0.08
 var _folder: String = ""
 var _player: Node3D
 var _failed: bool = false
+var _day_night: Node
 
 
 func _initialize() -> void:
@@ -85,6 +86,7 @@ func _run() -> void:
 	_player = city.get_node("Player")
 	var plaza: Transform3D = _player.global_transform
 	var day_night: Node = city.get("_day_night")
+	_day_night = day_night
 	var spots := _find_spots(city)
 
 	if set_name == "20.5":
@@ -155,6 +157,11 @@ func _run() -> void:
 
 	config.set_quality(original_quality)
 	config.set_view(original_view)
+	# Desmonta antes de sair: fechar com a cidade montada derrubava a Godot
+	# (código 139), como no capturar_casa.
+	city.queue_free()
+	for i in 3:
+		await process_frame
 	quit(1 if _failed else 0)
 
 
@@ -414,6 +421,10 @@ func _place(spot: Transform3D, pitch: float) -> void:
 func _shot(shot_name: String, tag: String, settle: int = SETTLE_FRAMES, hud: bool = false) -> void:
 	for i in settle:
 		await process_frame
+	# Foto parada (o tempo de sempre): espera o olho se acertar. As de 0 e 20
+	# quadros medem o movimento e a transição, e ficam como estão.
+	if settle >= SETTLE_FRAMES:
+		await _settle_eye(_day_night)
 	(_player.call("get_hud") as CanvasLayer).visible = hud
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -424,3 +435,13 @@ func _shot(shot_name: String, tag: String, settle: int = SETTLE_FRAMES, hud: boo
 	else:
 		print("Captura: ", file)
 	(_player.call("get_hud") as CanvasLayer).visible = true
+
+
+## O OLHO ASSENTADO (Fase 23.10.1): o mesmo critério do capturar_casa
+## (DayNight.settle_exposure: o olho se acerta em SETTLE_SECONDS e volta ao
+## passo normal). Sem isso, com a velocidade normal, os SETTLE_FRAMES deixavam
+## o olho a meio caminho. Na Leve (sem o olho automático), não muda nada.
+func _settle_eye(day_night: Node) -> void:
+	day_night.call("settle_exposure")
+	await create_timer(float((day_night.get_script() as GDScript).SETTLE_SECONDS)).timeout
+	await process_frame
