@@ -28,8 +28,22 @@ Depois, abra o editor da Godot (ou rode `--headless --import`) para ela importar
 | `gerar_cabana_fora.py` | `home/cabin_exterior.glb` (1.001 KiB) | 23.7: a casca de fora da cabana, em volta da sala da `Home`: troncos com cantos cruzados e massa, telhado de duas águas com neve e pingentes, varanda com degraus de pedra e corrimão, chaminé de pedra em cima da lareira, pilha de lenha. 23.7.1 (mais rústica): troncos tortos com as pontas desiguais, massa larga e irregular, chaminé de seixos de rio, mais neve (montes no pé das paredes) e pingentes, cepo com machado | ~5 s |
 | `gerar_cama.py` | `home/bed_loft.glb` (214 KiB) e `home/bed_cabin.glb` (273 KiB) | 23.11: as duas camas de casal. A do loft: de plataforma, cabeceira em gomos estofados, lençol e cobertor dobrado. A da cabana: de toras, colcha de retalhos acolchoada, a dobra do lençol e a manta de lã xadrez. Colchão, lençol, travesseiros e cobertas em malhas próprias. `-- loft` ou `-- cabana` (e um caminho) para gerar só uma | ~5 s as duas |
 | `gerar_arvore.py` | `trees/pine.glb` (795 KB), `trees/street_tree.glb` (449 KB) e `trees/forest_tree.glb` (764 KB) | 19.2: o pinheiro (abeto) de 10 m: tronco com raízes, verticilos de galhos e cartões de agulhas (a foto de um raminho feito de agulhas de verdade, com transparência). 19.3: a árvore de rua de 6 m (copa oval de folhas largas) e o pinheiro com agulhas finas e verde de abeto. 19.7: a árvore da floresta de 13 m (tronco alto, copa larga e irregular) | ~35 s cada; ~65 s com prévias |
+| `juntar_animacoes.py` | `avatar/movimentos.glb` (504 KB) e `assets/quaternius/animated_human.glb` (281 KB) | 24.5: os 18 movimentos do avatar, só esqueleto e clipes, e o corpo regravado com o descanso em T. Não modela nada: junta fontes CC0 de fora do repositório (veja abaixo) | ~5 s |
 
 `comum.py` tem as peças que todos usam (17.8: também `orientar`/`tabua_entre`, para pôr uma tábua de um ponto a outro, e `caixa`, `cilindro` e `tubo`, as peças de metal torneadas): a pedra (caixa arredondada, ondulada por ruído, lascada por cortes planos e com as quinas chanfradas), a tábua, a tora e a acha rachada, o material de madeira procedural (anéis, fibras, casca, quinas gastas, carvão), o "assar" desse material numa textura pequena (cor e relevo), a oclusão de ambiente (os cantos escuros) assada nas cores dos vértices e a exportação.
+
+## Os movimentos do avatar (24.5)
+O `juntar_animacoes.py` lê as fontes por argumento, porque elas ficam fora do repositório. O corpo original (com a pose de luta e os clipes de antes) está no git:
+
+```
+git show c6c7e4e:assets/quaternius/animated_human.glb > C:/temp/original.glb
+"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --factory-startup --disable-autoexec --python tools/blender/juntar_animacoes.py -- <pasta das fontes> C:/temp/original.glb
+```
+
+- A pasta das fontes tem `ual1/` (a Universal Animation Library da Quaternius) e `m2m/mais/` (os `.blend` do Mesh2Motion). Um terceiro argumento é a pasta de saída, para comparar sem mexer no repositório.
+- Para trocar ou somar um clipe, mude a lista `CLIPES`. O script escreve a velocidade, a volta e os apoios de cada passo: copie para `components/avatar/avatar_clips.gd`. O `check_animacoes` mede de novo e reclama se não bater.
+- O nome humanoide dos ossos vem na importação, pelo BoneMap `assets/models/avatar/ossos_do_corpo.tres`. No `.import`, o caminho do esqueleto é `PATH:RootNode/Human Armature/Skeleton3D`; com ele errado a Godot não avisa, e quem acusa é o `check_animacoes`.
+- O `.import` dos movimentos desliga o otimizador (ele tirava os braços até 0,3° do lugar) e guarda também as trilhas que não mudam (sem elas, um osso ficaria preso na pose do clipe anterior).
 
 ## Como o modelo chega na Godot
 - **Uma malha por material**, com o nome do material (`stone`, `wood`, `snow`, `ash`, `embers`): cada uma vira um desenho. O `TrailModels` (`worlds/city/biome/trail_models.gd`) lê as malhas, e a fogueira e o `TrailDressing` juntam as peças por material, como na 17.7.
