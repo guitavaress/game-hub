@@ -10,7 +10,9 @@ Estratégia, Terror...). Entre na porta de um prédio e o jogo abre pela Steam.
 Quando você fecha o jogo, o hub volta na mesma porta.
 
 Você começa em casa. Lá tem uma estante com os seus jogos, um mural dos amigos,
-um espelho para trocar de roupa e a porta que leva à cidade.
+um espelho para trocar de roupa e uma janela que mostra a cidade. A casa fica
+dentro da cidade: o loft, no alto de uma torre na praça (desça de elevador), ou
+a cabana, no pé da montanha. Troque em Esc > Casa.
 
 É um projeto pessoal, em teste. Ele não tem ligação com a Valve.
 
@@ -48,8 +50,9 @@ Teclado e mouse:
   W A S D .......... andar
   Shift ............ correr
   Espaço ........... pular
-  E ................ usar: a porta, a estante (segure E para jogar), o mural,
-                     o espelho
+  E ................ usar: a estante (segure E para jogar), o mural, o
+                     espelho, a cama. A porta da casa e o elevador
+                     funcionam sozinhos: é só andar
   Tab .............. achar um jogo: digite o nome e aperte Enter; uma faixa
                      de luz no chão leva até a porta
   M ................ mapa da cidade
@@ -64,11 +67,15 @@ anel em volta da mira encher. Recue antes para cancelar.
 
 O metrô: pise na escada de uma estação "M" e escolha o bairro.
 
+Para fechar o hub: Esc > Sair do hub, ou vá dormir. Olhe para a cama da casa e
+aperte E. Os olhos fecham devagar e o hub fecha; para desistir, é só se mexer.
+
 Controle de Xbox também funciona: analógico esquerdo anda, o direito olha,
 A pula, X usa, Y busca, View abre o mapa e Menu abre a pausa.
 
 Ficou pesado? Aperte Esc, vá em Configurações > Som e vídeo > Qualidade e
-escolha "Leve".
+escolha "Leve". Na Leve, a janela da casa mostra uma foto da cidade, em vez da
+cidade ao vivo.
 
 Na Alta e na Média, a tela tem vinheta e grão leves, como num filme. Para
 tirar, desligue "Efeito de câmera", logo abaixo da Qualidade.
