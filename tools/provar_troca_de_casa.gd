@@ -4,9 +4,13 @@ extends SceneTree
 ## unpair geometries from light" e queda) só aparece com janela e só abrindo em
 ## casa; a bateria (sem janela) não vê. Este script não enxerga o log da Godot
 ## nem a queda: quem julga é tools/provar_troca_de_casa.sh.
+## Roda sempre às 22h do hub (Fase 24.2): as luzes da praça (a torre do relógio)
+## só acendem no escuro, e luz apagada não acusa nada. De dia, a prova passava
+## com o defeito lá. Sem nenhuma luz da praça acesa, ela sai com erro.
 ## Uso: bash tools/provar_troca_de_casa.sh
 
 const TROCAS := 4
+const HORA := 22.0
 
 
 func say(s: String) -> void:
@@ -29,7 +33,9 @@ func _run() -> void:
 	while not city.is_city_ready():
 		await process_frame
 	root.get_node("GameLauncher")._poll_timer.paused = true
-	city._day_night.apply_hour(14.8)
+	# Pelo hour_offset: o relógio do hub desfaz um apply_hour no passo seguinte.
+	city._day_night.hour_offset = HORA - float(city._day_night.current_hour())
+	city._day_night.update_now()
 	var home: Node3D = city.get_home()
 	var player: Node3D = city.get_node("Player")
 	for i in 30:
@@ -57,5 +63,15 @@ func _run() -> void:
 		app.set_home_theme(next)
 		for i in 40:
 			await process_frame
+	# Conta no fim: vale para as 4 trocas, porque a hora não volta para o dia.
+	var lit := 0
+	for light: Light3D in city.get_node("ClockTower").get_night_lights():
+		if light.is_visible_in_tree():
+			lit += 1
+	say("hora do hub: %.1f; luzes da praça acesas: %d" % [city._day_night.current_hour(), lit])
+	if lit == 0:
+		say("sem luz da praça acesa, a prova não confere nada")
+		quit(1)
+		return
 	say("FIM SEM CAIR")
 	quit()
