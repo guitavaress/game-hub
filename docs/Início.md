@@ -5,11 +5,16 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Em andamento:** [Fase 23, A janela de verdade](plans/fase-23.md), aprovada em 2026-12-19, com o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
+- **Pronta, esperando você conferir:** [Fase 23, A janela de verdade](plans/fase-23.md), aprovada em 2026-12-19, com o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
-  - **Agora:** prontos o protótipo (23.1), o endereço da casa (23.2: o loft a 30 m num canto da praça, a cabana no pé da trilha), o elevador (23.3) e a torre (23.4: o prédio com o néon "CASA", o saguão, o elevador e o patamar, sem tela preta). A cabana mais rústica (23.7.1) e as camas (23.11) foram aprovadas por você. O vidro e a luz de dentro (23.5) estão prontos: a janela mostra a cidade ao vivo. A chuva para no telhado (23.6): de casa você vê a chuva caindo lá fora, e nenhuma gota entra. A neve no vidro da cabana (23.9): no pé da trilha, a janela mostra flocos grudados e caindo de lado; o loft segue com gotas. A luz da noite mais calma (23.5.1): às 22h as luminárias e o lampião ficam sem a "bola" de luz, e a rua não mudou. A luz de dentro (23.5.2): de dia, o chão e os móveis perdem o brilho cinza do céu, e à noite a lareira da cabana tem chama em vez de um clarão. A cabana no pé da trilha (23.8): de fora ela é de toras, com neve no telhado, e a porta abre para a varanda e a neve. A cama (23.12): olhar e apertar E deita você, os olhos fecham devagar e o hub fecha; mexer-se cancela. Anda a conferência final (23.10).
-  - **Nova, a seu pedido:** a cama em todas as versões da casa. Deitar e deixar os olhos fecharem fecha o hub (23.11, o modelo; 23.12, a interação, antes do fechamento).
-  - **Espera você:** nada até a rodada final, onde você confere a luz da noite (23.5.1) e a neve no vidro.
+  - **O que ficou pronto:**
+    - **A casa na cidade:** o loft no alto da torre da praça, com saguão e elevador; a cabana de toras no pé da trilha, com varanda, neve e lampião. Você sai andando dos dois, sem tela preta.
+    - **A janela:** na Alta e na Média, a cidade ao vivo, com a chuva parando no telhado, gotas no vidro do loft e flocos no da cabana. Na Leve, a foto tirada do próprio vidro.
+    - **A luz de dentro:** mais calma à noite, sem a "bola" de luz nas luminárias, e sem o brilho cinza do céu no chão de dia.
+    - **A cama, a seu pedido:** olhar e apertar E deita você, os olhos fecham devagar e o hub fecha. Mexer-se cancela.
+    - **O som da porta, a seu pedido:** a porta da casa agora soa como uma porta de madeira.
+  - **A medida (desktop, Alta):** a rua ficou igual (−1%; −9% com a cabana). A casa foi de ~700 para ~330–390 FPS, porque agora desenha a cidade ao vivo.
+  - **Espera você:** aprovar as folhas finais, em `C:\Projetos\game-hub-referencias\fase-23\23.10\`, e dizer quando a fase vai para a `main` e vira o Release 0.23.0. O teste manual está no fim do [plano](plans/fase-23.md).
 - **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.

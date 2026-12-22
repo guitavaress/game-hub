@@ -1,6 +1,6 @@
 # Fase 23: A janela de verdade
 
-**Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). O portão (a 23.1) passou em 2026-12-20; andam a 23.2 (trilha A) e a 23.3 (trilha B).
+**Status:** aprovado em 2026-12-19 (o grilling com o dono, em três rodadas). O portão (a 23.1) passou em 2026-12-20. **Todas as subetapas estão feitas desde 2026-12-22; falta o dono aprovar a rodada final de folhas** e pedir o merge na `main`.
 **Branch:** `fase-23`, criada da `main` em `74f891b` (o PR #13, com o "Pronto para VR", depois do Release 0.22.0).
 
 ## Para o dono (até 10 linhas)
@@ -8,9 +8,9 @@
 - **A janela:** na Alta e na Média, ela mostra a cidade ao vivo, com a chuva, o céu e as luzes. Ao sair de casa, a imagem leva uns 2 s para se acertar, como o olho.
 - **O que muda junto:** a luz de dentro é refeita (você aprova pelas folhas), a chuva para no telhado, e trocar o tema leva a casa, e você junto, ao outro endereço. Na Leve, a janela mostra a foto.
 - **A ordem:** primeiro um protótipo descartável (o custo, a aparência e o lugar da torre), que você aprova. Depois vêm duas trilhas: A (endereço → torre → vidro e luz → chuva → cabana no lugar) e B (elevador → amostra da cabana → neve no vidro). A fase fecha com a medida e a rodada final de folhas.
-- **Agora:** o protótipo passou: com o vidro, a casa roda a ~200–220 FPS na Alta (hoje ~255). Andam a 23.2 (o endereço) e a 23.3 (o elevador).
+- **Agora:** tudo pronto, com a bateria completa (121 testes) e a matriz passando. Na Alta, a rua custa ~1% a mais e a casa roda a ~360–390 FPS (era ~700, porque não desenhava a cidade).
 - **A cama (pedida por você):** em todas as versões da casa, deitar e deixar os olhos fecharem fecha o hub (23.11 e 23.12).
-- **Decisões que esperam você:** nenhuma agora. A fase para nos marcos que faltam: a amostra nova da cabana (23.7.1), a amostra da cama (23.11), as folhas da luz da casa (23.5) e a rodada final.
+- **Decisões que esperam você:** aprovar a rodada final de folhas (`C:\Projetos\game-hub-referencias\fase-23\23.10\`) e dizer quando a fase vai para a `main`.
 
 ## Contexto
 É o [item 5 da ROADMAP](../ROADMAP.md#5-a-janela-de-verdade), pedido pelo dono em 2026-11-14 e escolhido como Fase 23 em 2026-12-19, durante a 22. Hoje a casa fica a 1,5 km da cidade (`HOME_ORIGIN`), a porta "Casa" da praça é um teletransporte com tela preta, e a janela mostra um retrato da cidade tirado de um ponto alto. A revisão de risco da 22.2 achou o problema de fundo: dentro de casa, a câmera troca para o ambiente da casa, a Godot para de medir a luz, e a saída não mostra o "olho se acostumando".
@@ -457,7 +457,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_home` (o trinco e a batida na hora certa), `check_torre_casa`.
   - Commit: `Fase 23.10.2: o som de porta de verdade`
   - **Resultado (2026-12-22):** `594ca33`, juntado em `8740a1c`. `check_home`, `check_torre_casa` e `check_elevador` deram TUDO OK, e a sabotagem (a batida cedo demais) ficou vermelha. A batida começa 0,12 s antes de a folha encostar; quem volta no meio do caminho não ouve o trinco nem a batida.
-- [ ] **23.10 Ajuste fino e conferência** (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
+- [x] **23.10 Ajuste fino e conferência** — `766d8a2`, 2026-12-22 (tamanho: pequena · quem: a coordenadora; o ajuste de valor, se houver, por Sonnet, worker · esforço: medium)
   - Faz:
     - **a rodada final de folhas para o dono:**
       - o loft na torre e a cabana na trilha, às 13h, 17h30 e 22h;
@@ -472,6 +472,25 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - o README, a ROADMAP e o `docs/Início.md` atualizados;
     - a ideia "neve no vidro da cabana" marcada como feita.
   - Commit: `Fase 23.10: ajuste fino da janela de verdade`, ou só `Docs:` se não houver ajuste.
+  - **Resultado (2026-12-22):** `766d8a2`. **Falta o dono aprovar as folhas.**
+    - **O ajuste fino** (achado nas folhas):
+      - o saguão da torre às 22h: a luz foi de 1,4 para 7,0 (`LOBBY_NIGHT`), porque as paredes escuras sumiam;
+      - a janela na Leve às 13h: o brilho extra das luzes do retrato (`view_glow`) agora vale só à noite; de dia ele estourava a neve, e a janela ficava quase branca;
+      - o `capturar_casa.gd` devolve o tema só depois de desmontar a cidade, e deixa de cair ao fechar com a cabana.
+    - **Os testes:** a bateria completa (121 testes) e a matriz padrão (8 combinações) deram TUDO OK no código final.
+    - **A medida** (desktop, Alta, 200 jogos, janela de 1280 × 720, sem vsync; loft em três rodadas alternadas, FPS médio):
+
+      | trecho | 13h `main` → `fase-23` | 22h `main` → `fase-23` |
+      |---|---|---|
+      | rua | 364 → 359 (−1%) | 339 → 336 (−1%) |
+      | casa (loft) | 715 → 387 | 683 → 363 |
+      | espelho (loft) | 741 → 408 | 712 → 386 |
+      | montanha | 420 → 427 (+2%) | 386 → 392 (+2%) |
+
+      Com a cabana (uma rodada): a rua foi de 358 para 326 às 13h e de 333 para 304 às 22h (−9%), e a casa, de 663 para 348 e de 644 para 329. A casa passa a custar o mesmo que a rua, porque desenha a cidade ao vivo; o pior quadro dentro dela foi de 11 ms. A cidade monta em ~7,2 s (eram ~6,1), e a memória de textura sobe ~55 MB. O monitor estava desligado durante a medida: os números servem para comparar as duas versões, e não com medidas antigas.
+    - **As folhas** (`game-hub-referencias/fase-23/23.10/`): 1 a torre, 2 a casa por dentro, 3 a cabana por fora, 4 a chuva e a neve, 5 as qualidades, 6 o olho se acostumando, 7 a 3ª pessoa e o espelho, 8 dormir para fechar.
+    - **Fica para o dono olhar:** a cama no meio da sala; a nevasca densa no vidro da cabana, que de perto também cobre a parede do vão; a sala troca de tema um instante antes de a tela escurecer.
+    - **Conhecido:** a Godot escreve avisos internos ao fechar com a casa montada; a `main` faz igual, e com o hub aberto a troca de tema (8 vezes seguidas) não deu erro.
 - O PR para a `main` e o Release 0.23.0 ficam para quando o dono pedir.
 
 ## Riscos
