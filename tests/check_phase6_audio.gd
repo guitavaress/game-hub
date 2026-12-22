@@ -82,7 +82,9 @@ func _run() -> void:
 	print("\n== passos ==")
 	# Atravessa a praça de oeste para leste, ao sul do chafariz: linha livre de
 	# floreiras, postes e da estação de metrô (que fica no vão entre os prédios).
-	player.global_position = Vector3(-13, 0.1, 6)
+	# Em z = 4, e não 6: o núcleo da torre da casa (23.4) ocupa um canto da
+	# praça de 6 a 12 m do centro, e a corrida batia na parede dele.
+	player.global_position = Vector3(-13, 0.1, 4)
 	player.rotation.y = -PI / 2.0  # olhando para o leste (+X)
 	for i in 10:
 		await physics_frame

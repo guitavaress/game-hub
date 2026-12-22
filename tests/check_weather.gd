@@ -4,12 +4,14 @@ extends SceneTree
 ##   1. quem tem clima: a chuva da cidade (em todo lugar menos os bairros com
 ##      clima próprio), a neve do RPG e as folhas da Aventura (19.7), se existirem;
 ##   2. com tempo limpo nada cai; com chuva, cai na praça, nas ruas e fora da
-##      mureta, mas não no RPG (lá neva); dentro de casa não cai, e o som fica;
+##      mureta, mas não no RPG (lá neva); dentro de casa continua caindo lá fora (a casa tem o telhado, 23.6);
 ##   3. a força muda a quantidade sem reiniciar as partículas, e a forma passa
 ##      da fraca à forte em linha reta;
 ##   4. as camadas por qualidade; o chão molha e o céu fecha pela cidade toda;
 ##      voltar ao limpo devolve tudo (a névoa, o asfalto, as poças, o som);
-##   5. neve e nevasca, folhas e poeira; nenhuma luz nova.
+##   5. neve e nevasca, folhas e poeira; nenhuma luz nova;
+##   6. o vidro da casa mostra neve quando o que cai no endereço dela é neve
+##      (a cabana no pé da trilha), e gotas no resto (23.9).
 
 const CONFIG := "user://config.cfg"
 
@@ -155,8 +157,9 @@ func _run() -> void:
 			and not rain.local_coords and splashes.lifetime < 0.5)
 
 	await _check_world(city, director, weather, player, plaza, config)
-	_check_indoors(weather, player, plaza)
+	_check_indoors(weather, player, plaza, city, config)
 	_check_snow(weather_script, city, player, config)
+	_check_glass_kind(city, config)
 	_check_leaves_and_dust(weather_script, city, player)
 	var no_lights := true
 	for node: Node in city.get_children():
@@ -236,22 +239,109 @@ func _check_world(city: Node, director: Node, weather: Node, player: Node3D,
 	await process_frame
 
 
-## Dentro de casa não cai nada, mas a chuva se ouve (o canal Ambiente abafa).
-func _check_indoors(weather: Node, player: Node3D, plaza: Vector3) -> void:
+## Dentro de casa o tempo continua lá fora (23.6): a chuva cai e se ouve, e o
+## telhado da casa (uma caixa de colisão das partículas) a segura; o volume de
+## névoa negativo existe na Média e na Alta.
+func _check_indoors(weather: Node, player: Node3D, plaza: Vector3, city: Node, config: Node) -> void:
 	print("== dentro de casa ==")
 	weather.set_weather("chuva_forte", 1.0)
 	_move(weather, player, plaza)
 	weather.call("_process", 100.0)
 	var outdoor_volume: float = weather.get_node("RainSound").volume_db
 	player._indoors = true
-	_move(weather, player, Vector3(0.0, 1.0, 1500.0))
+	var home: Node3D = city.get_home()
+	var home_script: GDScript = load("res://worlds/home/home.gd")
+	var room: Vector3 = home_script.ROOM_SIZE
+	var wall: float = home_script.WALL_THICKNESS
+	_move(weather, player, home.global_position + Vector3(0.0, 1.0, 0.0))
 	weather.call("_process", 100.0)
-	_check("em casa, nada cai", not weather.is_raining())
-	_check("em casa, a chuva se ouve, mais baixo", weather.get_node("RainSound").playing
-			and weather.get_node("RainSound").volume_db < outdoor_volume)
+	_check("em casa, a chuva continua caindo lá fora", weather.is_raining())
+	_check("em casa, os respingos do chão ficam desligados", not weather.get_node("Splashes").emitting)
+	_check("em casa, o som da chuva é o mesmo (o canal abafa)", weather.get_node("RainSound").playing
+			and is_equal_approx(weather.get_node("RainSound").volume_db, outdoor_volume))
+	var rain_process := weather.get_node("Rain").process_material as ParticleProcessMaterial
+	_check("a chuva se esconde ao tocar uma colisão",
+			rain_process.collision_mode == ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT)
+	var roof: GPUParticlesCollisionBox3D = home.get_rain_roof()
+	_check("a casa tem o telhado, do tamanho dela por fora", roof != null and roof.is_inside_tree()
+			and roof.size.x >= room.x + wall * 2.0 - 0.01
+			and roof.size.z >= room.z + wall * 2.0 - 0.01
+			and roof.size.y >= room.y)
+	_check("o telhado cobre a sala (o chão, o teto e a quina de cima)", _inside_roof(roof, home.to_global(Vector3(0.0, 0.1, 0.0)))
+			and _inside_roof(roof, home.to_global(Vector3(0.0, room.y + wall - 0.05, 0.0)))
+			and _inside_roof(roof, home.to_global(Vector3(room.x / 2.0, room.y, room.z / 2.0))))
+	# Muda de endereço: o telhado vai junto.
+	var old_spot := home.global_position
+	home.move_to(Transform3D(home.global_basis, old_spot + Vector3(40.0, 0.0, 0.0)))
+	_check("depois do move_to, o telhado está no endereço novo",
+			_inside_roof(roof, home.global_position + Vector3(0.0, 1.0, 0.0))
+			and not _inside_roof(roof, old_spot + Vector3(0.0, 1.0, 0.0)))
+	home.move_to(Transform3D(home.global_basis, old_spot))
+	# A torre também segura (o núcleo e o patamar).
+	var tower: Node = city.get_home_tower()
+	if tower != null:
+		_check("a torre tem os telhados do núcleo e do patamar", tower.get_node_or_null("CoreRainRoof") != null
+				and tower.find_child("LandingRainRoof", true, false) != null)
+	# A névoa volumétrica fica fora da sala (só Média e Alta).
+	var original: String = config.get_quality()
+	for level in ["alta", "media", "leve"]:
+		config.set_quality(level)
+		var fog: FogVolume = home.get_room_fog()
+		if level == "leve":
+			_check("leve: sem volume de névoa", fog == null)
+		else:
+			var material := fog.material as FogMaterial if fog != null else null
+			_check("%s: volume de névoa negativo do tamanho da sala" % level, fog != null and material != null
+					and material.density < 0.0 and fog.size.is_equal_approx(room))
+	config.set_quality(original)
 	player._indoors = false
 	weather.set_weather("limpo", 0.0)
 	weather.call("_process", 100.0)
+
+
+## O ponto (no mundo) está dentro da caixa de colisão?
+static func _inside_roof(roof: GPUParticlesCollisionBox3D, point: Vector3) -> bool:
+	var local := roof.to_local(point)
+	var half := roof.size / 2.0
+	return absf(local.x) <= half.x and absf(local.y) <= half.y and absf(local.z) <= half.z
+
+
+## O tipo do que cai no endereço da casa chega ao vidro (23.9): o loft na
+## torre (praça) recebe "garoa" e o vidro mostra gotas; a cabana no pé da
+## trilha, na zona do RPG, recebe "neve" e o vidro mostra flocos; trocar o
+## endereço (o move_to) troca o tipo.
+func _check_glass_kind(city: Node, config: Node) -> void:
+	print("== o vidro da casa: gotas ou flocos ==")
+	var home: Node3D = city.get_home()
+	var snow_zone: Node = city.get_node_or_null("DistrictWeather_rpg")
+	if snow_zone == null:
+		print("(sem o bairro do RPG: nada a conferir)")
+		return
+	var glass: ShaderMaterial = home.get_glass_material()
+	_check("o loft na torre: cai garoa, e o vidro mostra gotas",
+			home.get_weather_kind() == "garoa" and not home.is_snowing_on_glass()
+			and float(glass.get_shader_parameter("snow")) == 0.0)
+	config.set_home_theme("cabana")
+	var here := Vector2(home.global_position.x, home.global_position.z)
+	if not snow_zone.covers_point(here):
+		print("(a cabana ficou na torre, sem montanha: a garoa continua)")
+		_check("a cabana na torre mostra gotas", home.get_weather_kind() == "garoa")
+		config.set_home_theme("")
+		return
+	glass = home.get_glass_material()
+	_check("a cabana no pé da trilha: cai neve, e o vidro mostra flocos",
+			home.get_weather_kind() == "neve" and home.is_snowing_on_glass()
+			and float(glass.get_shader_parameter("snow")) == 1.0)
+	home.set_weather_rain(0.7)
+	_check("a força continua pelo caminho da chuva",
+			is_equal_approx(float(glass.get_shader_parameter("rain")), 0.7))
+	home.move_to(city.home_address("torre"))
+	_check("trocando o endereço para a torre, o tipo vira garoa e o vidro mostra gotas",
+			home.get_weather_kind() == "garoa" and float(glass.get_shader_parameter("snow")) == 0.0)
+	home.move_to(city.home_address("trilha"))
+	_check("de volta ao pé da trilha, volta a neve", home.get_weather_kind() == "neve")
+	home.set_weather_rain(0.0)
+	config.set_home_theme("")
 
 
 func _check_snow(weather_script: GDScript, city: Node, player: Node3D, config: Node) -> void:

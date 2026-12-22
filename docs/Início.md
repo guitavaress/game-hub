@@ -5,7 +5,16 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Próxima:** a Fase 23, [A janela de verdade](ROADMAP.md#5-a-janela-de-verdade). A casa passa a ficar no mesmo ambiente da cidade, e a vista entra pelo vidro transparente. O plano ainda vai ser feito no modo plano, com você.
+- **Feita (2026-12-22):** [Fase 23, A janela de verdade](plans/fase-23.md), com as folhas finais aprovadas sem ajuste e o merge na `main` pelo PR #14. Tem o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
+  - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
+  - **O que ficou pronto:**
+    - **A casa na cidade:** o loft no alto da torre da praça, com saguão e elevador; a cabana de toras no pé da trilha, com varanda, neve e lampião. Você sai andando dos dois, sem tela preta.
+    - **A janela:** na Alta e na Média, a cidade ao vivo, com a chuva parando no telhado, gotas no vidro do loft e flocos no da cabana. Na Leve, a foto tirada do próprio vidro.
+    - **A luz de dentro:** mais calma à noite, sem a "bola" de luz nas luminárias, e sem o brilho cinza do céu no chão de dia.
+    - **A cama, a seu pedido:** olhar e apertar E deita você, os olhos fecham devagar e o hub fecha. Mexer-se cancela.
+    - **O som da porta, a seu pedido:** a porta da casa agora soa como uma porta de madeira.
+  - **A medida (desktop, Alta):** a rua ficou igual (−1%; −9% com a cabana). A casa foi de ~700 para ~330–390 FPS, porque agora desenha a cidade ao vivo.
+  - **Espera você:** dizer quando sai o Release 0.23.0 e quando começa a próxima fase, [o corpo com peso](ROADMAP.md#11-o-corpo-com-peso). O teste manual está no fim do [plano](plans/fase-23.md), e a Leve no notebook ainda não foi conferida.
 - **Feita (2026-12-19):** [Fase 22, Luz de cinema](plans/fase-22.md), aprovada e fechada no mesmo dia, sem ajuste ("funcionou tudo perfeito"). Está na `main` (PR #11), com o [Release 0.22.0](https://github.com/guitavaress/game-hub/releases/tag/v0.22.0).
   - Na Alta e na Média, a cidade ganha a luz do "combo2" do mock: halo largo à noite, exposição automática, LUT de cor e vinheta com grão.
   - A Leve e a casa ficam como estão.
@@ -61,7 +70,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 - **Antes dela:** [Fase 19, Biomas baratos, árvores e céu vivo](plans/fase-19.md), **fechada em 2026-11-15 e na `main`** (PR #5, 2026-11-16), com o [Release 0.19.0](https://github.com/guitavaress/game-hub/releases/tag/v0.19.0) publicado em 2026-11-16 (zip de 83 MB): árvores feitas no Blender, o dia em gradiente, clima dinâmico com a chuva refeita, a floresta e o deserto, e os bairros crescendo com as horas.
   - **Fechamento (19.13, 2026-11-15):** bateria completa ok. No desktop (Alta, 200 jogos), a caminhada não caiu em relação ao começo da fase: 132 FPS antes e 136 agora, medidos na mesma hora. A chuva forte custa cerca de 1%. A cidade leva cerca de 1 s a mais para montar (de ~9,3 para ~10,2 s). Os números estão no [plano](plans/fase-19.md).
   - **Subetapa anterior:** 19.8 (2026-11-15, `b3dbf33`): a Sobrevivência vira deserto. Areia no chão e nas ruas, rochas maiores com areia por cima, nenhuma árvore, vento, **poeira** no lugar da chuva, névoa quente e leve, arcos no lugar dos prédios e passos com o som da neve. Capturas em `C:\Projetos\game-hub-referencias\fase-19\19.8\`. Antes, 19.7 (2026-11-14, `408c116`): a Aventura vira floresta. Grama no chão e nas ruas, calçada de pedra, árvores altas de mata (feitas no Blender) com árvores novas por baixo, rochas com musgo, pássaros cantando, folhas caindo na chuva, uma névoa verde leve e passos na grama. As portas viraram **arcos** no meio da mata (a recomendação); com prédios, as árvores só cabem nas vagas. Capturas das duas em `C:\Projetos\game-hub-referencias\fase-19\19.7\arcos\` e `...\19.7\predios\`.
-  - **Antes dela:** 19.6.1 (2026-11-14, `8d187a6`): a janela na chuva. Dentro de casa, com chuva lá fora, o vidro mostra os riscos caindo e as gotas paradas e escorrendo (poucas na chuva fraca, muitas na forte; à noite elas pegam as luzes). A vista não entorta mais quando você anda pela sala ou chega perto do vidro. Capturas em `C:\Projetos\game-hub-referencias\fase-19\19.6.1\` (antes e depois do warp, nos três tempos). A janela ao vivo continua sendo uma fase própria ([A janela de verdade](ROADMAP.md#5-a-janela-de-verdade)).
+  - **Antes dela:** 19.6.1 (2026-11-14, `8d187a6`): a janela na chuva. Dentro de casa, com chuva lá fora, o vidro mostra os riscos caindo e as gotas paradas e escorrendo (poucas na chuva fraca, muitas na forte; à noite elas pegam as luzes). A vista não entorta mais quando você anda pela sala ou chega perto do vidro. Capturas em `C:\Projetos\game-hub-referencias\fase-19\19.6.1\` (antes e depois do warp, nos três tempos). A janela ao vivo continua sendo uma fase própria ([A janela de verdade](ROADMAP.md#5-a-janela-de-verdade--feita-na-fase-23)).
   - **Antes ainda:** 19.6 (2026-11-14, `5a1e679`): o clima dinâmico. O tempo muda sozinho na cidade toda (limpo, nublado, chuva fraca, chuva forte), com passagens suaves; o céu fecha, o chão molha, a montanha neva (nevasca na chuva forte) e a janela da casa mostra o tempo fechado, com a chuva abafada lá dentro. **Esc › Som e vídeo › Clima** escolhe dinâmico ou um tempo fixo (o F9 saiu). Capturas em `C:\Projetos\game-hub-referencias\fase-19\19.6\`.
   - **Feita fora da ordem:** 19.9 (2026-11-14, `fe0f163`): o bairro cresce com as horas. Pela fatia das suas horas, cada bairro tem um nível de 0 a 3, e o nível dá mais terreno (vagas com o chão do bairro), não mais prédios. Sem horas (ou com menos de 10 h no total), a cidade fica igual. Veja no mapa (M). Capturas em `C:\Projetos\game-hub-referencias\fase-19\19.9\`. A revisão de risco achou dois problemas graves, **corrigidos** (`4f623eb`): com horas, a cidade não cresce mais (a mesma mureta, o mesmo metrô e a mesma montanha), e o mirante continua com a plataforma quando o RPG está no nível 3. O preço: o bairro cresce menos (nos 200 jogos falsos, o RPG vai de 24 para 27 zonas, e não mais para 30). Capturas da correção em `C:\Projetos\game-hub-referencias\fase-19\19.9-revisao\`.
   - **Espera você:** aprovar a 19.8 e a 19.7 (a casca ficou em arcos, decidida em 2026-11-15); aprovar a 19.6.1 (a chuva no vidro e a vista sem warp), a 19.6 e a 19.9 (dizer se o crescimento menor depois da correção basta, e se as vagas dos bairros sem bioma devem ganhar enfeites); repetir a medida da correção da 19.9 com você na frente da máquina (a da sessão ficou presa em 60 FPS, com e sem horas iguais); decidir quanto tempo o céu fica limpo (hoje 38%) e se a montanha volta a nevar sempre (hoje 28% do tempo); duas perguntas da chuva (o piso claro da praça não parece molhado; do alto não se vê a chuva caindo), com o custo de cada uma nas decisões da 19.6. Da 19.4, falta ainda medir o F8 das 16 às 19 h com o F3 aberto (veja o plano).
@@ -145,8 +154,11 @@ gantt
     section Luz
     Fase 22 Luz de cinema            :done, f22, 2026-12-19, 1d
 
+    section Casa na cidade
+    Fase 23 A janela de verdade      :done, f23, 2026-12-20, 2026-12-22
+
     section Próximas, sem data
-    Fase 23 A janela de verdade      :u5, after f22, 7d
+    O corpo com peso                 :u11, after f23, 7d
 ```
 Ao fechar uma fase, troque `active` por `done` e acerte a data do fim. A fase que começar ganha uma linha com a data de início e sai de "Próximas".
 

@@ -23,7 +23,10 @@ extends Node3D
 ##     visto também pela câmera do jogador);
 ##   - a terceira pessoa (20.4): set_view() troca quais corpos a câmera vê, e o
 ##     Player gira este nó (rotation.y) para o corpo virar para onde anda; de
-##     costas, o passo toca ao contrário (animate com backwards).
+##     costas, o passo toca ao contrário (animate com backwards);
+##   - a cama (Fase 23.12): hold_rest() e release_rest(). Os dois corpos ficam
+##     soltos do jogador e andam, sentam e deitam juntos: na primeira pessoa
+##     você vê o seu corpo deitado (o sem cabeça), e o espelho vê o inteiro.
 ## As cores vêm do config.cfg ([avatar]) e mudam na hora.
 
 ## Quanto (m) os corpos ficam para trás da câmera na primeira pessoa: olhando
@@ -49,6 +52,9 @@ var _view: String = AppConfig.VIEW_FIRST
 var _indoors: bool = false
 var _hidden: bool = false
 var _posed: bool = false
+## Na cama (hold_rest) e a velocidade com que o corpo anda até ela.
+var _resting: bool = false
+var _rest_speed: float = 0.0
 ## O passo (take_step): a animação e a fração do ciclo na última conferência.
 var _step_animation: String = ""
 var _step_phase: float = 0.0
@@ -68,6 +74,10 @@ func _ready() -> void:
 ## trás com o corpo virado para a frente): o passo toca de trás para a frente,
 ## para o pé não deslizar (o modelo não tem animação de andar de ré).
 func animate(horizontal_speed: float, on_floor: bool, backwards: bool = false) -> void:
+	if _resting:
+		_first.animate(_rest_speed, true)
+		_full.animate(_rest_speed, true)
+		return
 	_first.animate(horizontal_speed, on_floor)
 	_reverse_step(_first, backwards)
 	if _posed:
@@ -180,8 +190,54 @@ func release_pose() -> void:
 	_apply()
 
 
+## A SALA ANDOU (Fase 23.2.1, Home.move_to via Player.shift_by): no provador o
+## corpo inteiro está solto do jogador (top_level), então não anda sozinho com
+## ele. Aplica o mesmo deslocamento "motion" (no mundo), e a pose dele em
+## relação à sala não muda. Sem a pose, o corpo já segue o jogador: nada a fazer.
+func shift_by(motion: Transform3D) -> void:
+	if not _posed and not _resting:
+		return
+	var loose: Array[AvatarBody] = [_full]
+	if _resting:
+		loose.append(_first)
+	for body in loose:
+		var moved := motion * body.global_transform
+		body.global_transform = Transform3D(moved.basis.orthonormalized(), moved.origin)
+
+
+## O corpo está solto do jogador (no provador ou na cama)?
 func is_posed() -> bool:
-	return _posed
+	return _posed or _resting
+
+
+## NA CAMA (Fase 23.12): os dois corpos ficam em "spot" (no mundo; o corpo olha
+## para +Z), com a pose "amount" (AvatarRest: 0 em pé, 1 sentado, 2 deitado) e
+## andando a "speed" m/s. A cama chama a cada quadro, até o release_rest().
+func hold_rest(spot: Transform3D, amount: float, speed: float, mattress_top: float) -> void:
+	_resting = true
+	_rest_speed = speed
+	for body: AvatarBody in [_first, _full]:
+		body.top_level = true
+		body.global_transform = spot
+		body.set_rest(amount, mattress_top)
+
+
+## Levantou da cama: os dois corpos voltam a seguir o jogador, em pé.
+func release_rest() -> void:
+	if not _resting:
+		return
+	_resting = false
+	for body: AvatarBody in [_first, _full]:
+		body.top_level = false
+		body.set_rest(0.0)
+		body.play_idle()
+	_first.rotation = Vector3(0.0, PI, 0.0)
+	_apply()
+
+
+## Quão rápido (m/s) o corpo solto anda (0 = parado, no provador e deitado).
+func get_pose_speed() -> float:
+	return _rest_speed if _resting else 0.0
 
 
 ## O inteiro (com cabeça): o do espelho, da sombra e da terceira pessoa.
@@ -213,7 +269,8 @@ func _apply() -> void:
 	_first.visible = _view == AppConfig.VIEW_FIRST and not _hidden and not _posed
 	_first.set_render_layers(view_mask)
 	_first.set_shadow_mode(AvatarBody.ShadowMode.OFF)
-	_first.position = Vector3(0.0, 0.0, FIRST_PERSON_BACK)
+	if not _resting:
+		_first.position = Vector3(0.0, 0.0, FIRST_PERSON_BACK)
 	if full_seen:
 		# Em casa, o espelho também vê (a camada do reflexo vai junto).
 		var reflection := AvatarBody.reflection_layers() if _indoors else 0
@@ -224,7 +281,7 @@ func _apply() -> void:
 		_full.set_render_layers(AvatarBody.reflection_layers())
 		_full.set_shadow_mode(AvatarBody.ShadowMode.OFF)
 		_full.set_shadow_twin_layers(view_mask)
-	if not _posed:
+	if not _posed and not _resting:
 		var back := FIRST_PERSON_BACK if _view == AppConfig.VIEW_FIRST else 0.0
 		_full.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, back))
 

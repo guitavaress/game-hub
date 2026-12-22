@@ -13,8 +13,9 @@ extends Node3D
 ## ABERTURA (Fase 9): o jogador nasce DENTRO DE CASA (a Home), com a tela
 ## "GAME HUB" por um instante, e já pode andar pela casa enquanto a cidade é
 ## montada lá fora, aos poucos (um pedaço por quadro, sem travar a casa).
-## A porta da rua fica trancada, mostrando "Montando a cidade… N%", até a
-## cidade ficar pronta. Sem janela (testes), play_intro = false: a tela fica
+## A saída fica trancada, mostrando "Montando a cidade… N%", até a cidade
+## ficar pronta (23.4: na torre, o elevador; a porta da casa abre assim que a
+## casa chega ao endereço). Sem janela (testes), play_intro = false: a tela fica
 ## preta, a cidade monta de uma vez e o jogador nasce na praça.
 
 ## A cidade terminou de montar (e a abertura acabou).
@@ -63,34 +64,29 @@ const METRO_CENTRAL_SPOT: Vector3 = Vector3(-6.0, 0.0, -6.0)
 ## 20 s correndo (9 m/s).
 const METRO_MAX_WALK: float = 180.0
 const METRO_MAX_PER_DISTRICT: int = 4
-## A CASA (Fase 9): fica longe da cidade (fora de qualquer tamanho de
-## cidade), ao sul. Ninguém a vê de fora: entra-se pela porta "Casa" da praça.
-const HOME_ORIGIN: Vector3 = Vector3(0.0, 0.0, 1500.0)
+## O ENDEREÇO DA CASA (Fase 23.2; os números do protótipo, a 23.1). O tema
+## diz o tipo (HomeProfile.address) e a cidade diz onde fica (_home_addresses).
+## A TORRE: o núcleo fica num canto da praça, HOME_TOWER_CORNER m do centro em
+## x e em z, no canto oposto à montanha (sem montanha, o sudoeste), e o chão da
+## sala fica a HOME_TOWER_FLOOR m, com a janela olhando a montanha (sem ela, o
+## norte). Tipo desconhecido, ou sem lugar nesta cidade, vai para a torre. O
+## prédio por fora (o núcleo, o saguão, o elevador e o patamar) é a HomeTower
+## (23.4). O canto da estação Central (METRO_CENTRAL_SPOT) nunca é o da torre:
+## lá, a torre vai para o canto vizinho mais longe da montanha.
+const HOME_TOWER_CORNER: float = 9.0
+const HOME_TOWER_FLOOR: float = 30.0
+const DEFAULT_HOME_ADDRESS: String = "torre"
+## A troca de tema com o jogador em casa: a tela escurece este tanto (s), a casa
+## muda de endereço e a tela clareia no mesmo tanto (~0,5 s ao todo).
+const HOME_MOVE_FADE: float = 0.25
 ## A chuva da cidade (19.6): o nó que mostra o tempo fora dos bairros com
 ## clima próprio. E o nome de cada tempo no aviso do tempo acelerado.
 const CITY_WEATHER_NAME: String = "DistrictWeather_cidade"
 const WEATHER_NAMES: Dictionary = {"limpo": "limpo", "nublado": "nublado",
 		"chuva_fraca": "chuva fraca", "chuva_forte": "chuva forte"}
-## Porta "Casa" na praça: na beira sul, a leste do eixo, de frente para o
-## norte (o chafariz). Fica fora dos caminhos de quem anda pela praça (os
-## eixos que levam às quatro ruas e o lado sul do chafariz), longe da estação
-## Central (a noroeste) e da roda de amigos. Quem sai de casa aparece um
-## pouco à frente dela, olhando para o norte.
-const HOME_DOOR_SPOT: Vector3 = Vector3(6.0, 0.0, 12.2)
-const HOME_DOOR_ARRIVAL: Vector3 = Vector3(6.0, 0.1, 10.0)
-## A VISTA DA JANELA DA CASA (Fase 17.3): a cidade oferece um ponto de vista
-## (WindowViewPoint) do lado oposto ao da montanha, alto (acima dos letreiros
-## dos bairros, que de baixo tampam tudo), olhando a praça com a torre do
-## relógio, os néons dos bairros e, atrás, a montanha com a trilha e o mirante.
-## Sem montanha, olha para o norte. As distâncias são frações do raio da cidade
-## (o tamanho dela muda com a biblioteca), com um mínimo. A câmera desce um
-## pouco (o horizonte fica no quarto de cima da janela) e aproxima um pouco.
-const WINDOW_VIEW_REACH: float = 0.92
-const WINDOW_VIEW_HEIGHT: float = 0.4
-const WINDOW_VIEW_MIN_REACH: float = 70.0
-const WINDOW_VIEW_MIN_HEIGHT: float = 30.0
-const WINDOW_VIEW_PITCH_DEGREES: float = -5.0
-const WINDOW_VIEW_ZOOM: float = 1.2
+## A porta da rua dá para a praça (a viagem rápida "Praça" do mural de amigos):
+## quanto à frente da entrada do saguão da torre se chega (m).
+const TOWER_ARRIVAL_AHEAD: float = 2.0
 ## Amigos na praça: em círculos em volta do chafariz.
 const PLAZA_FRIEND_RADIUS: float = 4.5
 const PLAZA_FRIEND_RING_STEP: float = 2.0
@@ -117,13 +113,23 @@ var _shells: Dictionary[String, GDScript] = {
 	"building": CityBuilding,
 	"arch": ArchShell,
 }
+## Os endereços que a cidade sabe dar à casa (Fase 23.2), no mesmo padrão: o
+## tipo que vem no perfil do tema (HomeProfile.address) → o método que diz onde
+## fica (um Transform3D, ou null se não há lugar nesta cidade). Endereço novo =
+## uma linha aqui e um método; nenhum tema tem nome no código.
+var _home_addresses: Dictionary[String, StringName] = {
+	"torre": &"_tower_home_address",
+	"trilha": &"_trail_home_address",
+}
+## A casa está no meio de um escurecer de troca de endereço (_place_home).
+var _home_fading: bool = false
 var _ambience_bed: AudioStreamPlayer
 ## Bonequinhos dos amigos que estão na praça.
 var _plaza_friends: Array[FriendNpc] = []
 ## Trechos da praça onde nenhum amigo pode ficar, cada um [de, até]: a calçada
-## da estação Central (da boca até a saída) e o lugar onde quem sai de casa
-## aparece (um ponto: de = até).
-var _plaza_reserved: Array[Array] = [[HOME_DOOR_ARRIVAL, HOME_DOOR_ARRIVAL]]
+## da estação Central (da boca até a saída) e, com a torre da casa, as faces e
+## o meio do núcleo dela (23.4; o 3º anel da roda encosta no núcleo).
+var _plaza_reserved: Array[Array] = []
 ## Relógio de dia e noite (sol, céu, luzes).
 var _day_night: DayNight
 ## O tempo da cidade (Fase 19.6: limpo, nublado, chuva), um só para o mundo.
@@ -140,9 +146,19 @@ var _photo_sky: Sky
 var _sky3d: Sky3D
 ## O luar que acompanha o Sky3D (veja DayNight.MOONLIGHT_ENERGY).
 var _moonlight: DirectionalLight3D
-## A casa do jogador e a porta "Casa" da praça.
+## A casa do jogador e o prédio dela por fora: a torre, com o endereço "torre"
+## (23.4), ou a cabana, com o endereço "trilha" (23.8).
 var _home: Home
-var _home_door: TravelDoor
+var _home_tower: HomeTower
+var _home_cabin: HomeCabin
+## Os trechos da torre em _plaza_reserved (para tirar quando ela sai).
+var _tower_reserved: Array[Array] = []
+## A floreira do canto da torre (fica fora da cena enquanto a torre está lá).
+var _tower_planter: Node3D
+## O que a saída diz enquanto a cidade monta ("" = pronta), e se a casa já
+## chegou ao endereço desta cidade (antes, ela está no provisório).
+var _loading_text: String = ""
+var _home_settled: bool = false
 ## Abrir dentro de casa, com a cidade montando lá fora? (Nos testes sem
 ## janela, não: tela preta, cidade de uma vez e jogador na praça.)
 var play_intro: bool = DisplayServer.get_name() != "headless"
@@ -200,11 +216,19 @@ func _ready() -> void:
 	var half := CityLayout.half_extent(cells)
 	_map.set_bounds(half)
 	await _build_metro(districts)
-	# A porta "Casa" vira um marco nos mapas (depois das estações: fica por cima).
-	_map.add_landmark("home", "Casa", Vector2(HOME_DOOR_SPOT.x, HOME_DOOR_SPOT.z), HomeDoorFacade.NEON_COLOR)
+	# A porta da casa vira um marco nos mapas (depois das estações: fica por
+	# cima). Ele anda com a casa (_publish_home_place).
+	_publish_home_place()
 	await _keep_frame_light()
 	# A montanha vem antes da mureta: a trilha abre um vão nela.
 	var openings := await _build_backdrop(districts, half)
+	# Agora a cidade tem forma (os bairros e a montanha): a casa sai do endereço
+	# provisório e vai ao do tema. O jogador em casa vai junto, sem perceber. Só
+	# agora a porta da casa abre (na torre): antes, o patamar ainda mudaria de
+	# lugar com quem estivesse nele.
+	_place_home()
+	_home_settled = true
+	_refresh_home_locks()
 	# Os marcos sem telhado (a torre do RPG) vêm depois da montanha (eles ficam
 	# no mirante) e antes dos pinheiros (que não nascem na base deles).
 	_build_anchored_landmarks(districts)
@@ -218,7 +242,8 @@ func _ready() -> void:
 	CityDecor.add_street_markings(self, cells, half, covered)
 	CityDecor.add_puddles(self, half, covered)
 	await _keep_frame_light()
-	CityDecor.add_plaza(self)
+	_tower_planter = CityDecor.add_plaza(self, _tower_corner())
+	_sync_plaza_planter()
 	_build_clock_tower()
 	_build_ambience_bed()
 	# Faixa de luz até a porta de um jogo (busca com Tab).
@@ -271,8 +296,9 @@ func _ready() -> void:
 	_day_night.clock_advanced.connect(func(hour: float) -> void:
 		player.get_hud().show_message("Relógio da cidade: %02d:%02d" \
 				% [floori(hour), floori(fmod(hour, 1.0) * 60.0)], "F8 adianta 3 horas.", Toast.Kind.INFO, 4.0))
-	# A cidade está pronta para ser vista: a janela da casa tira o retrato.
-	_add_window_view_point(half)
+	# A cidade está pronta para ser vista: o vidro da casa mostra a cidade (e,
+	# na Leve, tira o retrato do próprio vidro).
+	_home.show_outside()
 	_is_ready = true
 	city_ready.emit()
 	# Uma troca de qualidade feita durante a montagem foi ignorada: confere agora.
@@ -297,7 +323,7 @@ func district_level(category_id: String) -> int:
 ## busca e o mapa não abrem (player.world_loading).
 func _open_at_home(player: Player) -> void:
 	player.teleport_to(_home.get_spawn_transform())
-	player.set_indoors(_home.get_environment(), _home.get_camera_attributes())  # já no primeiro quadro
+	player.set_indoors(true, _home.outside_hidden_layers)  # já no primeiro quadro
 	player.world_loading = true
 	player.start_intro()
 	_set_door_progress("Montando a cidade…")
@@ -308,7 +334,7 @@ func _open_at_home(player: Player) -> void:
 
 
 ## Progresso da montagem: na tela "GAME HUB" (enquanto ela aparece) e na
-## porta da rua ("Montando a cidade… 40%").
+## saída ("Montando a cidade… 40%").
 func _report_progress(text: String, progress: float) -> void:
 	if not play_intro:
 		return
@@ -319,10 +345,22 @@ func _report_progress(text: String, progress: float) -> void:
 	_set_door_progress("Montando a cidade… %d%%" % roundi(progress * 100.0))
 
 
-## Porta da rua trancada, com o motivo no cartão e na placa da porta.
+## A saída trancada enquanto a cidade monta, com o motivo ("" = destranca). A
+## placa da porta da casa mostra o texto sempre.
 func _set_door_progress(text: String) -> void:
-	_home.get_front_door().locked_reason = text
+	_loading_text = text
 	_home.set_door_status(text)
+	_refresh_home_locks()
+
+
+## Quem segura a saída (23.4): na torre, o elevador ("Montando a cidade… N%" no
+## painel), e a porta da casa só até a casa chegar ao endereço; fora da torre
+## (a cabana na trilha), a porta da casa.
+func _refresh_home_locks() -> void:
+	if _home_tower != null:
+		_home_tower.get_elevator().locked_reason = _loading_text
+	var door_free := _home_tower != null and _home_settled
+	_home.get_front_door().locked_reason = "" if door_free else _loading_text
 
 
 ## Montagem em segundo plano: espera (quadro a quadro) a arte do prédio ficar
@@ -402,6 +440,7 @@ func _rebuild_backdrop() -> void:
 				_sectors[_backdrop_district], _backdrop_half, level)
 		if fresh == null:
 			break
+		fresh.reserve_trailhead(HomeCabin.yard())
 		fresh.visible = false
 		while fresh.build_next():
 			await get_tree().process_frame
@@ -414,6 +453,11 @@ func _rebuild_backdrop() -> void:
 		fresh.visible = true
 		fresh.get_dressing().set_night(_day_night.get_night())
 		_backdrop_cell = fresh.cell_meters
+		# O pé da trilha é lido da montanha nova (23.2): a casa vai para lá. A
+		# cabana é refeita em cima da clareira nova (23.8), mesmo que o lugar
+		# não mude (o portão da trilha e o chão são da montanha nova).
+		_place_home()
+		_sync_home_cabin()
 	_backdrop_rebuilding = false
 
 
@@ -598,6 +642,9 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 				AppConfig.get_quality())
 		if terrain == null:
 			return []
+		# A clareira do pé da trilha (23.8): o lugar da cabana, reservado antes
+		# da montagem (o chão plano, a colisão e a folga dos pinheiros).
+		terrain.reserve_trailhead(HomeCabin.yard())
 		_backdrop_district = district["id"]
 		_backdrop_half = half
 		_backdrop_cell = terrain.cell_meters
@@ -631,6 +678,7 @@ func _build_weather(districts: Array[Dictionary]) -> void:
 	_add_weather(CITY_WEATHER_NAME, WeatherSpec.new(), [], own)
 	# Os que acabaram de nascer recebem o tempo de agora.
 	_weather_director.publish(true)
+	_tell_home_weather_kind()
 
 
 func _add_weather(node_name: String, spec: WeatherSpec, areas: Array[Rect2], exclude: Array[Rect2]) -> void:
@@ -1058,8 +1106,8 @@ func _build_environment() -> void:
 ## fase. Roda na montagem e na troca de qualidade pelo menu, nunca por hora:
 ## trocar o LUT troca a variante do shader e daria um tranco. O ajuste de cor
 ## (adjustment_enabled) já fica sempre ligado pelo DayNight. O Environment é
-## o mesmo nos dois céus, então trocar o céu não mexe no LUT. A casa tem o
-## Environment dela, sem LUT; o retrato da janela usa o da cidade.
+## o mesmo nos dois céus, então trocar o céu não mexe no LUT. A casa usa o
+## mesmo (Fase 23.5: um ambiente só), e o retrato da janela também.
 func _apply_color_lut() -> void:
 	var on := GraphicsQuality.cinema_light(AppConfig.get_quality())
 	_environment.adjustment_color_correction = Profiles.world().color_lut if on else null
@@ -1198,69 +1246,288 @@ func get_ambience_bed() -> AudioStreamPlayer:
 
 # --- Casa ----------------------------------------------------------------------
 
-## A casa fica longe, em HOME_ORIGIN, e a porta "Casa" fica na praça. As duas
-## portas se ligam: a da praça leva para dentro de casa, e a da casa traz de
-## volta para a frente da porta da praça. O sol da cidade não ilumina dentro.
+## A casa mora no endereço do tema (23.2). Ela monta antes de a biblioteca ser
+## lida, então nasce no endereço provisório: a torre virada para o norte (a
+## cidade ainda não sabe onde fica a montanha). Quando sabe, _place_home a leva.
+## Na torre (23.4), a cidade monta o prédio por fora em volta da sala (a
+## HomeTower): quem sai de casa passa pela porta da rua, desce de elevador e
+## sai no saguão, sem viagem. O sol da cidade não ilumina dentro.
 func _build_home() -> void:
 	_home = Home.new()
 	_home.name = "Home"
-	_home.position = HOME_ORIGIN
 	add_child(_home)
-	# O sol da cidade não entra em casa: veja _setup_sky_light.
-
-	_home_door = TravelDoor.new()
-	_home_door.name = "HomeDoor"
-	_home_door.door_name = "Casa"
-	_home_door.detail = "A sua casa: estante, amigos e configurações"
-	_home_door.travel_message = "Casa"
-	_home_door.position = HOME_DOOR_SPOT
-	_home_door.rotation.y = PI  # a frente (+Z) da porta aponta para o chafariz (norte)
-	add_child(_home_door)
-	_home_door.set_destination(_home.get_spawn_transform())
-	# A aparência é da cidade (o TravelDoor só tem a lógica): o quiosque com o
-	# néon "CASA", no mesmo lugar e virado para o mesmo lado.
-	var facade := HomeDoorFacade.new()
-	facade.name = "HomeDoorFacade"
-	facade.position = HOME_DOOR_SPOT
-	facade.rotation.y = PI
-	add_child(facade)
-
+	# As placas dos bairros ficam de 40 a 51 m, no meio da vista da janela (a
+	# 30 m): quem está em casa não as vê, nem o retrato (Fase 23.5).
+	_home.outside_hidden_layers = DistrictSign.RENDER_LAYER_MASK
+	# O sol da cidade não entra em casa (veja _setup_sky_light): o sol falso da
+	# casa entra pela janela na direção do de verdade, a cada passo do relógio.
+	_day_night.hour_applied.connect(_tell_home_sun)
+	_tell_home_sun()
+	_home.moved.connect(_on_home_moved)
+	# Tema novo (o config.cfg ou a visita): talvez outro endereço.
+	_home.choices_changed.connect(_place_home.bind(true))
 	var front_door := _home.get_front_door()
 	front_door.detail = FRONT_DOOR_DETAIL
 	front_door.travel_message = "Praça"
-	# Chegando na praça: na frente da porta "Casa", olhando para o norte (-Z).
-	front_door.set_destination(Transform3D(Basis.IDENTITY, HOME_DOOR_ARRIVAL))
+	# O endereço provisório (a casa avisa moved: a torre aparece, e a porta e o
+	# marco do mapa leem o lugar).
+	_place_home()
 
 
 func get_home() -> Home:
 	return _home
 
 
-## O ponto de vista da janela da casa (veja WINDOW_VIEW_REACH). Entra só com a
-## cidade pronta: até lá, a janela fica com a vista de reserva.
-func _add_window_view_point(half: float) -> void:
-	var toward := Vector2(0.0, -1.0)  # sem montanha: para o norte
-	var terrain := get_node_or_null("BackdropTerrain_%s" % _backdrop_district) as BackdropTerrain
+## Diz à casa para onde andam os raios do sol de agora (o do céu escolhido; no
+## céu de fotos, à noite, é a "lua", e a casa apaga o sol falso pela hora).
+func _tell_home_sun() -> void:
+	var lights := _sky_lights()
+	if _home == null or lights.is_empty() or lights[0] == null or not lights[0].is_inside_tree():
+		return
+	_home.set_sun_direction(-lights[0].global_basis.z)
+
+
+## ONDE A CASA MORA (Fase 23.2): o lugar do endereço "kind" nesta cidade, agora
+## (a origem da casa, no chão da sala, e para onde a janela olha, o -Z). Tipo
+## desconhecido, vazio, ou sem lugar (a trilha sem montanha) = a torre.
+func home_address(kind: String) -> Transform3D:
+	var spot: Variant = null
+	if _home_addresses.has(kind):
+		spot = call(_home_addresses[kind])
+	if spot == null:
+		spot = call(_home_addresses[DEFAULT_HOME_ADDRESS])
+	return spot
+
+
+## A torre: o canto da praça oposto à montanha, com a janela olhando para ela.
+## Sem montanha, o canto sudoeste, olhando o norte.
+func _tower_home_address() -> Variant:
+	var toward := _toward_mountain()
+	var corner := tower_corner(toward)
+	var spot := Vector3(corner.x * HOME_TOWER_CORNER, HOME_TOWER_FLOOR, corner.y * HOME_TOWER_CORNER)
+	# Girar em Y leva o -Z (a janela) para "toward".
+	return Transform3D(Basis(Vector3.UP, atan2(-toward.x, -toward.y)), spot)
+
+
+## O canto da torre (os sinais de x e z), visto de "toward" (a direção da
+## montanha no chão, Vector2(x, z)): o canto oposto a ela. O canto da estação
+## Central (o quadrante de METRO_CENTRAL_SPOT) fica para a estação; nesse caso,
+## a torre vai para o canto vizinho mais longe da montanha.
+static func tower_corner(toward: Vector2) -> Vector2:
+	var corner := Vector2(-signf(toward.x) if absf(toward.x) > 0.01 else -1.0,
+			-signf(toward.y) if absf(toward.y) > 0.01 else 1.0)
+	var metro := Vector2(signf(METRO_CENTRAL_SPOT.x), signf(METRO_CENTRAL_SPOT.z))
+	if corner != metro:
+		return corner
+	var turn_x := Vector2(-corner.x, corner.y)
+	var turn_z := Vector2(corner.x, -corner.y)
+	return turn_x if turn_x.dot(toward) <= turn_z.dot(toward) else turn_z
+
+
+## O canto da torre nesta cidade, agora (com ou sem a torre).
+func _tower_corner() -> Vector2:
+	return tower_corner(_toward_mountain())
+
+
+## A trilha: o pé da trilha da montanha (a montanha oferece o lugar). Sem
+## montanha, null (a casa vai para a torre).
+## 23.8: a montanha reserva ali uma clareira para a cabana (HomeCabin.yard),
+## e o chão da sala fica HomeCabin.FLOOR_LIFT acima da neve dela.
+func _trail_home_address() -> Variant:
+	var terrain := _backdrop_terrain()
+	if terrain == null or not terrain.has_trailhead():
+		return null
+	var spot := terrain.trailhead_spot()
+	spot.origin.y += HomeCabin.FLOOR_LIFT
+	return spot
+
+
+## A montanha de agora (null sem montanha, ou antes de ela existir).
+func _backdrop_terrain() -> BackdropTerrain:
+	if _backdrop_district.is_empty():
+		return null
+	return get_node_or_null("BackdropTerrain_%s" % _backdrop_district) as BackdropTerrain
+
+
+## Para onde fica a montanha, vista do centro da praça (no chão, Vector2(x, z),
+## de tamanho 1): a direção da torre do mirante. Sem montanha (ou com a torre a
+## menos de 1 m do centro), o norte.
+func _toward_mountain() -> Vector2:
+	var terrain := _backdrop_terrain()
 	if terrain != null:
 		var tower := terrain.tower_spot()
 		if Vector2(tower.x, tower.z).length() > 1.0:
-			toward = Vector2(tower.x, tower.z).normalized()
-	var reach := maxf(half * WINDOW_VIEW_REACH, WINDOW_VIEW_MIN_REACH)
-	var height := maxf(half * WINDOW_VIEW_HEIGHT, WINDOW_VIEW_MIN_HEIGHT)
-	var point := WindowViewPoint.new()
-	point.name = "WindowViewPoint"
-	point.zoom = WINDOW_VIEW_ZOOM
-	# As placas flutuantes dos bairros ficam fora do retrato (na rua seguem iguais).
-	point.hidden_layers = DistrictSign.RENDER_LAYER_MASK
-	# Girar em Y leva o -Z (a frente da câmera) para "toward"; depois desce.
-	var yaw := atan2(-toward.x, -toward.y)
-	point.basis = Basis.from_euler(Vector3(deg_to_rad(WINDOW_VIEW_PITCH_DEGREES), yaw, 0.0))
-	point.position = Vector3(-toward.x * reach, height, -toward.y * reach)
-	add_child(point)
+			return Vector2(tower.x, tower.z).normalized()
+	return Vector2(0.0, -1.0)
 
 
-func get_home_door() -> TravelDoor:
-	return _home_door
+## A casa vai ao endereço do tema dela (todas as portas de entrada passam por
+## aqui: a abertura, a troca de tema, a visita e a montanha refeita). Quem move
+## é a casa (Home.move_to), levando junto quem está dentro; a cidade nunca move
+## o jogador por causa da casa. Com "fade_if_inside" (a troca de tema e a
+## visita) e o jogador dentro, a tela escurece (HOME_MOVE_FADE), a casa muda de
+## lugar e a tela clareia: a vista da janela não pula (Pronto para VR). Uma
+## troca no meio do escurecer é lida no fim dele.
+func _place_home(fade_if_inside: bool = false) -> void:
+	if _home == null or _home_fading:
+		return
+	var target := home_address(_home.get_profile().address)
+	if _home.global_transform.is_equal_approx(target):
+		return
+	var player := get_tree().get_first_node_in_group("player") as Player
+	var inside := player != null and _home.holds(player.global_position)
+	if not fade_if_inside or player == null or player.is_traveling() or not (inside or _is_at_doorstep(player)):
+		_home.move_to(target)
+		return
+	_home_fading = true
+	ScreenFade.fade_out(HOME_MOVE_FADE)
+	await get_tree().create_timer(HOME_MOVE_FADE).timeout
+	_home_fading = false
+	# A vista da janela pula com a tela toda preta (o fim do escurecer).
+	ScreenFade.set_amount(1.0)
+	# Quem estava no patamar da torre (ou na cabine de cima) ou no quintal da
+	# cabana não está na sala, e o patamar (ou a saída do quintal) vai embora com
+	# a casa: ele entra em casa, no escuro (23.4 e 23.8). É o caso de quem sai
+	# pela porta da cabana de um amigo e encerra a visita.
+	var at_doorstep := _is_at_doorstep(player)
+	_home.move_to(home_address(_home.get_profile().address))
+	if at_doorstep and not player.is_traveling():
+		player.teleport_to(_home.get_spawn_transform())
+	# Uma viagem que começou no escuro clareia sozinha, no fim dela.
+	if not player.is_traveling():
+		ScreenFade.fade_in(HOME_MOVE_FADE)
+
+
+## O jogador está fora da sala, mas num lugar que só existe com a casa ali: no
+## alto da torre (o patamar ou a cabine de cima) ou no quintal da cabana?
+func _is_at_doorstep(player: Node3D) -> bool:
+	if player == null:
+		return false
+	return (_home_tower != null and _home_tower.holds_upper(player.global_position)) \
+			or (_home_cabin != null and _home_cabin.holds_yard(player.global_position))
+
+
+## A casa mudou de lugar (Home.moved): a torre vem, vai ou muda de canto junto,
+## e quem guarda um lugar da casa lê de novo.
+func _on_home_moved() -> void:
+	_sync_home_tower()
+	_sync_home_cabin()
+	_publish_home_place()
+	_tell_home_weather_kind()
+
+
+## Diz à casa o que cai no endereço dela (o tipo do DistrictWeather que cobre o
+## lugar: neve na zona do RPG, garoa no resto). Só o tipo viaja; a força segue
+## pelo grupo, como sempre, e a casa não conhece o bioma (Fase 23.9).
+func _tell_home_weather_kind() -> void:
+	if _home == null:
+		return
+	var here := Vector2(_home.global_position.x, _home.global_position.z)
+	var kind := "garoa"
+	for child in get_children():
+		if child is DistrictWeather and (child as DistrictWeather).covers_point(here):
+			kind = (child as DistrictWeather).current_kind()
+			break
+	_home.set_weather_kind(kind)
+
+
+## A TORRE DA CASA (23.4) existe só com a casa no endereço "torre", e em volta
+## dela. Mudou o lugar, a torre é refeita; saiu da torre, ela sai (e a floreira
+## do canto volta).
+func _sync_home_tower() -> void:
+	var in_tower: bool = _home.global_transform.is_equal_approx(_tower_home_address())
+	if _home_tower != null and (not in_tower or not _home_tower.home_place.is_equal_approx(_home.global_transform)):
+		remove_child(_home_tower)
+		_home_tower.queue_free()
+		_home_tower = null
+		for segment in _tower_reserved:
+			_plaza_reserved.erase(segment)
+		_tower_reserved.clear()
+	if in_tower and _home_tower == null:
+		_home_tower = HomeTower.new()
+		_home_tower.name = "HomeTower"
+		_home_tower.home_place = _home.global_transform
+		add_child(_home_tower)
+		_home_tower.set_night(_day_night.get_night())
+		_tower_reserved = _home_tower.reserved_segments()
+		_plaza_reserved.append_array(_tower_reserved)
+	_sync_plaza_planter()
+	_refresh_home_locks()
+	if _is_ready:
+		_update_plaza_friends()
+
+
+## A CABANA POR FORA (23.8) existe só com a casa no endereço "trilha", em volta
+## dela e em cima da clareira da montanha de agora. Mudou o lugar, ou a
+## montanha foi refeita, a cabana é refeita; saiu da trilha, ela sai (e o
+## portão da trilha fecha). Com a cabana, a caixa da chuva da sala desce até
+## embaixo do telhado dela.
+func _sync_home_cabin() -> void:
+	var terrain := _backdrop_terrain()
+	var address: Variant = _trail_home_address()
+	var here: bool = address != null and _home.global_transform.is_equal_approx(address)
+	if _home_cabin != null and (not here or _home_cabin.terrain != terrain
+			or not _home_cabin.home_place.is_equal_approx(_home.global_transform)):
+		remove_child(_home_cabin)
+		_home_cabin.queue_free()
+		_home_cabin = null
+		if terrain != null:
+			terrain.set_trailhead_gate_open(false)
+	if here and _home_cabin == null:
+		_home_cabin = HomeCabin.new()
+		_home_cabin.name = "HomeCabin"
+		_home_cabin.home_place = _home.global_transform
+		_home_cabin.terrain = terrain
+		add_child(_home_cabin)
+		terrain.set_trailhead_gate_open(true)
+		_home_cabin.set_night(_day_night.get_night())
+	_home.set_rain_roof_top(HomeCabin.ROOM_RAIN_TOP if _home_cabin != null else -1.0)
+
+
+## A cabana da casa por fora (null fora do endereço "trilha").
+func get_home_cabin() -> HomeCabin:
+	return _home_cabin
+
+
+## A floreira do canto da torre: fora da cena com a torre lá, de volta sem ela.
+## A floreira solta fica fora da árvore enquanto a torre existe: ninguém a
+## libera sozinho, então a cidade a libera quando é apagada.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _tower_planter != null and _tower_planter.get_parent() == null:
+		_tower_planter.free()
+
+
+func _sync_plaza_planter() -> void:
+	if _tower_planter == null:
+		return
+	var want := _home_tower == null
+	if want and _tower_planter.get_parent() == null:
+		add_child(_tower_planter)
+	elif not want and _tower_planter.get_parent() == self:
+		remove_child(_tower_planter)
+
+
+## Quem guarda um lugar da casa lê de novo: o marco "Casa" do mapa fica na
+## entrada do saguão da torre (de onde se chega em casa andando) ou, fora da
+## torre, na porta da rua da casa; e a porta da rua diz para que lugar da praça
+## ela dá (a viagem "Praça" do mural de amigos).
+func _publish_home_place() -> void:
+	var front_door := _home.get_front_door()
+	var mark := front_door.global_position
+	if _home_tower != null:
+		var entrance := _home_tower.get_entrance()
+		mark = entrance.origin
+		var ahead := entrance.origin - entrance.basis.z * TOWER_ARRIVAL_AHEAD + Vector3.UP * 0.1
+		front_door.set_destination(Transform3D(entrance.basis, ahead))
+	else:
+		front_door.set_destination(Transform3D(Basis.IDENTITY, PLAYER_SPAWN))
+	if _map != null:
+		_map.set_landmark("home", "Casa", Vector2(mark.x, mark.z), HomeTower.NEON_COLOR)
+
+
+## A torre da casa (null fora do endereço "torre").
+func get_home_tower() -> HomeTower:
+	return _home_tower
 
 
 func _build_ground_and_walls(half: float, openings: Array[Rect2] = []) -> void:

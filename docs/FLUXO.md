@@ -7,7 +7,7 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 
 | Nome | Modelo | Papel |
 |---|---|---|
-| **Opus** | Claude Opus 5.5 (`claude-opus-5-5`) | coordenar a fase, planejar, fazer as subetapas grandes (integração, geometria, shader), a revisão visual e a revisão de risco |
+| **Opus** | Claude Opus 5.6 (`claude-opus-5-6`) | coordenar a fase, planejar, fazer as subetapas grandes (integração, geometria, shader), a revisão visual e a revisão de risco |
 | **Sonnet** | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | as subetapas pequenas, de escopo fechado |
 | **Haiku** | Claude Haiku 5.5 (`claude-haiku-5-5`) | o mecânico e a leitura: explorar arquivos, rodar a bateria e relatar, texto de README e ROADMAP, licenças e créditos |
 
@@ -46,11 +46,12 @@ orca worktree create --repo path:C:/Projetos/game-hub --name <nome> --branch wor
   --prompt "$(cat <arquivo>)" --json
 # worker no checkout principal (trilha A)
 orca agent launch --agent claude --worktree path:C:/Projetos/game-hub \
-  --model claude-opus-5-5 --effort medium --prompt "$(cat <arquivo>)" --json
+  --model claude-opus-5-6 --effort medium --prompt "$(cat <arquivo>)" --json
 ```
 
 - **Nome da aba,** logo depois de disparar: `orca terminal rename --terminal <handle> --title "<trilha> · <subetapa> <assunto> (<modelo>)"`, ex.: `B · E.7 AGENTS enxuto (Opus)`.
 - **Acompanhar:** `orca terminal read --terminal <handle>`. **Responder:** `orca terminal send --terminal <handle> --text "..." --enter`.
+- **Trocar o modelo de um worker no meio do trabalho:** Esc (`--text $'\x1b'`, sem `--enter`), depois `MSYS_NO_PATHCONV=1 orca terminal send --terminal <handle> --text "/model <id>" --enter`, Enter (`--text $'\r'`) para confirmar a troca e uma mensagem dizendo que ele pode continuar de onde parou. Sem o `MSYS_NO_PATHCONV=1`, o Git Bash troca o `/model` por um caminho do Windows, e o worker recebe texto em vez do comando. O Esc corta o passo da vez no meio (uma edição ou uma medida pode ficar pela metade): na mensagem, peça que ele confira os arquivos e o que está rodando antes de repetir.
 - O Orca abre o Claude com `--dangerously-skip-permissions`; a tela de confirmação é aceita **pelo dono**.
 - **Antes de abrir sessões novas, feche as que já entregaram:** `orca terminal list` e `orca terminal close --terminal <handle> --tab`. Só as deste projeto, e nunca a da coordenadora. O worktree fica até o merge.
 - **Subetapa nova para a B depois de um merge:** um worktree novo (`<nome>2`, `<nome>3`...) a partir da branch da fase.

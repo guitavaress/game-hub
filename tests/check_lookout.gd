@@ -202,7 +202,7 @@ func _check_telescope(city: Node, deck: Node3D, layout: Dictionary, field: Heigh
 	_check("o cartão diz o que o E faz", String(scope.get_look_info().get("action", "")).contains("{interact}"))
 
 	var player = city.get_node("Player")
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	var stand: Vector2 = layout["stand"]
 	player.teleport_to(Transform3D(Basis.looking_at(Vector3(aim.x, 0.0, aim.y)), Vector3(stand.x, p.y + 0.1, stand.y)))
 	for i in 5:

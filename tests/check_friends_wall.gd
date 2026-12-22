@@ -71,7 +71,7 @@ func _run() -> void:
 	_check("o HUD não recebe aviso nenhum", fs.get_problem().is_empty())
 	var pause_menu = player.get_pause_menu()
 	player.teleport_to(Transform3D(Basis.IDENTITY, home.to_global(Vector3(0.0, 0.1, 0.0))))
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(3)
 	invite.interact(player)
 	await _frames(2)
@@ -94,7 +94,7 @@ func _run() -> void:
 
 	print("== E num amigo que joga da biblioteca ==")
 	player.teleport_to(Transform3D(Basis.IDENTITY, home.to_global(Vector3(0.0, 0.1, 0.0))))
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	_aim_at(player, wall, wall.get_card("Ana"))
 	await _frames(4)
 	_check("o cartão mostra o amigo", hud.get_look_text().begins_with("Ana"))
@@ -109,7 +109,7 @@ func _run() -> void:
 
 	print("== E num amigo que joga fora da biblioteca ==")
 	player.teleport_to(Transform3D(Basis.IDENTITY, home.to_global(Vector3(0.0, 0.1, 0.0))))
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	_aim_at(player, wall, wall.get_card("Carla"))
 	await _frames(4)
 	_check("a dica fala da praça", hud.get_look_action() == "E para ir até a praça")
@@ -124,7 +124,8 @@ func _run() -> void:
 ## Põe o jogador a 1,5 m do cartão, olhando para ele.
 func _aim_at(player: Node3D, wall: Node3D, card: Node3D) -> void:
 	var front: Vector3 = wall.global_basis.z
-	player.global_position = Vector3(card.global_position.x, 0.1, card.global_position.z) + front * 1.5
+	# No chão da casa (o móvel fica no chão; 23.2: a casa pode morar no alto da torre).
+	player.global_position = Vector3(card.global_position.x, wall.global_position.y + 0.1, card.global_position.z) + front * 1.5
 	player.rotation = Vector3(0.0, atan2(front.x, front.z), 0.0)
 	var head: Node3D = player.get_node("Head")
 	head.rotation.x = atan2(card.global_position.y - head.global_position.y, 1.5)

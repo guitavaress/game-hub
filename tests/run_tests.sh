@@ -92,14 +92,24 @@ GRUPO_MATRIZ=(
 	# A 3ª pessoa: o jogador nasce na vista gravada no config.cfg (20.5).
 	check_third_person           # a câmera de trás, partindo de cada vista
 	check_player_avatar          # o corpo do jogador nas duas vistas
-	# A casa e o espelho: a luz e o SSIL só na Alta (17.2), e o espelho vê o
-	# corpo do jogador (a vista) com a qualidade dele (20.3).
+	# A casa e o espelho: a luz por qualidade (17.2; 23.5: o ambiente é o da
+	# cidade), e o espelho vê o corpo do jogador (a vista) com a qualidade
+	# dele (20.3).
 	check_home                   # a casa montada e o jogador dentro
 	check_home_profile           # a luz do loft por qualidade
 	check_mirror                 # o espelho: a camada que ele vê e a qualidade
+	# O endereço da casa (23.2): a torre olha a montanha e a cabana mora no pé
+	# da trilha, que muda com as horas (a montanha cresce) e com a qualidade (a
+	# montanha é refeita); o move_to leva o jogador nas duas vistas.
+	check_endereco_casa          # onde a casa está e o que o jogador recebe
+	check_cabana_trilha          # a cabana por fora (23.8): assentada na malha de cada qualidade
 	# A luz de cinema (Fase 22): o glow largo só na Alta e na Média, e a Leve
 	# igual a antes da fase.
 	check_luz_de_cinema          # o glow por hora, partindo de cada qualidade
+	# A janela de verdade (23.5): o vidro na Alta e na Média, o retrato na
+	# Leve, a oclusão e as placas em casa, nas duas vistas e com a torre
+	# virada pela montanha (que cresce com as horas).
+	check_janela_de_verdade      # o vidro, a luz de dentro e o espelho
 )
 
 if [ $# -gt 0 ]; then

@@ -2,10 +2,16 @@ extends SceneTree
 ## Modelos da cabana (17.9.1b): contrato geométrico, materiais e orçamento.
 ## Mede os GLB importados de verdade, sem montar a casa nem mudar config.cfg.
 ## As medidas são de cabin_decor.gd, _add_armchair e _add_fireplace.
+## 23.7: a cabana por fora (cabin_exterior.glb) casa com a sala da Home: nada
+## dentro da sala, a janela e a porta abertas nos lugares dela, a chaminé em
+## cima da lareira, o telhado com neve por cima e a varanda na escala de gente.
+## 23.11: as duas camas de casal (bed_loft.glb e bed_cabin.glb), o contrato com
+## a 23.12 (deitar o corpo): o colchão, o tampo dele, os travesseiros e a cabeceira.
 
 const FOLDER: String = "res://assets/models/home/"
 const TOLERANCE: float = 0.005
 var failures: int = 0
+var _faces: Dictionary = {}  # Mesh -> PackedVector3Array (lido uma vez)
 
 
 func _initialize() -> void:
@@ -58,6 +64,8 @@ func _run() -> void:
 		var top: Variant = _hit(mantel, Vector3(0.3, 2, -0.65), Vector3(0.3, 1, -0.65))
 		_check("consolo a 1,57 m recebe o lampião e a chaminé de código",
 				top != null and absf(top.y - 1.57) < TOLERANCE)
+	_check_exterior()
+	_check_beds()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
 
@@ -105,7 +113,7 @@ func _model(file: String, names: Array[String], budget: int, expected: AABB) -> 
 		for n: Vector3 in normals:
 			attributes_ok = attributes_ok and n.is_finite() and absf(n.length() - 1.0) < 0.02
 		_check("%s: geometria finita, normais unitárias e cor/AO por vértice" % key, attributes_ok)
-		if key == "wood":
+		if key in ["wood", "roof"]:
 			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 			_check("Wood049: UV do veio disponível", uv.size() == vertices.size() and uv.size() > 0)
 		var box: AABB = transform * mesh.get_aabb()
@@ -132,9 +140,165 @@ func _model(file: String, names: Array[String], budget: int, expected: AABB) -> 
 	return meshes
 
 
+## A cabana por fora (23.7): o contrato com a sala da Home. As medidas vêm da
+## própria Home (ROOM_SIZE, a janela, a porta) e da lareira da cabana: se a
+## sala mudar, o teste avisa que a casca não casa mais.
+func _check_exterior() -> void:
+	# A AABB é a do gerar_cabana_fora.py: x ±5,79 (o beiral), da base de pedra
+	# (10 cm dentro da neve, que fica em -0,51) à neve da cumeeira, e do monte
+	# de neve do norte (na linha do beiral) ao pé da escada (sul). 23.7.1: o
+	# orçamento cedeu para 1 MiB (a cabana mais rústica: troncos tortos, a
+	# chaminé de seixos, mais neve e pingentes, o cepo com o machado).
+	var shell: Dictionary = _model("cabin_exterior", ["wood", "stone", "roof", "snow", "chinking"], 1024 * 1024,
+			AABB(Vector3(-5.7855, -0.61, -5.6), Vector3(11.571, 7.5708, 12.223)))
+	if shell.size() != 5:
+		return
+	# As constantes lidas do script (sem compilar a Home, que pede os autoloads).
+	var home: Dictionary = (load("res://worlds/home/home.gd") as GDScript).get_script_constant_map()
+	var room: Vector3 = home["ROOM_SIZE"]
+	var left: float = home["WINDOW_LEFT"]
+	var right: float = home["WINDOW_RIGHT"]
+	var sill: float = home["WINDOW_SILL_Y"]
+	var center: Vector2 = Vector2(home["WINDOW_CENTER_X"], home["WINDOW_CENTER_Y"])
+	var head: float = sill + (home["WINDOW_SIZE"] as Vector2).y
+	var door_x: float = home["DOOR_X"]
+	var door_width: float = home["DOOR_WIDTH"]
+	var inside := AABB(Vector3(-room.x / 2.0, 0.0, -room.z / 2.0), room).grow(-0.01)
+	var free: bool = true
+	for part: String in shell:
+		for v: Vector3 in (shell[part] as Mesh).get_faces():
+			free = free and not inside.has_point(v)
+	_check("nada da casca entra na sala de dentro (a sala é a da Home)", free)
+
+	# A janela (parede norte): raios de fora até o vidro passam livres.
+	var window_clear: bool = true
+	for x: float in [left + 0.03, center.x, right - 0.03]:
+		for y: float in [sill + 0.03, center.y, head - 0.03]:
+			window_clear = window_clear and _first(shell, Vector3(x, y, -4.5), Vector3(x, y, -room.z / 2.0)).is_empty()
+	_check("vão da janela aberto no lugar da janela da Home", window_clear)
+	# E a parede fecha logo ao lado do vão (a casca não é só um buraco). Do
+	# lado leste: no oeste, a 20 cm da moldura, já começa a chaminé.
+	var beside: Dictionary = _first(shell, Vector3(right + 0.4, center.y, -4.5),
+			Vector3(right + 0.4, center.y, -room.z / 2.0))
+	_check("parede de troncos ao lado da janela", beside.get("part", "") == "wood")
+
+	# A porta da rua (parede sul): livre de 5 cm a 2,25 m, na largura dela.
+	var door_clear: bool = true
+	for x: float in [door_x - door_width / 2.0 + 0.03, door_x, door_x + door_width / 2.0 - 0.03]:
+		for y: float in [0.05, 1.2, 2.25]:
+			door_clear = door_clear and _first(shell, Vector3(x, y, 4.6), Vector3(x, y, room.z / 2.0)).is_empty()
+	_check("vão da porta aberto no lugar da porta da Home (1,3 x 2,25 m)", door_clear)
+
+	# A varanda: o piso na altura do piso da sala, e dois degraus de 17 cm.
+	var deck: Dictionary = _first(shell, Vector3(door_x, 1.0, 4.6), Vector3(door_x, -1.0, 4.6))
+	_check("piso da varanda em y = 0, na frente da porta",
+			deck.get("part", "") == "wood" and absf((deck["point"] as Vector3).y) < 0.01)
+	var steps_ok: bool = true
+	for step: int in [1, 2]:
+		var z: float = 5.9 + (step - 0.5) * 0.28
+		for x: float in [3.2, 4.4]:
+			var tread: Dictionary = _first(shell, Vector3(x, 1.0, z), Vector3(x, -1.0, z))
+			steps_ok = steps_ok and tread.get("part", "") == "stone" \
+					and absf((tread["point"] as Vector3).y + 0.17 * step) < 0.03
+	_check("dois degraus de pedra de 17 cm (piso de 28 cm) até a neve", steps_ok)
+	var rail: Dictionary = _first(shell, Vector3(2.5, 2.0, 5.8), Vector3(2.5, 0.0, 5.8))
+	_check("corrimão da varanda a 0,9 m do piso",
+			rail.get("part", "") == "wood" and absf((rail["point"] as Vector3).y - 0.9) < 0.05)
+	var beam: Dictionary = _first(shell, Vector3(3.7, 0.1, 5.8), Vector3(3.7, 3.0, 5.8))
+	_check("vão livre da varanda acima de 2,1 m",
+			not beam.is_empty() and (beam["point"] as Vector3).y > 2.1)
+
+	# A chaminé de pedra fica por fora, em cima da lareira da cabana, e passa do beiral.
+	var decor: Dictionary = (load("res://worlds/home/themes/cabin_decor.gd") as GDScript).get_script_constant_map()
+	var fire_x: float = float(decor["FIREPLACE_X"])
+	var top: Dictionary = _first(shell, Vector3(fire_x, 12.0, -4.4), Vector3(fire_x, 0.0, -4.4))
+	_check("chaminé de pedra em cima da lareira, acima do beiral (> 6 m)",
+			top.get("part", "") == "stone" and (top["point"] as Vector3).y > 6.0)
+	var base_ok: bool = true
+	for side: float in [-0.65, 0.65]:
+		var x: float = fire_x + side
+		base_ok = base_ok and _first(shell, Vector3(x, 1.0, -6.0), Vector3(x, 1.0, -room.z / 2.0)).get("part", "") == "stone"
+	_check("base da chaminé cobre a largura da chaminé de dentro", base_ok)
+
+	# O telhado fecha a sala, com neve por cima.
+	var roof_ok: bool = true
+	for x: float in [-4.0, 0.0, 4.0]:
+		for z: float in [-3.0, 0.0, 3.0]:
+			var hit: Dictionary = _first(shell, Vector3(x, 12.0, z), Vector3(x, 0.5, z))
+			roof_ok = roof_ok and hit.get("part", "") == "snow" and (hit["point"] as Vector3).y > room.y + 0.3
+	_check("telhado por cima de toda a sala, com neve", roof_ok)
+
+
+## As camas (23.11), na escala de gente de verdade (Pronto para VR): o colchão
+## de casal (1,40 x 1,90 m) com o tampo a 0,45 m no loft e a 0,55 m na cabana,
+## a cabeceira a ~1 m no -z e a origem no chão, no meio do pé (a AABB termina
+## em z = 0; na cabana, a casca dos postes passa 3 mm). Os números são os do
+## gerar_cama.py e do README da pasta.
+func _check_beds() -> void:
+	var beds: Array = [
+		# arquivo, malhas, AABB, tampo do colchão, meio do colchão (z), topo do travesseiro
+		["bed_loft", ["wood", "fabric", "mattress", "sheet", "blanket", "pillow"],
+				AABB(Vector3(-0.86, 0.0, -2.15), Vector3(1.72, 1.045, 2.15)), 0.45, -1.05, 0.586],
+		["bed_cabin", ["wood", "mattress", "sheet", "quilt", "blanket", "pillow"],
+				AABB(Vector3(-0.8268, 0.0, -2.2155), Vector3(1.6552, 1.08, 2.2183)), 0.55, -1.115, 0.686],
+	]
+	for bed: Array in beds:
+		var file: String = bed[0]
+		var names: Array[String] = []
+		names.assign(bed[1])
+		var parts: Dictionary = _model(file, names, 300 * 1024, bed[2])
+		if parts.size() != names.size():
+			continue
+		var top: float = bed[3]
+		var middle: float = bed[4]
+		var pillow_top: float = bed[5]
+		var mattress: Mesh = parts["mattress"]
+		var box: AABB = mattress.get_aabb()
+		_check("%s: colchão de casal 1,40 x 1,90 m, centrado no x" % file,
+				absf(box.size.x - 1.4) < 0.01 and absf(box.size.z - 1.9) < 0.01
+				and absf(box.get_center().x) < 0.005 and absf(box.get_center().z - middle) < 0.005)
+		var hit: Variant = _hit(mattress, Vector3(0, 2, middle), Vector3(0, 0, middle))
+		_check("%s: tampo do colchão a %.2f m (1 cm)" % [file, top], hit != null and absf(hit.y - top) < 0.01)
+		# A roupa de cama cobre o colchão: de cima, no meio, o primeiro encontro
+		# é o lençol ou a colcha, a menos de 3 cm do tampo.
+		var cover: Dictionary = _first(parts, Vector3(0, 2, middle), Vector3(0, 0, middle))
+		_check("%s: lençol/colcha por cima do colchão, encostado nele" % file,
+				cover.get("part", "") in ["sheet", "quilt"] and (cover["point"] as Vector3).y > top
+				and (cover["point"] as Vector3).y - top < 0.03)
+		# Os dois travesseiros, na cabeceira: o lugar da cabeça para a 23.12.
+		var head_end: float = middle - 0.95
+		for x: float in [-0.335, 0.335]:
+			var z: float = head_end + 0.24
+			var pillow: Dictionary = _first(parts, Vector3(x, 2, z), Vector3(x, 0, z))
+			_check("%s: travesseiro em (%.3f, %.3f), com o topo a %.3f m (1 cm)" % [file, x, z, pillow_top],
+					pillow.get("part", "") == "pillow" and absf((pillow["point"] as Vector3).y - pillow_top) < 0.01)
+		# A cabeceira no -z, atrás da cabeça do colchão, com o alto a ~1 m.
+		var board: Dictionary = _first(parts, Vector3(0, 0.9, 0.5), Vector3(0, 0.9, -3.0))
+		_check("%s: cabeceira no -z, logo atrás do colchão" % file,
+				board.get("part", "") in ["wood", "fabric"] and (board["point"] as Vector3).z < head_end
+				and (board["point"] as Vector3).z > head_end - 0.1)
+		var crown: Dictionary = _first(parts, Vector3(0, 2, head_end - 0.1), Vector3(0, 0, head_end - 0.1))
+		_check("%s: o alto da cabeceira entre 0,95 e 1,1 m" % file,
+				not crown.is_empty() and (crown["point"] as Vector3).y > 0.95 and (crown["point"] as Vector3).y < 1.1)
+
+
+## O primeiro encontro do segmento com qualquer parte: {"part", "point"}, ou vazio.
+func _first(parts: Dictionary, from: Vector3, to: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var nearest: float = INF
+	for part: String in parts:
+		var point: Variant = _hit(parts[part], from, to)
+		if point != null and from.distance_squared_to(point) < nearest:
+			nearest = from.distance_squared_to(point)
+			best = {"part": part, "point": point}
+	return best
+
+
 ## Primeiro encontro do segmento com os triângulos da malha (sem física).
 func _hit(mesh: Mesh, from: Vector3, to: Vector3) -> Variant:
-	var faces: PackedVector3Array = mesh.get_faces()
+	if not _faces.has(mesh):
+		_faces[mesh] = mesh.get_faces()
+	var faces: PackedVector3Array = _faces[mesh]
 	var result: Variant = null
 	var nearest: float = INF
 	for i: int in range(0, faces.size(), 3):

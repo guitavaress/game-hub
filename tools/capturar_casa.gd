@@ -36,7 +36,9 @@ extends SceneTree
 
 const SIZE: Vector2i = Vector2i(1600, 900)
 const EYE_HEIGHT: float = 1.7
-## Capas, sombras e exposição assentam depois de cada troca de hora ou lugar.
+## Capas e sombras assentam depois de cada troca de hora ou lugar; depois, o
+## olho (a exposição automática) se acerta pelo passo rápido do jogo (veja
+## _settle_eye).
 const SETTLE_FRAMES: int = 90
 const WINDOW_WAIT_SECONDS: float = 8.0
 ## As vistas da janela que dá para escolher na captura (Fase 17.9.1).
@@ -130,19 +132,17 @@ func _run() -> void:
 	camera.far = player_camera.far
 	# Como a do jogador: sem o corpo que só o espelho enxerga (17.4b; perto do
 	# espelho, a captura saía de dentro da cabeça dele).
-	camera.cull_mask = player_camera.cull_mask
-	camera.environment = home.call("get_environment")
-	# E a exposição de dentro (Fase 22.2: neutra, sem o automático da cidade).
-	camera.attributes = home.call("get_camera_attributes")
+	# Fase 23.5: e sem as camadas que o mundo esconde de quem está em casa (as
+	# placas dos bairros). O ambiente e a exposição são os do mundo (a câmera
+	# fica sem os dela, como a do jogador em casa).
+	camera.cull_mask = player_camera.cull_mask & ~int(home.get("outside_hidden_layers"))
 	frame.add_child(camera)
 	camera.make_current()
-	# A gêmea na janela também enxerga o ambiente de dentro da casa.
+	# A gêmea na janela (a câmera "do jogador" para o espelho e o vidro).
 	var twin: Camera3D = Camera3D.new()
 	twin.fov = camera.fov
 	twin.far = camera.far
 	twin.cull_mask = camera.cull_mask
-	twin.environment = camera.environment
-	twin.attributes = camera.attributes
 	city.add_child(twin)
 	twin.make_current()
 	var director: Node = city.get_node_or_null("WeatherDirector")
@@ -161,11 +161,12 @@ func _run() -> void:
 			var spawn: Transform3D = home.call("get_spawn_transform")
 			var feet: Vector3 = eye - home.global_basis.y * (EYE_HEIGHT - home.to_local(spawn.origin).y)
 			player.call("teleport_to", Transform3D(spawn.basis, feet))
-			player.call("set_indoors", camera.environment, camera.attributes)
+			player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
 			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(target, home.global_basis.y)
 			twin.global_transform = camera.global_transform
 			for i: int in SETTLE_FRAMES:
 				await process_frame
+			await _settle_eye(day_night)
 			await RenderingServer.frame_post_draw
 			var label: String = prefix if _mode_label.is_empty() else "%s-%s" % [prefix, _mode_label]
 			var file: String = "%s/%s_%s_%s.png" % [folder, label, point["name"], _hour_label(hour)]
@@ -174,6 +175,14 @@ func _run() -> void:
 				failed = true
 			else:
 				print("Captura: ", file)
+	# Desmonta antes de sair: fechar com a cidade montada derrubava a Godot
+	# (código 139, depois de salvar as fotos), como no medir_sonda. As escolhas
+	# voltam só depois: devolver o tema (a casa se refaz) com a cidade saindo de
+	# cena também a derrubava (23.10).
+	frame.queue_free()
+	city.queue_free()
+	for i: int in 3:
+		await process_frame
 	_restore_settings()
 	quit(1 if failed else 0)
 
@@ -268,6 +277,17 @@ func _points(home: Node3D) -> Array[Dictionary]:
 		var corner := Vector3(float(side[1]) * (room.x / 2.0 - 0.9), EYE_HEIGHT, window.z + 2.7)
 		points.append({"name": side[0], "eye": home.to_global(corner), "target": home.to_global(glass)})
 	return points
+
+
+## O OLHO ASSENTADO (Fase 23.5.2): o mesmo critério do jogo debaixo de uma
+## cortina (DayNight.settle_exposure: SETTLE_SECONDS na velocidade SETTLE_SPEED,
+## e então o passo normal de novo). Sem isso, com a velocidade 0,7, os
+## SETTLE_FRAMES deixavam o olho a meio caminho, e as folhas comparavam olhos
+## ainda se ajustando. Na Leve (sem o olho automático), não muda nada.
+func _settle_eye(day_night: Node) -> void:
+	day_night.call("settle_exposure")
+	await create_timer(float((day_night.get_script() as GDScript).SETTLE_SECONDS)).timeout
+	await process_frame
 
 
 ## Mesmo caminho do capturar_pontos: o relógio avisa a casa via city_night.

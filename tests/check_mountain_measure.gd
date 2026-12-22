@@ -15,8 +15,8 @@ class FakePlayer extends Node3D:
 	var visited_slope: bool = false
 	var teleports: int = 0
 
-	func set_indoors(environment: Environment, _attributes: CameraAttributes) -> void:
-		outdoors = environment == null
+	func set_indoors(on: bool, _hidden_layers: int = 0) -> void:
+		outdoors = not on
 
 	func teleport_to(target: Transform3D) -> void:
 		global_transform = target

@@ -128,7 +128,7 @@ func _run() -> void:
 
 	print("== Olhando a caixa ==")
 	player.teleport_to(shelf.get_return_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	_aim_at(player, shelf, box)
 	await _frames(4)
 	_check("o HUD mostra o cartão da caixa", hud.get_look_text().begins_with(portal.get_game_name()))
@@ -174,7 +174,8 @@ func _run() -> void:
 ## Põe o jogador a 1,5 m da caixa, olhando para ela.
 func _aim_at(player: Node3D, shelf: Node3D, box: Node3D) -> void:
 	var front: Vector3 = shelf.global_basis.z
-	player.global_position = Vector3(box.global_position.x, 0.1, box.global_position.z) + front * 1.5
+	# No chão da casa (o móvel fica no chão; 23.2: a casa pode morar no alto da torre).
+	player.global_position = Vector3(box.global_position.x, shelf.global_position.y + 0.1, box.global_position.z) + front * 1.5
 	player.rotation = Vector3(0.0, atan2(front.x, front.z), 0.0)
 	var head: Node3D = player.get_node("Head")
 	head.rotation.x = atan2(box.global_position.y - head.global_position.y, 1.5)

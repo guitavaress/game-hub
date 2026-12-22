@@ -201,3 +201,8 @@ voice_mic={
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+occlusion_culling/use_occlusion_culling=true
+reflections/reflection_atlas/reflection_count=8

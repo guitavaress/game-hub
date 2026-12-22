@@ -13,8 +13,9 @@ extends SceneTree
 ##     com o zoom e o olhar sobe, do mesmo ponto; sem mudança, nada é refeito;
 ##   - as camadas escondidas pelo ponto (WindowViewPoint.hidden_layers) também
 ##     somem da câmera do retrato, junto com a da casa;
-##   - na cidade: um ponto só, posto quando ela fica pronta, alto e virado para
-##     a montanha; a casa tira um retrato só;
+##   - na cidade: um ponto só, posto quando ela fica pronta; desde a 23.5, é o
+##     da casa, no próprio vidro, virado para a montanha (o endereço olha para
+##     ela); a casa tira um retrato só;
 ##   - a lente (19.6.1): de onde se anda pela sala, a janela fica fora da faixa
 ##     em que o shader aperta a vista, e o meio do retrato segue nítido;
 ##   - a chuva no vidro (19.6.1): a força chega ao shader sem refazer o
@@ -280,14 +281,17 @@ func _check_city() -> void:
 	await _frames(4)
 	var points := get_nodes_in_group(&"window_view_point")
 	_check("o ponto só entra com a cidade pronta", before_ready == 0)
-	_check("a cidade oferece um ponto só", points.size() == 1)
+	_check("há um ponto só, o da casa (23.5: no próprio vidro)", points.size() == 1
+			and points[0] == home.get_view_point())
 	_check("a casa tirou um retrato só (e a janela usa o da cidade)", view.capture_count == 1 and view.has_portrait())
 	_check("a câmera do retrato não vê a casa nem o corpo do jogador (20.3)",
 			view.hidden_layers == home.INTERIOR_LAYER_MASK | AvatarBody.player_layers())
 	if points.size() == 1:
 		var point: Node3D = points[0]
-		_check("o ponto fica alto, acima dos letreiros dos bairros", point.global_position.y >= 30.0)
-		_check("o ponto esconde a camada das placas dos bairros", point.hidden_layers == DistrictSign.RENDER_LAYER_MASK)
+		var glass_center: Vector3 = home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, -home.ROOM_SIZE.z / 2.0))
+		_check("o ponto fica no vidro da casa", point.global_position.distance_to(glass_center) < 0.05)
+		_check("o ponto esconde a camada das placas dos bairros (o mundo pede à casa)",
+				point.hidden_layers == DistrictSign.RENDER_LAYER_MASK)
 		var trails := get_nodes_in_group(&"mountain_trail")
 		if not trails.is_empty():
 			var tower: Vector3 = trails[0].tower_spot()
@@ -309,17 +313,17 @@ func _check_city() -> void:
 	home.set_weather_rain(0.7)
 	await _frames(2)
 	_check("a força da chuva chega ao vidro, sem refazer o retrato",
-			is_equal_approx(float(home._window_material.get_shader_parameter("rain")), 0.7)
+			is_equal_approx(float(home.get_glass_material().get_shader_parameter("rain")), 0.7)
 			and view.capture_count == captures)
 	var app = root.get_node("AppConfig")
 	app.set_home_theme("cabana")
 	await _frames(3)
 	_check("trocar o tema refaz o vidro e a chuva continua nele",
-			is_equal_approx(float(home._window_material.get_shader_parameter("rain")), 0.7))
+			is_equal_approx(float(home.get_glass_material().get_shader_parameter("rain")), 0.7))
 	app.set_home_theme("")
 	await _frames(3)
 	home.set_weather_rain(0.0)
-	_check("sem chuva, o vidro volta a 0", float(home._window_material.get_shader_parameter("rain")) == 0.0)
+	_check("sem chuva, o vidro volta a 0", float(home.get_glass_material().get_shader_parameter("rain")) == 0.0)
 	_check_sign_layers(city)
 	city.queue_free()
 	await _frames(3)

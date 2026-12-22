@@ -112,7 +112,7 @@ func _run() -> void:
 	# A abertura (tela GAME HUB) termina antes de andar; a caminhada é na rua.
 	while player.in_intro:
 		await process_frame
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	var far := _far_street(city)
 	var path: Array[Vector3] = [Vector3(0, 0.1, 19), Vector3(far, 0.1, 19), Vector3(far, 0.1, -far), Vector3(far, 0.1, 19), Vector3(0, 0.1, 19)]
 	player.teleport_to(Transform3D(Basis.looking_at(Vector3.RIGHT), path[0]))
@@ -149,7 +149,7 @@ func _run() -> void:
 	# Trecho dentro de casa: gira no lugar, uma volta completa em ~3 s.
 	var home = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true, home.outside_hidden_layers)
 	for i in WARMUP_FRAMES:
 		await process_frame
 	var home_deltas: Array[float] = []
@@ -226,7 +226,7 @@ func _measure_mountain(city: Node, player: Node3D, games: int, quality: String, 
 		if forward.length_squared() > 0.000001:
 			facing = Basis.looking_at(forward.normalized())
 			break
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	player.teleport_to(Transform3D(facing, position + Vector3.UP * 0.1))
 	for i in WARMUP_FRAMES:
 		await process_frame

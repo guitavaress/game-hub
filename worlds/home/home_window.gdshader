@@ -23,8 +23,26 @@
 // um rastro limpo com gotinhas. Cada gota é uma lente: mostra a vista virada
 // (de noite, as luzes da cidade aparecem nelas) e pega o brilho da sala. Tudo
 // por conta (sorteio por número inteiro), sem textura. Com 0, nada disso roda.
+//
+// A NEVE NO VIDRO (Fase 23.9): com "snow" ligado (a casa liga quando o que cai
+// lá fora, no endereço dela, é neve), o "rain" vira a força da nevasca e o
+// vidro mostra flocos grudados e flocos caindo devagar e de lado, sem gota
+// escorrendo, sem névoa molhada e sem efeito de lente.
+//
+// O VIDRO DE VERDADE (Fase 23.5): com "live" ligado (a casa liga na Alta e na
+// Média), o vidro é transparente: o mundo de verdade aparece atrás dele, e o
+// shader só põe por cima o que é do vidro (o véu frio, a chuva no vidro, os
+// riscos da chuva lá fora e o reflexo da sala e das lâmpadas). Aí "view_mix"
+// é a entrada do mundo: 0 = a vista de reserva (opaca, enquanto o mundo
+// monta), 1 = o vidro limpo. A cor sai já multiplicada pela transparência
+// (blend_premul_alpha): o que é luz (o reflexo) soma, sem tapar o fundo. Com
+// "live" desligado (a Leve, e o quadro que só o espelho vê), tudo fica como
+// antes: o retrato, opaco.
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, shadows_disabled, blend_premul_alpha;
+
+// O vidro de verdade (veja acima). false = o retrato.
+uniform bool live = false;
 
 // 0 = dia, 1 = noite.
 uniform float night = 0.0;
@@ -49,6 +67,10 @@ uniform vec3 rain_tint_night : source_color = vec3(0.16, 0.17, 0.21);
 // na borda, a vista do outro lado).
 uniform float drop_refraction = 0.5;
 
+// --- A neve no vidro (Fase 23.9) ---
+// 1 = o que cai lá fora é neve (os flocos no lugar das gotas); 0 = chuva.
+uniform float snow : hint_range(0.0, 1.0) = 0.0;
+
 // --- A vista de verdade (o WindowView preenche) ---
 // O retrato da vez e o anterior (durante a troca de fase do dia).
 uniform sampler2D view_texture : source_color, filter_linear, repeat_disable;
@@ -70,7 +92,8 @@ uniform float view_gain = 1.25;
 // montanha com cara de dia.
 uniform float view_night_gain = 1.6;
 // As luzes mais fortes do retrato (néon, janelas acesas) passam do branco e
-// acendem o brilho (glow) da casa: a partir de que claridade, e quanto.
+// acendem o brilho (glow) da casa: a partir de que claridade, e quanto. Só à
+// noite (23.10): de dia, quem é claro é a neve, e a janela estourava.
 uniform float view_glow_from = 0.55;
 uniform float view_glow = 1.6;
 
@@ -222,12 +245,61 @@ vec4 glass_rain(vec2 p, float amount) {
 	return vec4(best, slide.w);
 }
 
+// --- A neve lá fora e no vidro (Fase 23.9) ----------------------------------
+const float FLAKE_FALL = 0.5;      // m/s, devagar
+const float FLAKE_DRIFT = 0.6;     // m/s de lado (o vento)
+
+// Os flocos de um plano a "depth" m atrás do vidro, em células de "cell" m:
+// cada um cai devagar, balança e anda de lado. Devolve quanto o pixel é
+// floco (0 a 1). Longe, o floco menor que o pixel perde força (não pisca).
+float flake_layer(vec3 dir, float depth, float cell, float radius, float presence, int seed) {
+	float t = (-depth - local_camera.z) / dir.z;
+	vec2 q = local_camera.xy + dir.xy * t;
+	q.y += TIME * FLAKE_FALL;
+	q.x += TIME * FLAKE_DRIFT;
+	ivec2 id = ivec2(floor(q / cell));
+	float phase = rand(id, seed) * TAU;
+	vec2 sway = vec2(sin(TIME * 0.9 + phase) * cell * 0.2, 0.0);
+	vec2 jitter = vec2(rand(id, seed + 1), rand(id, seed + 2)) - 0.5;
+	vec2 center = (vec2(id) + 0.5 + jitter * 0.4) * cell + sway;
+	float r = radius * (0.6 + 0.8 * rand(id, seed + 3));
+	float pixel = max(fwidth(q.x), 0.0001);
+	float flake = 1.0 - smoothstep(r - pixel * 0.5, r + pixel, length(q - center));
+	flake *= clamp(r * 2.0 / pixel, 0.0, 1.0);
+	return flake * step(rand(id, seed + 4), presence);
+}
+
+// Os três planos juntos (a 1,5, 4 e 10 m do vidro). A quantidade cresce com a
+// força: na fraca, poucos; na nevasca, cheio.
+float falling_snow(vec3 dir, float amount) {
+	float presence = 0.15 + amount * 0.55;
+	float near = flake_layer(dir, 1.5, 0.22, 0.016, presence, 601);
+	float middle = flake_layer(dir, 4.0, 0.4, 0.03, presence, 701);
+	float far = flake_layer(dir, 10.0, 0.8, 0.06, presence, 801);
+	return clamp(near + middle * 0.8 + far * 0.6, 0.0, 1.0);
+}
+
+// Os flocos grudados no vidro (em metros, no plano do vidro): pontos moles de
+// dois tamanhos, que aparecem, ficam e derretem devagar. Só o quanto o pixel é
+// floco (sem "normal": a neve não faz lente).
+float glass_snow(vec2 p, float amount) {
+	float many = pow(amount, 1.2);
+	float big = still_drops(p, 0.06, vec2(0.006, 0.014), many * 0.7, 0.02, 51).z;
+	float small = still_drops(p + vec2(0.011, 0.017), 0.028, vec2(0.003, 0.006), many * 0.8, 0.035, 61).z;
+	return max(big, small);
+}
+
+// A cor dos flocos: branco azulado de dia, cinza escuro de noite.
+vec3 snow_color() {
+	return mix(vec3(0.95, 0.97, 1.0), vec3(0.42, 0.47, 0.58), night);
+}
+
 // A chuva por cima da vista (antes do vidro): os riscos, a névoa do vidro
 // molhado (limpa no rastro e nas gotas) e a borda escura da gota.
 vec3 rain_over(vec3 color, vec4 wet, float streaks) {
 	vec3 tint = mix(rain_tint_day, rain_tint_night, night);
 	color += (color * 0.6 + tint * 0.5) * streaks;
-	float haze = rain * 0.16 * (1.0 - max(wet.w, wet.z));
+	float haze = rain * 0.16 * (1.0 - max(wet.w, wet.z)) * (1.0 - snow);
 	color = mix(color, tint, haze);
 	float rim = smoothstep(0.55, 1.0, length(wet.xy)) * wet.z;
 	color *= (1.0 - rim * 0.6) * (1.0 + wet.z * 0.1);
@@ -342,13 +414,14 @@ vec3 portrait_view(vec3 dir, out float lights, out float outside) {
 	// O que já era claro no retrato passa do branco e brilha (glow).
 	float bright = max(max(color.r, color.g), color.b);
 	lights = smoothstep(0.25, 0.6, bright);
-	color *= 1.0 + view_glow * smoothstep(view_glow_from, 1.0, bright);
+	color *= 1.0 + view_glow * night * smoothstep(view_glow_from, 1.0, bright);
 	return color;
 }
 
-// O vidro por cima do retrato: véu, reflexo da sala e das lâmpadas.
-vec3 glass(vec3 color, vec3 dir, vec2 uv) {
-	color = mix(color, glass_tint * (0.25 + 0.75 * (1.0 - night)), glass_veil);
+// O que o vidro reflete da sala (é luz: soma por cima do que está atrás):
+// o reflexo quente da sala e o brilho das lâmpadas.
+vec3 glass_reflections(vec3 dir, vec2 uv) {
+	vec3 color = vec3(0.0);
 	// Fresnel: de frente o vidro reflete pouco; de lado, bem mais.
 	float facing = clamp(-dir.z, 0.0, 1.0);
 	float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
@@ -372,6 +445,73 @@ vec3 glass(vec3 color, vec3 dir, vec2 uv) {
 	return color;
 }
 
+// O vidro por cima do retrato: véu, reflexo da sala e das lâmpadas.
+vec3 glass(vec3 color, vec3 dir, vec2 uv) {
+	color = mix(color, glass_tint * (0.25 + 0.75 * (1.0 - night)), glass_veil);
+	return color + glass_reflections(dir, uv);
+}
+
+// Uma camada por cima da outra, com transparência ("over"), as duas com a cor
+// já multiplicada pelo alfa: em rgb a cor, em a o quanto tapa o que está atrás.
+vec4 over(vec4 below, vec3 color, float alpha) {
+	return vec4(color * alpha + below.rgb * (1.0 - alpha), alpha + below.a * (1.0 - alpha));
+}
+
+// O VIDRO DE VERDADE (Fase 23.5): a vista de reserva (só até o mundo ficar
+// pronto) e, por cima do mundo, o que é do vidro. A gota não desvia o mundo de
+// verdade (seria ler a tela): ela fica um pouco mais clara, com a borda escura
+// e o brilho, como vista de longe.
+vec4 live_glass(vec3 dir, vec3 view_dir, vec4 wet, float streaks, vec2 flakes, vec2 uv) {
+	float m = view_mix;
+	vec4 c = vec4(0.0);
+	if (m < 1.0) {
+		c = vec4(fallback_view(view_dir, uv) * (1.0 - m), 1.0 - m);
+	}
+	vec3 tint = mix(rain_tint_day, rain_tint_night, night);
+	// Os riscos da chuva lá fora: fios claros.
+	c = over(c, tint * 1.4, clamp(streaks * 0.55, 0.0, 1.0));
+	// O véu frio do vidro.
+	c = over(c, glass_tint * (0.25 + 0.75 * (1.0 - night)), glass_veil);
+	// A névoa do vidro molhado (limpa no rastro e nas gotas).
+	c = over(c, tint, rain * 0.16 * (1.0 - max(wet.w, wet.z)) * (1.0 - snow));
+	// A neve: flocos caindo lá fora (flakes.y) e grudados no vidro (flakes.x).
+	c = over(c, snow_color(), flakes.y * 0.7);
+	c = over(c, snow_color(), flakes.x * 0.9);
+	// A gota e a borda escura dela.
+	c = over(c, tint * 1.2, wet.z * 0.22);
+	c = over(c, vec3(0.0), smoothstep(0.55, 1.0, length(wet.xy)) * wet.z * 0.45);
+	// O que o vidro reflete soma, sem tapar o fundo.
+	c.rgb += glass_reflections(dir, uv) + drop_glint(wet);
+	return c;
+}
+
+// O RETRATO (a Leve e o quadro do espelho): a vista de reserva e, quando o
+// retrato chega, ele, com a chuva e o vidro por cima. Tudo opaco.
+vec3 portrait_glass(vec3 dir, vec3 view_dir, vec4 wet, float streaks, vec2 flakes, vec2 uv) {
+	float m = view_mix;
+	vec3 color = vec3(0.0);
+	if (m < 1.0) {
+		// À noite, a reserva some no primeiro terço da entrada.
+		float leaving = mix(1.0 - m, 1.0 - smoothstep(0.0, 0.35, m), night);
+		color = rain_over(fallback_view(view_dir, uv), wet, streaks) * leaving;
+	}
+	if (m > 0.0) {
+		float lights = 0.0;
+		float outside = 0.0;
+		vec3 seen = portrait_view(view_dir, lights, outside);
+		// Muito de lado o vidro vira quase espelho: fora da lente do retrato,
+		// em vez da beirada comprimida, um véu escuro do vidro.
+		seen = mix(seen, glass_tint * (0.12 + 0.6 * (1.0 - night)), outside);
+		lights *= 1.0 - outside;
+		vec3 view = glass(rain_over(seen, wet, streaks), dir, uv);
+		float lit = mix(smoothstep(0.5, 1.0, m), smoothstep(0.3, 0.75, m), lights);
+		color += view * mix(m, lit, night);
+	}
+	// A neve por cima de tudo (na chuva, "flakes" é zero e nada muda).
+	color = mix(color, snow_color(), max(flakes.y * 0.7, flakes.x * 0.9));
+	return color + drop_glint(wet);
+}
+
 void fragment() {
 	vec3 dir = normalize(local_position - local_camera);
 	if (dir.z > -0.01) {
@@ -382,29 +522,21 @@ void fragment() {
 	vec4 wet = vec4(0.0);
 	float streaks = 0.0;
 	vec3 view_dir = dir;
-	if (rain > 0.001) {
+	vec2 flakes = vec2(0.0);
+	if (rain > 0.001 && snow > 0.5) {
+		// Neve: flocos no lugar das gotas e dos riscos, sem lente.
+		flakes = vec2(glass_snow(local_position.xy, rain), falling_snow(dir, rain));
+	} else if (rain > 0.001) {
 		wet = glass_rain(local_position.xy, rain);
 		streaks = falling_rain(dir, rain);
 		view_dir = normalize(vec3(dir.xy - wet.xy * wet.z * drop_refraction, dir.z));
 	}
-	float m = view_mix;
-	vec3 color = vec3(0.0);
-	if (m < 1.0) {
-		// À noite, a reserva some no primeiro terço da entrada.
-		float leaving = mix(1.0 - m, 1.0 - smoothstep(0.0, 0.35, m), night);
-		color = rain_over(fallback_view(view_dir, UV), wet, streaks) * leaving;
+	if (live) {
+		vec4 seen_through = live_glass(dir, view_dir, wet, streaks, flakes, UV);
+		ALBEDO = seen_through.rgb;
+		ALPHA = seen_through.a;
+	} else {
+		ALBEDO = portrait_glass(dir, view_dir, wet, streaks, flakes, UV);
+		ALPHA = 1.0;
 	}
-	if (m > 0.0) {
-		float lights = 0.0;
-		float outside = 0.0;
-		vec3 seen = portrait_view(view_dir, lights, outside);
-		// Muito de lado o vidro vira quase espelho: fora da lente do retrato,
-		// em vez da beirada comprimida, um véu escuro do vidro.
-		seen = mix(seen, glass_tint * (0.12 + 0.6 * (1.0 - night)), outside);
-		lights *= 1.0 - outside;
-		vec3 view = glass(rain_over(seen, wet, streaks), dir, UV);
-		float lit = mix(smoothstep(0.5, 1.0, m), smoothstep(0.3, 0.75, m), lights);
-		color += view * mix(m, lit, night);
-	}
-	ALBEDO = color + drop_glint(wet);
 }

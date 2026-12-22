@@ -194,6 +194,7 @@ func _run() -> void:
 			twin.global_transform = camera.global_transform
 			for i in SETTLE_FRAMES:
 				await process_frame
+			await _settle_eye(day_night)
 			await RenderingServer.frame_post_draw
 			var label := _district_label if not _district_label.is_empty() else district
 			var file := "%s/%s_%s_%s.png" % [folder, label, point["name"], hour_label(hour)]
@@ -204,7 +205,22 @@ func _run() -> void:
 
 	config.set_quality(original_quality)
 	config.set_sky(original_sky)
+	# Desmonta antes de sair, como o capturar_casa.
+	frame.queue_free()
+	city.queue_free()
+	for i in 3:
+		await process_frame
 	quit()
+
+
+## O OLHO ASSENTADO (Fase 23.10.1): o mesmo critério do capturar_casa
+## (DayNight.settle_exposure: o olho se acerta em SETTLE_SECONDS e volta ao
+## passo normal). Sem isso, com a velocidade normal, os SETTLE_FRAMES deixavam
+## o olho a meio caminho. Na Leve (sem o olho automático), não muda nada.
+func _settle_eye(day_night: Node) -> void:
+	day_night.call("settle_exposure")
+	await create_timer(float((day_night.get_script() as GDScript).SETTLE_SECONDS)).timeout
+	await process_frame
 
 
 ## Ponto de extensão: um script de amostra (que estende este) põe aqui o que

@@ -2,9 +2,10 @@ extends SceneTree
 ## Teste do começo em casa (Fase 9.3), forçando a abertura mesmo sem janela:
 ##   - o jogador nasce dentro de casa, com a tela "GAME HUB" por um instante;
 ##   - logo depois anda pela casa, com a tela clara, enquanto a cidade monta;
-##   - a porta da rua fica trancada mostrando "Montando a cidade… N%";
+##   - a saída fica trancada mostrando "Montando a cidade… N%": a porta da rua
+##     até a casa chegar ao endereço e, na torre (23.4), o elevador até o fim;
 ##   - a busca e o mapa não abrem enquanto a cidade monta (o menu Esc abre);
-##   - quando a cidade fica pronta, a porta destranca;
+##   - quando a cidade fica pronta, a porta e o elevador destrancam;
 ##   - imprime o pior quadro durante a montagem, com a biblioteca de verdade
 ##     e com 200 jogos falsos (tests/fake_library.gd);
 ##   - quando a cidade fica pronta, aparece "A cidade está pronta" (Fase 10.7).
@@ -43,6 +44,16 @@ func _run() -> void:
 	quit()
 
 
+## A saída de casa está trancada? A porta da rua, ou, na torre (23.4), o
+## elevador (a porta abre assim que a casa chega ao endereço).
+func _exit_locked(city: Node, door) -> bool:
+	if not door.is_open():
+		return true
+	var tower = city.get_home_tower()
+	return tower != null and tower.get_elevator().is_locked() \
+			and tower.get_elevator().locked_reason.begins_with("Montando a cidade")
+
+
 ## Monta a cidade com a abertura ligada, confere tudo e mede os quadros.
 func _start_city() -> void:
 	var fade = root.get_node("ScreenFade")
@@ -52,13 +63,16 @@ func _start_city() -> void:
 	var ready_at := [-1]
 	city.city_ready.connect(func() -> void: ready_at[0] = Time.get_ticks_usec())
 	root.add_child(city)
-	# Fase 22.2: os atributos da casa são conferidos AQUI, logo depois do
-	# add_child e antes de qualquer quadro. Depois de 1 quadro de física, a área
-	# da casa (body_entered) já teria posto os atributos certos e esconderia um
-	# _open_at_home que esquecesse deles.
+	# O "em casa" é conferido AQUI, logo depois do add_child e antes de qualquer
+	# quadro. Depois de 1 quadro de física, a área da casa (body_entered) já
+	# teria ligado o "em casa" e esconderia um _open_at_home que esquecesse dele.
+	# Fase 23.5: a câmera fica com os atributos da cidade (sem os dela), e o "em
+	# casa" esconde as placas e liga a oclusão.
 	var first_player = city.get_node("Player")
-	var first_attributes: CameraAttributes = first_player.get_node("Head/Camera3D").attributes
-	var first_home_attributes: CameraAttributes = city.get_home().get_camera_attributes()
+	var first_camera: Camera3D = first_player.get_node("Head/Camera3D")
+	var first_attributes: CameraAttributes = first_camera.attributes
+	var first_signs_hidden: bool = first_camera.cull_mask & DistrictSign.RENDER_LAYER_MASK == 0
+	var first_occlusion: bool = first_camera.get_viewport().use_occlusion_culling
 	await process_frame
 	await process_frame
 
@@ -69,10 +83,9 @@ func _start_city() -> void:
 	_check("nasceu no ponto de nascer da casa",
 			player.global_position.distance_to(home.get_spawn_transform().origin) < 0.5)
 	_check("está em casa (ambiente da casa)", player.is_indoors())
-	# Fase 22.2: desde o primeiro quadro, a exposição neutra da casa (lida logo
-	# depois do add_child, lá em cima).
-	_check("desde o add_child: os atributos de câmera da casa (sem exposição automática)",
-			first_attributes != null and first_attributes == first_home_attributes)
+	# Desde o primeiro quadro (lido logo depois do add_child, lá em cima).
+	_check("desde o add_child: em casa, com os atributos da cidade (23.5), sem placas e com oclusão",
+			first_attributes == null and first_signs_hidden and first_occlusion)
 	var forward: Vector3 = -player.global_basis.z
 	var from_north := absf(rad_to_deg(Vector2(forward.x, forward.z).angle_to(Vector2(0.0, -1.0))))
 	_check("entre a janela e a estante (%.0f° do norte para o oeste)" % from_north,
@@ -88,6 +101,7 @@ func _start_city() -> void:
 	var frames := 0
 	var last_us := Time.get_ticks_usec()
 	var saw_percent := false
+	var saw_elevator_percent := false
 	var checked_free := false
 	while ready_at[0] == -1 and Time.get_ticks_usec() - started_us < 60_000_000:
 		await process_frame
@@ -97,6 +111,9 @@ func _start_city() -> void:
 		frames += 1
 		if door.locked_reason.contains("%"):
 			saw_percent = true
+		var tower = city.get_home_tower()
+		if tower != null and tower.get_elevator().locked_reason.contains("%"):
+			saw_elevator_percent = true
 		if not checked_free and not player.in_intro and ready_at[0] == -1:
 			checked_free = true
 			print("== a tela sumiu e a cidade ainda monta ==")
@@ -114,7 +131,7 @@ func _start_city() -> void:
 				_check("a busca não abre com a cidade montando", not player.get_game_search().can_open())
 				_check("o mapa não abre com a cidade montando", not player.get_world_map().can_open())
 				_check("o menu de pausa abre", player.get_pause_menu().can_open())
-				_check("a porta continua trancada", not door.is_open())
+				_check("a saída continua trancada (a porta, ou o elevador da torre)", _exit_locked(city, door))
 			else:
 				print("   (a cidade ficou pronta antes da tela sumir: sem conferir a montagem)")
 			last_us = Time.get_ticks_usec()
@@ -124,6 +141,10 @@ func _start_city() -> void:
 	_check("a cidade ficou pronta", city.is_city_ready())
 	_check("a porta mostrou a porcentagem", saw_percent)
 	_check("a porta destrancou", door.is_open() and door.locked_reason.is_empty())
+	var ready_tower = city.get_home_tower()
+	_check("o loft mora na torre, e o elevador destrancou", ready_tower != null
+			and not ready_tower.get_elevator().is_locked())
+	_check("o painel do elevador mostrou a porcentagem", saw_elevator_percent)
 	_check("busca liberada", not player.world_loading)
 	_check("o jogador continua em casa", player.is_indoors())
 	await create_timer(1.0).timeout  # a tela GAME HUB some aos ~1,2 s

@@ -56,11 +56,14 @@
 - `components/ambient_emitter/ambient_emitter.gd` — Som ambiente em 3D: ouvido de perto e sumindo com a distância.
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
+- `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do
 - `components/desk_monitor_3d/desk_monitor_source.gd` — FONTE DE MONITOR (Fase 14.28): o que um monitor da mesa (DeskMonitor3D)
 - `components/desk_monitor_3d/desk_monitor_view.gd` — O CONTEÚDO de um monitor da mesa (Fase 14.19, 14.28): desenha a imagem da
+- `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
+- `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
 - `components/friend_npc/friend_npc.gd` — Um amigo da Steam "em pessoa", como HOLOGRAMA: um corpo de gente (modelo
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
@@ -87,6 +90,7 @@
 - `ui/controls_hint.gd` — Cartão de controles da PRIMEIRA VEZ (Fase 10.7): uma faixa no pé da tela
 - `ui/district_title.gd` — Título ao entrar num BAIRRO (Fase 11.11): o nome grande, na cor néon, e
 - `ui/door_charge.gd` — O que aparece enquanto o jogador espera na porta de um jogo (1,5 s):
+- `ui/eyelids.gd` — AS PÁLPEBRAS (Fase 23.12): os olhos de quem dorme, por cima da imagem.
 - `ui/feedback_view.gd` — Conteúdo para o menu de pausa. O hospedeiro cuida da pausa e do mouse.
 - `ui/game_screen.gd` — Tela de um jogo, mostrada por cima de tudo (dentro da "cortina" do ScreenFade)
 - `ui/game_search.gd` — Busca de jogos (Tab): um campo de 500 px no alto da tela e, embaixo, os
@@ -155,7 +159,8 @@
 - `worlds/city/district_sector.gd` — Plano espacial de um bairro. O primeiro bloco recebe o pórtico.
 - `worlds/city/district_sign.gd` — Letreiro de um bairro: o nome em néon sobre uma PLACA grafite, com um filete
 - `worlds/city/district_weather.gd` — O que CAI num lugar quando o mundo chove (Fase 7.6; chuva refeita na 19.5;
-- `worlds/city/home_door_facade.gd` — A FACHADA da porta "Casa" na praça (Fase 9.10): um quiosque de tijolo, do
+- `worlds/city/home_cabin.gd` — A CABANA POR FORA (Fase 23.8): o prédio da casa da cabana, visto de fora, no
+- `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
 - `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.
 - `worlds/city/sector_layout.gd` — Planta da cidade em SETORES (Fase 15.3): cada bairro ganha uma fatia que vai
@@ -168,6 +173,7 @@
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,
 - `worlds/home/home.gd` — A CASA (Fase 9): o loft onde o jogador mora. É uma cena própria e não
+- `worlds/home/home_bed.gd` — A CAMA (Fase 23.12): dormir fecha o hub. Olhar e apertar E deita o jogador, os
 - `worlds/home/home_decor.gd` — O ENFEITE de um tema da casa (Fase 13): os móveis de enfeite e as luminárias
 - `worlds/home/home_materials.gd` — Os materiais da casa (Fase 9.9), num lugar só: a casa e os móveis usam os
 - `worlds/home/home_mirror.gd` — O ESPELHO da casa (Fase 13.10): você se vê nele, com o avatar escolhido.
@@ -219,7 +225,7 @@
 - `tools/gerar_estrelas.gd` — Gera as duas imagens do céu noturno usadas pelo Sky3D, no lugar da Via
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
-- `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres e profiles/home_catalog.tres (Fase 13.1) pela
+- `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
 - `tools/linux/testar_compositor.gd` — Teste manual do compositor (Fase 14): um quadro 3D com um app dentro.
@@ -227,6 +233,7 @@
 - `tools/medir_arvores.gd` — A MEDIDA das árvores (Fase 19.2; 19.3: o jogo como está, com o TreeModel
 - `tools/medir_desempenho.gd` — Mede o desempenho da cidade andando (Fase 8). Rode COM JANELA, à mão:
 - `tools/medir_encontro_casa.gd` — MEDIDA DO ENCONTRO NA CASA (Fase 21.10): a casa com 3 visitantes custa
+- `tools/medir_sonda.gd` — MEDE quanto a luz ambiente da sonda da sala muda a imagem (Fase 23.5.2), para
 - `tools/medir_voz_casa.gd` — MEDIDA DA VOZ NA CASA (Fase 21.8): quanto a voz custa no quadro do jogo.
 - `tools/pacote/licenca_godot.gd` — Gera a licença da Godot para o pacote do Windows (Fase 18.6).
 - `tools/pacote/listar_pck.gd` — Lista tudo o que está dentro de um pck e procura segredos nele (Fase 18.6).

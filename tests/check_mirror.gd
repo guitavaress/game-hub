@@ -10,6 +10,8 @@ extends SceneTree
 ##   - trocar as cores do avatar no config.cfg pinta o corpo do reflexo;
 ##   - Fase 20.3: o espelho não tem corpo próprio, reflete o inteiro do jogador
 ##     (PlayerAvatar), e não vê o corpo de primeira pessoa.
+##   - Fase 23.5: o espelho vê o retrato da janela num quadro só dele, no lugar
+##     do vidro de verdade (a cidade não entra no espelho).
 
 const CONFIG := "user://config.cfg"
 const REFLECTION_MASK := 1 << 18
@@ -51,6 +53,12 @@ func _run() -> void:
 	_check("a câmera do espelho vê o reflexo e o interior", mirror_camera.cull_mask & REFLECTION_MASK != 0
 			and mirror_camera.cull_mask & (1 << 19) != 0 and mirror_camera.cull_mask & 1 == 0)
 	_check("e não vê o corpo de primeira pessoa", mirror_camera.cull_mask & FIRST_PERSON_MASK == 0)
+	# 23.5: na Alta e na Média o vidro é de verdade (a cidade atrás), e o espelho
+	# não vê a cidade: ele vê o retrato num quadro atrás do vidro, na camada dele.
+	var portrait: MeshInstance3D = home.get_mirror_view()
+	_check("o espelho vê o retrato da janela no lugar do vidro (23.5)", portrait != null
+			and portrait.layers == REFLECTION_MASK
+			and (portrait.material_override as ShaderMaterial).get_shader_parameter("live") != true)
 	_check("o espelho não tem corpo próprio", mirror.get_node_or_null("ReflectionBody") == null
 			and mirror.find_children("*", "Skeleton3D", true, false).is_empty())
 	_check("o corpo do espelho é o inteiro do jogador", mirror.get_body() == player.get_avatar().get_full_body())
@@ -58,7 +66,7 @@ func _run() -> void:
 
 	print("== ligado só quando importa ==")
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(4)
 	_check("no ponto de nascer (longe), desligado", not mirror.is_active()
 			and viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
@@ -74,10 +82,10 @@ func _run() -> void:
 	_check("de costas para o espelho, desligado", not mirror.is_active())
 	_stand_in_front(player, home, mirror, 1.8, false)
 	await _frames(4)
-	player.set_indoors(null, null)
+	player.set_indoors(false)
 	await _frames(3)
 	_check("fora de casa, desligado", not mirror.is_active())
-	player.set_indoors(home.get_environment(), home.get_camera_attributes())
+	player.set_indoors(true)
 	await _frames(3)
 	_check("de volta em casa, liga de novo", mirror.is_active())
 

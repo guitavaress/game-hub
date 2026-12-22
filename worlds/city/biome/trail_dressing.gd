@@ -8,7 +8,12 @@ extends Node3D
 ##   - lampiões baixos a cada ~9 m, alternando os lados, acesos à noite
 ##     (grupo "city_night", como os postes);
 ##   - na entrada (o vão da mureta), dois pilares de pedra e a placa
-##     "Trilha do Mirante" virada para a cidade.
+##     "Trilha do Mirante" virada para a cidade;
+##   - 23.8: o PORTÃO DO LADO, um trecho da parede de um lado da trilha (em
+##     volta de gate_center, até gate_radius) que pode abrir (set_side_gate_open):
+##     a parede some e as estacas e a corda dali somem junto. Fechado (o
+##     padrão), é uma parede como as outras. Quem abre é a cidade, quando há
+##     uma construção na clareira do pé da trilha (a cabana).
 ##
 ## As contas (onde ficam as paredes, as estacas e os lampiões) são funções
 ## estáticas e puras, para os testes conferirem sem montar nada.
@@ -60,6 +65,14 @@ const TEXT_HEIGHT: float = 0.42
 const FONT_SIZE: int = 96
 const STONE_COLOR: Color = Color(0.55, 0.56, 0.6)
 
+## O portão do lado (23.8): o meio dele no chão e o raio. Postos por quem monta,
+## ANTES do setup (Vector2.INF = sem portão).
+var gate_center: Vector2 = Vector2.INF
+var gate_radius: float = 0.0
+var _gate_wall: CollisionShape3D
+var _gate_stakes: PackedInt32Array = PackedInt32Array()
+var _gate_ropes: PackedInt32Array = PackedInt32Array()
+var _gate_open: bool = false
 var _lamp_lights: Array[OmniLight3D] = []
 var _glass: StandardMaterial3D
 var _labels: Array[Label3D] = []
@@ -732,22 +745,69 @@ static func _ice_material() -> StandardMaterial3D:
 
 
 ## As paredes: um corpo só, com os quadriláteros verticais de todas as linhas.
+## O trecho do portão do lado (23.8) vai para um corpo à parte, que abre.
 func _add_walls(field: Heightfield, lines: Array[PackedVector3Array]) -> void:
 	var faces := PackedVector3Array()
+	var gate_faces := PackedVector3Array()
 	for line in lines:
 		for i in range(1, line.size()):
 			var a := _wall_span(field, line[i - 1])
 			var b := _wall_span(field, line[i])
-			faces.append_array([a[0], b[0], b[1], a[0], b[1], a[1]])
+			var quad := [a[0], b[0], b[1], a[0], b[1], a[1]]
+			var middle := (line[i - 1] + line[i]) / 2.0
+			if in_gate(Vector2(middle.x, middle.z)):
+				gate_faces.append_array(quad)
+			else:
+				faces.append_array(quad)
+	add_child(_wall_body("TrailWalls", faces))
+	if not gate_faces.is_empty():
+		var gate := _wall_body("SideGateWall", gate_faces)
+		add_child(gate)
+		_gate_wall = gate.get_child(0) as CollisionShape3D
+
+
+func _wall_body(body_name: String, faces: PackedVector3Array) -> StaticBody3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	var body := StaticBody3D.new()
-	body.name = "TrailWalls"
+	body.name = body_name
 	body.add_child(collision)
-	add_child(body)
+	return body
+
+
+## O ponto (no chão) fica no trecho do portão do lado?
+func in_gate(point: Vector2) -> bool:
+	return gate_center != Vector2.INF and point.distance_to(gate_center) <= gate_radius
+
+
+## Abre (ou fecha) o portão do lado: a parede dali deixa passar, e as estacas
+## e a corda dali somem (aberto) ou voltam (fechado).
+func set_side_gate_open(open: bool) -> void:
+	_gate_open = open
+	if _gate_wall != null:
+		_gate_wall.disabled = open
+	for item: Array in [["Stakes", _gate_stakes], ["Ropes", _gate_ropes]]:
+		var node := get_node_or_null(item[0]) as MultiMeshInstance3D
+		if node == null:
+			continue
+		var stored: Array = node.get_meta(&"gate_transforms", [])
+		var indices: PackedInt32Array = item[1]
+		for k in indices.size():
+			var shown: Transform3D = stored[k]
+			var hidden := Transform3D(Basis().scaled(Vector3.ZERO), shown.origin)
+			node.multimesh.set_instance_transform(indices[k], hidden if open else shown)
+
+
+func is_side_gate_open() -> bool:
+	return _gate_open
+
+
+## A parede do portão do lado (null sem portão), para os testes.
+func get_side_gate_wall() -> CollisionShape3D:
+	return _gate_wall
 
 
 ## Embaixo e em cima da parede num ponto: do mais baixo ao mais alto entre o
@@ -776,6 +836,28 @@ func _add_fence(field: Heightfield, lines: Array[PackedVector3Array]) -> void:
 			previous = top
 	_add_multimesh("Stakes", _box(STAKE_SIZE), CityDecor.make_material(WOOD_COLOR), stakes)
 	_add_multimesh("Ropes", _box(Vector3(ROPE_THICKNESS, ROPE_THICKNESS, 1.0)), CityDecor.make_material(ROPE_COLOR), ropes)
+	# As estacas e as cordas do portão do lado (23.8) ficam nas mesmas MultiMesh
+	# (a cerca é uma só); quem abre o portão só as esconde.
+	_gate_stakes = _gate_items(stakes, "Stakes")
+	_gate_ropes = _gate_items(ropes, "Ropes")
+
+
+## Os índices das peças que ficam no portão do lado, e os lugares delas (guardados
+## no nó, para voltar ao fechar).
+func _gate_items(items: Array[Transform3D], node_name: String) -> PackedInt32Array:
+	var indices := PackedInt32Array()
+	var stored: Array[Transform3D] = []
+	for i in items.size():
+		# Uma corda sai se uma das pontas (a origem mais ou menos meio z) está nele.
+		var a := items[i] * Vector3(0.0, 0.0, -0.5)
+		var b := items[i] * Vector3(0.0, 0.0, 0.5)
+		if in_gate(Vector2(a.x, a.z)) or in_gate(Vector2(b.x, b.z)):
+			indices.append(i)
+			stored.append(items[i])
+	var node := get_node_or_null(node_name)
+	if node != null:
+		node.set_meta(&"gate_transforms", stored)
+	return indices
 
 
 ## Os lampiões: a haste e o vidro em MultiMesh e uma luz pequena em cada um.

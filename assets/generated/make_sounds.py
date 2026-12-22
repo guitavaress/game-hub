@@ -11,6 +11,9 @@ Cria, nesta mesma pasta:
                        baixo do fogo + estalos da lenha (Fase 13.12)
   - rain_loop.wav      chuva (10 s, emenda sem "pulo"): chiado da chuva +
                        milhares de pingos no chão + rajadas (Fase 19.5)
+  - elevator_hum.wav   viagem de elevador (4,2 s): motor grave que sobe e
+                       desce de tom com a cabine (Fase 23.3)
+  - elevator_chime.wav o "plim" da chegada do elevador (Fase 23.3)
 
 Para gerar só alguns:  python assets/generated/make_sounds.py fire_crackle.wav
 
@@ -239,9 +242,60 @@ def rain_loop(seconds=10.0):
     return [s * 0.7 / peak for s in samples]
 
 
+def elevator_hum(seconds=4.2):
+    """Viagem de elevador (Fase 23.3): o zumbido grave do motor, que sobe de
+    tom na partida e desce na chegada (a curva da cabine acelerando e
+    freando), com um chiado bem baixo de ar no poço. Sem "tac-tac": a cabine
+    é lisa. Cresce e some nas pontas, para não dar clique."""
+    rng = random.Random(53)
+    count = int(seconds * RATE)
+    samples = []
+    phase = 0.0
+    whine_phase = 0.0
+    air = 0.0
+    air_smooth = 0.0
+    for i in range(count):
+        t = i / RATE
+        k = t / seconds
+        # A rapidez da cabine: 0 nas pontas e 1 no meio (sobe e desce suave).
+        speed = math.sin(math.pi * min(1.0, max(0.0, k))) ** 2
+        phase += 2 * math.pi * (62 + 10 * speed) / RATE           # o motor
+        whine_phase += 2 * math.pi * (310 + 140 * speed) / RATE   # o gemido fino
+        air = (air + rng.uniform(-0.02, 0.02)) * 0.996
+        air_smooth += (air - air_smooth) * 0.07
+        motor = 0.5 * math.sin(phase) + 0.22 * math.sin(2 * phase) + 0.1 * math.sin(3 * phase)
+        whine = 0.06 * math.sin(whine_phase) * speed
+        envelope = min(1.0, t / 0.35) * min(1.0, (seconds - t) / 0.5)
+        samples.append((motor * (0.55 + 0.45 * speed) + whine + air_smooth * 3.0 * speed) * envelope)
+    peak = max(abs(s) for s in samples)
+    return [s * 0.7 / peak for s in samples]
+
+
+def elevator_chime(seconds=1.6):
+    """O "plim" da chegada (Fase 23.3): um sino curto e limpo. Uma nota (sol)
+    com os parciais de um sino pequeno, que somem em tempos diferentes (os
+    agudos antes), e um ataque macio de 4 ms para não estalar."""
+    count = int(seconds * RATE)
+    base = 1568.0  # sol 6
+    # (múltiplo da nota, força, quão rápido some)
+    partials = [(1.0, 1.0, 3.2), (2.0, 0.35, 5.0), (2.76, 0.22, 7.0), (5.4, 0.08, 12.0)]
+    samples = []
+    for i in range(count):
+        t = i / RATE
+        attack = min(1.0, t / 0.004)
+        value = 0.0
+        for ratio, strength, decay in partials:
+            value += strength * math.exp(-t * decay) * math.sin(2 * math.pi * base * ratio * t)
+        samples.append(value * attack)
+    peak = max(abs(s) for s in samples)
+    return [s * 0.7 / peak for s in samples]
+
+
 SOUNDS = {
     "wind_loop.wav": wind,
     "metro_ride.wav": metro_ride,
+    "elevator_hum.wav": elevator_hum,
+    "elevator_chime.wav": elevator_chime,
     "city_bed.wav": city_bed,
     "fire_crackle.wav": fire_crackle,
     "rain_loop.wav": rain_loop,

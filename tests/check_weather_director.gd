@@ -310,20 +310,31 @@ func _check_city(app: Node) -> void:
 	print("== a luz de dentro de casa ==")
 	# Revisão da 19.6: com o céu fechado, o sol não pode entrar forte pela janela.
 	var home: Node = city._home
+	# 23.5: o sol falso segue o de verdade; aqui ele vem do lado da janela.
+	var window_sun: Vector3 = (home as Node3D).global_basis * Vector3(0.0, -0.6, 0.8)
+	home.set_sun_direction(window_sun)
 	home.set_night(0.0)
 	var sun: Light3D = home.get_sunlight()
 	var clear_energy := sun.light_energy if sun != null else 0.0
 	_check("a casa tem sol entrando pela janela de dia", sun != null and clear_energy > 0.0)
 	director.force("chuva_forte")
-	_check("chuva forte: o sol de dentro de casa quase some (%.2f de %.2f)" % [sun.light_energy, clear_energy],
-			sun.light_energy < clear_energy * 0.3)
+	# Revisão da 23.5: o force avisa a hora de novo, e a cidade devolve à casa o
+	# sol de verdade (e a fase do dia de agora). Sem repor, o teste mediria o sol
+	# da hora em que a bateria roda, e não o céu fechado.
+	_aim_home_sun(home, window_sun)
+	var covered: float = clear_energy * lerpf(1.0, home.COVERED_SUN, home._weather_cover)
+	_check("chuva forte: o sol de dentro de casa quase some (%.2f de %.2f; esperado %.2f)" % [sun.light_energy, clear_energy, covered],
+			home._weather_cover > 0.5 and is_equal_approx(sun.light_energy, covered) and sun.light_energy < clear_energy * 0.3)
 	_check("chuva forte: a força 1 chega ao vidro da janela", home.get_weather_rain() == 1.0)
 	director.force("chuva_fraca")
+	_aim_home_sun(home, window_sun)
 	_check("chuva fraca: a força 0,5 chega ao vidro", is_equal_approx(home.get_weather_rain(), 0.5))
 	director.force("nublado")
+	_aim_home_sun(home, window_sun)
 	_check("nublado: o vidro fica seco (0)", home.get_weather_rain() == 0.0)
 	director.force("")
 	director.step(WD.MENU_PASSAGE_SECONDS + 1.0)
+	_aim_home_sun(home, window_sun)  # a cidade pode ter avisado a hora de novo
 	_check("tempo limpo de novo: o sol volta inteiro", is_equal_approx(sun.light_energy, clear_energy))
 	_check("tempo limpo de novo: o vidro seco (0)", home.get_weather_rain() == 0.0)
 	home.set_night(day_night.get_night())
@@ -391,3 +402,11 @@ func _check(label: String, ok: bool) -> void:
 	print("  [%s] %s" % ["ok" if ok else "FALHOU", label])
 	if not ok:
 		failures += 1
+
+
+## Põe o sol da casa de novo do lado da janela, de dia (Revisão da 23.5): o
+## force do tempo avisa a hora de novo, e a cidade devolve à casa o sol de
+## verdade e a fase do dia de agora.
+func _aim_home_sun(home: Node, window_sun: Vector3) -> void:
+	home.set_night(0.0)
+	home.set_sun_direction(window_sun)

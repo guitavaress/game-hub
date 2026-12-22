@@ -96,14 +96,14 @@ func _run() -> void:
 		await create_timer(HOUR_SETTLE_SECONDS).timeout
 		var tag := "%02dh" % roundi(hour)
 		# Na praça.
-		_player.call("set_indoors", null, null)
+		_player.call("set_indoors", false)
 		await _shots("praca", tag, plaza, _sky_travel(city), plaza.origin)
 		# Em casa, a partir do ponto de nascer.
 		_player.call("teleport_to", home.call("get_spawn_transform"))
-		_player.call("set_indoors", home.call("get_environment"), home.call("get_camera_attributes"))
+		_player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
 		var spawn: Transform3D = home.call("get_spawn_transform")
-		var travel: Vector3 = home.call("sun_direction")
-		# O meio da mancha de sol no chão (o mesmo cálculo do rebote, em Home._build_sun).
+		var travel: Vector3 = home.call("sun_travel_local")
+		# O meio da mancha de sol no chão (o mesmo cálculo do rebote, em Home._update_sun).
 		var window := Vector3(float(home.get("WINDOW_CENTER_X")), float(home.get("WINDOW_CENTER_Y")), -(home.get("ROOM_SIZE") as Vector3).z / 2.0)
 		var patch: Vector3 = window + travel * (window.y / -travel.y)
 		await _shots("casa", tag, Transform3D(spawn.basis, _player.global_position), home.global_basis * travel,

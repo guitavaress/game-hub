@@ -48,7 +48,6 @@ func _run() -> void:
 	var shelf = home.get_node("LibraryShelf")
 	var desk = home.get_node("ComputerDesk")
 	var front_door = home.get_front_door()
-	var env: Environment = home.get_environment()
 
 	# Um segundo tema: cópia do loft com outras cores (só existe neste teste).
 	var other: HomeProfile = loft.duplicate(true)
@@ -56,6 +55,9 @@ func _run() -> void:
 	other.display_name = "Teste"
 	other.floor.color = Color(0.1, 0.5, 0.2)
 	other.background_color = Color(0.3, 0.0, 0.0)
+	# 23.5: a luz ambiente da sala vem da sonda, com as cores do tema.
+	other.ambient_day_color = Color(0.2, 0.6, 0.3)
+	other.ambient_night_color = Color(0.2, 0.6, 0.3)
 	other.neon_color = Color(0.1, 0.9, 0.2)
 	catalog.homes.append(other)
 
@@ -64,7 +66,8 @@ func _run() -> void:
 	app.set_home_theme("teste")
 	await process_frame
 	_check("o piso mudou de cor", _material_color(home, "Floor").is_equal_approx(other.floor.color))
-	_check("o fundo da casa mudou", env.background_color.is_equal_approx(other.background_color))
+	_check("a luz ambiente da sala (a sonda) mudou para a do tema",
+			home.get_probe() != null and home.get_probe().ambient_color.is_equal_approx(other.ambient_day_color))
 	_check("a faixa de néon mudou", _glow_color(home, "NeonStrip").is_equal_approx(other.neon_color))
 	_check("os móveis são os mesmos nós", home.get_node("LibraryShelf") == shelf and home.get_node("ComputerDesk") == desk)
 	_check("a porta da rua é a mesma", home.get_front_door() == front_door and is_instance_valid(front_door))

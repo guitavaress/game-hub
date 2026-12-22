@@ -21,8 +21,13 @@ extends Node3D
 ##            (rain_streak.gdshader);
 ##   respingo coroinhas de água no chão, perto do jogador;
 ##   som      o loop gerado por assets/generated/make_sounds.py. Dentro de
-##            casa ele continua, mais baixo, e o canal "Ambiente" abafa (o
-##            Player): a casa ouve a chuva pela janela.
+##            casa ele continua igual, e o canal "Ambiente" abafa (o Player).
+## Dentro de casa o tempo continua lá fora (23.6): a chuva cai em volta do
+## jogador como sempre e aparece pela janela. As gotas não entram na sala
+## porque morrem no telhado: a casa tem uma caixa de colisão das partículas
+## (Home, "RainRoof"), e cada partícula daqui se esconde ao tocar nela
+## (collision_mode). Só o respingo no chão fica desligado em casa (ele nasce
+## na altura dos pés do jogador, dentro da sala).
 ## O chão molhado e o céu fechado são da cidade toda: quem cuida é o
 ## WeatherDirector.
 ##
@@ -83,8 +88,6 @@ const SPLASH_AREA: float = 24.0
 const SPLASH_LIFETIME: float = 0.32
 ## Segundos para o som chegar (e sair) por inteiro, ao entrar e sair do lugar.
 const FADE_SECONDS: float = 4.0
-## Quanto do som fica dentro de casa (antes do abafado do canal Ambiente).
-const INDOOR_PRESENCE: float = 0.5
 ## A tinta do risco de dia e à noite (a cor vem mais do que está atrás).
 const RAIN_TINT_DAY: Color = Color(0.82, 0.86, 0.92)
 const RAIN_TINT_NIGHT: Color = Color(0.55, 0.6, 0.72)
@@ -187,10 +190,10 @@ func _process(delta: float) -> void:
 	if _leaves != null:
 		_leaves.global_position = feet + Vector3(0.0, float(LEAVES["height"]), 0.0)
 	_refresh()
-	# O som acompanha o lugar: entra e sai devagar; dentro de casa, mais baixo.
+	# O som acompanha o lugar: entra e sai devagar.
 	var target := 0.0
 	if _strength > 0.0 and _covers(Vector2(feet.x, feet.z)):
-		target = INDOOR_PRESENCE if _indoors() else 1.0
+		target = 1.0
 	_presence = move_toward(_presence, target, delta / FADE_SECONDS)
 	_apply_sound()
 
@@ -250,6 +253,12 @@ func _indoors() -> bool:
 	return _player != null and _player.has_method("is_indoors") and bool(_player.call("is_indoors"))
 
 
+## O lugar (x, z) é deste tempo? A cidade usa para dizer à casa o que cai
+## no endereço dela (Fase 23.9).
+func covers_point(point: Vector2) -> bool:
+	return _covers(point)
+
+
 func _covers(point: Vector2) -> bool:
 	for rect in exclude:
 		if rect.has_point(point):
@@ -268,10 +277,10 @@ func _refresh() -> void:
 	if _rain == null:
 		return
 	var here := _player != null and _covers(Vector2(_player.global_position.x, _player.global_position.z))
-	var active := _strength > 0.001 and here and not _indoors()
+	var active := _strength > 0.001 and here
 	_set_part(_rain, active, _part_ratio("main"))
 	if _splashes != null:
-		_set_part(_splashes, active and float(_layers.get("respingo", 0.0)) > 0.0, _part_ratio("splashes"))
+		_set_part(_splashes, active and not _indoors() and float(_layers.get("respingo", 0.0)) > 0.0, _part_ratio("splashes"))
 	if _leaves != null:
 		_set_part(_leaves, active, _part_ratio("leaves"))
 
@@ -430,6 +439,7 @@ func _build_snow() -> void:
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	process.emission_box_extents = Vector3(area / 2.0, 0.2, area / 2.0)
 	process.gravity = Vector3.ZERO
+	_hide_on_roof(process)
 	_rain.process_material = process
 	var flake := QuadMesh.new()
 	flake.size = SNOW["size"]
@@ -458,6 +468,7 @@ func _build_dust() -> void:
 	var fade_texture := GradientTexture1D.new()
 	fade_texture.gradient = fade
 	process.color_ramp = fade_texture
+	_hide_on_roof(process)
 	_rain.process_material = process
 	var cloud := QuadMesh.new()
 	cloud.size = DUST["size"]
@@ -500,6 +511,7 @@ func _build_rain() -> void:
 	process.emission_box_extents = Vector3(RAIN_AREA / 2.0, 0.5, RAIN_AREA / 2.0)
 	process.spread = 1.5
 	process.gravity = Vector3.ZERO
+	_hide_on_roof(process)
 	_rain.process_material = process
 	var quad := QuadMesh.new()
 	_streak_material = ShaderMaterial.new()
@@ -575,6 +587,7 @@ func _build_leaves() -> void:
 	var color_texture := GradientTexture1D.new()
 	color_texture.gradient = colors
 	process.color_initial_ramp = color_texture
+	_hide_on_roof(process)
 	_leaves.process_material = process
 	var leaf := QuadMesh.new()
 	leaf.size = LEAVES["size"]
@@ -588,6 +601,11 @@ func _build_leaves() -> void:
 	leaf.material = material
 	_leaves.draw_pass_1 = leaf
 	add_child(_leaves)
+
+
+## A partícula some ao tocar numa caixa de colisão (o telhado da casa, 23.6).
+static func _hide_on_roof(process: ParticleProcessMaterial) -> void:
+	process.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 
 
 func _make_sound(node_name: String, path: String) -> AudioStreamPlayer:
