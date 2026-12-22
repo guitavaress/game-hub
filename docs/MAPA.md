@@ -237,5 +237,6 @@
 - `tools/medir_voz_casa.gd` — MEDIDA DA VOZ NA CASA (Fase 21.8): quanto a voz custa no quadro do jogo.
 - `tools/pacote/licenca_godot.gd` — Gera a licença da Godot para o pacote do Windows (Fase 18.6).
 - `tools/pacote/listar_pck.gd` — Lista tudo o que está dentro de um pck e procura segredos nele (Fase 18.6).
+- `tools/provar_troca_de_casa.gd` — Prova COM JANELA da troca de casa (Fase 24.1): abre em casa, sai andando, vai
 - `tools/retrato_perfis.gd` — Grava o "retrato" de tudo o que hoje muda de um bairro para outro, ANTES de
 - `tools/retrato_planta.gd` — Rodar uma vez ANTES da refatoração 15.2. Nunca atualizar para esconder regressões.
