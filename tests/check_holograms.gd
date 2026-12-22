@@ -32,18 +32,18 @@ func _run() -> void:
 	_check("dois hologramas (porta do Balatro e praça)", npcs.size() == 2)
 	for npc in npcs:
 		var skeleton: Skeleton3D = npc._skeleton
-		var top: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone("HeadTop_End"))).origin
+		var top: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HEAD_TOP))).origin
 		var height: float = top.y - npc._figure.global_position.y
 		var player: AnimationPlayer = npc.find_children("*", "AnimationPlayer", true, false)[0]
 		print("   %s: altura %.2f m | animação '%s' | avatar visível %s" % [npc.friend.name, height,
 			player.current_animation, npc._avatar.visible])
-		_check("%s com ~1,7 m" % npc.friend.name, absf(height - 1.7) < 0.08)
+		_check("%s com ~1,8 m" % npc.friend.name, absf(height - AvatarBody.DEFAULT_HEIGHT) < 0.01)
 		_check("%s respirando (Idle em loop)" % npc.friend.name, player.is_playing()
-			and player.current_animation.ends_with("Idle")
+			and player.current_animation == AvatarBody.IDLE_ANIMATION
 			and player.get_animation(player.current_animation).loop_mode == Animation.LOOP_LINEAR)
 		# Olhando para +Z do nó: o braço esquerdo fica à esquerda de quem olha de frente.
-		var left: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone("LeftArm"))).origin
-		var right: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone("RightArm"))).origin
+		var left: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.LEFT_UPPER_ARM))).origin
+		var right: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM))).origin
 		var forward: Vector3 = (left - right).cross(Vector3.UP).normalized()
 		_check("%s de frente para o +Z do projetor" % npc.friend.name, forward.dot(npc.global_basis.z.normalized()) > 0.95)
 		var labels := npc.find_children("*", "Label3D", true, false)

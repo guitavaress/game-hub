@@ -17,8 +17,7 @@ extends Node3D
 
 const HOLOGRAM_SHADER: Shader = preload("res://components/friend_npc/hologram.gdshader")
 const HUM_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/forceField_000.ogg")
-## Altura do corpo (m) e quanto ele flutua acima do projetor.
-const FIGURE_HEIGHT: float = 1.7
+## Quanto o corpo flutua acima do projetor (m).
 const FIGURE_BASE: float = 0.105  # topo do projetor (0,065) + 4 cm
 const TOTAL_HEIGHT: float = 1.8
 const COLLISION_RADIUS: float = 0.35
@@ -134,7 +133,6 @@ func _build_figure() -> void:
 	hologram.shader = HOLOGRAM_SHADER
 	hologram.set_shader_parameter("color", _status_color())
 	_body = AvatarBody.new()
-	_body.height = FIGURE_HEIGHT
 	_body.cast_shadows = false
 	_body.spec = avatar
 	if avatar == null:
@@ -143,7 +141,7 @@ func _build_figure() -> void:
 		_body.overlay_material = hologram  # as cores do amigo, com o holograma por cima
 	_figure.add_child(_body)
 	_skeleton = _body.get_skeleton()
-	_head_bone = _skeleton.find_bone("Head")
+	_head_bone = _skeleton.find_bone(AvatarClips.HEAD)
 
 	# Respirando: a animação Idle, em loop, cada amigo começando num ponto.
 	_body.play_idle(_phase / TAU)

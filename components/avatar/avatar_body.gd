@@ -2,7 +2,7 @@ class_name AvatarBody
 extends Node3D
 ## O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 ## em pé na origem deste nó e olhando para +Z, pinta cada parte com a cor do
-## AvatarSpec e toca as animações (Idle e Walk). Os hologramas dos amigos
+## AvatarSpec e toca os movimentos da tabela (AvatarClips). Os hologramas dos amigos
 ## (FriendNpc) usam este corpo com o material de holograma por cima, e o seu
 ## corpo (PlayerAvatar, Fase 20.3: a primeira pessoa e o espelho) usa com as cores.
 ##
@@ -24,11 +24,13 @@ const BODY_SCENES: Dictionary[String, PackedScene] = {
 	"human": preload("res://assets/quaternius/animated_human.glb"),
 }
 const PALETTE_SHADER: Shader = preload("res://components/avatar/avatar_palette.gdshader")
-const IDLE_ANIMATION: String = "Human Armature|Idle"
-const WALK_ANIMATION: String = "Human Armature|Walk"
-const RUN_ANIMATION: String = "Human Armature|Run"
-const JUMP_ANIMATION: String = "Human Armature|Jump"
-const DEFAULT_HEIGHT: float = 1.7
+const IDLE_ANIMATION: String = AvatarClips.IDLE
+const WALK_ANIMATION: String = AvatarClips.WALK
+const RUN_ANIMATION: String = AvatarClips.RUN
+const JUMP_ANIMATION: String = AvatarClips.JUMP
+## A altura (m) do topo da cabeça até a sola. O corpo sempre teve este tamanho na
+## tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
+const DEFAULT_HEIGHT: float = 1.797
 ## Como o corpo faz sombra: normal, nenhuma, ou só a sombra (o corpo some e a
 ## sombra fica; é como a sombra com cabeça aparece mesmo na primeira pessoa).
 enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
@@ -39,11 +41,10 @@ enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 ## 1,32 e a 9 m/s, a 2,38. Andar a 5 m/s é, de fato, um trote.
 const MOVE_THRESHOLD: float = 0.6   # abaixo disto: parado (Idle)
 const RUN_THRESHOLD: float = 3.5
-## Quanto o pé anda por ciclo da animação, na altura padrão de 1,7 m. Medido
-## amostrando o osso LeftFoot em 60 quadros de cada ciclo: nos quadros em que o
-## pé está no chão (altura a até 4 cm do mínimo), ele corre para trás na
-## velocidade do corpo; velocidade do pé x duração do ciclo = passada.
-## Walk: 1,585 m/s x 1,0 s = 1,585 m. Run: 3,78 m/s x 0,625 s = 2,362 m.
+## A passada que decide a cadência do animate(), medida no TORNOZELO (Fase 20.3).
+## A velocidade certa é a da sola e está no AvatarClips (na corrida, 5,33 m/s, e não
+## 3,78). Estes números ficam até a 24.6 trocar o animate() pela mistura: mudar só
+## eles agora mudaria o ritmo do passo na tela.
 const WALK_STRIDE: float = 1.585    # metros por ciclo do Walk (ciclo de 1,0 s)
 const RUN_STRIDE: float = 2.362     # metros por ciclo do Run (ciclo de 0,625 s)
 const WALK_CYCLE: float = 1.0       # segundos do Walk
@@ -63,7 +64,7 @@ const HIDDEN_HEAD_SCALE: float = 0.001
 ## O osso encolhido ao esconder a cabeça (Fase 20.3): o pescoço, que leva a
 ## cabeça junto. Só com o Head, olhando para baixo, a câmera via o toco do
 ## pescoço e a cabeça num ponto em cima dele.
-const HIDDEN_HEAD_BONE: String = "Neck"
+const HIDDEN_HEAD_BONE: StringName = AvatarClips.NECK
 ## Onde termina cada faixa do UV (v), na ordem do AvatarSpec.ZONES: abaixo de
 ## 0,2 é pele, até 0,36 olhos, até 0,5 cabelo, até 0,72 camiseta, e o resto calça.
 const ZONE_LIMITS: Array[float] = [0.2, 0.36, 0.5, 0.72]
@@ -143,7 +144,10 @@ func _ready() -> void:
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
 		_meshes.append(node as MeshInstance3D)
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	_animation_player = _model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	# O corpo vem sem animação: os clipes são os mesmos para todos os corpos.
+	_animation_player = AnimationPlayer.new()
+	_model.add_child(_animation_player)
+	_animation_player.add_animation_library(&"", AvatarClips.library())
 
 	_palette = ShaderMaterial.new()
 	_palette.shader = PALETTE_SHADER
@@ -242,9 +246,6 @@ func animate(horizontal_speed: float, on_floor: bool) -> void:
 	cadence = clampf(cadence, MIN_SPEED_SCALE, MAX_SPEED_SCALE) if animation != IDLE_ANIMATION \
 			and animation != JUMP_ANIMATION else 1.0
 	if _animation_player.has_animation(animation) and _animation_player.current_animation != animation:
-		var anim := _animation_player.get_animation(animation)
-		# O pulo toca uma vez e segura a pose; o resto fica em loop.
-		anim.loop_mode = Animation.LOOP_NONE if animation == JUMP_ANIMATION else Animation.LOOP_LINEAR
 		_animation_player.play(animation, BLEND_TIME)
 	_animation_player.speed_scale = cadence
 
@@ -347,23 +348,21 @@ func _play_loop(animation: String, start: float) -> void:
 	if not _animation_player.has_animation(animation):
 		return
 	_animation_player.speed_scale = 1.0
-	_animation_player.get_animation(animation).loop_mode = Animation.LOOP_LINEAR
 	_animation_player.play(animation)
 	_animation_player.seek(start * _animation_player.current_animation_length, true)
 
 
 ## Deixa o corpo com "height" de altura, em pé na origem deste nó e olhando
-## para +Z (o modelo vem noutra escala e virado para o lado). Era o _fit_body
-## do FriendNpc até a Fase 13.5.
+## para +Z, pela pose de descanso (em T), seja qual for a escala e a frente do modelo.
 func _fit() -> void:
-	var top := _bone_position(_skeleton.find_bone("HeadTop_End"))
-	var foot := _bone_position(_skeleton.find_bone("LeftToe_End"))
+	var top := _bone_position(_skeleton.find_bone(AvatarClips.HEAD_TOP))
+	var foot := _bone_position(_skeleton.find_bone(AvatarClips.LEFT_TOE_TIP))
 	var measured := top.y - minf(foot.y, global_position.y)
 	if measured > 0.01:
 		_model.scale *= height / measured
 	# Frente = do braço direito para o esquerdo, girado 90° (esquerda x cima).
-	var left := _bone_position(_skeleton.find_bone("LeftArm"))
-	var right := _bone_position(_skeleton.find_bone("RightArm"))
+	var left := _bone_position(_skeleton.find_bone(AvatarClips.LEFT_UPPER_ARM))
+	var right := _bone_position(_skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM))
 	var forward := (left - right).cross(Vector3.UP)
 	forward.y = 0.0
 	if forward.length() > 0.001:

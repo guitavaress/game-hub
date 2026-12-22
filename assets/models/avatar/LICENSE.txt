@@ -1,0 +1,20 @@
+movimentos.glb: o esqueleto do avatar e os movimentos dele, sem malha. Feito por
+tools/blender/juntar_animacoes.py a partir de três fontes, todas CC0 1.0 (domínio
+público, https://creativecommons.org/publicdomain/zero/1.0/):
+
+1. "Animated Human", de Quaternius (https://poly.pizza/m/c3Ibh9I3udk):
+   Walk, Run e Jump. É também o esqueleto (o corpo está em assets/quaternius/).
+
+2. "Universal Animation Library" (Standard), de Quaternius
+   (https://quaternius.com/packs/universalanimationlibrary.html):
+   Idle, Talk, Sprint, JumpStart, JumpAir e JumpLand.
+   Texto da licença no pacote: "CC0 1.0 Universal (CC0 1.0), Public Domain
+   Dedication. Models by @Quaternius".
+
+3. Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-assets), cujo LICENSE é o
+   texto da CC0 1.0 Universal:
+   IdleSubtle, IdleFoldArms, IdleListening, WalkBack, Wave, Cheer, SitGround,
+   Dance1 (dance-body-roll) e Dance2 (dance-reach-hip).
+
+A tabela com o uso e as medidas de cada clipe está em components/avatar/avatar_clips.gd.
+ossos_do_corpo.tres (o mapa dos nomes dos ossos) é do projeto (MIT).

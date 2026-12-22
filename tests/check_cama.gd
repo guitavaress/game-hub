@@ -422,7 +422,7 @@ func _wait_light() -> void:
 
 func _attach_head(body: Node3D) -> Node3D:
 	var holder := BoneAttachment3D.new()
-	holder.bone_name = "Head"
+	holder.bone_name = AvatarClips.HEAD
 	body.get_skeleton().add_child(holder)
 	return holder
 

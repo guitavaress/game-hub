@@ -2,7 +2,7 @@ extends SceneTree
 ## Teste do avatar como dado e corpo (Fase 13.6):
 ##   - AvatarSpec: to_dict -> from_dict devolve o mesmo, e dado ruim não quebra;
 ##   - a seção [avatar] do config.cfg grava e lê o mesmo;
-##   - AvatarBody: ~1,7 m, olhando para +Z, Idle e Walk em loop;
+##   - AvatarBody: ~1,8 m, olhando para +Z, Idle e Walk em loop;
 ##   - animate (20.1): Idle/Walk/Run/Jump pela velocidade, cadência, cabeça e sombra;
 ##   - cada parte (faixa do UV) é a parte certa do corpo e recebe a cor certa;
 ##   - FriendNpc com e sem avatar.
@@ -111,11 +111,12 @@ func _check_body() -> void:
 	await process_frame
 
 	var skeleton := body.get_skeleton()
-	var top := _bone(skeleton, "HeadTop_End")
+	var top := _bone(skeleton, AvatarClips.HEAD_TOP)
 	var height := top.y - body.global_position.y
 	print("   altura %.3f m" % height)
-	_check("~1,7 m de altura", absf(height - 1.7) < 0.08)
-	var forward := (_bone(skeleton, "LeftArm") - _bone(skeleton, "RightArm")).cross(Vector3.UP).normalized()
+	_check("~1,8 m de altura, sem o _fit esticar o modelo", absf(height - AvatarBody.DEFAULT_HEIGHT) < 0.005
+			and absf(skeleton.global_basis.get_scale().y - 1.0) < 0.002)
+	var forward := (_bone(skeleton, AvatarClips.LEFT_UPPER_ARM) - _bone(skeleton, AvatarClips.RIGHT_UPPER_ARM)).cross(Vector3.UP).normalized()
 	_check("olhando para +Z do pai", forward.dot(holder.global_basis.z.normalized()) > 0.95)
 
 	var player := body.get_animation_player()
@@ -218,7 +219,7 @@ func _check_motion() -> void:
 
 	# Cabeça: encolhe mesmo com a animação rodando, e volta.
 	var skeleton := body.get_skeleton()
-	var head := skeleton.find_bone("Head")
+	var head := skeleton.find_bone(AvatarClips.HEAD)
 	# O modificador age só no desenho do quadro: lê-se a pose no skeleton_updated.
 	var seen: Array[float] = []
 	skeleton.skeleton_updated.connect(func() -> void:
@@ -379,12 +380,13 @@ func _check_zones() -> void:
 
 	_check("as 5 partes têm vértices %s" % str(total), total.all(func(n: int) -> bool: return n > 0))
 	var skin: Dictionary = counts[0]
-	_check("pele: cabeça, mãos e pés", skin.has("Head") and skin.has("LeftHand") and skin.has("RightToeBase"))
-	_check("olhos: só na cabeça", counts[1].keys() == ["Head"])
-	_check("cabelo: só na cabeça", counts[2].keys() == ["Head"])
+	_check("pele: cabeça, mãos e pés", skin.has(AvatarClips.HEAD)
+			and skin.has(AvatarClips.LEFT_HAND) and skin.has(AvatarClips.RIGHT_TOES))
+	_check("olhos: só na cabeça", counts[1].keys() == [String(AvatarClips.HEAD)])
+	_check("cabelo: só na cabeça", counts[2].keys() == [String(AvatarClips.HEAD)])
 	_check("cabelo fica acima dos olhos", height_sum[2] / total[2] > height_sum[1] / total[1])
-	_check("camiseta: tronco e ombros", _share(counts[3], ["Spine", "Hips", "Shoulder", "Arm"]) > 0.9)
-	_check("calça: pernas", _share(counts[4], ["UpLeg", "Leg", "Hips", "Foot"]) > 0.9)
+	_check("camiseta: tronco e ombros", _share(counts[3], ["Spine", "Chest", "Hips", "Shoulder", "Arm"]) > 0.9)
+	_check("calça: pernas", _share(counts[4], ["Leg", "Hips", "Foot"]) > 0.9)
 	_check("a camiseta não tem perna nem cabeça", _share(counts[3], ["Head", "Leg"]) < 0.1)
 
 
@@ -423,8 +425,8 @@ func _check_friend_npc() -> void:
 			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER)
 	_check("com avatar: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
 			.is_equal_approx(Color("d4a017")))
-	var top: Vector3 = _bone(plain._skeleton, "HeadTop_End")
-	_check("o holograma continua com ~1,7 m", absf(top.y - plain._figure.global_position.y - 1.7) < 0.08)
+	var top: Vector3 = _bone(plain._skeleton, AvatarClips.HEAD_TOP)
+	_check("o holograma continua com ~1,8 m", absf(top.y - plain._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
 	plain.queue_free()
 	colored.queue_free()
 	await process_frame
@@ -438,7 +440,7 @@ func _fake_friend(steam_id: String, friend_name: String) -> SteamFriend:
 	return friend
 
 
-func _bone(skeleton: Skeleton3D, bone_name: String) -> Vector3:
+func _bone(skeleton: Skeleton3D, bone_name: StringName) -> Vector3:
 	return (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(bone_name))).origin
 
 
