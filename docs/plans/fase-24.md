@@ -130,7 +130,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 - **As esperas:** a 24.3 espera a 24.1 e a 24.2; a 24.8 espera a 24.6; a 24.9 e a 24.10 esperam a 24.7 e a 24.8; a 24.13 espera a 24.11.
 
 **Os consertos**
-- [ ] **24.1 O hub não fecha mais ao trocar a casa** (tamanho: pequena, a correção já está provada · quem: Sonnet, worker · esforço: medium · trilha A)
+- [x] **24.1 O hub não fecha mais ao trocar a casa** — `83c1244`, 2026-12-22 (tamanho: pequena, a correção já está provada · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz:
     - **A troca de camada segura:** uma função só no `AvatarBody` (o `_swap` do diagnóstico), usada no `set_render_layers` e no `set_shadow_twin_layers`. O comentário diz o defeito da Godot e por que a malha se esconde antes.
     - **A prova com janela:** `tools/provar_troca_de_casa.gd`, a partir de `provas\crash5.gd`: abre em casa, sai andando, vai à praça e troca o tema 4 vezes. Sai com erro se o log tiver "did not unpair", ou se cair.
@@ -142,6 +142,9 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_player_avatar`, `check_remote_avatar`, `check_mirror` e `check_endereco_casa`.
   - Manual: com o loft, saia até a praça, abra Esc › Casa e troque para a cabana. O hub continua aberto. Volte ao loft e repita.
   - Commit: `Fase 24.1: o hub não fecha mais ao trocar a casa`
+  - **Resultado (2026-12-22):** juntada na `fase-24` (`31c6986`), com a bateria completa TUDO OK (121 testes).
+    - **A prova com janela:** antes, 6 avisos e a queda na 1ª troca; depois, 4 trocas, 0 avisos, saída 0 (`game-hub-referencias/fase-24/24.1/`).
+    - **Para as próximas:** `bash tools/provar_troca_de_casa.sh` roda antes de cada merge que mexe em corpo, luz ou camada. O `check_avatar` só aceita a escrita de `layers` dentro do `AvatarBody._swap`.
 - [ ] **24.2 Uma janela só** (tamanho: grande, geometria e shader · quem: Opus, worker · esforço: high · trilha B, worktree `janela-unica`)
   - Faz:
     - **O vidro, o quadro do espelho e o caixilho da casa** vão para a face de fora da parede; o peitoril cobre o vão.
