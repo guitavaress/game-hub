@@ -36,7 +36,9 @@ extends SceneTree
 
 const SIZE: Vector2i = Vector2i(1600, 900)
 const EYE_HEIGHT: float = 1.7
-## Capas, sombras e exposição assentam depois de cada troca de hora ou lugar.
+## Capas e sombras assentam depois de cada troca de hora ou lugar; depois, o
+## olho (a exposição automática) se acerta pelo passo rápido do jogo (veja
+## _settle_eye).
 const SETTLE_FRAMES: int = 90
 const WINDOW_WAIT_SECONDS: float = 8.0
 ## As vistas da janela que dá para escolher na captura (Fase 17.9.1).
@@ -164,6 +166,7 @@ func _run() -> void:
 			twin.global_transform = camera.global_transform
 			for i: int in SETTLE_FRAMES:
 				await process_frame
+			await _settle_eye(day_night)
 			await RenderingServer.frame_post_draw
 			var label: String = prefix if _mode_label.is_empty() else "%s-%s" % [prefix, _mode_label]
 			var file: String = "%s/%s_%s_%s.png" % [folder, label, point["name"], _hour_label(hour)]
@@ -266,6 +269,17 @@ func _points(home: Node3D) -> Array[Dictionary]:
 		var corner := Vector3(float(side[1]) * (room.x / 2.0 - 0.9), EYE_HEIGHT, window.z + 2.7)
 		points.append({"name": side[0], "eye": home.to_global(corner), "target": home.to_global(glass)})
 	return points
+
+
+## O OLHO ASSENTADO (Fase 23.5.2): o mesmo critério do jogo debaixo de uma
+## cortina (DayNight.settle_exposure: SETTLE_SECONDS na velocidade SETTLE_SPEED,
+## e então o passo normal de novo). Sem isso, com a velocidade 0,7, os
+## SETTLE_FRAMES deixavam o olho a meio caminho, e as folhas comparavam olhos
+## ainda se ajustando. Na Leve (sem o olho automático), não muda nada.
+func _settle_eye(day_night: Node) -> void:
+	day_night.call("settle_exposure")
+	await create_timer(float((day_night.get_script() as GDScript).SETTLE_SECONDS)).timeout
+	await process_frame
 
 
 ## Mesmo caminho do capturar_pontos: o relógio avisa a casa via city_night.

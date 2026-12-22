@@ -40,10 +40,12 @@ func _run() -> void:
 	cabin.lamp_color = Color(1.0, 0.68, 0.38)
 	cabin.lamp_energy = 2.4
 	cabin.background_color = Color(0.01, 0.012, 0.01)
+	# A força é a da sonda da sala (23.5.2, medida com tools/medir_sonda.gd):
+	# perto da claridade de antes, agora com a cor do tema e sem a luz do céu.
 	cabin.ambient_night_color = Color(0.3, 0.34, 0.44)
-	cabin.ambient_night_energy = 0.45
+	cabin.ambient_night_energy = 0.9
 	cabin.ambient_day_color = Color(0.62, 0.64, 0.66)
-	cabin.ambient_day_energy = 1.1
+	cabin.ambient_day_energy = 2.5
 	cabin.daylight_color = Color(0.86, 0.9, 0.98)
 	cabin.daylight_energy = 3.0
 	cabin.sun_color = Color(1.0, 0.95, 0.86)
