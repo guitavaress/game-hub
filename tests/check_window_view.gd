@@ -288,7 +288,7 @@ func _check_city() -> void:
 			view.hidden_layers == home.INTERIOR_LAYER_MASK | AvatarBody.player_layers())
 	if points.size() == 1:
 		var point: Node3D = points[0]
-		var glass_center: Vector3 = home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, -home.ROOM_SIZE.z / 2.0))
+		var glass_center: Vector3 = home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, home.WINDOW_Z))
 		_check("o ponto fica no vidro da casa", point.global_position.distance_to(glass_center) < 0.05)
 		_check("o ponto esconde a camada das placas dos bairros (o mundo pede à casa)",
 				point.hidden_layers == DistrictSign.RENDER_LAYER_MASK)
