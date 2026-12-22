@@ -3,6 +3,9 @@ extends SceneTree
 ## cidade. Só contas: Heightfield, MountainTrail e TerrainMesh.
 
 const SHADER_PATH := "res://worlds/city/biome/terrain.gdshader"
+## A altura do chão cinza de fora (o Outskirts de skyline.gd). O nó de verdade é
+## conferido no check_mountain_trail, com a cidade montada.
+const OUTSKIRTS_Y: float = -0.05
 
 var failures := 0
 
@@ -50,6 +53,50 @@ func _run() -> void:
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
+
+
+## O pé da montanha (23.8.1), 2 m para fora da mureta, na cunha toda. Com trilha,
+## ele é neve: não afunda, fica acima do chão cinza de fora e não escurece. Só
+## some afundando 0,3 m nas beiradas: a da cunha e a do raio de fora. A montanha
+## sem trilha ("bare") não tem a neve do pé: a base dela afunda inteira.
+func _check_foot(field: Heightfield, bare: Heightfield) -> void:
+	var covered := 0
+	var sunk := 0
+	var grayest := 0.0
+	var bare_sinks := true
+	for i in 201:
+		var foot := _outside_wall(field, lerpf(-1.0, 1.0, i / 200.0))
+		var drawn := bare.sample(foot)
+		if not is_equal_approx(drawn.x, -Heightfield.SINK) or drawn.z < 0.999:
+			bare_sinks = false
+		# Pela geometria, e não por foot_snow: é ela que está em prova.
+		if field.edge_distance(foot) < Heightfield.RAMP_EDGE:
+			continue
+		covered += 1
+		var sample := field.sample(foot)
+		grayest = maxf(grayest, sample.z)
+		if sample.x < OUTSKIRTS_Y + 0.02 or absf(sample.x - field.height_at(foot)) > 0.001:
+			sunk += 1
+	_check("com a neve do pé, a base não afunda e fica acima do chão de fora (%d de %d pontos afundados)" % [sunk, covered],
+			covered > 0 and sunk == 0)
+	_check("com a neve do pé, a base não escurece (%.2f)" % grayest, grayest < 0.001)
+	var edges_sink := true
+	for side: float in [-1.0, 1.0]:
+		if absf(field.surface_at(_outside_wall(field, side)) + Heightfield.SINK) > 0.001:
+			edges_sink = false
+	for i in 21:
+		var angle := field.wedge_center + field.wedge_half * lerpf(-0.9, 0.9, i / 20.0)
+		var rim := Heightfield.direction_of(angle) * (field.outer_radius - 0.01)
+		if absf(field.surface_at(rim) + Heightfield.SINK) > 0.01:
+			edges_sink = false
+	_check("nas beiradas (a da cunha e a de fora), a base afunda 0,3 m", edges_sink)
+	_check("na montanha sem trilha, a base afunda 0,3 m e escurece", bare.get_trail() == null and bare_sinks)
+
+
+## O ponto 2 m para fora da mureta, na direção "t" da cunha (-1 a 1: as beiradas).
+func _outside_wall(field: Heightfield, t: float) -> Vector2:
+	var foot := Heightfield.direction_of(field.wedge_center + t * field.wedge_half)
+	return foot * (field.half + 2.0) / maxf(absf(foot.x), absf(foot.y))
 
 
 func _check_case(label: String, half: float, from_degrees: float, to_degrees: float, time_all_qualities: bool) -> void:
@@ -178,10 +225,7 @@ func _check_case(label: String, half: float, from_degrees: float, to_degrees: fl
 			zero_outside = false
 	_check("altura 0 dentro do quadrado da cidade", zero_inside)
 	_check("altura 0 e sem malha depois de %.0f m" % field.outer_radius, zero_outside)
-	var foot := Heightfield.direction_of(field.wedge_center + 0.6 * field.wedge_half)
-	foot *= (field.half + 2.0) / maxf(absf(foot.x), absf(foot.y))  # 2 m para fora da mureta
-	_check("a base afunda 0,3 m (some debaixo do chão de fora)",
-			is_equal_approx(field.surface_at(foot), -Heightfield.SINK))
+	_check_foot(field, twin)
 
 	# 5. A malha.
 	var qualities: Array = [4.0, 3.0, 2.0] if time_all_qualities else [4.0]

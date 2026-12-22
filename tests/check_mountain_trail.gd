@@ -15,6 +15,7 @@ extends SceneTree
 ##     placa, marco no mapa, neve e rocha, e uma subida de verdade até 10 m;
 ##   - 23.8.1: a neve cobre o chão da montanha até a mureta e o portão, na
 ##     malha das três qualidades (sem buraco para o chão cinza de fora);
+##     E o barranco em volta da clareira da cabana é neve, sem um risco de rocha;
 ##   - sem espaço (cidade grande demais), não há montanha (com a cidade
 ##     inteira: check_mountain_fallback).
 ## (Scripts que usam autoloads vão por load(), sem o nome da classe: em -s,
@@ -166,6 +167,7 @@ func _run() -> void:
 	_check_deck(terrain, tower)
 	_check_signs(city, terrain, points)
 	_check_snow_to_wall(city, terrain)
+	_check_clearing_bank(terrain)
 	await _check_climb(city, points)
 	await _check_quality_swap(city, tower)
 	await _check_swap_during_build(city)
@@ -235,6 +237,55 @@ func _check_snow_to_wall(city: Node, terrain: Node) -> void:
 		_check("e fica acima do chão de fora (%.2f m; ele está em %.2f)" % [lowest, outskirts.global_position.y],
 				lowest > outskirts.global_position.y + 0.02)
 		_check("e é neve, sem o cinza do pé da montanha (%.2f)" % grayest, grayest < 0.15)
+
+
+## 23.8.1: onde a clareira da cabana corta o morro, o barranco é neve. O shader
+## troca a neve por rocha pela inclinação da normal; com o corte numa faixa de
+## 3 m, saía um risco escuro na neve lisa. Olha os vértices da malha em volta da
+## clareira, com o quadrado de cada qualidade, menos os da trilha e os que já
+## seriam rocha sem a clareira.
+func _check_clearing_bank(terrain: Node) -> void:
+	print("\n== o barranco da clareira (23.8.1) ==")
+	var field: Heightfield = terrain.field
+	var around := field.clearing_bounds().grow(16.0)
+	_check("há uma clareira", field.clearing_bounds().has_area())
+	var scatter: GDScript = load("res://worlds/city/biome/biome_scatter.gd")
+	var snow_up: float = terrain._snow_slope + 0.08  # o snow_blend do shader: daqui para cima, só neve
+	# O corte é só ali: a mais de 30 m, a montanha é a mesma de sem a clareira.
+	var far := 0
+	var changed := 0
+	for x in range(-int(field.outer_radius), int(field.outer_radius), 4):
+		for z in range(-int(field.outer_radius), int(field.outer_radius), 4):
+			var p := Vector2(x, z)
+			if field.square_distance(p) <= 0.0 or field.clearing_distance(p) < 30.0 or field.carve_at(p).x > 0.0:
+				continue
+			far += 1
+			changed += 1 if absf(field.height_at(p) - field.uncarved_height(p)) > 0.001 else 0
+	_check("longe da clareira, a montanha não muda (%d de %d pontos)" % [changed, far], far > 1000 and changed == 0)
+	for cell: float in [4.0, 3.0, 2.0]:
+		var seen := 0
+		var rocky := 0
+		var steepest := 1.0
+		for coord in TerrainMesh.chunk_coords(field, cell):
+			if not TerrainMesh.chunk_rect(field, coord, cell).intersects(around):
+				continue
+			var mesh := TerrainMesh.build_chunk(field, coord, cell)
+			if mesh == null:
+				continue
+			var arrays := mesh.surface_get_arrays(0)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for i in vertices.size():
+				var p := Vector2(vertices[i].x, vertices[i].z)
+				if not around.has_point(p) or terrain.trail.closest(p).x < field.trail_width / 2.0 + Heightfield.SHOULDER + cell:
+					continue
+				if scatter.ground_normal(field.uncarved_height, p, cell).y < snow_up:
+					continue
+				seen += 1
+				steepest = minf(steepest, normals[i].y)
+				rocky += 1 if normals[i].y < snow_up else 0
+		_check("quadrados de %.0f m: nenhum vértice de rocha no barranco (%d de %d; o mais íngreme: %.2f, neve de %.2f para cima)"
+				% [cell, rocky, seen, steepest, snow_up], seen > 100 and rocky == 0)
 
 
 ## 15.9.3: as paredes seguram dos dois lados da trilha e em volta do mirante,
