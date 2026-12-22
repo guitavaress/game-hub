@@ -431,13 +431,14 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Commit: `Fase 23.12: dormir para fechar o hub`
 
 **Fechamento**
-- [ ] **23.10.1 A faxina antes da conferência** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `faxina`, em paralelo com a 23.8)
+- [x] **23.10.1 A faxina antes da conferência** — `26cd79c`, 2026-12-22 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `faxina`, em paralelo com a 23.8)
   - Faz:
     - saem do perfil da casa os campos que ninguém lê mais (`window_view_zoom`, `window_view_pitch_degrees`, `daylight_energy`, `daylight_color`), pelos geradores;
     - o `capturar_pontos.gd` e o `capturar_terceira.gd` esperam o olho se acertar, como o `capturar_casa.gd` (23.5.2);
     - o `capturar_casa.gd` deixa de cair ao fechar.
   - Teste: `check_home_profile`, `check_home`, `check_janela_de_verdade`.
   - Commit: `Fase 23.10.1: a faxina antes da conferência`
+  - **Resultado (2026-12-22):** `26cd79c`, juntado em `cbca311`. Os testes do pedido deram TUDO OK. Nos `.tres`, só saíram as linhas dos quatro campos. As três ferramentas de captura caíam ao fechar (código 139) com a cidade montada; agora desmontam a cidade antes e saem com 0. Na rua e na 3ª pessoa, as fotos paradas esperam o olho; as de movimento ficam como estavam.
 - [x] **23.10.2 O som de porta de verdade** — `594ca33`, 2026-12-22 (tamanho: pequena, pedido do dono · quem: a coordenadora · worktree `som-porta`)
   - Faz: a porta da rua da casa (loft e cabana) troca o som de porta de nave pelo de uma porta de madeira: o trinco ao abrir e a batida quando a folha encosta. O elevador e a entrada dos jogos ficam como estão.
   - Os sons: `doorOpen_1.ogg` e `doorClose_4.ogg`, do RPG Audio da Kenney (CC0, 2014), que o dono mandou baixar e aprovou de ouvido.
