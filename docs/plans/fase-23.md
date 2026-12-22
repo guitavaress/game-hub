@@ -267,7 +267,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
     - **A medida:** o halo às 22h foi de 1,6% para 0,5% da tela no loft e de 4,8% para 3,9% na cabana. Às 13h, o brilho da janela do loft caiu ~7%. A rua ficou igual.
     - **Os achados da revisão da 23.5:** o `check_weather_director` repõe o sol depois de cada `force` e confere a proporção exata; a sabotagem ficou vermelha em qualquer hora. O `check_janela_de_verdade` confere o sol falso depois do `move_to` e com o Sky3D.
     - **Os achados para a 23.5.2:** a sonda da sala quase não ilumina a sala (com a luz ambiente em 0 ou em 5, as capturas saem quase iguais); o halo que sobra na cabana é a chama da lareira, cujo shader não tem força regulável; o `capturar_casa.gd` não espera o olho se acertar (90 quadros, com o olho a meio caminho).
-- [ ] **23.5.2 A sonda que ilumina a sala** (tamanho: pequena, diagnóstico e ajuste · quem: Opus, worker · esforço: high · trilha B, worktree `sonda`, em paralelo com a 23.8)
+- [x] **23.5.2 A sonda que ilumina a sala** — `71e6fee`, 2026-12-22 (tamanho: pequena, diagnóstico e ajuste · quem: Opus, worker · esforço: high · trilha B, worktree `sonda`, em paralelo com a 23.8)
   - Faz:
     - acha por que a `ReflectionProbe` da sala (`_build_probe`, interior, `AMBIENT_COLOR`) quase não muda a luz da sala, e conserta; ou, se a sonda não serve à luz ambiente aqui, diz por quê e decide com a coordenadora se ela fica só para os reflexos;
     - a chama da lareira da cabana (`cabin_decor.gd`, aditiva, `ALBEDO * 4`) ganha uma força regulável, e baixa à noite com o `FIRE_NIGHT_SCALE`;
@@ -275,6 +275,13 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: `check_janela_de_verdade` (a luz ambiente da sonda muda a sala, medida), `check_home_profile`, `check_home`, `check_luz_de_cinema` e a matriz do `check_janela_de_verdade`.
   - Captura: a sala às 13h e às 22h, no loft e na cabana, na Alta, antes e depois.
   - Commit: `Fase 23.5.2: a sonda que ilumina a sala`
+  - **Resultado (2026-12-22):** `71e6fee`, juntado na `fase-23`. Os testes do pedido e a matriz do `check_janela_de_verdade` deram TUDO OK; as folhas estão em `game-hub-referencias/fase-23/23.5.2/`.
+    - **A causa:** a borda da sonda (`blend_distance`), que a Godot põe em 1 m. As paredes, o chão e o teto ficam a 20 cm da borda da caixa, então quem iluminava a sala era o céu da cidade. O conserto é `blend_distance = 0.0`.
+    - **A prova** (brilho médio no loft às 13h, com a luz ambiente em 0 e em 5): no sofá, 89,0 → 92,0 com a borda de 1 m e 55,1 → 98,8 com a borda 0. O `tools/medir_sonda.gd` (novo) repete a medida.
+    - **Os valores:** a luz ambiente do loft foi para 3,0 de dia e 0,9 à noite, e a da cabana para 2,5 e 0,9. A chama da lareira baixa à noite junto com a luz do fogo.
+    - **O que se vê:** de dia, some o brilho cinza do céu no chão e nos móveis; o sofá fica 13% mais escuro no loft e 16% na cabana. À noite, a lareira tem chama com desenho, em vez de um clarão. A rua ficou igual.
+    - **O teste:** a bateria roda sem janela e não mede brilho; ela confere que a sala inteira cabe na parte da caixa onde a sonda vale por completo.
+    - **Para a 23.10:** o `capturar_casa.gd` já espera o olho; o `capturar_pontos.gd` (a rua) ainda não. O `capturar_casa.gd` cai ao fechar, depois de salvar as fotos (já era assim).
 - [x] **23.6 A chuva para no telhado** — `9f857e9`, 2026-12-21 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha A)
   - Faz:
     - dentro de casa, a chuva e a neve continuam caindo lá fora; sai a `INDOOR_PRESENCE` que as escondia;
