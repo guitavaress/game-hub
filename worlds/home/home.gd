@@ -291,6 +291,13 @@ var _weather_cover: float = 0.0
 ## pelo mesmo grupo, set_weather_rain): o vidro da janela mostra a chuva caindo
 ## e as gotas escorrendo (Fase 19.6.1). A casa não sabe o que é o clima.
 var _weather_rain: float = 0.0
+## A caixa que para a chuva no telhado e o volume que tira a névoa da sala (23.6).
+var _rain_roof: GPUParticlesCollisionBox3D
+var _room_fog: FogVolume
+## Quanto o volume tira de névoa (densidade negativa; mais que a da cidade).
+const ROOM_FOG_CUT: float = 8.0
+## Quanto a caixa do telhado sobe acima do teto (m): 3 m já deixou a sala limpa.
+const RAIN_ROOF_RISE: float = 3.0
 
 
 func _ready() -> void:
@@ -305,6 +312,7 @@ func _ready() -> void:
 	_build_shell()
 	_build_furniture()
 	_build_indoor_area()
+	_build_rain_roof()
 	_build_visit()
 	_put_on_interior_layer(self)
 	_reflect_lamps_in_window()
@@ -670,6 +678,57 @@ func _apply_quality() -> void:
 	if _window_occluder != null:
 		_window_occluder.visible = not live_glass(AppConfig.get_quality())
 	_apply_glass_mode()
+	_apply_room_fog()
+
+
+## O TELHADO DA CASA (Fase 23.6): a chuva, a neve, as folhas e a poeira caem lá
+## fora mesmo com o jogador em casa, e esta caixa de colisão das partículas
+## (a casa por fora, do pé das paredes ao teto) faz cada gota morrer ao tocar
+## nela: nada entra na sala. É filha da casa, então anda com ela no move_to.
+## O tempo não sabe o que é a casa: as partículas só se escondem ao tocar numa
+## colisão qualquer.
+func _build_rain_roof() -> void:
+	var outer := outer_footprint()
+	var top := ROOM_SIZE.y + WALL_THICKNESS
+	_rain_roof = GPUParticlesCollisionBox3D.new()
+	_rain_roof.name = "RainRoof"
+	# A caixa sobe bem acima do teto (RAIN_ROOF_RISE): a gota tem um risco de ~1 m
+	# e anda inclinada pelo vento; com pouca folga (testado em captura com 0,7 m),
+	# algumas gotas passavam entre um quadro de física e o outro e apareciam
+	# sob o teto.
+	_rain_roof.size = Vector3(outer.x, top + WALL_THICKNESS + RAIN_ROOF_RISE, outer.y)
+	_rain_roof.position = Vector3(0.0, (top - WALL_THICKNESS + RAIN_ROOF_RISE) / 2.0, 0.0)
+	add_child(_rain_roof)
+
+
+func get_rain_roof() -> GPUParticlesCollisionBox3D:
+	return _rain_roof
+
+
+## A NÉVOA FICA FORA (Fase 23.6): com a névoa volumétrica ligada (Média e
+## Alta), a cidade enche o ar de névoa, que atravessaria a janela. Um volume de
+## densidade negativa do tamanho da sala tira a névoa de dentro. Na Leve não há
+## névoa volumétrica, e o volume nem existe.
+func _apply_room_fog() -> void:
+	var wanted := AppConfig.get_quality() != "leve"
+	if wanted and _room_fog == null:
+		_room_fog = FogVolume.new()
+		_room_fog.name = "RoomFogCut"
+		_room_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+		_room_fog.size = ROOM_SIZE
+		_room_fog.position = Vector3(0.0, ROOM_SIZE.y / 2.0, 0.0)
+		var material := FogMaterial.new()
+		material.density = -ROOM_FOG_CUT
+		_room_fog.material = material
+		add_child(_room_fog)
+	elif not wanted and _room_fog != null:
+		_room_fog.queue_free()
+		remove_child(_room_fog)
+		_room_fog = null
+
+
+func get_room_fog() -> FogVolume:
+	return _room_fog
 
 
 ## O vidro é de verdade (transparente) nesta qualidade? Na Alta e na Média.

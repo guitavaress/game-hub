@@ -124,6 +124,7 @@ func _ready() -> void:
 	_build_window()
 	_build_sign()
 	_build_annex()
+	_build_rain_roofs()
 	_elevator = Elevator.new()
 	_elevator.name = "Elevator"
 	add_child(_elevator)
@@ -442,6 +443,27 @@ func _build_annex() -> void:
 	var lamp_spot := Vector3((landing_x + east) / 2.0, h - 0.02, (inner_north + ANNEX_SOUTH) / 2.0)
 	_mesh(_upper, Vector3(0.8, 0.03, 0.8), lamp_spot, _lamp_panel())
 	_add_lamp(_upper, lamp_spot - Vector3(0.0, 0.3, 0.0), 4.5)
+
+
+## A chuva para no telhado também aqui (Fase 23.6): o núcleo (o saguão e o poço
+## do elevador) e o patamar têm teto, e a chuva que cai lá fora não pode
+## atravessá-lo. Uma caixa de colisão das partículas em cada um, do tamanho de
+## cada um por fora (a da sala é da própria casa).
+func _build_rain_roofs() -> void:
+	var core := GPUParticlesCollisionBox3D.new()
+	core.name = "CoreRainRoof"
+	core.size = Vector3(CORE_SIZE, core_height(), CORE_SIZE)
+	core.position = Vector3(0.0, core_height() / 2.0, 0.0)
+	add_child(core)
+	var room := _room_half()
+	var east := _crown_half().x
+	var low := -Home.WALL_THICKNESS - SOFFIT
+	var high := ANNEX_HEIGHT + 0.2
+	var landing := GPUParticlesCollisionBox3D.new()
+	landing.name = "LandingRainRoof"
+	landing.size = Vector3(east - ANNEX_WEST, high - low, ANNEX_SOUTH - room.y)
+	landing.position = Vector3((east + ANNEX_WEST) / 2.0, (high + low) / 2.0, (ANNEX_SOUTH + room.y) / 2.0)
+	_upper.add_child(landing)
 
 
 # --- Peças --------------------------------------------------------------------
