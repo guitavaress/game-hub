@@ -39,7 +39,12 @@ static func mesh(file: String, part: String) -> Mesh:
 			var root := scene.instantiate()
 			for node in root.find_children("*", "MeshInstance3D", true, false):
 				_meshes[file + "/" + String(node.name)] = (node as MeshInstance3D).mesh
-			root.free()
+			# queue_free, e nunca free (24.2): liberar na hora faz a Godot refazer os
+			# pares de malha e luz ali mesmo, no meio da montagem da sala. As peças
+			# novas ainda estão na camada 1 e na origem do mundo (a praça): viram par
+			# das luzes da torre do relógio e, ao irem para a camada da casa, deixam a
+			# ligação velha que faz a Godot cair (veja AvatarBody._swap).
+			root.queue_free()
 	return _meshes.get(file + "/" + part)
 
 
