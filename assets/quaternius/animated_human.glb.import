@@ -42,7 +42,7 @@ materials/extract_path=""
 _subresources={
 "nodes": {
 "PATH:RootNode/Human Armature/Skeleton3D": {
-"retarget/bone_map": Resource("res://assets/models/avatar/ossos_do_corpo.tres")
+"retarget/bone_map": Resource("uid://xgjgs2wbp8xr", "res://assets/models/avatar/ossos_do_corpo.tres")
 }
 }
 }

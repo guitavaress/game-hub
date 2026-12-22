@@ -220,6 +220,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_avatar`, `check_cama`, `check_holograms`, `check_mirror`, `check_player_avatar`, `check_remote_avatar` e a bateria completa.
   - Captura: a folha do corpo em cada clipe, de frente e de lado; a cama antes e depois.
   - Commit: `Fase 24.5: o esqueleto e as animações`
+  - **Resultado (2026-12-22):** o corpo tem os ossos com nome humanoide, o descanso em T e 18 movimentos em `assets/models/avatar/movimentos.glb`. A tabela deles é o `AvatarClips`.
+    - **Na tela:** a pose parada é em pé e relaxada, e não mais a de luta. O corpo aponta para onde anda; antes ficava uns 18° de lado. O tamanho e as cores são os mesmos.
+    - **Os passos medidos na sola** (velocidade; duração da volta): andar 1,67 m/s e 1,033 s; correr 5,33 e 0,633; corrida rápida 8,19 e 0,667; ré 1,12 e 1,0. São estes que valem, e não os do protótipo.
+    - **O modelo mora no mesmo arquivo** (`assets/quaternius/animated_human.glb`), regravado. A altura padrão passou de 1,7 para 1,797 m, a que ele já tinha na tela.
+    - **O `BoneMap` errado não avisa:** a Godot importa sem converter nada. Quem acusa é o `check_animacoes`.
+    - **Fica para a 24.6:** o clipe `Jump` inteiro, `WALK_STRIDE` e `RUN_STRIDE` só existem por causa do `animate()` e saem com ele.
+    - **Para a 24.6 e a 24.9 olharem:** como o corpo agora aponta para a frente, na 1ª pessoa, olhando para baixo ao correr, o braço chega perto do centro da tela.
 - [ ] **24.6 O corpo anda com peso** (tamanho: grande, a base da fase · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: o `move()` no lugar do `animate()`, com a mistura sincronizada, a cadência pela velocidade real, a inclinação, a freada, o andar de lado e de ré, o giro parado, o pulo em três partes e o pouso que afunda. O `take_step()` passa para o corpo. Os três que usam o corpo (o jogador, a visita e a cama) mudam juntos.
   - Arquivos: `components/avatar/avatar_motion.gd` (novo), `components/avatar/avatar_body.gd`, `player/player_avatar.gd`, `player/player.gd` (só o giro do corpo e a chamada), `components/remote_avatar/remote_avatar.gd`, `tests/check_passo.gd` (novo), `tests/check_avatar.gd`, `tests/check_player_avatar.gd`, `tests/check_remote_avatar.gd`, `tests/check_third_person.gd`.
