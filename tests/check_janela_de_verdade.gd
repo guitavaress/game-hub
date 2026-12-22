@@ -66,7 +66,7 @@ func _run() -> void:
 		await _frames(3)
 		await _check_glass(city, level)
 		await _check_inside(city, level)
-	_check_sun(city)
+	await _check_sun(city)
 	_check_probe(city)
 	app.set_quality(start_quality)
 	await _frames(2)
@@ -262,6 +262,42 @@ func _check_sun(city: Node) -> void:
 	home.set_night(1.0)
 	_check("à noite, apagado mesmo do lado da janela", not sun.visible)
 	_check("a luz do dia falsa saiu (a sonda faz o papel dela)", home.find_child("Daylight", false, false) == null)
+
+	# Revisão da 23.5: a casa mudou de lugar (move_to) e ficou de costas para o
+	# mesmo sol: ele passa a vir do lado da porta e apaga; de volta, acende.
+	var lit_world: Vector3 = home.global_basis * Vector3(0.1, -0.6, 0.8).normalized()
+	var place: Transform3D = home.global_transform
+	home.set_night(0.0)
+	home.set_sun_direction(lit_world)
+	_check("antes do move_to: o sol do lado da janela, aceso", sun.visible)
+	home.move_to(Transform3D(place.basis.rotated(Vector3.UP, PI), place.origin))
+	var turned_local: Vector3 = (home.global_basis.orthonormalized().inverse() * lit_world).normalized()
+	_check("depois do move_to (a casa virada), o sol é lido pelo giro novo (%s)" % str(home.sun_travel_local()),
+			home.sun_travel_local().distance_to(turned_local) < 0.001 and home.sun_travel_local().z < 0.0)
+	_check("   e o mesmo sol, agora do lado da porta, apaga", not sun.visible)
+	home.move_to(place)
+	_check("de volta ao lugar: o sol acende de novo e aponta pela direção dele",
+			sun.visible and (-sun.transform.basis.z).dot(Vector3(0.1, -0.6, 0.8).normalized()) > 0.999)
+	await _frames(2)
+
+	# Revisão da 23.5: com o céu do Sky3D, a cidade passa o sol dele à casa.
+	var app := root.get_node("AppConfig")
+	var original_sky: String = app.get_sky()
+	app.set_sky("sky3d")
+	await _frames(2)
+	day_night.update_now()
+	var sky3d_sun: DirectionalLight3D = city._sky_lights()[0]
+	var sky3d_expected: Vector3 = (home.global_basis.orthonormalized().inverse() * -sky3d_sun.global_basis.z).normalized()
+	_check("com o Sky3D, o sol de verdade é o dele", city._sky3d != null and sky3d_sun == city._sky3d.sun)
+	_check("com o Sky3D, a casa recebe a direção do sol dele",
+			home.sun_travel_local().distance_to(sky3d_expected) < 0.001)
+	home.set_night(0.0)
+	_check("com o Sky3D, o sol falso acende só do lado da janela (de frente: %.2f)" % home.sun_facing(),
+			sun.visible == (home.sun_facing() > 0.0))
+	home.set_sun_direction(home.global_basis * Vector3(0.1, -0.6, 0.8).normalized())
+	_check("com o Sky3D, o sol do lado da janela acende o sol falso", sun.visible)
+	app.set_sky(original_sky)
+	await _frames(2)
 	day_night.update_now()
 
 

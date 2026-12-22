@@ -49,7 +49,9 @@ func _run() -> void:
 	cabin.sun_color = Color(1.0, 0.95, 0.86)
 	cabin.sun_energy = 8.0
 	cabin.sun_bounce = 0.4
-	cabin.lamp_day_scale = 0.5
+	# 23.5.1: as luminárias de dia acima das da noite (Home.LAMP_NIGHT_SCALE):
+	# a sala mais clara faz o olho abrir menos, e a janela das 13h não estoura.
+	cabin.lamp_day_scale = 0.9
 	# A janela é um retrato do mundo (17.9.2), como a do loft, olhando mais
 	# para cima e mais perto (a cabana fica no nível do chão).
 	cabin.window_shader = "res://worlds/home/home_window.gdshader"

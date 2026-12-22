@@ -32,7 +32,9 @@ extends Node3D
 ## A LUZ DE DENTRO (Fase 23.5): tudo o que a casa desenha fica na camada de
 ## render INTERIOR_LAYER. O mundo tira essa camada do sol dele
 ## (light_cull_mask), para o sol não atravessar o telhado. Quem ilumina a sala:
-##   - as luminárias (de noite, mais fracas que antes: LAMP_NIGHT_SCALE);
+##   - as luminárias (de noite, mais fracas que de dia: LAMP_NIGHT_SCALE); à
+##     noite, o que brilha (as lâmpadas, as cúpulas, o néon) e o fogo também
+##     baixam (23.5.1), porque o olho abre na sala escura e o glow vira halo;
 ##   - uma sonda de interior (ReflectionProbe) do tamanho da sala, que dá a
 ##     luz ambiente do tema (as cores de dia e de noite do perfil) no lugar da
 ##     luz do céu, e o reflexo da sala no chão;
@@ -165,7 +167,19 @@ const DAY_LIGHTS_UNTIL: float = 0.98
 ## As luminárias à noite (Fase 23.5): com o ambiente da cidade (a exposição
 ## automática abre o "olho" na sala escura, e o glow da noite é largo), a força
 ## de antes estourava. De dia fica a de antes (HomeProfile.lamp_day_scale).
+## Fase 23.5.1: a noite continua em 0,5, e o dia subiu (lamp_day_scale 0,9):
+## o dia e a noite voltam a ser diferentes, com a noite abaixo do dia.
 const LAMP_NIGHT_SCALE: float = 0.5
+## Fase 23.5.1: à noite, tudo o que brilha na casa (as lâmpadas, as cúpulas, o
+## lampião, as velas, o néon) fica nesta parte do brilho do desenho; de dia, no
+## inteiro (veja _collect_glows). É esse brilho que o glow espalha num halo.
+const GLOW_NIGHT_SCALE: float = 0.35
+## As cúpulas sem sombra (o abajur e a luminária de chão do loft) baixam menos:
+## com 0,35 elas pareciam apagadas, e a 0,6 ainda parecem acesas, sem o halo.
+const SHADE_NIGHT_SCALE: float = 0.6
+## Fase 23.5.1: o fogo da lareira à noite (de dia, a força inteira; ele
+## continua tremulando sozinho, em volta da força nova).
+const FIRE_NIGHT_SCALE: float = 0.5
 ## A sonda de interior cobre a sala com esta folga (m) em cada eixo.
 const PROBE_MARGIN: float = 0.4
 ## A vista entra no vidro em tantos segundos quando o mundo fica pronto
@@ -279,6 +293,16 @@ var _sun_travel: Vector3 = Vector3.ZERO
 ## guardada em cada uma (meta NIGHT_ENERGY_META).
 var _lamps: Array[Light3D] = []
 const NIGHT_ENERGY_META: StringName = &"night_energy"
+## As luzes de fogo (as que tremulam sozinhas, com "base_energy"): a força do
+## desenho fica guardada em cada uma (meta FIRE_ENERGY_META). Fase 23.5.1.
+var _fires: Array[Light3D] = []
+const FIRE_ENERGY_META: StringName = &"fire_energy"
+## Os materiais que brilham na sala (Fase 23.5.1): os de emissão (o brilho do
+## desenho fica em GLOW_ENERGY_META) e as cúpulas sem sombra com cor acima de 1
+## (a cor do desenho fica em GLOW_COLOR_META). set_night baixa os dois à noite.
+var _glows: Array[BaseMaterial3D] = []
+const GLOW_ENERGY_META: StringName = &"glow_energy"
+const GLOW_COLOR_META: StringName = &"glow_color"
 ## 0 = dia, 1 = noite (a cidade avisa pelo grupo city_night).
 var _night: float = 1.0
 ## Quanto o céu lá fora está fechado (0 a 1; o mundo avisa pelo grupo
@@ -317,6 +341,7 @@ func _ready() -> void:
 	_put_on_interior_layer(self)
 	_reflect_lamps_in_window()
 	_collect_lamps()
+	_collect_glows()
 	_apply_quality()
 	AppConfig.settings_changed.connect(_on_settings_changed)
 	set_night(_night)
@@ -435,6 +460,21 @@ func set_night(night: float) -> void:
 	for lamp in _lamps:
 		if is_instance_valid(lamp):
 			lamp.light_energy = _night_energy(lamp) * lamp_scale
+	# O brilho e o fogo (23.5.1): inteiros de dia, mais baixos à noite.
+	# Só muda números (a força e a cor), nunca liga nem desliga a emissão: nenhuma
+	# variante de shader troca (o tranco da Fase 22).
+	var glow_scale := lerpf(1.0, GLOW_NIGHT_SCALE, _night)
+	var shade_scale := lerpf(1.0, SHADE_NIGHT_SCALE, _night)
+	for material in _glows:
+		if material.has_meta(GLOW_ENERGY_META):
+			material.emission_energy_multiplier = float(material.get_meta(GLOW_ENERGY_META)) * glow_scale
+		else:
+			var color: Color = material.get_meta(GLOW_COLOR_META)
+			material.albedo_color = Color(color.r * shade_scale, color.g * shade_scale, color.b * shade_scale, color.a)
+	var fire_scale := lerpf(1.0, FIRE_NIGHT_SCALE, _night)
+	for fire in _fires:
+		if is_instance_valid(fire):
+			fire.set("base_energy", float(fire.get_meta(FIRE_ENERGY_META)) * fire_scale)
 	if _probe != null:
 		_probe.ambient_color = room_ambient_color()
 		_probe.ambient_color_energy = room_ambient_energy()
@@ -507,6 +547,11 @@ func get_sunlight() -> SpotLight3D:
 ## As luminárias que enfraquecem de dia.
 func get_lamps() -> Array[Light3D]:
 	return _lamps
+
+
+## As luzes de fogo da sala (a lareira da cabana; 23.5.1).
+func get_fires() -> Array[Light3D]:
+	return _fires
 
 
 ## O retrato do mundo que a janela mostra (Fase 17.3).
@@ -648,6 +693,7 @@ func _apply_choices() -> void:
 	_place_furniture()
 	_reflect_lamps_in_window()
 	_collect_lamps()
+	_collect_glows()
 	_apply_quality()
 	if _system_panel != null:
 		_system_panel.set_accent(_neon_color())
@@ -1006,16 +1052,50 @@ static func sun_direction() -> Vector3:
 
 
 ## As luminárias da sala: todas as luzes, menos as do sol e o fogo (que tremula
-## sozinho e fica igual de dia). Guarda a força de noite de cada uma, uma vez.
+## sozinho). Guarda a força de noite de cada uma, uma vez. O fogo vai para
+## _fires, com a força do desenho guardada: inteiro de dia, FIRE_NIGHT_SCALE à
+## noite (23.5.1).
 func _collect_lamps() -> void:
 	_lamps.clear()
+	_fires.clear()
 	for node: Node in find_children("*", "Light3D", true, false):
 		var light := node as Light3D
-		if light in [_sunlight, _sun_bounce] or "base_energy" in light:
+		if light in [_sunlight, _sun_bounce]:
+			continue
+		if "base_energy" in light:
+			if not light.has_meta(FIRE_ENERGY_META):
+				light.set_meta(FIRE_ENERGY_META, float(light.get("base_energy")))
+			_fires.append(light)
 			continue
 		if not light.has_meta(NIGHT_ENERGY_META):
 			light.set_meta(NIGHT_ENERGY_META, light.light_energy)
 		_lamps.append(light)
+
+
+## O que brilha na sala (Fase 23.5.1): cada material uma vez só, com o brilho
+## do desenho guardado nele na primeira vez (o material da HomeMaterials é
+## dividido entre as peças e sobrevive à troca de tema: a marca fica). Entram
+## os de emissão e os sem sombra com cor acima de 1 (as cúpulas do loft). Só os
+## feitos por código: um material de arquivo pode ser usado fora da casa também.
+func _collect_glows() -> void:
+	_glows.clear()
+	for node: Node in find_children("*", "GeometryInstance3D", true, false):
+		var material := (node as GeometryInstance3D).material_override as BaseMaterial3D
+		if material == null or not material.resource_path.is_empty() or material in _glows:
+			continue
+		if material.emission_enabled:
+			if not material.has_meta(GLOW_ENERGY_META):
+				material.set_meta(GLOW_ENERGY_META, material.emission_energy_multiplier)
+			_glows.append(material)
+		elif material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+			var color: Color = material.get_meta(GLOW_COLOR_META, material.albedo_color)
+			if maxf(color.r, maxf(color.g, color.b)) > 1.0:
+				material.set_meta(GLOW_COLOR_META, color)
+				_glows.append(material)
+
+
+func get_glows() -> Array[BaseMaterial3D]:
+	return _glows
 
 
 ## A força de uma luminária à noite (a de agora, se ela ainda não foi guardada).

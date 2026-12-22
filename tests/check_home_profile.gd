@@ -290,6 +290,7 @@ func _check_cabin() -> void:
 	_check("o arbusto do vaso entrou", home.find_child("PlantBush", true, false) != null)
 	_check_daylight(home, "o dia na cabana (17.9.1)")
 	_check("o fogo não enfraquece de dia (ele tremula sozinho)", not home.get_lamps().has(fire))
+	_check("o fogo é uma luz de fogo da casa: baixa só à noite (23.5.1)", home.get_fires().size() == 1 and home.get_fires()[0] == fire)
 	home.queue_free()
 	await process_frame
 	await _check_cabin_views(cabin)
@@ -374,7 +375,42 @@ func _check_daylight(home: Node3D, title: String) -> void:
 			return is_equal_approx(l.light_energy, float(l.get_meta(home.NIGHT_ENERGY_META)) * home.LAMP_NIGHT_SCALE))
 	_check("à noite nenhuma luz do dia, e as luminárias na força da noite (%.0f%%)" % (home.LAMP_NIGHT_SCALE * 100.0),
 			not sun.visible and not bounce.visible and full)
+	# 23.5.1: o dia e a noite voltam a ser diferentes, com a noite abaixo do dia.
+	_check("as luminárias da noite (%.0f%%) ficam abaixo das do dia (%.0f%%)"
+			% [home.LAMP_NIGHT_SCALE * 100.0, profile.lamp_day_scale * 100.0],
+			home.LAMP_NIGHT_SCALE < profile.lamp_day_scale)
+	# 23.5.1: o que brilha na sala (as lâmpadas, as cúpulas, o néon) e o fogo
+	# baixam à noite, só nos números: a emissão continua ligada.
+	var glows: Array[BaseMaterial3D] = home.get_glows()
+	var fires: Array[Light3D] = home.get_fires()
+	_check("à noite tudo o que brilha na sala baixa (%d materiais), e a emissão continua ligada" % glows.size(),
+			glows.size() >= 3 and _glows_at(home, glows, home.GLOW_NIGHT_SCALE, home.SHADE_NIGHT_SCALE))
+	_check("à noite o fogo baixa (%d)" % fires.size(), _fires_at(home, fires, home.FIRE_NIGHT_SCALE))
+	home.set_night(0.0)
+	_check("de dia o que brilha e o fogo voltam inteiros",
+			_glows_at(home, glows, 1.0, 1.0) and _fires_at(home, fires, 1.0))
+	var shade: MeshInstance3D = home.find_child("TableLampShade", true, false)
+	if shade != null:
+		_check("a cúpula do abajur (sem sombra, cor acima de 1) está entre o que brilha",
+				glows.has(shade.material_override))
 	home.set_night(night_before)
+
+
+## O que brilha está na escala pedida (23.5.1): a força dos de emissão e a cor das
+## cúpulas, contra o brilho do desenho guardado em cada material.
+func _glows_at(home: Node3D, glows: Array[BaseMaterial3D], glow_scale: float, shade_scale: float) -> bool:
+	return glows.all(func(m: BaseMaterial3D) -> bool:
+		if m.has_meta(home.GLOW_ENERGY_META):
+			return m.emission_enabled and is_equal_approx(m.emission_energy_multiplier,
+					float(m.get_meta(home.GLOW_ENERGY_META)) * glow_scale)
+		var color: Color = m.get_meta(home.GLOW_COLOR_META)
+		return m.albedo_color.is_equal_approx(Color(color.r * shade_scale, color.g * shade_scale, color.b * shade_scale, color.a)))
+
+
+## As luzes de fogo na escala pedida (23.5.1), contra a força do desenho.
+func _fires_at(home: Node3D, fires: Array[Light3D], fire_scale: float) -> bool:
+	return fires.all(func(f: Light3D) -> bool:
+		return is_equal_approx(float(f.get("base_energy")), float(f.get_meta(home.FIRE_ENERGY_META)) * fire_scale))
 
 
 ## A vista da cabana (17.9.1; 17.9.2): a do perfil é o retrato do mundo (o mesmo

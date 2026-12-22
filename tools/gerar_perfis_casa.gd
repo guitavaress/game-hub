@@ -46,7 +46,9 @@ func _run() -> void:
 	loft.sun_color = Color(1.0, 0.95, 0.86)
 	loft.sun_energy = 8.0
 	loft.sun_bounce = 0.4
-	loft.lamp_day_scale = 0.5
+	# 23.5.1: as luminárias de dia acima das da noite (Home.LAMP_NIGHT_SCALE):
+	# a sala mais clara faz o olho abrir menos, e a janela das 13h não estoura.
+	loft.lamp_day_scale = 0.9
 	loft.window_shader = "res://worlds/home/home_window.gdshader"
 	loft.window_view_zoom = 1.0
 	loft.window_view_pitch_degrees = 0.0
