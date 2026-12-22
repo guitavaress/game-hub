@@ -338,7 +338,7 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Commit: `Fase 23.7.1: a cabana mais rústica`
   - **Resultado (2026-12-21):** juntada na `fase-23` (`9a7d898`) e **aprovada pelo dono**. O modelo tem 1.001 KiB e 25.427 triângulos, nas mesmas cinco malhas; a cabeça do machado mora na malha `chinking`. A folha "antes | depois" está em `game-hub-referencias/fase-23/23.7.1/`.
     - **Para a 23.8:** o close do machado à noite sai preto, porque a cena de amostra não tem luz ali; a luz da cabana na cidade é da 23.8. A face norte da chaminé fica na sombra, e o tom final da pedra é escolhido na 23.8.
-- [ ] **23.9 A neve no vidro da cabana** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `neve-vidro`, depois da 23.5 juntada)
+- [x] **23.9 A neve no vidro da cabana** — `645ea13`, 2026-12-21 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `neve-vidro`, depois da 23.5 juntada)
   - Faz:
     - quando o que cai no endereço é neve, o vidro mostra flocos grudados e flocos caindo de lado, sem gota escorrendo nem lente;
     - quando é chuva, continuam as gotas;
@@ -347,6 +347,11 @@ O portão é a 23.1: depois dela o dono diz "segue" (ou pede ajuste), e o resto 
   - Teste: com neve no endereço, o vidro recebe "neve"; com chuva, "chuva".
   - Captura: o vidro da cabana na neve e o do loft na chuva.
   - Commit: `Fase 23.9: a neve no vidro da cabana`
+  - **Resultado (2026-12-21):** `645ea13`, juntado na `fase-23` em `431018f`; os testes do que mudou (`check_weather`, `check_weather_director`, `check_home`, `check_janela_de_verdade`, `check_endereco_casa`) deram TUDO OK.
+    - **O caminho do tipo:** a cidade acha o `DistrictWeather` que cobre a casa (`covers_point`) e passa o `current_kind()` pelo `Home.set_weather_kind`, a cada `Home.moved` e logo depois de o clima nascer. A força continua pelo `set_weather_rain`, e o `WeatherDirector` não mudou. A casa só sabe que é `"neve"`; não conhece o bioma.
+    - **O vidro:** com o uniform `snow`, a força da chuva vira a da nevasca: flocos grudados e flocos caindo de lado, em três planos, sem gota escorrendo nem lente. Vale no vidro transparente e no retrato da Leve.
+    - **O teste** (`check_weather`, `_check_glass_kind`): o loft na torre recebe `"garoa"`, a cabana no pé da trilha recebe `"neve"`, e o `move_to` de ida e volta acompanha. A sabotagem (o tipo forçado a `"garoa"`) ficou vermelha.
+    - **Para a rodada final:** a nevasca forte ficou densa (as constantes `presence` e `many` do shader); de perto, os flocos também cobrem a parede do vão da janela, como a chuva do loft já fazia.
 
 **A cama (pedida pelo dono em 2026-12-21)**
 - [x] **23.11 A amostra da cama** — `93eabad`, 2026-12-21 (tamanho: grande, modelo 3D · quem: Opus, worker novo · esforço: high · trilha B, worktree `cama`)
