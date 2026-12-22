@@ -9,7 +9,7 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** a 24.1 e a 24.2 estão juntadas, e a 0.23.1 passa pelos últimos testes. O protótipo (24.4) foi aprovado, com o peso médio, e a 24.5 (o esqueleto e as animações) está sendo feita. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e a 24.5 (o esqueleto e as animações) está sendo feita. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
 - **Decisões que esperam você:** nenhuma por enquanto.
 
 ## Contexto
@@ -164,12 +164,16 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - A luz da sala variou no máximo 1,4%. As folhas estão em `game-hub-referencias/fase-24/24.2/`.
     - **O conserto:** a prova com janela, rodada às 17h35, deu 10 avisos. Não vinham da janela: já existiam na 24.1, e só apareciam com as luzes da praça acesas. O `HomeModels` liberava um modelo com `free()` no meio da montagem da sala, e as peças novas viravam par das luzes da torre do relógio antes de irem para a camada da casa. Virou `queue_free()`.
     - **Para as próximas:** nada da casa usa `free()` na hora (o `check_home_models` confere), e a prova com janela roda sempre às 22h do hub e falha se não houver luz acesa na praça.
-- [ ] **24.3 A versão 0.23.1** (tamanho: pequena · quem: a coordenadora · esforço: medium · trilha A, depois da 24.1 e da 24.2 juntadas)
+- [x] **24.3 A versão 0.23.1** — `a006245`, 2026-12-22 (tamanho: pequena · quem: a coordenadora · esforço: medium · trilha A, depois da 24.1 e da 24.2 juntadas)
   - Faz: a versão no `project.godot`, o LEIA-ME do pacote, o README e a ROADMAP; a bateria completa e a `--matriz`; o PR da `fase-24` para a `main` só com os dois consertos e estes docs; o pacote (`tools/empacotar_windows.sh`) e o Release 0.23.1. O dono autorizou em 2026-12-22 (rodada 2). A folha da janela vai para ele antes do merge.
   - Antes: o `project.godot` do checkout principal precisa estar limpo (veja [Riscos](#riscos)).
   - Teste: o caminho do crash **no executável** do pacote, num `user://` de teste; `check_package` e `check_export_presets`.
   - Manual: baixe o 0.23.1, abra e troque a casa estando na praça.
   - Commit: `Versão 0.23.1: os consertos da troca de casa e da janela`
+  - **Resultado (2026-12-22):** publicada no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1), a partir da branch `release-0.23.1`.
+    - A bateria completa (121 testes), a `--matriz` da janela e do endereço nas 8 combinações, a prova com janela e os testes do pacote: TUDO OK.
+    - **O caminho do crash no executável:** o `GameHub.exe` da 0.23.0 cai na 1ª troca (saída 139). O da 0.23.1 faz as 4 trocas, com saída 0 e nenhum aviso.
+    - O executável de Release não aceita `--script`. A prova entra por um `override.cfg` ao lado de uma cópia do exe, com um autoload de fora e uma pasta de dados de teste (`game-hub-referencias/fase-24/24.3/prova/`).
 
 **O portão**
 - [x] **24.4 O protótipo do corpo com peso** — `5c9e6c0`, 2026-12-22 (tamanho: grande, mas descartável · quem: Opus, worker novo · esforço: high · worktree `prototipo-24`, branch local `prototipo/fase-24`, que nunca entra na `main`)

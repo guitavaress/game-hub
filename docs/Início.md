@@ -7,9 +7,9 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 ## Agora
 - **Em andamento (2026-12-22):** [Fase 24, O corpo com peso](plans/fase-24.md), com o [spec](plans/fase-24-spec.md) e as palavras novas no [glossário](GLOSSARIO.md). As decisões são as das suas duas rodadas de respostas.
   - **O que muda:** o seu corpo, o das visitas e o dos hologramas andam com peso, pisam em cada degrau e giram com os pés. A mão vai à maçaneta e ao botão do elevador, e a tecla G abre uma roda com seis gestos.
-  - **Antes dela, os seus dois consertos:** o hub não fecha mais ao trocar a casa estando na praça (24.1), e a janela vira uma só, com o vão seco (24.2). Saem na versão 0.23.1.
+  - **Antes dela, os seus dois consertos:** o hub não fecha mais ao trocar a casa estando na praça (24.1), e a janela vira uma só, com o vão seco (24.2). Estão no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1), na `main`.
   - **Depois, o protótipo (24.4):** uma pista para você jogar em três pesos e escolher. O resto anda depois do seu "segue".
-  - **Agora:** os dois consertos estão juntados, e a 0.23.1 passa pelos últimos testes. O protótipo foi aprovado: peso médio, as danças Body Roll e Reach Hip, a barra comprida na porta e a câmera que segue a cabeça. A 24.5 (o esqueleto e as animações) está sendo feita.
+  - **Agora:** o protótipo foi aprovado: peso médio, as danças Body Roll e Reach Hip, a barra comprida na porta e a câmera que segue a cabeça. A 24.5 (o esqueleto e as animações) está sendo feita.
   - **Espera você:** nada.
 - **Feita (2026-12-22):** [Fase 23, A janela de verdade](plans/fase-23.md), com as folhas finais aprovadas sem ajuste e o merge na `main` pelo PR #14. É o [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0). Tem o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
