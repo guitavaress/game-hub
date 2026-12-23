@@ -123,7 +123,7 @@ O dono escolheu dois astronautas em 2026-12-23, e a regra de só CC0 continua se
 - **[Astronauta de traje branco](https://stuffin3d.com/product/astronaut-white-suit), da Stuffin3D:** CC0, 29.807 triângulos, três texturas de 2048 px, 8,6 MB. Foi feito com IA (Z-Image e TRELLIS.2) e retocado no Blender. **Não tem esqueleto nem animação:** o esqueleto é feito por nós no Blender.
 - **AstroNacho, dos 100Avatars:** CC0, já com esqueleto e rosto.
 
-Os candidatos dos 100Avatars, medidos no cabeçalho de cada arquivo (sem baixar o modelo). Todos dizem CC0 no próprio arquivo, piscam, mexem a boca e têm dedos:
+Os candidatos dos 100Avatars, medidos no cabeçalho de cada arquivo (sem baixar o modelo). Todos dizem CC0 no próprio arquivo e têm dedos e boca que mexe. Dos 15 escolhidos, três não têm piscada própria (Cyberpal, MushroomFairy e UrbanTV):
 
 | Nome | Triângulos | MB | Altura (m) |
 |---|---|---|---|
@@ -149,3 +149,15 @@ Os candidatos dos 100Avatars, medidos no cabeçalho de cada arquivo (sem baixar 
 | Teddy | 3.068 | 1,7 | 1,65 |
 | CoolStickman | 3.268 | 1,5 | 1,99 |
 | SunflowerPerson | 4.962 | 2,9 | 1,61 |
+
+## 9. O que a amostra já mostrou (2026-12-23)
+
+O protótipo descartável está na branch `prototipo/fase-25`, e as fotos ficam fora do repositório, em `game-hub-referencias/fase-25/amostra/`.
+
+- **As animações de hoje servem em todos.** Os 16 personagens e os 2 corpos da Quaternius param, andam e acenam com os clipes da Fase 24, sem mudar nenhum clipe. O conversor vira o VRM 0.x para a frente do hub, dá os nomes humanoides aos ossos e cria os que faltam (o alto do peito, os dedos do pé e as pontas).
+- **O tamanho cabe.** Com as imagens a 1024 px, os 15 personagens dos 100Avatars caem de 71 para 45 MB.
+- **A licença foi lida duas vezes.** Doze personagens apontam para uma segunda ficha: uso para todos, modificação permitida e crédito dispensado. Ela só pede que não se use em conteúdo discriminatório.
+- **A Quaternius grátis tem menos do que o anunciado:** 2 corpos (e não 6), 6 cabelos e 2 roupas, todas de fantasia. O rosto não pisca nem mexe a boca; as formas teriam de ser feitas por nós.
+- **O MakeHuman barra robôs de IA**, por excesso de tráfego. Os pacotes dele são baixados pelo dono, no navegador.
+- **O que o plano tem de tratar:** a pose dos dedos (os clipes só mexem o polegar e o indicador), a câmera do provador (o astronauta tapa o espelho), o branco que estoura dentro de casa, e o corpo do yeti, que fica 0,3 m para trás do centro.
+- **A plaquinha dos amigos:** foto da Steam ao lado do nome, com **metade do tamanho** do texto de antes da Fase 25 (pedido do dono ao ver a primeira foto).
