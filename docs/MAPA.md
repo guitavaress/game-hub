@@ -226,6 +226,7 @@
 - `tools/capturar_pontos.gd` — Tira as CAPTURAS dos pontos de vista de referência de um bairro (Fase 15:
 - `tools/capturar_terceira.gd` — Tira as CAPTURAS da terceira pessoa (Fase 20.4), pela CÂMERA DO JOGADOR (a
 - `tools/checar_scripts.gd` — Confere se cada .gd passado compila (sintaxe e tipos), com os autoloads e os
+- `tools/filmar_corpo.gd` — Filma o corpo do jogador em cada situação (Fase 24.14), pelo Movie Maker da Godot.
 - `tools/folha_capturas.gd` — Junta várias capturas numa folha só, em grade, para o agente ler uma imagem
 - `tools/gerar_avatar_catalogo.gd` — Gera profiles/avatar_catalog.tres (Fase 13.11) pela própria Godot, para não
 - `tools/gerar_bioma.gd` — Gera os biomas como dado (profiles/biomes/<id>.tres), uma função por bioma.
