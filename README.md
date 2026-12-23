@@ -237,7 +237,8 @@ ambience_volume=0.8
 quality="alta"
 ; Vinheta, grão e franja de cor (só na Alta e na Média): true ou false
 camera_effect=true
-; Hora da cidade: "relogio" (relógio do PC), "dia" ou "noite"
+; Hora da cidade: "relogio" (relógio do PC), "ciclo" (o dia inteiro passa em 1 hora),
+; "dia", "tarde" ou "noite"
 time_of_day="relogio"
 
 [apps]

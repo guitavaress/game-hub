@@ -86,11 +86,25 @@ func _run() -> void:
 	print("   dica: ", menu._settings._quality_hint.text)
 
 	print("\n== hora ==")
-	menu._settings._time_buttons["noite"].pressed.emit()
-	var hour: float = city._day_night.current_hour()
-	_check("noite fixa = 22h", absf(hour - 22.0) < 0.01 and city._day_night.get_night() > 0.9)
-	menu._settings._time_buttons["dia"].pressed.emit()
-	_check("dia fixo = 14h", absf(city._day_night.current_hour() - 14.0) < 0.01 and city._day_night.get_night() < 0.1)
+	var times: Dictionary = menu._settings._time_buttons
+	_check("cinco botões, os modos do AppConfig", times.keys() == Array(app.TIME_OF_DAY_MODES))
+	await process_frame
+	var row: Control = times["relogio"].get_parent()
+	var last: Button = times["noite"]
+	var page_edge: float = menu._settings._pages[0].get_global_rect().end.x
+	var clipped: Array = times.values().filter(func(b: Button) -> bool: return b.size.x < b.get_minimum_size().x)
+	_check("cabem na largura do painel (%.0f de %.0f)" % [last.get_global_rect().end.x, page_edge],
+			last.get_global_rect().end.x <= page_edge and clipped.is_empty() and row.size.x > 0.0)
+	var clock: Node = city._day_night
+	for mode: Array in [["noite", 22.0], ["dia", 14.0], ["tarde", 17.5]]:
+		times[mode[0]].pressed.emit()
+		_check("%s: o tempo passa, em vez de cortar" % mode[0], clock.is_advancing() and app.get_time_of_day() == mode[0])
+		clock._process(clock.PASSAGE_MAX_SECONDS)
+		_check("   e para às %.1f h" % mode[1], absf(clock.current_hour() - float(mode[1])) < 0.01)
+	_check("à tarde os postes ainda estão apagados", clock.get_night() < 0.01)
+	times["ciclo"].pressed.emit()
+	_check("ciclo: gravou no config.cfg e parte da hora da tela", "time_of_day=\"ciclo\"" in FileAccess.get_file_as_string(CONFIG)
+			and absf(clock.current_hour() - 17.5) < 0.05)
 	menu._settings._time_buttons["relogio"].pressed.emit()
 	_check("volta ao relógio", app.get_time_of_day() == "relogio")
 
