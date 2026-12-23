@@ -39,21 +39,30 @@ const STATUS_COLOR_AWAY: Color = Color("8a96a8")
 ## As poses paradas (todas em loop); cada amigo fica com uma, sorteada pelo id dele.
 const IDLES: Array[StringName] = [AvatarClips.IDLE, AvatarClips.IDLE_SUBTLE,
 		AvatarClips.IDLE_FOLD_ARMS, AvatarClips.IDLE_LISTENING]
-## A cabeça olha para o jogador a até esta distância (m, no chão). Com folga: só desliga
-## além de LOOK_OFF, para o olhar não piscar na fronteira.
+## O amigo se vira e olha para o jogador a até esta distância (m, no chão). Com folga: só
+## desiste além de LOOK_OFF, para não piscar na fronteira.
 const LOOK_ON: float = 4.0
 const LOOK_OFF: float = 4.6
-## Só olha (e acena) quem está na frente do amigo: até este ângulo (graus) da frente para
-## ligar, e o maior para desligar. Quem passa por trás não faz a cabeça ir de um limite ao outro.
-const CONE_ON: float = 100.0
-const CONE_OFF: float = 120.0
-## Quão depressa o ponto de olhar anda até o alvo (1/s): é isto que faz a cabeça voltar devagar.
+## A figura só gira quando o jogador passa deste ângulo da frente dela (a cabeça alcança o
+## resto); gira até ficar a menos de TURN_DONE. Quem conversa parado na frente não o faz girar.
+const TURN_START: float = deg_to_rad(50.0)
+const TURN_DONE: float = deg_to_rad(8.0)
+## O giro: velocidade máxima e aceleração (rad/s e rad/s²); a partida e a chegada são suaves.
+const TURN_SPEED: float = deg_to_rad(150.0)
+const TURN_ACCEL: float = deg_to_rad(600.0)
+## Só acena quando já está de frente para o jogador, a menos deste ângulo.
+const WAVE_ANGLE: float = deg_to_rad(60.0)
+## Quão depressa a cabeça vai ao jogador (1/s): ela chega antes do corpo, e volta devagar.
 const GAZE_SPEED: float = 3.0
-## O ponto de olhar parado, à frente do amigo (m), e a altura dele.
-const GAZE_AHEAD: float = 2.0
+## A altura da cabeça (m, no espaço do amigo) e a distância do ponto de olhar à frente dela.
 const GAZE_HEIGHT: float = FIGURE_BASE + 1.65
-## Mais perto que isto (m) do "à frente", o olhar já voltou e desliga de verdade.
-const GAZE_HOME: float = 0.03
+const GAZE_REACH: float = 2.0
+## Mais perto que isto (rad) da frente do corpo, a cabeça já voltou.
+const GAZE_HOME: float = deg_to_rad(1.5)
+## Sem jogador na árvore, procura de novo a cada tanto (s). Com um, não procura mais.
+const PLAYER_RETRY: float = 1.0
+## A altura dos olhos (m) se o jogador não tiver o nó "Head".
+const EYE_HEIGHT: float = 1.6
 
 var friend: SteamFriend
 ## Mostrar o nome do jogo no rótulo? Na porta do próprio jogo é redundante
@@ -71,14 +80,24 @@ var _head_bone: int = -1
 ## A frente do corpo (+Z), vista pelo osso da cabeça no descanso: gira com ele.
 var _head_front: Vector3 = Vector3.BACK
 var _phase: float = 0.0
-## O jogador está perto e na frente (o amigo olha e já acenou)?
+## O jogador está perto (o amigo se vira, olha e já acenou)?
 var _watching: bool = false
 ## Já acenou nesta aproximação? Só volta a acenar depois de o jogador se afastar.
 var _waved: bool = false
-## O ponto para onde a cabeça olha, no espaço do amigo; anda aos poucos até o alvo.
-var _gaze: Vector3 = Vector3(0.0, GAZE_HEIGHT, GAZE_AHEAD)
-## O olhar do corpo está ligado? (Desliga de verdade quando a cabeça volta à frente.)
+## O quanto a figura girou (rad) em relação à frente de origem do amigo; 0 = de origem.
+var _turn: float = 0.0
+var _turn_speed: float = 0.0
+## A figura está girando até o jogador?
+var _turning: bool = false
+## Para onde a cabeça aponta (giro e altura, rad, no espaço do amigo); anda aos poucos.
+var _gaze_yaw: float = 0.0
+var _gaze_pitch: float = 0.0
+## O olhar do corpo está ligado? (Desliga de verdade quando tudo voltou à frente.)
 var _gazing: bool = false
+## O jogador e a cabeça dele, guardados (o grupo "player" é consultado só sem eles).
+var _player: Node3D
+var _player_head: Node3D
+var _retry: float = 0.0
 
 
 func _ready() -> void:
@@ -102,40 +121,78 @@ static func idle_for(steam_id: String) -> StringName:
 	return IDLES[posmod(hash(steam_id) >> 5, IDLES.size())]
 
 
-## O jogador chegou perto? A cabeça olha para ele, e o amigo acena uma vez. Longe, só a
-## conta da distância roda (o mesmo custo de antes).
+## O jogador chegou perto? A figura se vira para ele, a cabeça olha antes do corpo chegar, e o
+## amigo acena uma vez. Longe e de origem, só a conta da distância roda.
 func _update_attention(delta: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var way := camera.global_position - global_position
-	var flat := Vector2(way.x, way.z)
-	var away := flat.length()
+	if not is_instance_valid(_player):
+		_retry -= delta
+		if _retry > 0.0:
+			return
+		_retry = PLAYER_RETRY
+		_player = get_tree().get_first_node_in_group("player") as Node3D
+		if _player == null:
+			return
+		_player_head = _player.get_node_or_null("Head") as Node3D
+	var eyes := _player_head.global_position if is_instance_valid(_player_head) \
+			else _player.global_position + Vector3.UP * EYE_HEIGHT
+	var way := to_local(eyes)
+	var away := Vector2(way.x, way.z).length()
+	_watching = away <= (LOOK_OFF if _watching else LOOK_ON)
 	if away > LOOK_OFF:
 		_waved = false  # afastou-se: a próxima aproximação acena de novo
-	var angle := 180.0
-	if away > 0.05:
-		angle = rad_to_deg(Vector2(global_basis.z.x, global_basis.z.z).normalized().angle_to(flat))
-		angle = absf(angle)
-	if _watching:
-		_watching = away <= LOOK_OFF and angle <= CONE_OFF
-	else:
-		_watching = away <= LOOK_ON and angle <= CONE_ON
-	if _watching and not _waved:
-		_waved = true
-		_body.play_gesture(AvatarGestures.WAVE)
-	if not _watching and not _gazing:
+	if not _watching and not _gazing and _turn == 0.0:
 		return
-	var ahead := Vector3(0.0, GAZE_HEIGHT, GAZE_AHEAD)
-	var goal := to_local(camera.global_position) if _watching else ahead
-	_gaze = _gaze.lerp(goal, 1.0 - exp(-GAZE_SPEED * delta))
-	if _watching or _gaze.distance_to(ahead) > GAZE_HOME:
-		_gazing = true
-		_body.look_at_point(to_global(_gaze))
+	# Para onde o jogador está, a partir da frente de origem (giro) e do chão (altura).
+	var bearing := atan2(way.x, way.z)
+	var off := wrapf(bearing - _turn, -PI, PI)  # quanto falta para a figura olhar para ele
+	if _watching:
+		if absf(off) > TURN_START:
+			_turning = true
+		elif absf(off) < TURN_DONE:
+			_turning = false
+		if not _waved and absf(off) < WAVE_ANGLE:
+			_waved = true
+			_body.play_gesture(AvatarGestures.WAVE)
 	else:
-		_gazing = false  # a cabeça já voltou: o olhar desliga de verdade
-		_gaze = ahead
+		_turning = true  # voltar à frente de origem
+	_turn_around(bearing if _watching else 0.0, delta)
+	# A cabeça: vai ao jogador, ou volta para a frente do corpo.
+	var step := 1.0 - exp(-GAZE_SPEED * delta)
+	var pitch := atan2(way.y - GAZE_HEIGHT, maxf(away, 0.1)) if _watching else 0.0
+	_gaze_yaw += wrapf((bearing if _watching else _turn) - _gaze_yaw, -PI, PI) * step
+	_gaze_pitch = lerpf(_gaze_pitch, pitch, step)
+	if _watching or absf(wrapf(_gaze_yaw - _turn, -PI, PI)) > GAZE_HOME or _turn != 0.0:
+		_gazing = true
+		_body.look_at_point(to_global(Vector3(0.0, GAZE_HEIGHT, 0.0) + GAZE_REACH * Vector3(
+				sin(_gaze_yaw) * cos(_gaze_pitch), sin(_gaze_pitch), cos(_gaze_yaw) * cos(_gaze_pitch))))
+	else:
+		_gazing = false  # tudo voltou à frente: o olhar desliga de verdade
+		_gaze_yaw = 0.0
+		_gaze_pitch = 0.0
 		_body.look_ahead()
+
+
+## Gira a figura (só ela) para "goal" (rad, a partir da frente de origem), com partida e
+## chegada suaves. Sem _turning, fica onde está.
+func _turn_around(goal: float, delta: float) -> void:
+	var left := wrapf(goal - _turn, -PI, PI)
+	if not _watching and absf(left) <= 0.0005:
+		_turn = 0.0  # de volta à origem
+		_turn_speed = 0.0
+		_figure.rotation.y = 0.0
+		return
+	var wanted := 0.0
+	if _turning and absf(left) > 0.0005:
+		wanted = signf(left) * minf(TURN_SPEED, sqrt(2.0 * TURN_ACCEL * absf(left)))
+	_turn_speed = move_toward(_turn_speed, wanted, TURN_ACCEL * delta)
+	if _turn_speed == 0.0 and wanted == 0.0:
+		return
+	var move := _turn_speed * delta
+	if absf(move) >= absf(left) and signf(move) == signf(left):
+		move = left  # chegou: não passa do ponto
+		_turn_speed = 0.0
+	_turn = wrapf(_turn + move, -PI, PI)
+	_figure.rotation.y = _turn
 
 
 ## O rosto (a foto) acompanha a cabeça, DEPOIS dos modificadores (o olhar vira a cabeça): o

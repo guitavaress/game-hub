@@ -10,7 +10,9 @@ var failures := 0
 ## O script do FriendNpc, carregado só depois dos autoloads (citar a classe aqui pararia a compilação).
 var _npc_script: GDScript
 ## O que o esqueleto do amigo mostrou no último quadro, lido DEPOIS dos modificadores (só ali o osso é o final).
-var _seen_turn: float = 0.0
+var _seen_aim: float = 0.0
+var _max_jump: float = 0.0
+var _last_yaw: float = INF
 var _seen_gap: float = 0.0
 
 
@@ -86,71 +88,105 @@ func _check_life(ana: Node3D, caio: Node3D) -> void:
 		seen[_npc_script.idle_for("7656119000000%04d" % i)] = true
 	_check("o sorteio usa as quatro poses", seen.size() == _npc_script.IDLES.size())
 
-	# Sem ninguém por perto: o corpo não olha nem acena.
+	# O jogador de verdade (o grupo "player"); a câmera é só uma distração: o amigo olha para ELE.
+	var player: Node3D = root.get_tree().get_first_node_in_group("player")
 	ana._show_avatar(ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8)))  # uma foto de mentira
 	ana._skeleton.skeleton_updated.connect(_record.bind(ana))
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.current = true
-	camera.global_position = ana.global_position + ana.global_basis.z * 30.0 + Vector3.UP * 1.6
-	await _wait(0.3)
-	_check("de longe a cabeça não olha", not ana._gazing and ana._body.get_gesture() == AvatarGestures.NONE)
+	_put(camera, ana, Vector3(0.0, 1.6, 2.0))  # a câmera colada nele...
+	_put(player, ana, Vector3(0.0, 0.0, 30.0))  # ...e o jogador longe
+	await _wait(0.5)
+	_check("câmera perto e jogador longe: não olha para a câmera",
+			not ana._gazing and ana._body.get_gesture() == AvatarGestures.NONE and ana._turn == 0.0)
 
-	# De perto, ao lado (1,5 m): a cabeça vira, e acena uma vez.
-	var side := ana.global_basis.x * 1.5 + ana.global_basis.z * 1.0
-	camera.global_position = ana.global_position + side + Vector3.UP * 1.6
+	# Chega por TRÁS (o jeito da praça: o amigo olha para o chafariz): vira, olha e acena uma vez.
+	_put(camera, ana, Vector3(0.0, 1.6, 30.0))  # a câmera longe, como na 3ª pessoa
+	_put(player, ana, Vector3(0.0, 0.0, -2.5))
 	var waves := 0
 	var was: int = AvatarGestures.NONE
-	for i in 60:
+	var wave_turn := 0.0
+	for i in 150:
 		await _wait(0.03)
 		var now: int = ana._body.get_gesture()
 		if now == AvatarGestures.WAVE and was != AvatarGestures.WAVE:
 			waves += 1
+			wave_turn = ana._turn
 		was = now
-	# Acenando, o braço e a cabeça são do gesto; a cabeça olha depois que ele acaba.
 	for i in 200:
 		if ana._body.get_gestures().shown == AvatarGestures.NONE:
 			break
 		await _wait(0.03)
 	await _wait(1.0)
-	var turn := _seen_turn
-	print("   cabeça virada %.0f° | acenos %d | foto a %.1f cm do ponto" % [rad_to_deg(turn), waves, _seen_gap * 100.0])
-	_check("de perto a cabeça olha para o jogador", ana._gazing and turn > deg_to_rad(20.0))
-	_check("acena uma vez por aproximação", waves == 1)
+	print("   de costas: giro %.0f° | acenos %d | olhar a %.0f° do jogador | foto a %.1f cm do ponto" % [
+			rad_to_deg(ana._turn), waves, rad_to_deg(_seen_aim), _seen_gap * 100.0])
+	_check("quem chega por trás: o amigo se vira para ele (%.0f°)" % rad_to_deg(ana._turn), absf(absf(ana._turn) - PI) < deg_to_rad(15.0))
+	_check("e acena uma vez, já de frente (%.0f° do alvo)" % rad_to_deg(PI - absf(wave_turn)),
+			waves == 1 and PI - absf(wave_turn) < _npc_script.WAVE_ANGLE + deg_to_rad(5.0))
+	_check("a cabeça olha para o jogador, e não para a câmera", ana._gazing and _seen_aim < deg_to_rad(25.0))
 	_check("a foto fica a até 2 cm da cabeça, virando com ela", ana._avatar.visible and _seen_gap < 0.02)
+	_check("só a figura gira: o nó, a base e o rótulo ficam", ana.rotation == Vector3.ZERO
+			and is_equal_approx(ana._figure.rotation.y, ana._turn))
 	# Sem IK dos pés: nenhum modificador de pernas no corpo do holograma.
 	_check("os pés não usam IK", not ana._skeleton.get_children().any(func(n: Node) -> bool:
 			return n.name == &"Legs"))
 
-	# Aproximar de novo sem ter saído de perto não acena outra vez.
-	camera.global_position = ana.global_position + ana.global_basis.x * 2.5 + ana.global_basis.z * 1.0 + Vector3.UP * 1.6
-	await _wait(0.3)
-	_check("ainda perto: sem novo aceno", ana._body.get_gesture() != AvatarGestures.WAVE)
+	# Parado na frente, conversando (mexendo menos de 50°): ele não gira a cada passo.
+	var held: float = ana._turn
+	for deg in [-20.0, 20.0, -30.0, 30.0]:
+		_put(player, ana, Basis(Vector3.UP, ana._turn + deg_to_rad(deg)) * Vector3.BACK * 2.0)
+		await _wait(0.4)
+	_check("quem conversa na frente não o faz girar", is_equal_approx(ana._turn, held))
 
-	# Atrás do amigo (fora do cone): ele olha para a frente em vez de perseguir.
-	camera.global_position = ana.global_position - ana.global_basis.z * 2.0 + Vector3.UP * 1.6
+	# A volta inteira em torno dele: a cabeça nunca salta, o corpo acompanha, nenhum aceno novo.
+	_max_jump = 0.0
+	for k in 73:
+		_put(player, ana, Basis(Vector3.UP, deg_to_rad(5.0 * k)) * Vector3.BACK * 2.5)
+		await _wait(0.06)
+	await _wait(0.8)
+	print("   volta inteira: maior salto da cabeça %.1f° por quadro | olhar a %.0f° | acenos %d" % [
+			rad_to_deg(_max_jump), rad_to_deg(_seen_aim), waves])
+	_check("a cabeça nunca salta (até 25° por quadro)", _max_jump < deg_to_rad(25.0))
+	_check("de volta ao começo, a cabeça ainda olha para ele", _seen_aim < deg_to_rad(25.0))
+	_check("sem novo aceno durante a volta", ana._body.get_gesture() != AvatarGestures.WAVE)
+
+	# Afastou-se: ele volta devagar à frente de origem, e o olhar desliga de verdade.
+	_put(player, ana, Vector3(0.0, 0.0, 30.0))
+	await _wait(0.5)
+	_check("afastando-se, ele ainda está voltando (devagar)", ana._turn != 0.0 or not ana._gazing)
+	await _wait(3.0)
+	_check("de volta à frente de origem, olhar desligado", ana._turn == 0.0 and not ana._gazing
+			and ana._figure.rotation.y == 0.0)
+	# E ao chegar de novo, acena de novo.
+	_put(player, ana, Vector3(0.0, 0.0, 2.5))
 	await _wait(1.5)
-	_check("quem passa por trás não é perseguido (olhar desligado)", not ana._gazing)
-
-	# Longe e de volta: aceno de novo.
-	camera.global_position = ana.global_position + ana.global_basis.z * 30.0 + Vector3.UP * 1.6
-	await _wait(0.3)
-	camera.global_position = ana.global_position + ana.global_basis.z * 2.0 + Vector3.UP * 1.6
-	await _wait(0.3)
 	_check("depois de se afastar, acena de novo", ana._body.get_gesture() == AvatarGestures.WAVE)
-	# E quando vai embora, a cabeça volta devagar e o olhar desliga de verdade.
-	camera.global_position = ana.global_position + ana.global_basis.z * 30.0 + Vector3.UP * 1.6
-	await _wait(2.0)
-	_check("a cabeça volta e o olhar desliga", not ana._gazing)
+	_put(player, ana, Vector3(0.0, 0.0, 30.0))
 	camera.queue_free()
 
 
-## Anota, a cada quadro do esqueleto, quanto (rad) a cabeça está virada em relação à frente do
-## amigo, e a distância (m) entre a foto e o ponto à frente da cabeça onde ela devia estar.
+## Põe um nó (o jogador, a câmera) neste ponto do espaço do amigo (que não gira: só a figura gira).
+func _put(node: Node3D, npc: Node3D, offset: Vector3) -> void:
+	var at: Vector3 = npc.global_position + npc.global_basis * offset
+	if node is Camera3D:
+		node.global_position = at
+	else:
+		node.teleport_to(Transform3D(Basis.IDENTITY, at))
+
+
+## Anota, a cada quadro do esqueleto (lido DEPOIS dos modificadores): o ângulo entre a cabeça e o
+## jogador, o maior salto da cabeça de um quadro para o outro, e a distância (m) entre a foto e
+## o ponto à frente da cabeça onde ela devia estar.
 func _record(npc: Node3D) -> void:
 	var head: Transform3D = npc._skeleton.global_transform * npc._skeleton.get_bone_global_pose(npc._head_bone)
 	var front: Vector3 = npc.head_forward()
-	_seen_turn = absf(Vector2(npc.global_basis.z.x, npc.global_basis.z.z).normalized().angle_to(Vector2(front.x, front.z).normalized()))
+	var yaw := atan2(front.x, front.z)
+	if _last_yaw != INF:
+		_max_jump = maxf(_max_jump, absf(wrapf(yaw - _last_yaw, -PI, PI)))
+	_last_yaw = yaw
+	var to_player: Vector3 = npc._player.global_position - npc.global_position if is_instance_valid(npc._player) else front
+	_seen_aim = absf(Vector2(front.x, front.z).normalized().angle_to(Vector2(to_player.x, to_player.z).normalized()))
 	_seen_gap = npc._avatar.global_position.distance_to(head.origin + front * _npc_script.AVATAR_FORWARD)
 
 
