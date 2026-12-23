@@ -49,6 +49,7 @@ const CONTROL_ROWS: Array[Array] = [
 	[["Tab"], ["Y"], "achar um jogo"],
 	[["M"], ["View"], "mapa da cidade"],
 	[["V"], ["R3"], "trocar a visão"],
+	[["G"], ["↓"], "gestos (segure)"],
 	[["T"], ["↑"], "microfone (no encontro)"],
 	[["Shift+Enter"], ["X"], "na busca: ir até a porta"],
 	[["←→"], ["LB", "RB"], "trocar de aba"],

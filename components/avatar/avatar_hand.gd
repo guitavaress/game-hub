@@ -38,6 +38,15 @@ const FINGERS_IN: float = 0.35
 const FOREARM_SHARE: float = 0.6
 ## Quanto (rad) cada junta do dedo fecha em volta da barra.
 const CURL: float = 0.55
+## Ao apontar (24.11): a altura (m) de onde se mede a direção, e a partir de que ângulo para a
+## esquerda se usa a mão esquerda (a direita é a de quem aponta para a frente); o quanto do
+## braço se estica, e até onde ele vai por cima do peito, para fora e para cima ou para baixo.
+const POINT_FROM: float = 1.4
+const LEFT_FROM: float = deg_to_rad(20.0)
+const POINT_STRETCH: float = 0.99
+const POINT_ACROSS: float = deg_to_rad(50.0)
+const POINT_OUT: float = deg_to_rad(100.0)
+const POINT_UP: float = deg_to_rad(60.0)
 const FINGERS: Array[String] = ["Index", "Middle", "Ring", "Little"]
 const JOINTS: Array[String] = ["Proximal", "Intermediate", "Distal"]
 const PRESS_META: StringName = &"press_with_finger"
@@ -45,6 +54,8 @@ const PRESS_META: StringName = &"press_with_finger"
 var body: AvatarBody
 
 var _target: Node3D
+## Para onde aponta (ZERO = não aponta).
+var _way: Vector3 = Vector3.ZERO
 ## 1 = a mão esquerda (o +X do corpo); -1 = a direita.
 var _side: float = 1.0
 var _press: bool = false
@@ -84,11 +95,40 @@ func release() -> void:
 ## Larga já, sem voltar aos poucos: chegou a um lugar novo, ou é da cama.
 func forget() -> void:
 	release()
+	_way = Vector3.ZERO
 	_weight = 0.0
 
 
 func is_reaching() -> bool:
 	return _target != null
+
+
+## Ainda há o que fazer: indo, no ponto ou voltando.
+func is_working() -> bool:
+	return _target != null or _way != Vector3.ZERO or _weight > 0.0
+
+
+## APONTA para "way" (no espaço do corpo; Fase 24.11), até ouvir ZERO. O lado fica o do
+## começo, mesmo que a mira passe para o outro.
+func point_to(way: Vector3) -> void:
+	if way != Vector3.ZERO and _weight <= 0.0:
+		_side = 1.0 if atan2(way.x, way.z) > LEFT_FROM else -1.0
+	_way = way
+
+
+## O ponto (no espaço do corpo) em que este braço, a partir do ombro, fica quase reto na
+## direção do _way. Atrás, em cima e embaixo ele para no limite.
+func _point_from(shoulder: Vector3) -> Transform3D:
+	var side := clampf(atan2(_way.x, _way.z) * _side, -POINT_ACROSS, POINT_OUT) * _side
+	var up := clampf(asin(_way.normalized().y), -POINT_UP, POINT_UP)
+	var way := Vector3(sin(side) * cos(up), sin(up), cos(side) * cos(up))
+	var skeleton := get_skeleton()
+	var length := _rest(skeleton, _shoulder_bone()).origin.distance_to(_finger_tip(skeleton))
+	return Transform3D(Basis.looking_at(way), shoulder + way * length * POINT_STRETCH)
+
+
+func _shoulder_bone() -> StringName:
+	return AvatarClips.LEFT_UPPER_ARM if _side > 0.0 else AvatarClips.RIGHT_UPPER_ARM
 
 
 ## A mão está no ponto (na última pose)?
@@ -118,7 +158,7 @@ func get_contact() -> Vector3:
 func advance(delta: float) -> void:
 	if _target != null and not is_instance_valid(_target):
 		release()
-	var goal := 1.0 if _target != null else 0.0
+	var goal := 1.0 if _target != null or _way != Vector3.ZERO else 0.0
 	_weight = move_toward(_weight, goal, delta / (REACH_SECONDS if goal > 0.0 else RELEASE_SECONDS))
 	if _target != null:
 		_read_place()
@@ -133,7 +173,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if skeleton == null or _weight <= 0.0:
 		return
 	var weight := smoothstep(0.0, 1.0, _weight)
+	if _way != Vector3.ZERO:
+		_press = true
+		_place = _point_from(_rest(skeleton, _shoulder_bone()).origin)
 	_advance_shoulder(skeleton, weight)
+	if _way != Vector3.ZERO:
+		_place = _point_from(_pose(skeleton, _shoulder_bone()).origin)
 	_solve_arm(skeleton, weight)
 
 

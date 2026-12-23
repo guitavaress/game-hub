@@ -155,8 +155,8 @@ instaveis=()
 rodar_teste() {
 	local t="$1" args=() engine=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
-	# Estes medem quadro a quadro em várias taxas, com o tempo do jogo (veja o _set_rate deles).
-	[ "$t" = "check_cabeca" ] || [ "$t" = "check_maos" ] && engine=(--fixed-fps 60)
+	# Estes medem quadro a quadro, com o tempo do jogo (veja o _set_rate do check_cabeca).
+	[[ " check_cabeca check_maos check_gestos " == *" $t "* ]] && engine=(--fixed-fps 60)
 	if ! semear_config; then
 		echo "RESULTADO GERAL: config.cfg da bateria não copiado (antes de $t)"
 		exit 1

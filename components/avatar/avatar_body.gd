@@ -22,6 +22,9 @@ extends Node3D
 ## Fase 24.10: a MÃO ALCANÇA (AvatarHand). reach() leva a mão mais perto a um ponto do
 ## mundo, is_touching() diz se ela chegou, e release_hand() a solta.
 ##
+## Fase 24.11: o corpo faz GESTOS (AvatarGestures). play_gesture() pede um pelo número, e
+## get_gesture() diz qual é o de agora. Andar, pular e deitar acabam com ele.
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -101,6 +104,9 @@ var _legs: AvatarLegs
 var _look: AvatarLook
 ## A mão que alcança (criada no primeiro reach()).
 var _hand: AvatarHand
+## O gesto de agora (24.11), e a pose a que volta o corpo que nunca anda.
+var _gestures: AvatarGestures = AvatarGestures.new()
+var _still_clip: StringName = IDLE_ANIMATION
 var _detail: Detail = Detail.AUTO
 
 
@@ -239,6 +245,8 @@ func settle() -> void:
 	_look.forget()
 	if _hand != null:
 		_hand.forget()
+	stop_gesture()
+	_gestures.forget()
 
 
 ## OLHA PARA UM PONTO do mundo (Fase 24.9), até look_ahead() ou outro ponto. A cabeça vai
@@ -260,15 +268,11 @@ func look_ahead() -> void:
 ## LEVA A MÃO MAIS PERTO até um ponto do mundo (Fase 24.10), até o release_hand(). O ponto
 ## pode andar, e a mão vai junto. O AvatarHand diz como ele se orienta.
 func reach(target: Node3D) -> void:
-	if _hand == null:
-		_hand = AvatarHand.new()
-		_hand.setup(self, _skeleton)
-		_add_modifier(&"Hand", _hand)
-		set_process(true)
+	_make_hand()
 	_hand.reach(target)
 
 
-## A mão volta aos poucos ao balanço do passo.
+## A mão volta aos poucos ao balanço do passo. (Não larga a de quem aponta: ela é do gesto.)
 func release_hand() -> void:
 	if _hand != null:
 		_hand.release()
@@ -288,9 +292,88 @@ func get_hand() -> AvatarHand:
 	return _hand
 
 
+## FAZ UM GESTO (Fase 24.11), pelo número da tabela. O zero, um número que não existe ou um
+## gesto que não cabe agora (andando, no ar, na cama) só param o que havia. Pedir de novo o
+## que já está tocando não muda nada: recomeçar daria um pulo no braço.
+func play_gesture(id: int) -> void:
+	if id == _gestures.id:
+		return
+	stop_gesture()
+	if not AvatarGestures.exists(id) or not _fits(id):
+		return
+	var fresh := _gestures.shown == AvatarGestures.NONE
+	_gestures.start(id, _dance_time(id))
+	if AvatarGestures.is_dance(id):
+		add_to_group(AvatarGestures.DANCING)
+	if _motion != null:
+		return
+	# O corpo que nunca anda (o holograma): o clipe toca no AnimationPlayer dele.
+	set_process(true)
+	if AvatarGestures.clip_of(id) == &"":
+		return
+	if fresh and _animation_player.current_animation != "":
+		_still_clip = _animation_player.current_animation
+	_animation_player.play(AvatarGestures.clip_of(id), (AvatarGestures.TABLE[id]["blend"] as Vector2).x)
+	_animation_player.seek(_gestures.time)
+
+
+## Para o gesto, que sai aos poucos.
+func stop_gesture() -> void:
+	if _hand != null:
+		_hand.point_to(Vector3.ZERO)
+	_gestures.stop()
+	if is_in_group(AvatarGestures.DANCING):
+		remove_from_group(AvatarGestures.DANCING)
+
+
+## APONTAR: o dedo vai para onde o corpo olha (look_at_point; sem ponto, em frente), com o
+## braço da mão que alcança.
+func _aim_finger() -> void:
+	var goal := _look.point if _look != null else Vector3.INF
+	_make_hand()
+	_hand.point_to(to_local(goal) - Vector3(0.0, AvatarHand.POINT_FROM, 0.0) if goal.is_finite() else Vector3.BACK)
+
+
+## O número do gesto de agora (0 = nenhum).
+func get_gesture() -> int:
+	return _gestures.id
+
+
+## Onde na volta (0 a 1) o gesto está.
+func get_gesture_phase() -> float:
+	return _gestures.phase()
+
+
+## O estado do gesto, para as peças do corpo e os testes.
+func get_gestures() -> AvatarGestures:
+	return _gestures
+
+
+## O corpo, como está agora, pode fazer este gesto?
+func _fits(id: int) -> bool:
+	return (get_rest() <= 0.0 or AvatarGestures.fits_seated(id)) \
+			and (_motion == null or not (_motion.walking or _motion.is_airborne()))
+
+
+## DANÇAR JUNTO: a hora (s) da dança do corpo mais perto que já faz a mesma, ou o começo.
+func _dance_time(id: int) -> float:
+	var at := 0.0
+	var nearest := AvatarGestures.TOGETHER
+	for node in get_tree().get_nodes_in_group(AvatarGestures.DANCING):
+		var other := node as AvatarBody
+		if other == self or other.get_gesture() != id or other.get_world_3d() != get_world_3d() or not other.is_visible_in_tree():
+			continue
+		var away := global_position.distance_to(other.global_position)
+		if away <= nearest:
+			nearest = away
+			at = other._gestures.time
+	return at
+
+
 ## Onde a animação do passo deixou a cabeça na última pose (m, no espaço do quadril), sem
 ## contar o olhar nem o que as pernas fazem com o quadril (a escada, a freada): é o que a
-## câmera da primeira pessoa segue. INF = não há pose.
+## câmera da primeira pessoa segue. INF = não há pose, ou ela é de um gesto: na dança a
+## cabeça balança muito, e a visão não pode ir junto.
 func get_walk_head() -> Vector3:
 	return _look.walk_head if _look != null else Vector3.INF
 
@@ -337,13 +420,16 @@ func get_feet() -> AvatarFeet:
 func advance(delta: float) -> void:
 	if _motion != null:
 		_motion.advance(delta)
+	if _gestures.shown != AvatarGestures.NONE:
+		_advance_gesture(delta)
 	if _look != null:
 		_look.advance(delta, _motion != null)
 	if _hand != null:
 		_hand.advance(delta)
 	if _motion == null:
-		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar nem mão não há conta.
-		if (_look == null or not _look.active) and _hand == null:
+		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar, mão nem gesto não há conta.
+		if (_look == null or not _look.active) and (_hand == null or not _hand.is_working()) \
+				and _gestures.shown == AvatarGestures.NONE:
 			set_process(false)
 		return
 	if is_visible_in_tree():
@@ -353,6 +439,31 @@ func advance(delta: float) -> void:
 	else:
 		_legs.forget()
 		_look.walk_head = Vector3.INF
+
+
+## O corpo pergunta como ELE está, e não o que aconteceu: qualquer caminho que o faça
+## andar, cair ou deitar acaba com o gesto.
+func _advance_gesture(delta: float) -> void:
+	var was := _gestures.id
+	if was != AvatarGestures.NONE and not _fits(was):
+		stop_gesture()
+	if _gestures.id == AvatarGestures.POINT:
+		_aim_finger()
+		if _gestures.is_ending(delta):
+			stop_gesture()
+	was = _gestures.shown
+	_gestures.advance(delta)
+	if _motion == null and _gestures.id == AvatarGestures.NONE and _animation_player.current_animation != _still_clip:
+		_animation_player.play(_still_clip, (AvatarGestures.TABLE[was]["blend"] as Vector2).y)
+
+
+func _make_hand() -> void:
+	if _hand == null:
+		_hand = AvatarHand.new()
+		_hand.setup(self, _skeleton)
+		_add_modifier(&"Hand", _hand)
+	if _motion == null:
+		set_process(true)  # o corpo que nunca anda dorme quando a mão volta
 
 
 func _make_look() -> void:
@@ -367,7 +478,7 @@ func _make_motion() -> void:
 	if _motion != null:
 		return
 	_animation_player.stop()
-	_motion = AvatarMotion.new(_model, _animation_player)
+	_motion = AvatarMotion.new(_model, _animation_player, _gestures)
 	_legs = AvatarLegs.new()
 	_legs.setup(self, _motion, _skeleton)
 	_add_modifier(&"Legs", _legs)

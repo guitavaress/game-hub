@@ -58,6 +58,7 @@
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
+- `components/avatar/avatar_gestures.gd` — OS GESTOS (Fase 24.11): a tabela, que a roda, o corpo e a rede leem, e o gesto que UM
 - `components/avatar/avatar_hand.gd` — A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
 - `components/avatar/avatar_legs.gd` — O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion
 - `components/avatar/avatar_look.gd` — O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
@@ -101,6 +102,7 @@
 - `ui/feedback_view.gd` — Conteúdo para o menu de pausa. O hospedeiro cuida da pausa e do mouse.
 - `ui/game_screen.gd` — Tela de um jogo, mostrada por cima de tudo (dentro da "cortina" do ScreenFade)
 - `ui/game_search.gd` — Busca de jogos (Tab): um campo de 500 px no alto da tela e, embaixo, os
+- `ui/gesture_wheel.gd` — A RODA DE GESTOS (Fase 24.11): segurar G (↓ no controle) mostra os gestos num círculo; o
 - `ui/hub_fonts.gd` — Fontes do hub (Barlow, licença OFL, em assets/fonts/barlow).
 - `ui/hub_theme.gd` — O TEMA DO HUB (Fase 12): um lugar só para as cores, as fontes, os tamanhos e
 - `ui/hud.gd` — HUD mínimo e discreto, montado por código:

@@ -26,6 +26,9 @@ extends CharacterBody3D
 ##   lado da cama). Nenhuma leva a câmera voando.
 ## - A MÃO (Fase 24.10): a porta e o elevador pedem a mão com reach_for(ponto) e ouvem sim
 ##   ou não. Ela vai sozinha, nada se aperta, e nada disto mexe na câmera nem no passo.
+## - OS GESTOS (Fase 24.11): segurar G (↓ no controle) abre a roda (GestureWheel), e soltar
+##   faz o gesto escolhido (play_gesture). A visão não muda sozinha. Andar, pular, focar,
+##   viajar, deitar, abrir um jogo e o hub dormir acabam com ele.
 ## - O PESO (Fase 24.7): a velocidade muda aos poucos (PlayerMotion), mas o jogador se
 ##   move já no primeiro passo da física, e a câmera obedece ao mouse na hora.
 ##
@@ -179,6 +182,8 @@ var _pause_menu: PauseMenu
 var _game_search: GameSearch
 var _world_map: WorldMap
 var _transit_panel: TransitPanel
+## A roda de gestos (Fase 24.11), dentro do HUD.
+var _gesture_wheel: GestureWheel
 ## O acabamento de câmera (Fase 22.4): vinheta, grão e franja abaixo do HUD.
 var _camera_finish: CameraFinish
 ## true durante a abertura (a tela "GAME HUB" por cima da casa): o jogador
@@ -313,6 +318,8 @@ func _ready() -> void:
 	add_child(_world_map)
 	_transit_panel = TransitPanel.new()
 	add_child(_transit_panel)
+	_gesture_wheel = GestureWheel.new()
+	_hud.add_child(_gesture_wheel)
 	# O aviso do microfone aberto: camada própria, que o HUD não esconde.
 	add_child(MicBadge.new())
 	# O acabamento de câmera (Fase 22.4): uma camada abaixo do HUD, que segue
@@ -354,6 +361,8 @@ func _ready() -> void:
 	# Dormiu e acordou por qualquer outro caminho: ninguém volta de um jogo
 	# deitado, com o hub prestes a fechar.
 	HubWindow.woke_up.connect(_leave_bed_now)
+	# Dormindo, nada aqui corre (o mundo está pausado): ao acordar, o gesto já acabou.
+	HubWindow.woke_up.connect(_drop_gesture)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -368,6 +377,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"voice_mic") and not event.is_echo():
 		if DisplayServer.window_is_focused() and Voice.toggle_mic():
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(&"gesture"):
+		_gesture_wheel.hold(not is_third_person())  # se não pode, o _update_gesture já a fecha
+		return
+	if event is InputEventMouseMotion and _gesture_wheel.is_open():
+		_gesture_wheel.push((event as InputEventMouseMotion).screen_relative)  # escolhe, e a câmera não vira
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# screen_relative: o movimento em pixels da TELA. O "relative" vem na
@@ -448,6 +463,9 @@ func _look_with_stick(delta: float) -> void:
 	if in_intro or _focus_screen != null or (is_overlay_open() and _bed == null):
 		return
 	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if _gesture_wheel.is_open():
+		_gesture_wheel.tilt(stick)
+		return
 	if stick == Vector2.ZERO:
 		return
 	stick *= stick.length()  # curva quadrática
@@ -465,6 +483,7 @@ func _process(delta: float) -> void:
 	# no lugar deste quadro.
 	_advance_slide(delta)
 	_look_with_stick(delta)
+	_update_gesture()
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
 	var free := _focus_screen == null and not _traveling and not in_intro and _bed == null
 	_update_arm(delta)
@@ -746,10 +765,10 @@ func pass_through(leaf: PhysicsBody3D, on: bool) -> void:
 
 
 ## O ÚNICO lugar que diz se a mão pode ir, e continuar indo (pergunta ao estado, e não ao
-## caminho que levou a ele). Os gestos (24.11) entram aqui.
+## caminho que levou a ele). Num gesto (24.11), as mãos são dele.
 func _is_hand_free() -> bool:
 	return _can_interact() and not _sprinting and not HubWindow.is_sleeping \
-			and not _avatar.is_posed() and not _avatar.get_full_body().is_airborne()
+			and _avatar.get_gesture() == AvatarGestures.NONE and not _avatar.is_posed() and not _avatar.get_full_body().is_airborne()
 
 
 ## Neste passo, o ponto fica ao alcance do braço em até HAND_AHEAD segundos?
@@ -758,6 +777,51 @@ func _gets_near(point: Vector3) -> bool:
 	var pace := Vector2(velocity.x, velocity.z)
 	var seconds := clampf(way.dot(pace) / maxf(pace.length_squared(), 0.0001), 0.0, HAND_AHEAD)
 	return (way - pace * seconds).length() < AvatarHand.FAR
+
+
+# --- Os gestos (Fase 24.11) ------------------------------------------------------
+
+## Faz um gesto (o número da tabela, AvatarGestures), se der agora.
+func play_gesture(id: int) -> void:
+	if _can_gesture():
+		_avatar.play_gesture(id)
+
+
+## O gesto de agora (0 = nenhum). Com o hub dormindo é sempre 0: o corpo está parado no
+## meio dele, mas ninguém está ali.
+func get_gesture() -> int:
+	return _avatar.get_gesture() if not HubWindow.is_sleeping else AvatarGestures.NONE
+
+
+func get_gesture_wheel() -> GestureWheel:
+	return _gesture_wheel
+
+
+## O ÚNICO lugar que diz se dá para gesticular, e continuar (pergunta ao estado, e não ao
+## caminho que levou a ele). O que é do corpo (andar, pular, deitar) ele mesmo responde. O
+## controle chega mesmo com o hub atrás de outro programa: sem a janela em foco, não.
+func _can_gesture() -> bool:
+	return _can_interact() and _hud.visible and not HubWindow.is_sleeping \
+			and DisplayServer.window_is_focused()
+
+
+## A cada quadro: soltou a tecla? E o gesto de agora ainda pode seguir?
+func _update_gesture() -> void:
+	if _avatar.get_gesture() != AvatarGestures.NONE and (not _can_interact() or HubWindow.is_sleeping):
+		_avatar.stop_gesture()
+	if not _gesture_wheel.is_held():
+		return
+	if not _can_gesture():
+		_gesture_wheel.cancel()
+	elif not Input.is_action_pressed(&"gesture"):
+		var picked := _gesture_wheel.release()
+		if picked != AvatarGestures.NONE:
+			play_gesture(picked)
+
+
+func _drop_gesture() -> void:
+	_gesture_wheel.cancel()
+	_avatar.stop_gesture()
 
 
 ## O HUD do jogador (para o mundo mostrar avisos, por exemplo).
@@ -792,6 +856,8 @@ func is_overlay_open() -> bool:
 ## na fila dele e aparecem quando ele volta.
 func _update_hud_visibility() -> void:
 	_hud.visible = not in_intro and not is_overlay_open()
+	if not _hud.visible:
+		_gesture_wheel.cancel()
 
 
 func get_world_map() -> WorldMap:

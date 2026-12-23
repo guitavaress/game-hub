@@ -46,7 +46,7 @@ var body: AvatarBody
 ## Para onde se olha, no mundo (INF = para a frente do corpo).
 var point: Vector3 = Vector3.INF
 ## Onde a animação do passo deixou a cabeça (m), no espaço do quadril (+Z = a frente dele),
-## na última pose. INF = não há pose: acabou de chegar, está escondido ou na cama.
+## na última pose. INF = não há passo: acabou de chegar, está escondido, na cama ou num gesto.
 var walk_head: Vector3 = Vector3.INF
 
 ## O giro (rad, no mundo) e a altura (rad) da cabeça e do tronco agora.
@@ -141,7 +141,7 @@ func _chase(now: Vector2, hips: float, goal: Vector2, most: float, time: float, 
 ## quadril: aqui só está o balanço do passo.
 func read_walk() -> void:
 	walk_head = Vector3.INF
-	if body.get_rest() < AvatarRest.BLEND_TO:
+	if body.get_rest() < AvatarRest.BLEND_TO and body.get_gestures().weight <= 0.0:
 		var skeleton := get_skeleton()
 		walk_head = _to_body * skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.HEAD)).origin
 
@@ -149,7 +149,9 @@ func read_walk() -> void:
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
 	# Sentando e deitando, a pose da cama vence (AvatarRest).
-	var weight := 1.0 - smoothstep(AvatarRest.BLEND_FROM, AvatarRest.BLEND_TO, body.get_rest())
+	# E na dança a cabeça e o tronco são do clipe (AvatarGestures).
+	var weight := (1.0 - smoothstep(AvatarRest.BLEND_FROM, AvatarRest.BLEND_TO, body.get_rest())) \
+			* (1.0 - body.get_gestures().head_share())
 	if skeleton == null or weight <= 0.0 or _fresh:
 		return
 	# O giro de cada osso parte da pose de agora, e não da que o osso de baixo já virou.
@@ -168,7 +170,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn_to(skeleton, skeleton.find_bone(BONES[i]), turned)
 	if body.is_head_hidden():
 		for side: float in [1.0, -1.0]:
-			_calm_arm(skeleton, side, _hips_turn + trunk.x, weight)
+			_calm_arm(skeleton, side, _hips_turn + trunk.x, weight * (1.0 - body.get_gestures().clip_share()))
 
 
 func _relative(yaw: float) -> float:

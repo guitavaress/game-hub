@@ -113,6 +113,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		tilt = Basis((place.basis.inverse() * Vector3.UP.cross(lean)).normalized(), lean.length())
 	hips = Transform3D(tilt * turned * hips.basis, tilt * turned * hips.origin)
 	hips.origin.y += motion.sink * weight
+	# Na dança, no sentar e no comemorar, os pés são do clipe. A trava só volta depois que o
+	# gesto saiu de todo: antes, ela pegaria o pé no meio do caminho.
+	var loose := body.get_gestures().feet_share()
+	feet.lift_floor(place, loose, delta)
+	hips.origin.y += feet.floor_lift * loose
 
 	# Os pés, e o quanto o quadril desce para as duas pernas alcançarem.
 	var along := Basis(Vector3.UP, wrapf(motion.step_yaw - front, -PI, PI) * weight)
@@ -124,9 +129,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var joints: Array[Vector3] = []
 	for leg in _legs:
 		joints.append(hips * leg.joint)
-	var targets := feet.aim(homes, toes, joints, (_thigh + _shin) * REACH, place, weight >= 1.0, delta)
+	var targets := feet.aim(homes, toes, joints, (_thigh + _shin) * REACH, place, weight >= 1.0 and loose <= 0.0, delta)
 	for i in 2:
-		targets[i] = homes[i].interpolate_with(targets[i], weight)
+		targets[i] = homes[i].interpolate_with(targets[i].interpolate_with(feet.feet[i].plain, loose), weight)
 	var need := 0.0
 	for i in 2:
 		var joint := hips * _legs[i].joint
@@ -142,7 +147,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		_solve_leg(skeleton, _legs[i], legs[i], along, hips * _legs[i].joint, targets[i])
 		if feet.weight > 0.0:
 			# Os dedos saem do pé como ele ficou, mas virados como estão no chão.
-			_write(skeleton, _toes[i], Transform3D(feet.feet[i].toes_pose.basis, _pose(skeleton, _toes[i]).origin))
+			var toes_turn := feet.feet[i].toes_pose.basis.slerp(feet.feet[i].plain_toes.basis, loose)
+			_write(skeleton, _toes[i], Transform3D(toes_turn, _pose(skeleton, _toes[i]).origin))
 
 
 # --- As pernas ---------------------------------------------------------------------------
