@@ -257,7 +257,7 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** você aprova um vídeo curto de cada situação, comparado com a abertura do trailer, e a bateria confere que o pé não escorrega mais que poucos centímetros nem afunda no degrau. Os vídeos saem do Movie Maker da Godot (determinístico e sem janela): sair andando, parar, virar parado, subir e descer escada, rampa, correr e frear, olhar em volta, abrir a porta e um gesto.
 
 ### 12. Avatares sem limite
-**Em planejamento (2026-12-23):** é a [Fase 25](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md). O plano espera a aprovação do dono, e as decisões dele valem mais do que a lista abaixo, que é a do pedido original. O que mudou: a galeria de personagens vem primeiro, só entra CC0, o godot-vrm saiu (a Godot já abre o VRM), e o corpo padrão não vira VRM.
+**Em andamento (desde 2026-12-23):** é a [Fase 25](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md). As decisões do plano valem mais do que a lista abaixo, que é a do pedido original. O que mudou: a galeria de personagens vem primeiro, só entra CC0, o godot-vrm saiu (a Godot já abre o VRM), e o corpo padrão não vira VRM.
 
 **Vem depois do [item 11](#11-o-corpo-com-peso)** (escolha do dono em 2026-12-19).
 
