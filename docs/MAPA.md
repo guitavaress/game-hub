@@ -58,6 +58,7 @@
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
+- `components/avatar/avatar_hand.gd` — A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
 - `components/avatar/avatar_legs.gd` — O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion
 - `components/avatar/avatar_look.gd` — O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
 - `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está

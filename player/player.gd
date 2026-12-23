@@ -24,6 +24,8 @@ extends CharacterBody3D
 ##   três portas dela: start_rest (o jogador para), lie_on_pillow (a câmera da
 ##   primeira pessoa troca de lugar, com a tela escura) e end_rest (de pé, ao
 ##   lado da cama). Nenhuma leva a câmera voando.
+## - A MÃO (Fase 24.10): a porta e o elevador pedem a mão com reach_for(ponto) e ouvem sim
+##   ou não. Ela vai sozinha, nada se aperta, e nada disto mexe na câmera nem no passo.
 ## - O PESO (Fase 24.7): a velocidade muda aos poucos (PlayerMotion), mas o jogador se
 ##   move já no primeiro passo da física, e a câmera obedece ao mouse na hora.
 ##
@@ -160,6 +162,10 @@ const DOOR_SECONDS: float = 0.8
 ## outro (os do corpo, AvatarMotion).
 const BACK_ABOVE: float = deg_to_rad(115.0)
 const BACK_BELOW: float = deg_to_rad(100.0)
+## A MÃO (24.10): só vai a um ponto a menos deste ângulo da frente do corpo, e só se, neste
+## passo, o jogador chega ao alcance dele neste tempo (s).
+const HAND_ANGLE: float = deg_to_rad(75.0)
+const HAND_AHEAD: float = 0.55
 
 @onready var _head: Node3D = $Head
 @onready var _camera: Camera3D = $Head/Camera3D
@@ -487,6 +493,8 @@ func _process(delta: float) -> void:
 	elif _bed != null:
 		hidden = _is_camera_close()  # deitando, você vê o seu corpo
 	_avatar.set_hidden(hidden)
+	if _avatar.is_reaching() and not _is_hand_free():
+		_avatar.release_hand()
 
 
 ## A FÍSICA ANDA A 60 POR SEGUNDO, e a tela, à taxa do monitor: num de 144, o jogador
@@ -692,6 +700,66 @@ func get_avatar() -> PlayerAvatar:
 	return _avatar
 
 
+# --- A mão (Fase 24.10) ---------------------------------------------------------
+
+## PEDE A MÃO para um ponto do mundo (o puxador, o botão; o AvatarHand diz como o ponto se
+## orienta). Devolve se ela vai: longe, de costas, correndo, no ar, com a mão ocupada, num
+## painel, no foco, na cama ou em viagem, não. Quem pediu nunca espera por ela além do
+## próprio prazo: pergunta is_hand_touching(), e solta com release_hand().
+func reach_for(point: Node3D) -> bool:
+	if not could_reach_for(point) or not _gets_near(point.global_position):
+		return false
+	_avatar.reach(point)
+	return true
+
+
+## A mão iria até este ponto, se ele estivesse perto? (A porta pergunta de longe, para
+## saber se espera a mão ou se já abre.)
+func could_reach_for(point: Node3D) -> bool:
+	if _avatar.is_reaching() or not _is_hand_free():
+		return false
+	var way := point.global_position - global_position
+	return absf(wrapf(atan2(-way.x, -way.z) - _facing, -PI, PI)) < HAND_ANGLE
+
+
+func is_hand_reaching() -> bool:
+	return _avatar.is_reaching()
+
+
+func is_hand_touching() -> bool:
+	return _avatar.is_touching()
+
+
+func release_hand() -> void:
+	_avatar.release_hand()
+
+
+## Uma folha que se abre na frente dele o deixa passar ("on"): nem o corpo bate nela, nem
+## ela encolhe o braço da câmera de trás. Quem abre a porta decide quando.
+func pass_through(leaf: PhysicsBody3D, on: bool) -> void:
+	if on:
+		add_collision_exception_with(leaf)
+		_arm.add_excluded_object(leaf.get_rid())
+	else:
+		remove_collision_exception_with(leaf)
+		_arm.remove_excluded_object(leaf.get_rid())
+
+
+## O ÚNICO lugar que diz se a mão pode ir, e continuar indo (pergunta ao estado, e não ao
+## caminho que levou a ele). Os gestos (24.11) entram aqui.
+func _is_hand_free() -> bool:
+	return _can_interact() and not _sprinting and not HubWindow.is_sleeping \
+			and not _avatar.is_posed() and not _avatar.get_full_body().is_airborne()
+
+
+## Neste passo, o ponto fica ao alcance do braço em até HAND_AHEAD segundos?
+func _gets_near(point: Vector3) -> bool:
+	var way := Vector2(point.x - global_position.x, point.z - global_position.z)
+	var pace := Vector2(velocity.x, velocity.z)
+	var seconds := clampf(way.dot(pace) / maxf(pace.length_squared(), 0.0001), 0.0, HAND_AHEAD)
+	return (way - pace * seconds).length() < AvatarHand.FAR
+
+
 ## O HUD do jogador (para o mundo mostrar avisos, por exemplo).
 func get_hud() -> Hud:
 	return _hud
@@ -794,6 +862,7 @@ func shift_by(motion: Transform3D) -> void:
 	_arm_fresh_frames = 2
 	# No provador o corpo inteiro fica solto do jogador: ele cuida de si.
 	_avatar.shift_by(motion)
+	_avatar.release_hand()
 	if _slide_t < 1.0:
 		_slide_from = motion * _slide_from
 		_slide_to = motion * _slide_to

@@ -19,6 +19,9 @@ extends Node3D
 ## ponto do mundo, até o limite do pescoço; look_ahead() volta para a frente. Vale para
 ## qualquer corpo, também o que nunca anda.
 ##
+## Fase 24.10: a MÃO ALCANÇA (AvatarHand). reach() leva a mão mais perto a um ponto do
+## mundo, is_touching() diz se ela chegou, e release_hand() a solta.
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -42,9 +45,8 @@ const DEFAULT_HEIGHT: float = 1.797
 enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
 ## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
-## parte da pose que o anterior deixou). Quem entra depois só acha o lugar dele na
-## lista: "Hand" (24.10). O "Look" é o tronco e a cabeça (24.9). Os pés no chão (24.8) são
-## parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
+## parte da pose que o anterior deixou). O "Look" é o tronco e a cabeça (24.9), e o "Hand",
+## a mão que alcança (24.10). Os pés no chão (24.8) são parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
 ## Deitado ou sentado, os do meio desligam.
 const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"HeadHider"]
 ## O DETALHE dos pés no chão (24.8): pela distância da câmera (o normal), sempre ou nunca.
@@ -97,6 +99,8 @@ var _motion: AvatarMotion
 var _legs: AvatarLegs
 ## O olhar (criado no primeiro move(), settle() ou look_at_point()).
 var _look: AvatarLook
+## A mão que alcança (criada no primeiro reach()).
+var _hand: AvatarHand
 var _detail: Detail = Detail.AUTO
 
 
@@ -233,6 +237,8 @@ func settle() -> void:
 	_make_motion()
 	_motion.settle()
 	_look.forget()
+	if _hand != null:
+		_hand.forget()
 
 
 ## OLHA PARA UM PONTO do mundo (Fase 24.9), até look_ahead() ou outro ponto. A cabeça vai
@@ -249,6 +255,37 @@ func look_at_point(point: Vector3) -> void:
 func look_ahead() -> void:
 	if _look != null:
 		_look.point = Vector3.INF
+
+
+## LEVA A MÃO MAIS PERTO até um ponto do mundo (Fase 24.10), até o release_hand(). O ponto
+## pode andar, e a mão vai junto. O AvatarHand diz como ele se orienta.
+func reach(target: Node3D) -> void:
+	if _hand == null:
+		_hand = AvatarHand.new()
+		_hand.setup(self, _skeleton)
+		_add_modifier(&"Hand", _hand)
+		set_process(true)
+	_hand.reach(target)
+
+
+## A mão volta aos poucos ao balanço do passo.
+func release_hand() -> void:
+	if _hand != null:
+		_hand.release()
+
+
+func is_reaching() -> bool:
+	return _hand != null and _hand.is_reaching()
+
+
+## A mão já está no ponto?
+func is_touching() -> bool:
+	return _hand != null and _hand.is_touching()
+
+
+## A mão deste corpo (null em quem nunca alcançou nada), para os testes.
+func get_hand() -> AvatarHand:
+	return _hand
 
 
 ## Onde a animação do passo deixou a cabeça na última pose (m, no espaço do quadril), sem
@@ -302,9 +339,11 @@ func advance(delta: float) -> void:
 		_motion.advance(delta)
 	if _look != null:
 		_look.advance(delta, _motion != null)
+	if _hand != null:
+		_hand.advance(delta)
 	if _motion == null:
-		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar não há conta.
-		if _look == null or not _look.active:
+		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar nem mão não há conta.
+		if (_look == null or not _look.active) and _hand == null:
 			set_process(false)
 		return
 	if is_visible_in_tree():
@@ -377,6 +416,8 @@ func set_rest(amount: float, mattress_top: float = 0.45) -> void:
 	_rest_modifier.amount = clampf(amount, 0.0, 2.0)
 	_rest_modifier.mattress_top = mattress_top
 	_rest_modifier.active = amount > 0.0
+	if _hand != null and amount > 0.0:
+		_hand.forget()
 
 
 func get_rest() -> float:

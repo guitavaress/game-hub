@@ -39,6 +39,12 @@ const INSIDE_DOOR_CLEARANCE: float = 0.45
 const PANEL_CENTER_HEIGHT: float = 1.15
 const PANEL_SIZE: Vector2 = Vector2(0.5, 0.3)
 const PANEL_FROM_DOOR: float = 0.32
+## Quem entra leva a mão ao botão (24.10): a partir de quanto (m) da porta, a que passo
+## (m/s) para dentro, e quanto (s) o botão fica aceso e afundado (m).
+const ENTER_REACH: float = 2.5
+const ENTER_SPEED: float = 0.5
+const PUSH_SECONDS: float = 0.6
+const PUSH_DEPTH: float = 0.006
 ## O texto 3D: tamanho de cada pixel da fonte (m).
 const TEXT_PIXEL: float = 0.001
 
@@ -68,6 +74,11 @@ var _panel_floor: Label3D
 var _panel_reason: Label3D
 var _panel_arrow: MeshInstance3D
 var _button: PanelButton
+var _button_disc: MeshInstance3D
+var _button_rest: float = 0.0
+var _press_point: Node3D
+## Quanto (s) o botão ainda fica apertado.
+var _pushed: float = 0.0
 ## O mostrador em cima da porta, por dentro e por fora.
 var _inner_floor: Label3D
 var _inner_arrow: MeshInstance3D
@@ -145,6 +156,35 @@ func contains(point: Vector3) -> bool:
 			and local.y >= -0.3 and local.y <= 1.0
 
 
+## Está do lado de fora, na frente da porta, andando para dentro?
+func is_entering(body: CharacterBody3D) -> bool:
+	if body == null or contains(body.global_position):
+		return false
+	var local := to_local(body.global_position)
+	return absf(local.x) < DOOR_WIDTH / 2.0 and absf(local.y) < 1.0 and local.z > 0.0 \
+			and local.z < INTERIOR.z / 2.0 + ENTER_REACH and (global_basis.inverse() * body.velocity).z < -ENTER_SPEED
+
+
+## O ponto do botão que o dedo aperta (AvatarHand).
+func get_press_point() -> Node3D:
+	return _press_point
+
+
+## O dedo está no botão: ele afunda e acende, e volta sozinho.
+func push_button() -> void:
+	_pushed = PUSH_SECONDS
+	_show_button()
+
+
+func is_button_pushed() -> bool:
+	return _pushed > 0.0
+
+
+func _show_button() -> void:
+	_button_disc.position.z = _button_rest - (PUSH_DEPTH if _pushed > 0.0 else 0.0)
+	_button_disc.material_override = _materials().glow if _pushed > 0.0 else _materials().steel_bright
+
+
 ## O que o painel e os mostradores mostram: o andar, a seta e o motivo do
 ## tranco ("" = livre).
 func show_floor(text: String, arrow: int, reason: String) -> void:
@@ -204,6 +244,9 @@ func press_button(player: Node) -> void:
 # --- As portas andando ---------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if _pushed > 0.0:
+		_pushed -= delta
+		_show_button()
 	if _door_open == _door_target:
 		return
 	_door_open = move_toward(_door_open, _door_target, delta / DOOR_SECONDS)
@@ -358,6 +401,13 @@ func _build_panel() -> void:
 	disc.position = Vector3(0.0, button_y, 0.016)
 	disc.rotation.x = PI / 2.0
 	_panel.add_child(disc)
+	_button_disc = disc
+	_button_rest = disc.position.z
+	_press_point = Node3D.new()
+	_press_point.name = "PressPoint"
+	_press_point.position = disc.position + Vector3(0.0, 0.0, 0.006)
+	AvatarHand.press_with_finger(_press_point)
+	_panel.add_child(_press_point)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.031

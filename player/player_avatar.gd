@@ -42,6 +42,10 @@ const FIRST_PERSON_BACK: float = 0.3
 ## E quanto a mais (m) na corrida rápida: o clipe dela joga o tronco para a frente, e
 ## olhando para baixo se via o pescoço aberto do corpo sem cabeça (24.6).
 const SPRINT_BACK: float = 0.17
+## Com a mão indo a um ponto (24.10), o corpo sai de trás da câmera: senão o braço não
+## chega, nem aparece. Quanto (s) ele leva para ir e para voltar.
+const COME_SECONDS: float = 0.35
+const GO_BACK_SECONDS: float = 1.0
 var _first: AvatarBody
 var _full: AvatarBody
 var _view: String = AppConfig.VIEW_FIRST
@@ -53,6 +57,8 @@ var _posed: bool = false
 ## Na cama (hold_rest) e a velocidade com que o corpo anda até ela.
 var _resting: bool = false
 var _rest_speed: float = 0.0
+## Quanto (0 a 1) o corpo saiu de trás da câmera.
+var _come: float = 0.0
 
 
 func _ready() -> void:
@@ -76,6 +82,8 @@ func move(velocity: Vector3, on_floor: bool) -> void:
 			body.move(Vector3.ZERO, true)
 		else:
 			body.move(body.global_basis.inverse() * velocity, on_floor)
+	var reaching := is_reaching()
+	_come = move_toward(_come, 1.0 if reaching else 0.0, get_process_delta_time() / (COME_SECONDS if reaching else GO_BACK_SECONDS))
 	_place_bodies()
 
 
@@ -95,8 +103,30 @@ func look_ahead() -> void:
 	_full.look_ahead()
 
 
+## A MÃO (Fase 24.10): os dois corpos a levam juntos até o ponto. No provador e na cama,
+## não. Quem decide se dá para alcançar é o Player.
+func reach(target: Node3D) -> void:
+	if not is_posed():
+		_first.reach(target)
+		_full.reach(target)
+
+
+func release_hand() -> void:
+	_first.release_hand()
+	_full.release_hand()
+
+
+func is_reaching() -> bool:
+	return _full.is_reaching()
+
+
+func is_touching() -> bool:
+	return _full.is_touching()
+
+
 ## O jogador chegou a um lugar novo: os corpos recomeçam de frente, sem transição.
 func settle() -> void:
+	_come = 0.0
 	_first.settle()
 	_full.settle()
 
@@ -264,7 +294,7 @@ func _place_bodies() -> void:
 		return
 	var sprint := clampf(inverse_lerp(float(AvatarClips.CLIPS[AvatarClips.RUN]["speed"]),
 			float(AvatarClips.CLIPS[AvatarClips.SPRINT]["speed"]), _speed), 0.0, 1.0)
-	var back := Vector3(0.0, 0.0, FIRST_PERSON_BACK + SPRINT_BACK * sprint)
+	var back := Vector3(0.0, 0.0, (FIRST_PERSON_BACK + SPRINT_BACK * sprint) * (1.0 - smoothstep(0.0, 1.0, _come)))
 	_first.transform = Transform3D(Basis(Vector3.UP, PI), back.rotated(Vector3.UP, _first.get_hips_turn()))
 	if _posed:
 		return
