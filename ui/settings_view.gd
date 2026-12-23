@@ -32,7 +32,9 @@ const VOLUME_ROWS: Array[Array] = [["Master", "Geral"], ["Efeitos", "Efeitos"], 
 		["Voz", "Voz"]]
 ## [valor no config.cfg, nome na tela]
 const QUALITY_OPTIONS: Array[Array] = [["leve", "Leve"], ["media", "Média"], ["alta", "Alta"]]
-const TIME_OPTIONS: Array[Array] = [["relogio", "Relógio"], ["dia", "Dia"], ["noite", "Noite"]]
+const TIME_OPTIONS: Array[Array] = [["relogio", "Relógio"], ["ciclo", "Ciclo"], ["dia", "Dia"],
+		["tarde", "Tarde"], ["noite", "Noite"]]
+const TIME_HINT: String = "Ciclo: o dia inteiro passa em 1 hora."
 const SKY_OPTIONS: Array[Array] = [["fotos", "Fotos"], ["sky3d", "Sky3D"]]
 ## O tempo da cidade (Fase 19.6): "dinâmico" muda sozinho; os outros ficam fixos.
 const WEATHER_OPTIONS: Array[Array] = [["dinamico", "Dinâmico"], ["limpo", "Limpo"], ["nublado", "Nublado"],
@@ -436,6 +438,7 @@ func _build_sound_page() -> Control:
 	var time_row := _row("Hora")
 	time_row.add_child(_segmented(TIME_OPTIONS, _time_buttons, _on_time_chosen))
 	page.add_child(time_row)
+	page.add_child(HubTheme.label(TIME_HINT, &"HubCaption"))
 
 	var sky_row := _row("Céu")
 	sky_row.add_child(_segmented(SKY_OPTIONS, _sky_buttons, AppConfig.set_sky))

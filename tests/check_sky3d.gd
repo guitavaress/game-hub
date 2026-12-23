@@ -75,6 +75,7 @@ func _run() -> void:
 
 	print("== A hora vem do DayNight ==")
 	app.set_time_of_day("noite")
+	day_night._process(clock.PASSAGE_MAX_SECONDS)  # a troca passa as horas (24.17)
 	await process_frame
 	_check("Hora = noite: Sky3D às 22h (veio %.2f)" % sky3d.current_time,
 			is_equal_approx(sky3d.current_time, clock.FIXED_NIGHT_HOUR))
@@ -96,6 +97,7 @@ func _run() -> void:
 				luar.visible and total >= clock.MOONLIGHT_ENERGY - 0.01)
 		_check("o luar vem do alto", luar.global_basis.z.y > 0.5)
 	app.set_time_of_day("dia")
+	day_night._process(clock.PASSAGE_MAX_SECONDS)  # a troca passa as horas (24.17)
 	await process_frame
 	if moonlight is DirectionalLight3D:
 		_check("de dia, o luar fica apagado", not (moonlight as DirectionalLight3D).visible)
@@ -111,6 +113,40 @@ func _run() -> void:
 	await create_timer(clock.ADVANCE_SECONDS + 0.3).timeout
 	_check("F8: o Sky3D anda 3 horas (veio %.2f)" % sky3d.current_time,
 			is_equal_approx(sky3d.current_time, clock.FIXED_DAY_HOUR + clock.HOURS_PER_F8))
+
+	print("== O Ciclo (24.17) ==")
+	app.set_time_of_day("tarde")
+	day_night._process(clock.PASSAGE_MAX_SECONDS)
+	_check("Hora = tarde: Sky3D às 17h30", is_equal_approx(sky3d.current_time, clock.FIXED_AFTERNOON_HOUR))
+	app.set_time_of_day("ciclo")
+	var turn: Vector3 = sky3d.sun.global_basis.z
+	day_night._cycle_start_ms -= 1000
+	day_night._process(0.016)
+	var step: float = rad_to_deg(turn.angle_to(sky3d.sun.global_basis.z))
+	_check("o sol do Sky3D anda a cada quadro (1 s = %.3f grau)" % step, step > 0.05 and step < 0.2)
+	_check("quem manda na hora continua sendo o DayNight", not sky3d.game_time_enabled
+			and absf(sky3d.current_time - day_night.current_hour()) < 0.01)
+
+	print("== O anoitecer do Sky3D segue o sol, em dezembro e em junho (24.17) ==")
+	app.set_time_of_day("dia")
+	day_night._process(clock.PASSAGE_MAX_SECONDS)
+	for date: Array in [[12, 23, 18.75], [6, 21, 17.25]]:
+		sky3d.tod.month = date[0]
+		sky3d.tod.day = date[1]
+		var tints: Array[Color] = []
+		var worst: float = 0.0
+		var before: float = -1.0
+		for minute: int in 241:
+			var hour: float = 16.0 + minute / 60.0
+			day_night.apply_hour(hour)
+			var from_sky: float = environment.ambient_light_sky_contribution
+			worst = maxf(worst, absf(from_sky - before) if before >= 0.0 else 0.0)
+			before = from_sky
+			if minute in [0, 240]:
+				tints.append(sky3d.sky.sky_material.get_shader_parameter("sun_light_color"))
+		_check("mês %d: as nuvens passam do quente ao azul" % date[0], tints[0].r > tints[0].b and tints[1].b > tints[1].r)
+		_check("   e a luz do céu diminui sem degrau (maior passo por minuto: %.3f)" % worst,
+				worst > 0.0 and worst < 0.05 and is_equal_approx(before, sky3d.night_sky_contribution))
 
 	print("== Estrelas CC0 ==")
 	_check("o mapa de estrelas é o nosso", sky3d.sky.starmap_texture.resource_path == "res://assets/generated/sky_starmap.png")

@@ -106,6 +106,11 @@ const SKY_SUNSET_GAIN: float = 0.27
 const SKY_SUNSET_GLOW_U: float = 0.607
 ## Som do aviso "A cidade está pronta" (Kenney Music Jingles, CC0).
 const CITY_READY_SOUND: AudioStream = preload("res://assets/kenney/music-jingles/jingles_PIZZI00.ogg")
+## Quantos nós recebem a noite por quadro no Ciclo (veja _spread_lights): os
+## quase 600 terminam em meio segundo a 60 quadros por segundo, antes do aviso
+## seguinte. E o "número" do chão da cidade na fila, que não é um nó.
+const LIGHTS_PER_FRAME: int = 24
+const GROUND_LIGHT_ID: int = 0
 
 ## As cascas que a cidade sabe montar, pelo nome que vai no perfil ("shell").
 ## (Variável, e não constante: a Godot não aceita classes num dicionário constante.)
@@ -190,6 +195,9 @@ var _backdrop_games: Array = []
 
 ## Placas dos bairros: o néon fica mais forte à noite.
 var _district_signs: Array[DistrictSign] = []
+## Quem ainda vai receber a noite e as janelas de agora (Fase 24.17; veja
+## _spread_lights): os números dos nós (get_instance_id), na ordem da entrega.
+var _lights_queue: Array[int] = []
 
 
 func _ready() -> void:
@@ -264,6 +272,7 @@ func _ready() -> void:
 	_on_night_changed(_day_night.get_night())
 	_day_night.windows_changed.connect(_on_windows_changed)
 	_on_windows_changed(_day_night.get_windows())
+	_day_night.hour_applied.connect(_finish_lights)
 	# A janela da casa refaz o retrato a cada momento novo do dia (revisão da
 	# 19.4: sem isso, ela ficava com o retrato da manhã até o pôr do sol).
 	_day_night.moment_changed.connect(func(_id: String) -> void:
@@ -465,6 +474,8 @@ func _rebuild_backdrop() -> void:
 
 
 func _on_night_changed(night: float) -> void:
+	if _spread_lights():
+		return
 	get_tree().call_group("city_night", "set_night", night)
 	# Asfalto molhado à noite: menos rugoso = reflete os postes e o néon (o
 	# CityDecor junta a noite com a chuva, 19.5).
@@ -475,7 +486,69 @@ func _on_night_changed(night: float) -> void:
 
 
 func _on_windows_changed(amount: float) -> void:
+	if _spread_lights():
+		return
 	get_tree().call_group("city_windows", "set_windows", amount)
+
+
+## No Ciclo o aviso sai uma vez por segundo durante todo o anoitecer, e avisar
+## os quase 600 nós no mesmo quadro o atrasava uns 4 ms (24.17). Ali cada um
+## entra numa fila, e o _process entrega a LIGHTS_PER_FRAME por quadro. Quem já
+## está nela fica no lugar (e recebe o valor mais novo); os outros vão para o
+## fim. false = não é a vez da fila: avise todos agora.
+func _spread_lights() -> bool:
+	if not _can_spread_lights():
+		return false
+	var waiting: Dictionary[int, bool] = {}
+	for id: int in _lights_queue:
+		waiting[id] = true
+	var listeners: Array[Node] = get_tree().get_nodes_in_group(&"city_night")
+	listeners.append_array(_district_signs)
+	var ids: Array[int] = [GROUND_LIGHT_ID]
+	for node: Node in listeners:
+		ids.append(node.get_instance_id())
+	for id: int in ids:
+		if not waiting.has(id):
+			_lights_queue.append(id)
+	set_process(true)
+	return true
+
+
+## Só num passo normal do Ciclo, e com a cidade andando (o _process dela para
+## com o menu aberto).
+func _can_spread_lights() -> bool:
+	return _day_night.is_cycle_step() and not get_tree().paused
+
+
+func _process(_delta: float) -> void:
+	for id: int in _lights_queue.slice(0, LIGHTS_PER_FRAME):
+		_tell_lights(id)
+	_lights_queue = _lights_queue.slice(LIGHTS_PER_FRAME)
+	if _lights_queue.is_empty():
+		set_process(false)
+
+
+## A hora mudou de uma vez com gente ainda na fila: todos recebem já.
+func _finish_lights() -> void:
+	if _lights_queue.is_empty() or _can_spread_lights():
+		return
+	for id: int in _lights_queue:
+		_tell_lights(id)
+	_lights_queue.clear()
+	set_process(false)
+
+
+func _tell_lights(id: int) -> void:
+	if id == GROUND_LIGHT_ID:
+		if _asphalt != null:
+			CityDecor.set_ground_night(_day_night.get_night())
+		return
+	var node := instance_from_id(id) as Node  # null se ele saiu da cidade
+	if node == null or node.is_queued_for_deletion():
+		return
+	node.call(&"set_night", _day_night.get_night())
+	if node.is_in_group(&"city_windows"):
+		node.call(&"set_windows", _day_night.get_windows())
 
 
 # --- Dados -------------------------------------------------------------------

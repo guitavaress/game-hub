@@ -10,10 +10,10 @@ extends SceneTree
 ## check_day_cycle confere que o arquivo é o que este gerador faz.
 ##
 ## O ponto de partida é o dia de hoje: hoje(hora) refaz a conta do DayNight
-## até a Fase 19.3 (três estados: dia, pôr do sol e noite). Quatro momentos
-## (madrugada, meio-dia, anoitecer e noite) são essa conta na hora deles, sem
-## mudar nada; os outros (nascer do sol, manhã, tarde e, desde a 24.16, pôr do
-## sol) partem dela e mudam só o que os faz diferentes.
+## até a Fase 19.3 (três estados: dia, pôr do sol e noite). Três momentos
+## (madrugada, meio-dia e noite) são essa conta na hora deles, sem mudar nada;
+## os outros partem dela e mudam só o que os faz diferentes. Desde a 24.17 a
+## noite fechada chega às 19h45 (antes, 19h), depois da hora azul.
 
 const CAMINHO: String = "res://profiles/day_cycle.tres"
 
@@ -86,8 +86,9 @@ static func ciclo() -> DayCycleSpec:
 	cycle.moments.append(noon)
 	cycle.moments.append(_tarde())
 	cycle.moments.append(_por_do_sol())
-	cycle.moments.append(_momento("anoitecer", "Anoitecer", 18.5))
-	cycle.moments.append(_momento("noite", "Noite", 19.0))
+	cycle.moments.append(_anoitecer())
+	cycle.moments.append(_hora_azul())
+	cycle.moments.append(_momento("noite", "Noite", 19.75))
 	return cycle
 
 
@@ -157,6 +158,38 @@ static func _por_do_sol() -> DayMoment:
 	moment.fog_density = 0.0012
 	moment.agx_contrast = 1.3
 	moment.saturation = 1.27
+	return moment
+
+
+## O anoitecer (24.17): o sol do céu de fotos já apagou no poente, e a lua
+## começa a acender. A cor e a força da luz ficam no meio do caminho.
+static func _anoitecer() -> DayMoment:
+	var moment: DayMoment = _momento("anoitecer", "Anoitecer", 18.5)
+	moment.sun_color = SUNSET_SUN_COLOR.lerp(MOON_COLOR, 0.5)
+	moment.sun_energy = 1.0
+	moment.fog_density = 0.002
+	moment.saturation = 1.2
+	return moment
+
+
+## A hora azul (24.17): o sol já se pôs e o céu ainda não é preto. Céu azul
+## fundo, luz ambiente fria, e os postes, o néon e as janelas já acesos.
+static func _hora_azul() -> DayMoment:
+	var moment: DayMoment = _momento("hora-azul", "Hora azul", 19.0)
+	moment.sky_day = 0.35
+	moment.sky_sunset = 0.15
+	moment.sky_night = 0.5
+	moment.sky_energy = 0.55
+	moment.sky_tint = Color(0.74, 0.86, 1.12)
+	moment.moonlight = 0.5
+	moment.exposure_ev = 0.05
+	moment.fog_density = 0.003
+	moment.fog_color = Color(0.16, 0.22, 0.36)
+	moment.fog_sky_affect = 0.2
+	moment.ambient = 0.75
+	moment.ambient_sky3d = 1.4
+	moment.saturation = 1.15
+	moment.auto_exposure_scale = 0.13
 	return moment
 
 

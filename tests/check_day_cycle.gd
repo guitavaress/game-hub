@@ -13,7 +13,7 @@ extends SceneTree
 ## O maior passo permitido entre dois minutos, em fração da faixa do valor no
 ## dia inteiro (0,05 = a passagem mais curta leva pelo menos 20 minutos).
 const JUMP_LIMIT: float = 0.05
-const IDS: Array[String] = ["madrugada", "nascer", "manha", "meio-dia", "tarde", "por-do-sol", "anoitecer", "noite"]
+const IDS: Array[String] = ["madrugada", "nascer", "manha", "meio-dia", "tarde", "por-do-sol", "anoitecer", "hora-azul", "noite"]
 
 var failures: int = 0
 
@@ -147,7 +147,6 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 		"força do sol": func() -> float: return sun.light_energy,
 		"vermelho do sol": func() -> float: return sun.light_color.r,
 		"azul do sol": func() -> float: return sun.light_color.b,
-		"altura do sol": func() -> float: return sun.rotation.x,
 		"foto do pôr do sol": func() -> float: return float(sky.get_shader_parameter("sunset_weight")),
 		"tom do céu (verde)": func() -> float: return (sky.get_shader_parameter("tint") as Color).g,
 		# Fase 22.1: o glow largo da noite (na Leve fica parado nos padrões).
@@ -167,9 +166,18 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 	clock.night_changed.connect(func(night: float) -> void: nights.append(night))
 	var moments_seen: Array[String] = []
 	clock.moment_changed.connect(func(id: String) -> void: moments_seen.append(id))
+	var swaps: PackedStringArray = PackedStringArray()
+	var lit_swap: float = 0.0
+	var last_turn: Basis = Basis.IDENTITY
 	for minute: int in 24 * 60 + 1:
 		var hour: float = minute / 60.0
 		clock.apply_hour(hour)
+		# 24.17: a luz muda de lugar (o sol pela lua) só quando está apagada.
+		var turn := Basis.from_euler(sun.rotation)
+		if minute > 0 and turn.z.angle_to(last_turn.z) > deg_to_rad(3.0):
+			swaps.append(_clock_text(minute))
+			lit_swap = maxf(lit_swap, maxf(sun.light_energy, values["força do sol"][-1]))
+		last_turn = turn
 		for name: String in readings:
 			values[name].append(readings[name].call())
 		if hour >= 5.5 and hour < 9.0:
@@ -193,6 +201,8 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 				at = i
 		_check("%s: maior passo %.1f%% da faixa (às %s)" % [name, worst * 100.0, _clock_text(at)],
 				worst <= JUMP_LIMIT)
+	_check("o sol e a lua trocam de lugar duas vezes por dia (%s), com a luz apagada (%.3f)" % [", ".join(swaps), lit_swap],
+			swaps.size() == 2 and lit_swap < 0.02)
 	_check("de manhã, o brilho da foto do pôr do sol fica no leste", east_at_dawn)
 	# O aviso só sai quando a noite muda mais que 0,005 (como antes): o último
 	# valor pode ficar a um passo do 0 ou do 1.
