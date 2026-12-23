@@ -77,6 +77,7 @@
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
 - `components/library_stats/library_stats.gd` — Os NÚMEROS da biblioteca (Fase 13.5): horas totais, os mais jogados, horas
+- `components/name_plate/name_plate.gd` — A PLAQUINHA (Fase 25.7): a foto, o nome e o estado de alguém, acima da cabeça.
 - `components/portal_shell/arch_shell.gd` — Casca de ARCO (Fase 7.4): um arco de pedra simples na frente do espaço, com
 - `components/portal_shell/portal_shell.gd` — O "INVÓLUCRO" da porta de um jogo (Fase 7.4): o que se vê em volta do
 - `components/remote_avatar/remote_avatar.gd` — O AVATAR DE OUTRA PESSOA (Fase 21.4): mostra o corpo de quem está num encontro.

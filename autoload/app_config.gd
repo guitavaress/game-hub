@@ -40,6 +40,10 @@ steam_id=""
 
 ; false = não mostrar amigos (e não avisar sobre a chave).
 friends_enabled=true
+
+; Foto e nome acima da cabeça dos amigos: true ou false. Desligado, ainda dá
+; para ver quem é olhando para o amigo.
+friend_plates=true
 """
 
 ## Seção de áudio (fase 6), acrescentada do mesmo jeito.
@@ -623,6 +627,16 @@ func get_steam_id_override() -> String:
 
 func are_friends_enabled() -> bool:
 	return bool(_config.get_value("steam", "friends_enabled", true))
+
+
+## Foto e nome acima dos amigos? (Fase 25.7.) Padrão: sim, também para quem tem
+## um config.cfg de antes da opção existir (sem a linha).
+func get_friend_plates() -> bool:
+	return bool(_config.get_value("steam", "friend_plates", true))
+
+
+func set_friend_plates(on: bool) -> void:
+	_set_option("steam", "friend_plates", on)
 
 
 ## Grava as opções de amigos (pelo menu de pausa). A chave é SEGREDO: vai só

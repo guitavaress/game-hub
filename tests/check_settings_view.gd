@@ -64,6 +64,16 @@ func _run() -> void:
 	_check("mudou na memória", app.get_show_map() == (not shown))
 	_check("gravou no config.cfg", ("show_map=%s" % str(not shown).to_lower()) in FileAccess.get_file_as_string(CONFIG))
 
+	print("\n== foto e nome acima dos amigos (25.7) ==")
+	_check("ligada de fábrica", app.get_friend_plates() and view._plates_check.button_pressed)
+	view._plates_check.button_pressed = false
+	_check("desligar vale na hora", not app.get_friend_plates())
+	_check("gravou no config.cfg", "friend_plates=false" in FileAccess.get_file_as_string(CONFIG))
+	view.refresh()
+	_check("refresh() traz a opção", not view._plates_check.button_pressed)
+	view._plates_check.button_pressed = true
+	_check("ligada de novo", app.get_friend_plates())
+
 	print("\n== sensibilidade e campo de visão ==")
 	view._sensitivity_slider.value = 150.0
 	_check("sensibilidade vale na hora", is_equal_approx(app.get_mouse_sensitivity(), 1.5))

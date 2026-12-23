@@ -103,6 +103,7 @@ var _time_buttons: Dictionary[String, Button] = {}
 var _sky_buttons: Dictionary[String, Button] = {}
 var _weather_buttons: Dictionary[String, Button] = {}
 var _friends_check: CheckButton
+var _plates_check: CheckButton
 var _key_field: LineEdit
 var _steam_id_field: LineEdit
 var _forget_key_button: Button
@@ -617,6 +618,15 @@ func _build_friends_page() -> Control:
 	toggle_row.add_child(_friends_check)
 	page.add_child(toggle_row)
 
+	var plates_row := _row("Foto e nome acima dos amigos")
+	plates_row.add_child(HubTheme.expander())
+	_plates_check = CheckButton.new()
+	_plates_check.toggled.connect(func(on: bool) -> void:
+		if not _refreshing:
+			AppConfig.set_friend_plates(on))
+	plates_row.add_child(_plates_check)
+	page.add_child(plates_row)
+
 	page.add_child(HubTheme.label("Chave da Steam Web API"))
 	_key_field = LineEdit.new()
 	_key_field.secret = true  # é segredo: aparece como bolinhas
@@ -731,6 +741,7 @@ func refresh() -> void:
 	_choose(_time_buttons, AppConfig.get_time_of_day())
 	_choose(_sky_buttons, AppConfig.get_sky())
 	_choose(_weather_buttons, AppConfig.get_weather())
+	_plates_check.button_pressed = AppConfig.get_friend_plates()
 	_refresh_friends_fields()
 	_update_friends_status()
 	for i in range(TAB_NAMES.size(), _pages.size()):
