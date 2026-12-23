@@ -145,7 +145,7 @@ func _run() -> void:
 	var pcam: Camera3D = player.get_node("Head/Camera3D")
 	var rest_y: float = player._camera_rest.origin.y
 	_check("o jogador tem o CameraFeel", player._camera_feel != null)
-	_check("AIR_CONTROL de 0,35", is_equal_approx(player.AIR_CONTROL, 0.35))
+	_check("AIR_CONTROL de 0,35", is_equal_approx(PlayerMotion.AIR_CONTROL, 0.35))
 	# FOV do config e sensibilidade.
 	app.set_fov(90.0)
 	await process_frame

@@ -126,7 +126,7 @@ func _run() -> void:
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	skeleton.skeleton_updated.disconnect(measure)
-	_check("correndo a %.1f m/s, o pescoço fica atrás da câmera (%.0f cm)" % [fastest, -lead[0] * 100.0], fastest > 7.0 and lead[0] < -0.05)
+	_check("correndo a %.1f m/s, o pescoço fica atrás da câmera (%.0f cm)" % [fastest, -lead[0] * 100.0], fastest > 6.0 and lead[0] < -0.05)
 	await create_timer(0.6).timeout
 
 	print("== o giro rápido, na primeira pessoa ==")

@@ -86,6 +86,7 @@
 - `player/camera_feel.gd` — O "peso" da câmera em primeira pessoa (Fase 11.2): balanço ao andar, afundada
 - `player/player.gd` — Jogador em primeira ou terceira pessoa.
 - `player/player_avatar.gd` — O SEU CORPO (Fase 20.3): o "rig" do jogador, filho do Player (criado por
+- `player/player_motion.gd` — O PESO do jogador (Fase 24.7): a que velocidade ele anda e em quanto tempo chega lá
 
 ## ui/
 

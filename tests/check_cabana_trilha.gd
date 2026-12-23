@@ -490,7 +490,7 @@ func _walk_through(player: CharacterBody3D, terrain: Node3D, points: Array[Vecto
 ## menos de "near" m do alvo, no chão. Devolve se chegou no tempo (o critério do
 ## check_torre_casa).
 func _walk_to(player: CharacterBody3D, terrain: Node3D, target: Vector3, near: float = 0.3,
-		limit: float = 10.0) -> bool:
+		limit: float = 30.0) -> bool:
 	Input.action_press("move_forward")
 	var start := Time.get_ticks_msec()
 	var arrived := false

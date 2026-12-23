@@ -88,11 +88,12 @@ func _run() -> void:
 	player.rotation.y = -PI / 2.0  # olhando para o leste (+X)
 	for i in 10:
 		await physics_frame
-	var steps := await _count_steps(player, 2.0, false)
-	var sprint_steps := await _count_steps(player, 2.0, true)
-	print("   andando 2 s: %d passos | correndo 2 s: %d passos" % [steps, sprint_steps])
-	_check("andando: 4 a 6 passos em 2 s", steps >= 4 and steps <= 6)
-	_check("correndo: passos mais rápidos (5 a 7)", sprint_steps >= 5 and sprint_steps <= 7)
+	# O passo de quem anda a 3,5 m/s tem ~1,3 m; o de quem corre a 6,5, ~2 m.
+	var steps := await _count_steps(player, 8.0, false)
+	var sprint_steps := await _count_steps(player, 8.0, true)
+	print("   andando 8 m: %d passos | correndo 8 m: %d passos" % [steps, sprint_steps])
+	_check("andando: 5 a 8 passos em 8 m", steps >= 5 and steps <= 8)
+	_check("correndo: passos mais longos (3 a 6)", sprint_steps >= 3 and sprint_steps <= 6 and sprint_steps < steps)
 
 	print("\n== zumbido do portal ==")
 	var balatro = city.get_node("Building_2379780/GamePortal")
@@ -121,7 +122,8 @@ func _run() -> void:
 	quit()
 
 
-func _count_steps(player, seconds: float, sprint: bool) -> int:
+## Quantos sons de passo em "meters" metros (com um limite de tempo folgado).
+func _count_steps(player, meters: float, sprint: bool) -> int:
 	var steps_player: AudioStreamPlayer = player._steps_player
 	var count := 0
 	var was_playing := false
@@ -129,9 +131,11 @@ func _count_steps(player, seconds: float, sprint: bool) -> int:
 	Input.action_press("move_forward")
 	if sprint:
 		Input.action_press("sprint")
-	var frames := int(seconds * Engine.physics_ticks_per_second)
-	for i in frames:
+	var from: Vector3 = player.global_position
+	for i in 60 * 15:
 		await physics_frame
+		if player.global_position.distance_to(from) >= meters:
+			break
 		# um passo novo = começou a tocar, ou trocou o som
 		if (steps_player.playing and not was_playing) or (steps_player.playing and steps_player.stream != last_stream):
 			count += 1

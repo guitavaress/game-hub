@@ -24,6 +24,8 @@ extends CharacterBody3D
 ##   três portas dela: start_rest (o jogador para), lie_on_pillow (a câmera da
 ##   primeira pessoa troca de lugar, com a tela escura) e end_rest (de pé, ao
 ##   lado da cama). Nenhuma leva a câmera voando.
+## - O PESO (Fase 24.7): a velocidade muda aos poucos (PlayerMotion), mas o jogador se
+##   move já no primeiro passo da física, e a câmera obedece ao mouse na hora.
 ##
 ## A origem (posição) deste nó fica nos PÉS do jogador.
 
@@ -32,11 +34,7 @@ signal look_target_changed(text: String)
 ## Igual, mas com tudo que o alvo sabe dizer (veja GamePortal.get_look_info).
 signal look_info_changed(info: Dictionary)
 
-@export var walk_speed: float = 5.0
-@export var sprint_speed: float = 9.0
 @export var jump_velocity: float = 4.8
-## Quão rápido o jogador chega na velocidade desejada (maior = mais "seco").
-@export var acceleration: float = 12.0
 ## Radianos girados por pixel de movimento do mouse (vezes a opção do config).
 @export var mouse_sensitivity: float = 0.0025
 ## Alcance do raio de "olhar", em metros.
@@ -152,14 +150,14 @@ const LAND_SOUNDS: Array[AudioStream] = [
 	preload("res://assets/kenney/impact-sounds/impactSoft_heavy_000.ogg"),
 	preload("res://assets/kenney/impact-sounds/impactSoft_heavy_001.ogg"),
 ]
-## Distância andada entre um passo e outro (metros), andando e correndo.
-const WALK_STRIDE: float = 2.2
-const SPRINT_STRIDE: float = 3.0
 ## Só toca o som de aterrissar se estiver caindo mais rápido que isso (m/s).
 const LAND_SOUND_MIN_SPEED: float = 4.0
-## No ar o controle é menor: a velocidade horizontal muda neste tanto (0..1)
-## do que mudaria no chão.
-const AIR_CONTROL: float = 0.35
+## Quanto tempo (s) a velocidade leva para passar da de casa para a da rua (e de volta).
+const DOOR_SECONDS: float = 0.8
+## O caminho pedido é de ré acima deste ângulo com o olhar, e deixa de ser abaixo do
+## outro (os do corpo, AvatarMotion).
+const BACK_ABOVE: float = deg_to_rad(115.0)
+const BACK_BELOW: float = deg_to_rad(100.0)
 
 @onready var _head: Node3D = $Head
 @onready var _camera: Camera3D = $Head/Camera3D
@@ -245,8 +243,18 @@ var _interact_was_pressed: bool = false
 
 var _steps_player: AudioStreamPlayer
 var _body_player: AudioStreamPlayer
-## Quanto já andou desde o último passo (metros).
-var _stride_progress: float = 0.0
+## O PESO (PlayerMotion): a passagem entre casa (0) e rua (1), se o pedido é de ré, e a
+## maior velocidade da manobra de agora.
+var _street: float = 1.0
+var _back: bool = false
+var _peak: float = 0.0
+## Onde o último passo da física começou e acabou (veja _smooth_motion).
+var _step_from: Vector3 = Vector3.ZERO
+var _step_to: Vector3 = Vector3.ZERO
+## O lugar da cabeça no jogador, sem o alisado.
+var _head_rest: Vector3 = Vector3.ZERO
+## Quanto da passada já foi (0 a 1), para o balanço da câmera.
+var _stride: float = 0.0
 ## Quantos passos tocaram desde que o jogador nasceu (os testes contam).
 var steps_played: int = 0
 var _was_on_floor: bool = true
@@ -260,7 +268,6 @@ var _sprinting: bool = false
 var _sensitivity_scale: float = 1.0
 ## Idem, para o analógico direito do controle.
 var _stick_scale: float = 1.0
-var _stride_length: float = WALK_STRIDE
 ## Do que é o chão em que se pisa (a marca "footstep" do corpo de colisão).
 var _surface: String = DEFAULT_SURFACE
 
@@ -276,6 +283,10 @@ func _ready() -> void:
 	# camada. Ela vê o corpo de primeira pessoa (Fase 20.3).
 	_camera.cull_mask &= ~AvatarBody.reflection_layers()
 	_camera_rest = _camera.transform
+	_head_rest = _head.position
+	# O quadro do jogador vem antes do dos outros: quem lê a câmera (o espelho, as placas,
+	# os monitores) já a acha no lugar em que ela vai aparecer (_smooth_motion).
+	process_priority = -1
 	_avatar = PlayerAvatar.new()
 	_avatar.name = "Avatar"
 	add_child(_avatar)
@@ -391,26 +402,31 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 		_play_random(_body_player, JUMP_SOUNDS)
 
-	# Direção pedida pelo teclado, convertida para "para onde o jogador está virado".
+	# O caminho pedido, de 0 a 1: o teclado pede tudo (também na diagonal); o analógico,
+	# o quanto foi inclinado, com a zona morta das ações.
 	var input_dir := Vector2.ZERO if _is_movement_locked() else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if input_dir != Vector2.ZERO:
 		_hud.on_player_moved()  # o aviso de volta do jogo pode sair
-	var direction := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
-	var target_velocity := direction * speed
-
-	# Aproxima a velocidade atual da desejada aos poucos (movimento mais suave).
-	var blend := 1.0 - exp(-acceleration * delta)
-	if not is_on_floor():
-		blend *= AIR_CONTROL
-	_sprinting = speed > walk_speed and input_dir != Vector2.ZERO
-	velocity.x = lerpf(velocity.x, target_velocity.x, blend)
-	velocity.z = lerpf(velocity.z, target_velocity.z, blend)
+	var path := transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)
+	if input_dir != Vector2.ZERO:
+		var off := absf(wrapf(atan2(-path.x, -path.z) - _facing, -PI, PI))
+		_back = off > (BACK_BELOW if _back else BACK_ABOVE)
+	_sprinting = Input.is_action_pressed("sprint") and input_dir != Vector2.ZERO
+	_street = move_toward(_street, 0.0 if _indoors else 1.0, delta / DOOR_SECONDS)
+	var wanted := Vector2(path.x, path.z) * PlayerMotion.full_speed(_street, _sprinting, _back)
+	var flat := Vector2(velocity.x, velocity.z)
+	_peak = PlayerMotion.peak(_peak, flat, wanted)
+	flat = PlayerMotion.advance(flat, wanted, _peak, is_on_floor(), delta)
+	velocity.x = flat.x
+	velocity.z = flat.y
 
 	var falling_speed := -velocity.y
+	_step_from = global_position
 	move_and_slide()
+	_step_to = global_position
+	_head.position = _head_rest  # o raio do olhar e o braço medem do lugar de verdade
 	_update_surface()
-	_update_footsteps(delta, speed, falling_speed)
+	_update_footsteps(falling_speed)
 	_update_look_target()
 	_update_interact(delta)
 	if _arm_fresh_frames > 0:
@@ -438,6 +454,7 @@ func _look_with_stick(delta: float) -> void:
 ## A câmera ganha o balanço a cada quadro de tela (e não de física), para não
 ## engasgar em monitores de taxa alta. Parada durante o foco e a viagem.
 func _process(delta: float) -> void:
+	_smooth_motion()
 	# O deslizar do foco primeiro: o resto (o corpo aparece?) já vê a câmera
 	# no lugar deste quadro.
 	_advance_slide(delta)
@@ -447,8 +464,10 @@ func _process(delta: float) -> void:
 	_update_arm(delta)
 	var rest := _view_rest()
 	_camera_feel.set_rest(rest, 1.0 - _view_blend())
-	_camera_feel.update(delta, horizontal_speed, _stride_progress / _stride_length,
-			is_on_floor(), _sprinting, free)
+	# A cabeça sobe com o corpo em cima do pé (a fase 0 e a 0,5) e desce entre os passos.
+	if _avatar.get_full_body().get_step_phase() >= 0.0:
+		_stride = fposmod(_avatar.get_full_body().get_step_phase() * 2.0 + 0.5, 1.0)
+	_camera_feel.update(delta, horizontal_speed, _stride, is_on_floor(), _sprinting, free)
 	if _focus_screen == null and not free:
 		# Viagem e abertura: o CameraFeel não mexe, mas a câmera acompanha o
 		# braço (sem isto, chegando perto de uma parede ela ficaria dentro).
@@ -470,6 +489,20 @@ func _process(delta: float) -> void:
 	elif _bed != null:
 		hidden = _is_camera_close()  # deitando, você vê o seu corpo
 	_avatar.set_hidden(hidden)
+
+
+## A FÍSICA ANDA A 60 POR SEGUNDO, e a tela, à taxa do monitor: num de 144, o jogador
+## andaria aos trancos. A cabeça (com a câmera) e o corpo aparecem no meio do caminho
+## entre os dois últimos passos da física; a cápsula, que é quem conta para o mundo, não
+## muda. Só o lugar é alisado: o giro do mouse vale na hora. Mudou de lugar por outro
+## caminho (teleporte, elevador)? Não há de onde vir, e ele já aparece lá.
+func _smooth_motion() -> void:
+	var behind := Vector3.ZERO
+	if is_physics_processing() and global_position == _step_to:
+		behind = (_step_from - _step_to) * (1.0 - Engine.get_physics_interpolation_fraction())
+	behind = global_basis.inverse() * behind
+	_head.position = _head_rest + behind
+	_avatar.position = behind
 
 
 # --- Terceira pessoa ----------------------------------------------------------
@@ -620,38 +653,17 @@ func get_surface() -> String:
 	return _surface
 
 
-## Passos: um som a cada "passada" (mais longa correndo); e um "tum" ao cair.
-func _update_footsteps(delta: float, speed: float, falling_speed: float) -> void:
-	if _bed != null:
-		# O corpo anda sozinho até a cama: o passo dele também se ouve.
-		if _avatar.take_step():
-			_play_step()
-		return
+## O som do passo sai quando o pé do corpo toca o chão, nas duas visões (e na ida até a
+## cama, que ele faz sozinho); e um "tum" ao cair.
+func _update_footsteps(falling_speed: float) -> void:
 	var on_floor := is_on_floor()
 	if on_floor and not _was_on_floor:
 		_camera_feel.land(falling_speed)
 		if falling_speed > LAND_SOUND_MIN_SPEED:
 			_play_random(_body_player, LAND_SOUNDS)
 	_was_on_floor = on_floor
-
-	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
-	var stride := SPRINT_STRIDE if speed > walk_speed else WALK_STRIDE
-	_stride_length = stride
-	# Na terceira pessoa o pé está na tela: o som sai quando o pé da animação
-	# toca o chão (PlayerAvatar.take_step), e não pela distância andada.
-	var by_animation := _view_progress >= 0.5
-	var foot_down := _avatar.take_step()
-	if on_floor and horizontal_speed > 1.0:
-		_stride_progress += horizontal_speed * delta
-		if _stride_progress >= stride:
-			_stride_progress = 0.0
-			if not by_animation:
-				_play_step()
-		if by_animation and foot_down:
-			_play_step()
-	else:
-		# Parado: o primeiro passo ao voltar a andar sai logo.
-		_stride_progress = stride * 0.7
+	if _avatar.take_step():
+		_play_step()
 
 
 ## O som de um passo, na superfície em que se pisa (os testes contam).
@@ -774,6 +786,8 @@ func teleport_to(target: Transform3D) -> void:
 func shift_by(motion: Transform3D) -> void:
 	var moved := motion * global_transform
 	global_transform = Transform3D(moved.basis.orthonormalized(), moved.origin)
+	_step_from = motion * _step_from  # o meio do caminho em que ele aparece vai junto
+	_step_to = global_position
 	velocity = motion.basis * velocity
 	var turn := motion.basis.get_euler().y
 	_facing = wrapf(_facing + turn, -PI, PI)
