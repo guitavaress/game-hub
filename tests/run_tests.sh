@@ -153,13 +153,15 @@ instaveis=()
 # Roda um teste uma vez, com o config.cfg fixo, e deixa o resultado em $out e
 # $status.
 rodar_teste() {
-	local t="$1" args=()
+	local t="$1" args=() engine=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
+	# Este mede quadro a quadro em várias taxas, com o tempo do jogo (veja o _set_rate dele).
+	[ "$t" = "check_cabeca" ] && engine=(--fixed-fps 60)
 	if ! semear_config; then
 		echo "RESULTADO GERAL: config.cfg da bateria não copiado (antes de $t)"
 		exit 1
 	fi
-	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
+	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless "${engine[@]}" --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
 		status="ERRO DE SCRIPT"
 	elif echo "$out" | grep -q "RESULTADO: TUDO OK"; then

@@ -98,6 +98,8 @@ const THIRD_PERSON_STYLE: String = STYLE_SHOULDER
 ## (m/s) a partir da qual ele vira.
 const AVATAR_TURN_FOLLOW: float = 10.0
 const FREE_TURN_SPEED: float = 0.6
+## O ponto para onde a cabeça do corpo olha fica a esta distância (m), no meio da mira.
+const GAZE_FAR: float = 100.0
 ## Deitado, na primeira pessoa, quanto o olhar começa para cima (graus): o teto
 ## em cima e a janela embaixo. Depois quem olha é o jogador.
 const PILLOW_PITCH_DEGREES: float = 18.0
@@ -253,12 +255,10 @@ var _step_from: Vector3 = Vector3.ZERO
 var _step_to: Vector3 = Vector3.ZERO
 ## O lugar da cabeça no jogador, sem o alisado.
 var _head_rest: Vector3 = Vector3.ZERO
-## Quanto da passada já foi (0 a 1), para o balanço da câmera.
-var _stride: float = 0.0
 ## Quantos passos tocaram desde que o jogador nasceu (os testes contam).
 var steps_played: int = 0
 var _was_on_floor: bool = true
-## Balanço, afundada e FOV da câmera (veja CameraFeel).
+## O balanço da cabeça, a afundada e o FOV da câmera (veja CameraFeel).
 var _camera_feel: CameraFeel
 ## O seu corpo (veja PlayerAvatar).
 var _avatar: PlayerAvatar
@@ -451,8 +451,8 @@ func _look_with_stick(delta: float) -> void:
 	_clamp_pitch()
 
 
-## A câmera ganha o balanço a cada quadro de tela (e não de física), para não
-## engasgar em monitores de taxa alta. Parada durante o foco e a viagem.
+## A câmera segue a cabeça do corpo a cada quadro de tela (e não de física), para não
+## engasgar em monitores de taxa alta. No foco, quem manda nela é a tela.
 func _process(delta: float) -> void:
 	_smooth_motion()
 	# O deslizar do foco primeiro: o resto (o corpo aparece?) já vê a câmera
@@ -464,14 +464,12 @@ func _process(delta: float) -> void:
 	_update_arm(delta)
 	var rest := _view_rest()
 	_camera_feel.set_rest(rest, 1.0 - _view_blend())
-	# A cabeça sobe com o corpo em cima do pé (a fase 0 e a 0,5) e desce entre os passos.
-	if _avatar.get_full_body().get_step_phase() >= 0.0:
-		_stride = fposmod(_avatar.get_full_body().get_step_phase() * 2.0 + 0.5, 1.0)
-	_camera_feel.update(delta, horizontal_speed, _stride, is_on_floor(), _sprinting, free)
-	if _focus_screen == null and not free:
-		# Viagem e abertura: o CameraFeel não mexe, mas a câmera acompanha o
-		# braço (sem isto, chegando perto de uma parede ela ficaria dentro).
-		_camera.transform = rest
+	# A pose do corpo sai no fim do quadro: esta é a do quadro anterior, e a câmera fica
+	# no lugar certo já para quem a lê neste (o espelho, as placas). Na viagem, na abertura
+	# e na cama não há cabeça a seguir: o balanço se desfaz aos poucos.
+	var body := _avatar.get_full_body()
+	_camera_feel.follow_head(body.get_walk_head() if free else Vector3.INF, body.get_hips_turn(), _head.rotation.x)
+	_camera_feel.update(delta, horizontal_speed, is_on_floor(), _sprinting and free, _focus_screen == null)
 	if _on_pillow:
 		_put_camera_on_pillow()
 	# O raio do olhar sai do ombro, e não da câmera: o que está entre a câmera
@@ -625,7 +623,9 @@ func _update_facing(delta: float) -> void:
 	if not free_turn:
 		_facing = rotation.y
 		_avatar.rotation.y = 0.0
+		_avatar.look_at_point(_head.global_position - _head.global_basis.z * GAZE_FAR)
 		return
+	_avatar.look_ahead()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if flat.length() > FREE_TURN_SPEED:
 		_facing = lerp_angle(_facing, atan2(-flat.x, -flat.z), 1.0 - exp(-AVATAR_TURN_FOLLOW * delta))

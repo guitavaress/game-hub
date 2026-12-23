@@ -1,6 +1,6 @@
 class_name AvatarLegs
 extends SkeletonModifier3D
-## O QUADRIL, AS PERNAS E O TRONCO (Fase 24.6): põe nos ossos o que o AvatarMotion
+## O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion
 ## decidiu, depois da animação. O AvatarBody cria e guarda a ordem dos modificadores.
 ##
 ## O pé manda e a perna obedece: o clipe, com o passo no tamanho e na direção certos, vai
@@ -8,9 +8,8 @@ extends SkeletonModifier3D
 ## inclina, afunda e desce até os dois alcançarem, e a perna dobra (uma conta de dois ossos).
 ##
 ## A ordem dos modificadores mora no AvatarBody (MODIFIER_ORDER), e esta peça é a "Legs":
-##   Rest → Legs → Look (24.9) → Hand (24.10) → HeadHider
-##   - o tronco e a cabeça (24.9): hoje só o giro, no fim desta conta; o limite e a
-##     altura do olhar entram no "Look";
+##   Rest → Legs → Look → Hand (24.10) → HeadHider
+##   - o tronco e a cabeça (24.9): no "Look" (AvatarLook), que parte do quadril daqui;
 ##   - a mão (24.10): no "Hand", depois da cabeça, para o ombro já estar no lugar.
 
 ## O quadril desce rápido para a perna alcançar, e sobe devagar.
@@ -19,8 +18,6 @@ const RISE_TIME: float = 0.09
 const MAX_DROP: float = 0.40
 ## A parte da perna esticada que ainda dobra (reta de todo, o joelho treme).
 const REACH: float = 0.997
-const TRUNK: Array[StringName] = [AvatarClips.SPINE, AvatarClips.CHEST, AvatarClips.UPPER_CHEST]
-const NECK_AND_HEAD: Array[StringName] = [AvatarClips.NECK, AvatarClips.HEAD]
 
 
 ## O que se sabe de uma perna.
@@ -147,14 +144,6 @@ func _process_modification_with_delta(delta: float) -> void:
 			# Os dedos saem do pé como ele ficou, mas virados como estão no chão.
 			_write(skeleton, _toes[i], Transform3D(feet.feet[i].toes_pose.basis, _pose(skeleton, _toes[i]).origin))
 
-	# O tronco e a cabeça voltam para onde se olha.
-	var trunk := wrapf(motion.trunk_yaw - motion.hips_yaw, -PI, PI) * weight
-	var head := wrapf(motion.head_yaw - motion.hips_yaw, -PI, PI) * weight - trunk
-	for bone in TRUNK:
-		_twist(skeleton, bone, trunk / TRUNK.size())
-	for bone in NECK_AND_HEAD:
-		_twist(skeleton, bone, head / NECK_AND_HEAD.size())
-
 
 # --- As pernas ---------------------------------------------------------------------------
 
@@ -210,12 +199,3 @@ func _pose(skeleton: Skeleton3D, bone: int) -> Transform3D:
 func _write(skeleton: Skeleton3D, bone: int, pose: Transform3D) -> void:
 	var local := _to_body.affine_inverse() * pose
 	skeleton.set_bone_global_pose(bone, Transform3D(local.basis.orthonormalized(), local.origin))
-
-
-## Gira um osso (e o que sai dele) em volta da vertical.
-func _twist(skeleton: Skeleton3D, bone_name: StringName, angle: float) -> void:
-	if absf(angle) < 0.0005:
-		return
-	var bone := skeleton.find_bone(bone_name)
-	var pose := _pose(skeleton, bone)
-	_write(skeleton, bone, Transform3D(Basis(Vector3.UP, angle) * pose.basis, pose.origin))

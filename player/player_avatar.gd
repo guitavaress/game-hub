@@ -79,6 +79,22 @@ func move(velocity: Vector3, on_floor: bool) -> void:
 	_place_bodies()
 
 
+## Para onde o jogador olha (um ponto no mundo), a cada quadro, antes do move. No
+## provador e na cama os corpos olham para a frente deles.
+func look_at_point(point: Vector3) -> void:
+	for body: AvatarBody in [_first, _full]:
+		if _posed or _resting:
+			body.look_ahead()
+		else:
+			body.look_at_point(point)
+
+
+## Os dois corpos olham para a frente (o jeito "livre" da terceira pessoa).
+func look_ahead() -> void:
+	_first.look_ahead()
+	_full.look_ahead()
+
+
 ## O jogador chegou a um lugar novo: os corpos recomeçam de frente, sem transição.
 func settle() -> void:
 	_first.settle()
