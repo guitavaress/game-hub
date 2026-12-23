@@ -5,9 +5,9 @@ extends Node
 ## (a cabeça, a velocidade, o chão, o pouso) e o chama a cada quadro com update().
 ##
 ## Tudo é um deslocamento PEQUENO da câmera sobre a posição de repouso (um
-## vetor de poucos centímetros). Durante o foco numa tela 3D e na viagem
-## rápida, quem manda na câmera é o Player (active = false): aqui nada é
-## mexido, e o estado volta a zero.
+## vetor de poucos centímetros). Durante o foco numa tela 3D, quem manda na câmera
+## é o Player (active = false): aqui nada é mexido, e o estado volta a zero. Na viagem, na
+## abertura e na cama, não há cabeça a seguir (INF), e a câmera vai para o repouso.
 ##
 ## A CABEÇA (Fase 24.9, no lugar da onda feita por conta): a câmera segue só o quanto a
 ## cabeça balança em volta da própria média, com um teto por eixo. Ela vem da animação do
@@ -31,8 +31,9 @@ const SWAY_MEAN_TIME: float = 0.45
 ## Em quanto tempo (s) a câmera chega ao balanço: ao arrancar e ao frear a animação troca
 ## depressa, e a câmera não dá o tranco. Chegar a um lugar novo também passa por aqui.
 const SWAY_SMOOTH: float = 0.04
-## A distância (m) do ponto que não sai do lugar na tela.
-const GAZE_DISTANCE: float = 5.0
+## A distância (m) do ponto que não sai do lugar na tela. Os letreiros ficam de 10 a 40 m:
+## com 5 m aqui, eles subiam e desciam 5 pixels correndo; assim, no máximo 2.
+const GAZE_DISTANCE: float = 12.0
 ## Rapidez com que o balanço entra e sai. No ar ele sai: o pouso é só da mola abaixo.
 const SWAY_FOLLOW: float = 8.0
 ## Quanto o FOV abre correndo (graus) e a rapidez com que acompanha.
@@ -128,7 +129,7 @@ func land(falling_speed: float) -> void:
 ## Chamado a cada quadro pelo Player.
 ##   horizontal_speed : velocidade no chão (m/s);
 ##   on_floor, sprinting : estado do jogador;
-##   active           : false durante foco/viagem (nada é mexido).
+##   active           : false durante o foco (nada é mexido).
 func update(delta: float, horizontal_speed: float, on_floor: bool, sprinting: bool, active: bool) -> void:
 	if _camera == null:
 		return
@@ -188,7 +189,7 @@ func _sway(delta: float, on_floor: bool) -> Vector3:
 	return _swing.rotated(Vector3.RIGHT, -_head_pitch) * _view_share
 
 
-## Fora de ação (foco, viagem): zera tudo sem tocar na câmera. O Player já
+## Fora de ação (o foco): zera tudo sem tocar na câmera. O Player já
 ## devolve a câmera ao repouso quando o foco acaba.
 func _reset_state() -> void:
 	_reset_sway()

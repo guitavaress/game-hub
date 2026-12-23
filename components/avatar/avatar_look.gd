@@ -5,7 +5,8 @@ extends SkeletonModifier3D
 ## modificadores: vem depois do quadril e das pernas, que ela não mexe. O AvatarBody cria
 ## (look_at_point, look_ahead); serve também ao corpo que nunca anda (o holograma).
 ##
-## As contas (advance) correm sempre, mesmo com o corpo escondido; os ossos, só à vista.
+## As contas (advance) correm mesmo com o corpo escondido; os ossos, só à vista. No corpo
+## que nunca anda, elas param sozinhas quando a cabeça já voltou para a frente (active).
 ## A direção do olhar mora no MUNDO: enquanto o quadril gira, a cabeça fica no ponto.
 ##
 ## Também é aqui que se lê a cabeça para a câmera da primeira pessoa (walk_head): logo
@@ -24,7 +25,11 @@ const TRUNK_TIME: float = 0.12
 const TRUNK_TURN: float = 0.55
 const TRUNK_BEND: float = 0.2
 ## Quanto da cabeça é o olhar, e não a animação (que parada olha 13° para baixo).
+## No corpo que nunca anda, isso entra e sai aos poucos (s): sem estalo ao começar a olhar.
 const HEAD_STEADY: float = 0.75
+const STEADY_TIME: float = 0.25
+## Mais perto da frente que isto (rad), a cabeça já voltou.
+const HOME: float = 0.002
 ## O ponto quase nas costas não troca a cabeça de lado (rad, de cada lado das costas).
 const BEHIND: float = deg_to_rad(30.0)
 ## Os ossos que viram, de baixo para cima; os três primeiros são o tronco.
@@ -49,7 +54,8 @@ var _head: Vector2 = Vector2.ZERO
 var _trunk: Vector2 = Vector2.ZERO
 var _front: float = 0.0
 var _hips_turn: float = 0.0
-var _fresh: bool = true
+var _steady: float = 0.0
+var _fresh: bool = false
 var _to_body: Transform3D
 ## A altura da cabeça e o giro dela no descanso, no espaço do corpo.
 var _rest_height: float
@@ -62,6 +68,17 @@ func setup(owner_body: AvatarBody, skeleton: Skeleton3D) -> void:
 	var rest := _to_body * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HEAD))
 	_rest_height = rest.origin.y
 	_rest_basis = rest.basis.orthonormalized()
+	active = false
+
+
+## Começa a contar, a partir da frente do corpo.
+func wake() -> void:
+	if active:
+		return
+	active = true
+	_front = AvatarMotion.yaw_of(body.global_basis.orthonormalized())
+	_head = Vector2(_front, 0.0)
+	_trunk = _head
 
 
 ## Chegou a um lugar novo: a próxima conta já começa no alvo.
@@ -76,7 +93,10 @@ func carry(turn: float) -> void:
 	_trunk.x += turn
 
 
-func advance(delta: float) -> void:
+## "walks" = o corpo anda: o quadril vira, e a conta não para.
+func advance(delta: float, walks: bool) -> void:
+	if not active:
+		return
 	var place := body.global_transform.orthonormalized()
 	_front = AvatarMotion.yaw_of(place.basis)
 	_hips_turn = body.get_hips_turn()
@@ -93,7 +113,19 @@ func advance(delta: float) -> void:
 	turn = clampf(turn, -YAW_MAX, YAW_MAX)
 	_head = _chase(_head, hips, Vector2(turn, height), YAW_MAX, HEAD_TIME, delta)
 	_trunk = _chase(_trunk, hips, Vector2(turn * TRUNK_TURN, height * TRUNK_BEND), YAW_MAX * TRUNK_TURN, TRUNK_TIME, delta)
+	if body.is_head_hidden():
+		# Sem atraso: numa meia-volta, o ombro atrasado passaria na frente da câmera.
+		_trunk.x = hips + turn * TRUNK_TURN
+	var steady := 1.0 if walks or point.is_finite() else 0.0
+	_steady = steady if _fresh else move_toward(_steady, steady, delta / STEADY_TIME)
 	_fresh = false
+	if steady == 0.0 and _steady == 0.0 and maxf(_off(_head), _off(_trunk)) < HOME:
+		active = false
+
+
+## Quanto (rad) falta para a frente do corpo que não anda.
+func _off(now: Vector2) -> float:
+	return Vector2(_relative(now.x), now.y).length()
 
 
 ## Leva "now" até "goal" (o giro a partir do quadril), sem passar da velocidade nem de "most".
@@ -132,7 +164,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var angle := trunk * (i + 1.0) / TRUNK_BONES if i < TRUNK_BONES else trunk.lerp(gaze, 0.5 * (i - TRUNK_BONES + 1.0))
 		var turned := _aim(_hips_turn + angle.x, angle.y) * Basis(Vector3.UP, -_hips_turn) * before[i]
 		if BONES[i] == AvatarClips.HEAD:
-			turned = turned.slerp(_aim(_hips_turn + angle.x, angle.y) * _rest_basis, HEAD_STEADY * weight)
+			turned = turned.slerp(_aim(_hips_turn + angle.x, angle.y) * _rest_basis, HEAD_STEADY * _steady * weight)
 		_turn_to(skeleton, skeleton.find_bone(BONES[i]), turned)
 	if body.is_head_hidden():
 		for side: float in [1.0, -1.0]:

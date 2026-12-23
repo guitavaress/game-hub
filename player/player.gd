@@ -458,7 +458,7 @@ func _look_with_stick(delta: float) -> void:
 
 
 ## A câmera segue a cabeça do corpo a cada quadro de tela (e não de física), para não
-## engasgar em monitores de taxa alta. Parada durante o foco e a viagem.
+## engasgar em monitores de taxa alta. No foco, quem manda nela é a tela.
 func _process(delta: float) -> void:
 	_smooth_motion()
 	# O deslizar do foco primeiro: o resto (o corpo aparece?) já vê a câmera
@@ -471,14 +471,11 @@ func _process(delta: float) -> void:
 	var rest := _view_rest()
 	_camera_feel.set_rest(rest, 1.0 - _view_blend())
 	# A pose do corpo sai no fim do quadro: esta é a do quadro anterior, e a câmera fica
-	# no lugar certo já para quem a lê neste (o espelho, as placas).
+	# no lugar certo já para quem a lê neste (o espelho, as placas). Na viagem, na abertura
+	# e na cama não há cabeça a seguir: o balanço se desfaz aos poucos.
 	var body := _avatar.get_full_body()
-	_camera_feel.follow_head(body.get_walk_head(), body.get_hips_turn(), _head.rotation.x)
-	_camera_feel.update(delta, horizontal_speed, is_on_floor(), _sprinting, free)
-	if _focus_screen == null and not free:
-		# Viagem e abertura: o CameraFeel não mexe, mas a câmera acompanha o
-		# braço (sem isto, chegando perto de uma parede ela ficaria dentro).
-		_camera.transform = rest
+	_camera_feel.follow_head(body.get_walk_head() if free else Vector3.INF, body.get_hips_turn(), _head.rotation.x)
+	_camera_feel.update(delta, horizontal_speed, is_on_floor(), _sprinting and free, _focus_screen == null)
 	if _on_pillow:
 		_put_camera_on_pillow()
 	# O raio do olhar sai do ombro, e não da câmera: o que está entre a câmera

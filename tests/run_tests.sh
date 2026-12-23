@@ -92,7 +92,6 @@ GRUPO_MATRIZ=(
 	# A 3ª pessoa: o jogador nasce na vista gravada no config.cfg (20.5).
 	check_third_person           # a câmera de trás, partindo de cada vista
 	check_player_avatar          # o corpo do jogador nas duas vistas
-	check_cabeca                 # o olhar do corpo e a câmera que segue a cabeça (24.9), nas duas vistas
 	# A casa e o espelho: a luz por qualidade (17.2; 23.5: o ambiente é o da
 	# cidade), e o espelho vê o corpo do jogador (a vista) com a qualidade
 	# dele (20.3).
@@ -154,13 +153,15 @@ instaveis=()
 # Roda um teste uma vez, com o config.cfg fixo, e deixa o resultado em $out e
 # $status.
 rodar_teste() {
-	local t="$1" args=()
+	local t="$1" args=() engine=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
+	# Estes medem quadro a quadro em várias taxas, com o tempo do jogo (veja o _set_rate deles).
+	[ "$t" = "check_cabeca" ] || [ "$t" = "check_maos" ] && engine=(--fixed-fps 60)
 	if ! semear_config; then
 		echo "RESULTADO GERAL: config.cfg da bateria não copiado (antes de $t)"
 		exit 1
 	fi
-	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
+	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless "${engine[@]}" --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
 		status="ERRO DE SCRIPT"
 	elif echo "$out" | grep -q "RESULTADO: TUDO OK"; then

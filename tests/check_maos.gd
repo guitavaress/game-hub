@@ -13,12 +13,12 @@ extends SceneTree
 ##   - no elevador, o dedo aperta o botão de quem entra, e os tempos não mudam;
 ##   - o puxador: a pega a 1,25 m, dos dois lados, sem cobrir a placa da porta.
 ##
-## RODA EM TEMPO ACELERADO: ele se chama de novo com --fixed-fps 60, e cada parte escolhe a
-## taxa que mede (_set_rate).
+## RODA EM TEMPO ACELERADO, com --fixed-fps 60 (o run_tests.sh põe), e cada parte escolhe a
+## taxa que mede (_set_rate). À mão, uma parte só:
+## bash tools/godot_da_bateria.sh --headless --fixed-fps 60 --path . -s res://tests/check_maos.gd -- porta
 
 const CONFIG := "user://config.cfg"
 const RATES: Array[int] = [30, 60, 144]
-const CHILD := "acelerado"
 ## A distância (m) entre a mão e o ponto que conta como toque, com um fio de folga.
 const TOUCH := 0.0301
 
@@ -92,16 +92,6 @@ var _elbow_now := 0.0
 
 
 func _initialize() -> void:
-	if not CHILD in OS.get_cmdline_user_args():
-		var args := PackedStringArray(["--headless", "--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
-				"-s", "res://tests/check_maos.gd", "--", CHILD])
-		args.append_array(OS.get_cmdline_user_args())
-		var child := OS.execute_with_pipe(OS.get_executable_path(), args)
-		for pipe: FileAccess in [child["stdio"], child["stderr"]]:
-			while pipe.is_open() and pipe.get_error() == OK:
-				print(pipe.get_line())
-		quit(OS.get_process_exit_code(child["pid"]))
-		return
 	_run()
 
 
@@ -113,7 +103,6 @@ func _run() -> void:
 	_build_world()
 	await _seconds(0.5)
 	var parts := OS.get_cmdline_user_args()
-	parts.remove_at(parts.find(CHILD))
 	for part: Array in [["puxador", _check_handle], ["porta", _check_door], ["camera", _check_camera], ["recusas", _check_refusals],
 			["solta", _check_releases], ["elevador", _check_elevator]]:
 		if parts.is_empty() or part[0] in parts:
