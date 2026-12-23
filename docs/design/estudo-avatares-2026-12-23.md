@@ -110,8 +110,42 @@ A vida do MPFB: 57 commits em 2025 e 344 em 2026, com a versão 2.0.18 em outubr
 |---|---|---|---|
 | Universal Base Characters, Standard | quaternius.itch.io | agosto de 2025 | 122 MB |
 | Modular Character Outfits, Standard | quaternius.itch.io | 3.1 | 256 MB |
-| MPFB | extensions.blender.org | 2.0.18 | a conferir |
+| MPFB | extensions.blender.org | 2.0.18 | 46 MB |
 | Pacotes CC0 do MakeHuman: sistema, camisetas, calças e calçados | files.makehumancommunity.org | sem número | 280 + 24 + 21 + 82 MB |
 | 4 personagens dos 100Avatars | arweave.net | séries 1 a 3 | cerca de 15 MB |
 
 Tudo fica fora do repositório; só entra o que o hub usar, com o crédito no README. O arquivo de licença de cada pacote é conferido depois de baixar.
+
+## 8. Os astronautas e os candidatos da galeria
+
+O dono escolheu dois astronautas em 2026-12-23, e a regra de só CC0 continua sem exceção (o que é CC-BY ficou fora):
+
+- **[Astronauta de traje branco](https://stuffin3d.com/product/astronaut-white-suit), da Stuffin3D:** CC0, 29.807 triângulos, três texturas de 2048 px, 8,6 MB. Foi feito com IA (Z-Image e TRELLIS.2) e retocado no Blender. **Não tem esqueleto nem animação:** o esqueleto é feito por nós no Blender.
+- **AstroNacho, dos 100Avatars:** CC0, já com esqueleto e rosto.
+
+Os candidatos dos 100Avatars, medidos no cabeçalho de cada arquivo (sem baixar o modelo). Todos dizem CC0 no próprio arquivo, piscam, mexem a boca e têm dedos:
+
+| Nome | Triângulos | MB | Altura (m) |
+|---|---|---|---|
+| CoolTiger | 14.338 | 8,2 | 1,78 |
+| BotBunny | 14.506 | 4,5 | 1,70 |
+| GoodKnight | 11.182 | 6,1 | 1,89 |
+| UrbanTV | 14.566 | 7,8 | 1,85 |
+| MushroomFairy | 10.576 | 4,6 | 2,04 |
+| YetiDude | 8.240 | 3,2 | 1,63 |
+| MeganTheFox | 10.426 | 5,8 | 1,59 |
+| Cyberpal | 14.547 | 5,2 | 1,74 |
+| SportMecha | 9.964 | 8,5 | 1,78 |
+| GhostPumpking | 14.190 | 8,1 | 1,74 |
+| CuteSaurus | 6.188 | 3,9 | 1,50 |
+| AstroNacho | 4.476 | 1,3 | 1,77 |
+| ChillPenguin | 3.958 | 1,7 | 1,60 |
+| Avocado | 3.904 | 1,3 | 1,87 |
+| Skelly | 2.880 | 1,2 | 1,73 |
+| LadyKoi | 11.078 | 5,1 | 1,64 |
+| CuteMoth | 5.316 | 1,8 | 0,89 |
+| DinoKid | 4.576 | 1,7 | 1,24 |
+| Polybot | 2.130 | 1,0 | 1,06 |
+| Teddy | 3.068 | 1,7 | 1,65 |
+| CoolStickman | 3.268 | 1,5 | 1,99 |
+| SunflowerPerson | 4.962 | 2,9 | 1,61 |

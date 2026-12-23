@@ -83,3 +83,33 @@ _Evite_: menu de emotes, menu rápido
 **Dançar junto**:
 Dois **Corpos** próximos na mesma dança e no mesmo compasso.
 _Evite_: dança em grupo, sincronizar
+
+## O avatar
+
+**Avatar**:
+A aparência escolhida para o **Corpo**. Ela vem de um de três caminhos: um **Personagem**, um **Avatar montado** ou um **Avatar trazido**.
+_Evite_: boneco, skin
+
+**Personagem**:
+Um **Avatar** pronto, que se escolhe sem montar nada: o tigre, o robô, o astronauta.
+_Evite_: preset, modelo, skin
+
+**Galeria**:
+O conjunto dos **Personagens** que vêm com o hub.
+_Evite_: catálogo, loja
+
+**Avatar montado**:
+O **Avatar** que o jogador faz peça por peça: o corpo, o rosto, o cabelo e a roupa.
+_Evite_: customizado, avatar padrão
+
+**Avatar trazido**:
+O **Avatar** que vem de um arquivo do próprio jogador.
+_Evite_: importado, VRM (é o formato do arquivo)
+
+**Acabamento**:
+O material que cobre o **Avatar** inteiro e serve em qualquer um: neon, ouro, argila ou contorno de desenho.
+_Evite_: filtro, efeito, shader
+
+**Provador**:
+O espelho da **Casa** em uso para trocar de **Avatar**.
+_Evite_: guarda-roupa, editor, vestiário
