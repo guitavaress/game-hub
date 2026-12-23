@@ -78,6 +78,8 @@ Nenhum personagem tem material que brilha sozinho. São três causas somadas:
 - **A conversão mora em `tools/blender/`,** refazível, com as fontes fora do repositório. Ela entrega o esqueleto humanoide, os pés no chão, o centro no quadril, a altura entre 1,55 e 1,95 m e as imagens de até 1024 px.
   - **O teto da pintura** entra ali, como um fator de cor no material: a parte mais clara reflete no máximo 55%. A imagem não é regravada. O avatar trazido passa pela mesma conta ao abrir.
 - **A câmera do jogador não muda com a altura do avatar:** a cabeça da câmera fica em 1,6 m.
+- **A cabeça na 1ª pessoa:** todo modelo novo traz uma segunda malha sem os triângulos do pescoço e da cabeça, e o corpo mostra essa enquanto a cabeça está escondida. O Clássico continua encolhendo o osso do pescoço.
+  Descartado: só encolher o osso. Num capacete ou numa cabeça larga, a malha estica da gola ao pescoço e tapa as pernas (revisão da 25.1).
 - **O espelho ganha um filme com curva suave e uma barra que não vela o vidro.** O brilho largo da cidade não muda.
 - **O rosto é uma peça só (`avatar_face.gd`):** ela pisca sozinha e recebe a força da voz de 0 a 1. O personagem sem formas no rosto fica como é (Cyberpal, MushroomFairy, UrbanTV). O astronauta troca a boca por uma luz no capacete.
 - **A plaquinha é um componente só (`components/name_plate/`),** para hologramas e visitas. O nome e a foto vêm sempre da **sua** lista de amigos da Steam, e nunca da rede.
@@ -102,7 +104,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 espera a 25.14; a 25.18 espera a 25.17. A 25.12 pode começar com a galeria ainda em andamento.
 
 **Parte 1: a galeria (Release 0.25.0)**
-- [ ] **25.1 A receita e a porta única** (grande: contrato e dado salvo · Opus, worker · high · trilha A · revisão de risco)
+- [x] **25.1 A receita e a porta única** — `73d3b14`, 2026-12-23 (grande: contrato e dado salvo · Opus, worker · high · trilha A · revisão de risco)
   - Faz: o formato 2 do `AvatarSpec`; o autoload `Avatars`; o catálogo da galeria com o Clássico e um personagem (o astronauta) para provar o caminho; o `AvatarBody` que troca de modelo com o hub rodando.
     - Quem já usa o hub continua com o corpo e as cores salvas. Um `config.cfg` novo começa com o astronauta.
     - Nada muda na tela de quem já usa o hub.
@@ -114,7 +116,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - Mais `check_avatar`, `check_player_avatar`, `check_remote_avatar`, `check_mirror` e a prova com janela da troca de casa.
   - Manual: abrir o hub e ver o avatar de sempre, com as mesmas cores.
   - Commit: `Fase 25.1: A receita do avatar e a porta única`
-- [ ] **25.2 A luz do espelho** (grande: luz e tela do reflexo · Opus, worker · high · trilha B)
+- [x] **25.2 A luz do espelho** — `ff29a2e`, 2026-12-23 (grande: luz e tela do reflexo · Opus, worker · high · trilha B)
   - Faz: a curva suave no filme do reflexo; a barra do espelho sem o halo por cima do vidro; uma luz de frente, fraca, para o rosto não ficar no escuro à noite. Vale no loft e na cabana, na Leve, na Média e na Alta.
   - Arquivos: `worlds/home/home_mirror.gd`, `worlds/home/home_mirror.gdshader`, `tests/check_mirror.gd`.
   - Teste: `check_mirror` confere o filme e a luz. Uma medida com janela compara antes e depois às 16h e às 22h, com o Clássico, o astronauta e o esqueleto (os números do "Pronto quando").
@@ -288,6 +290,8 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-23: **o encontro troca um carimbo, e não o SteamID aberto.** O combinado era trocar o SteamID; o resultado é o mesmo, sem mostrar o número de um visitante aos outros.
 - 2026-12-23: **o dono pediu a fase inteira** ("concluir a fase 25"), com os workers no Orca: o Opus 5.6 nas grandes e o Sonnet 5.6 nas pequenas, no lugar do 5.5.
 - 2026-12-23: **o godot-vrm sai do plano,** porque a Godot já abre o VRM sozinha.
+- 2026-12-23: **a revisão da 25.1** achou o cone do capacete na 1ª pessoa. O conserto é a malha sem cabeça, na 25.3, para os 16. Os dois acertos pequenos entraram na 25.1.1; o `friend_npc` ouvir `model_changed` fica para a 25.8.
+- 2026-12-23: **a luz do espelho (25.2) custa 0,017 ms na tela escondida, e o provador da cabana fica em 41 de 255 às 22h** (antes: 150). A meta era 35; aceito, porque sem barra nenhuma ela já dá 33.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub: o seu avatar é o de sempre, com as suas cores.
