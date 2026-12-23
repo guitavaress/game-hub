@@ -40,6 +40,17 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={
+"meshes": {
+"astronauta_astronauta_sem_cabeca": {
+"generate/lightmap_uv": 0,
+"generate/lods": 2,
+"generate/shadow_meshes": 2,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": false,
+"save_to_file/fallback_path": "",
+"save_to_file/path": ""
+}
+},
 "nodes": {
 "PATH:Armature/Skeleton3D": {
 "retarget/bone_map": Resource("res://assets/models/avatar/personagens/ossos_humanoides.tres")
