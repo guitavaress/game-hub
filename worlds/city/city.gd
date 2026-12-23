@@ -258,9 +258,12 @@ func _ready() -> void:
 	FriendsService.friends_changed.connect(_update_plaza_friends)
 	_update_plaza_friends()
 
-	# Postes e janelas (grupo "city_night") acendem conforme a hora.
+	# Os postes e o néon (grupo "city_night") e as janelas dos prédios (grupo
+	# "city_windows") acendem conforme a hora, cada um com a sua curva.
 	_day_night.night_changed.connect(_on_night_changed)
 	_on_night_changed(_day_night.get_night())
+	_day_night.windows_changed.connect(_on_windows_changed)
+	_on_windows_changed(_day_night.get_windows())
 	# A janela da casa refaz o retrato a cada momento novo do dia (revisão da
 	# 19.4: sem isso, ela ficava com o retrato da manhã até o pôr do sol).
 	_day_night.moment_changed.connect(func(_id: String) -> void:
@@ -469,6 +472,10 @@ func _on_night_changed(night: float) -> void:
 		CityDecor.set_ground_night(night)
 	for district_sign in _district_signs:
 		district_sign.set_night(night)
+
+
+func _on_windows_changed(amount: float) -> void:
+	get_tree().call_group("city_windows", "set_windows", amount)
 
 
 # --- Dados -------------------------------------------------------------------
@@ -1449,6 +1456,7 @@ func _sync_home_tower() -> void:
 		_home_tower.home_place = _home.global_transform
 		add_child(_home_tower)
 		_home_tower.set_night(_day_night.get_night())
+		_home_tower.set_windows(_day_night.get_windows())
 		_tower_reserved = _home_tower.reserved_segments()
 		_plaza_reserved.append_array(_tower_reserved)
 	_sync_plaza_planter()

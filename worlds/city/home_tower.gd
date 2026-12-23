@@ -118,6 +118,7 @@ var _lamp_panel_material: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("city_night")
+	add_to_group("city_windows")
 	_sx = signf(home_place.origin.x) if absf(home_place.origin.x) > 0.01 else -1.0
 	_sz = signf(home_place.origin.z) if absf(home_place.origin.z) > 0.01 else 1.0
 	position = Vector3(home_place.origin.x, 0.0, home_place.origin.z)
@@ -202,15 +203,13 @@ func get_lobby_light() -> OmniLight3D:
 	return _lamps[0]
 
 
-## 0 = dia, 1 = noite: as janelas e o néon da fachada (o mesmo critério do
-## CityBuilding), o vidro da casa, o néon "CASA" e as luzes do saguão e do patamar.
+## 0 = dia, 1 = noite: o néon da fachada (o mesmo critério do CityBuilding), o
+## vidro da casa, o néon "CASA" e as luzes do saguão e do patamar.
 func set_night(night: float) -> void:
 	var amount := clampf(night, 0.0, 1.0)
 	var smooth_night := smoothstep(0.15, 0.85, amount)
-	var all_on := DayNight.night_amount(CityBuilding.WINDOWS_ALL_ON_HOUR)
 	for material: ShaderMaterial in [_core_material, _crown_material]:
 		material.set_shader_parameter("night", smooth_night)
-		material.set_shader_parameter("windows_on", clampf(amount / all_on, 0.0, 1.0))
 	var on := smoothstep(0.3, 0.8, amount)  # acende junto com os postes
 	_window_material.emission_energy_multiplier = WINDOW_NIGHT_ENERGY * on
 	_strip_material.emission_energy_multiplier = CityDecor.neon_energy(amount)
@@ -221,6 +220,12 @@ func set_night(night: float) -> void:
 		lamp.light_energy = lerpf(LAMP_DAY, LAMP_NIGHT, on)
 	get_lobby_light().light_energy = lerpf(LAMP_DAY, LOBBY_NIGHT, on)
 	_lamp_panel_material.emission_energy_multiplier = lerpf(1.0, 1.6, on)
+
+
+## As janelas da fachada, junto com as dos prédios (veja CityBuilding.set_windows).
+func set_windows(amount: float) -> void:
+	for material: ShaderMaterial in [_core_material, _crown_material]:
+		material.set_shader_parameter("windows_on", amount)
 
 
 # --- O núcleo e o saguão ---------------------------------------------------------

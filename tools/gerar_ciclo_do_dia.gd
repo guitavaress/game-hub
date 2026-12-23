@@ -10,10 +10,10 @@ extends SceneTree
 ## check_day_cycle confere que o arquivo é o que este gerador faz.
 ##
 ## O ponto de partida é o dia de hoje: hoje(hora) refaz a conta do DayNight
-## até a Fase 19.3 (três estados: dia, pôr do sol e noite). Os momentos que já
-## existiam (madrugada, meio-dia, pôr do sol, anoitecer, noite) são essa conta
-## na hora deles, sem mudar nada; os novos (nascer do sol, manhã e tarde)
-## partem dela e mudam só o que os faz diferentes.
+## até a Fase 19.3 (três estados: dia, pôr do sol e noite). Quatro momentos
+## (madrugada, meio-dia, anoitecer e noite) são essa conta na hora deles, sem
+## mudar nada; os outros (nascer do sol, manhã, tarde e, desde a 24.16, pôr do
+## sol) partem dela e mudam só o que os faz diferentes.
 
 const CAMINHO: String = "res://profiles/day_cycle.tres"
 
@@ -85,7 +85,7 @@ static func ciclo() -> DayCycleSpec:
 	noon.hold_hours = 3.5  # das 11h às 14h30, o dia da Fase 17.6 sem mudança
 	cycle.moments.append(noon)
 	cycle.moments.append(_tarde())
-	cycle.moments.append(_momento("por-do-sol", "Pôr do sol", 18.0))
+	cycle.moments.append(_por_do_sol())
 	cycle.moments.append(_momento("anoitecer", "Anoitecer", 18.5))
 	cycle.moments.append(_momento("noite", "Noite", 19.0))
 	return cycle
@@ -139,6 +139,24 @@ static func _tarde() -> DayMoment:
 	moment.fog_density = 0.0011
 	moment.fog_color = Color(0.82, 0.78, 0.7)
 	moment.saturation = 1.25
+	return moment
+
+
+## O pôr do sol (Fase 24.16): a conta antiga tirava a cor e a força do sol e
+## quase dobrava a luz ambiente e a névoa, e às 17h30 as ruas longe do sol
+## ficavam cinza e sem sombra. Aqui a cor da tarde continua até as 18h, com o
+## sol mais laranja. Quem marca a sombra é o sol e a luz ambiente, que são só
+## do céu de fotos: o contraste vale também para a casa por dentro e para o
+## Sky3D, e com mais que isto o chão do Sky3D ficava preto.
+static func _por_do_sol() -> DayMoment:
+	var moment: DayMoment = _momento("por-do-sol", "Pôr do sol", 18.0)
+	moment.sun_color = Color(1.0, 0.69, 0.43)
+	moment.sun_energy = 1.8
+	moment.ambient = 0.38
+	moment.ambient_sky3d = 1.7
+	moment.fog_density = 0.0012
+	moment.agx_contrast = 1.3
+	moment.saturation = 1.27
 	return moment
 
 

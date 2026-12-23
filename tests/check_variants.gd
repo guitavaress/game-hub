@@ -60,10 +60,11 @@ func _run() -> void:
 			with_setback = b
 			break
 	if with_setback != null:
-		city._on_night_changed(1.0)
+		# As janelas têm um aviso só delas (24.16): o da noite não as acende mais.
+		city._on_windows_changed(1.0)
 		var top: ShaderMaterial = with_setback.variant.top_walls_material
 		_check("janelas do recuo acendem à noite", top != null and top.get_shader_parameter("windows_on") > 0.99)
-		city._on_night_changed(0.0)
+		city._on_windows_changed(0.0)
 		_check("e apagam de dia", top.get_shader_parameter("windows_on") < 0.01)
 
 	# Letreiros dos bairros não ficam dentro de prédios.

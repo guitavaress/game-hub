@@ -70,6 +70,28 @@ func _run() -> void:
 	print("   13h: %d postes acesos | janelas: brilho %.2f | sol %.2f" % [lit, building._walls_material.get_shader_parameter("night"), day_night.sun.light_energy])
 	_check("tudo apagado às 13h", lit == 0 and building._walls_material.get_shader_parameter("night") == 0.0)
 
+	print("\n== o fim de tarde: as janelas começam antes dos postes (24.16) ==")
+	_set_hour(day_night, city, 17.5)
+	var want: float = script.windows_amount(17.5)
+	lit = lights.filter(func(l): return l.visible).size()
+	_check("17h30: parte das janelas em todos os prédios e na torre (%.2f), nenhum poste" % want,
+			_windows_are(city, want) and lit == 0)
+	# A torre refeita (troca de planta ou de tema) já nasce com o valor certo.
+	var old_tower: Node3D = city.get_home_tower()
+	old_tower.home_place = Transform3D.IDENTITY
+	city._sync_home_tower()
+	_check("a torre refeita às 17h30 já nasce com as janelas certas",
+			city.get_home_tower() != null and city.get_home_tower() != old_tower and _windows_are(city, want))
+	day_night.advance_clock(3.0)
+	await create_timer(script.ADVANCE_SECONDS + 0.3).timeout
+	_check("o F8 leva as janelas junto (20h30: todas)", _windows_are(city, 1.0))
+	var original_time: String = app.get_time_of_day()
+	app.set_time_of_day("dia")
+	_check("a opção Hora = dia apaga as janelas", _windows_are(city, 0.0))
+	app.set_time_of_day("noite")
+	_check("a opção Hora = noite acende todas", _windows_are(city, 1.0))
+	app.set_time_of_day(original_time)
+
 	print("\n== o dia com contraste (17.6), sem mexer na noite (17.5) ==")
 	# Desde a 19.4 os valores são dado (profiles/day_cycle.tres): o meio-dia e a
 	# noite do ciclo são os da 17.6 e da 17.5 (o check_day_cycle confere).
@@ -178,6 +200,21 @@ func _check_overlay(day_night: Node, label: String) -> void:
 					day_night.tint_keeping_brightness(env.fog_light_color, Color(0.65, 0.72, 0.82)), 0.18))
 			and is_equal_approx(observed[2], 4.8) and is_equal_approx(observed[3], 0.006))
 	day_night.set_fog_overlay(0.6, 2.0, Color(0.65, 0.72, 0.82), 0.3, 8.0, 0.01)
+
+
+## As janelas de todos os prédios (e da torre da casa) estão neste valor? A folga
+## é a do aviso, que só sai quando o valor anda mais que 0,005.
+func _windows_are(city: Node, want: float) -> bool:
+	var count := 0
+	for node: Node in get_nodes_in_group("city_windows"):
+		if not city.is_ancestor_of(node):
+			continue
+		# (sem citar a classe HomeTower: ela compilaria antes dos autoloads)
+		var material: ShaderMaterial = node.get("_core_material" if "_core_material" in node else "_walls_material")
+		if absf(float(material.get_shader_parameter("windows_on")) - want) > 0.006:
+			return false
+		count += 1
+	return count > 1
 
 
 func _set_hour(day_night, city, hour: float) -> void:
