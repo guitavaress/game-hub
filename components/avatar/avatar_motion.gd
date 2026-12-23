@@ -123,9 +123,16 @@ func _init(model: Node3D, player: AnimationPlayer, gestures: AvatarGestures = Av
 	_tree.name = "MotionTree"
 	_tree.tree_root = _make_tree(player)
 	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	move_to(model, player)
+	_tree.active = true
+
+
+## Leva a árvore dos clipes a outro modelo (25.1), com tudo o que está tocando.
+func move_to(model: Node3D, player: AnimationPlayer) -> void:
+	if _tree.get_parent() != null:
+		_tree.get_parent().remove_child(_tree)
 	model.add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(player)
-	_tree.active = true
 
 
 ## O movimento de agora: "place" é o corpo no mundo, "velocity" é no espaço dele.

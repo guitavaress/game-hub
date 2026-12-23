@@ -139,6 +139,11 @@ func get_problem() -> String:
 	return _problem
 
 
+## Os SteamIDs de TODOS os amigos, também os offline (vazio sem chave ou sem internet).
+func get_friend_ids() -> PackedStringArray:
+	return _friend_ids
+
+
 ## Amigos online (incluindo ausentes), em ordem alfabética.
 func get_online_friends() -> Array[SteamFriend]:
 	var result: Array[SteamFriend] = []

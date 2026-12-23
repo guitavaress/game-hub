@@ -48,8 +48,8 @@ func _check_spec() -> void:
 	var spec := _sample_spec()
 	var data := spec.to_dict()
 	print("   ", data)
-	_check("formato: version 1, body human e as 5 cores", data["version"] == 1 and data["body"] == "human"
-			and data["colors"].keys() == ["skin", "eyes", "hair", "shirt", "pants"])
+	_check("formato: version 2, body human, as 5 cores e as 3 do avatar montado", data["version"] == 2 and data["body"] == "human"
+			and data["colors"].keys() == ["skin", "eyes", "hair", "shirt", "pants", "outfit", "shoes", "hat"])
 	_check("cor como \"#rrggbb\"", data["colors"]["skin"] == "#8d5524")
 	var back := AvatarSpec.from_dict(data)
 	_check("to_dict -> from_dict devolve o mesmo", back.to_dict() == data)
@@ -362,7 +362,7 @@ func _check_no_direct_layers() -> void:
 ## Cada faixa do UV é a parte do corpo do nome: confere pelos ossos dos vértices.
 func _check_zones() -> void:
 	print("== as 5 partes do modelo ==")
-	var model: Node = AvatarBody.BODY_SCENES["human"].instantiate()
+	var model: Node = AvatarModel.CLASSIC_SCENE.instantiate()
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var arrays := mesh.mesh.surface_get_arrays(0)

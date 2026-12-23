@@ -2,8 +2,8 @@ class_name AvatarPanel
 extends CanvasLayer
 ## O PAINEL DO PROVADOR (Fase 13.11): aparece à direita da tela quando o jogador
 ## foca no espelho. Visuais prontos em cima e, embaixo, as cores prontas de cada
-## parte do avatar. Cada clique grava no config.cfg ([avatar], pelo
-## AppConfig.set_avatar) e o corpo do espelho muda na hora.
+## parte do avatar. Cada clique grava (Avatars.set_mine) e o corpo do espelho muda na hora.
+## Estas cores são do Clássico: escolher uma com outro avatar volta para ele.
 ##
 ## Navegação pelo mouse, pelo teclado e pelo controle: ↑/↓ mudam de linha, ←/→
 ## andam na linha e Enter (ou A) escolhe. Esc volta (quem trata é o espelho).
@@ -27,7 +27,7 @@ func _ready() -> void:
 	visible = false
 	_catalog = load(CATALOG_PATH) as AvatarCatalog
 	_build()
-	AppConfig.settings_changed.connect(_on_settings_changed)
+	Avatars.mine_changed.connect(refresh)
 	refresh()
 
 
@@ -56,19 +56,15 @@ func get_swatches(zone: String) -> Array:
 ## Marca o que está valendo agora.
 func refresh() -> void:
 	_refreshing = true
-	var spec := AvatarSpec.from_dict(AppConfig.get_avatar())
+	var spec := Avatars.get_mine()
+	var classic := spec.body == AvatarSpec.CLASSIC
 	for i in _preset_buttons.size():
-		_preset_buttons[i].set_pressed_no_signal(_same(spec, _catalog.presets[i]))
+		_preset_buttons[i].set_pressed_no_signal(classic and _same(spec, _catalog.presets[i]))
 	for zone in _swatches:
 		var palette := _catalog.palette_of(zone)
 		for i in _swatches[zone].size():
-			(_swatches[zone][i] as Button).set_pressed_no_signal(palette[i].to_html(false) == spec.get_color(zone).to_html(false))
+			(_swatches[zone][i] as Button).set_pressed_no_signal(classic and palette[i].to_html(false) == spec.get_color(zone).to_html(false))
 	_refreshing = false
-
-
-func _on_settings_changed(section: String, _key: String) -> void:
-	if section == "avatar":
-		refresh()
 
 
 func _same(a: AvatarSpec, b: AvatarSpec) -> bool:
@@ -80,15 +76,16 @@ func _same(a: AvatarSpec, b: AvatarSpec) -> bool:
 
 func _choose_preset(index: int) -> void:
 	if not _refreshing:
-		AppConfig.set_avatar(_catalog.presets[index].to_dict())
+		Avatars.set_mine(_catalog.presets[index])
 
 
 func _choose_color(zone: String, color: Color) -> void:
 	if _refreshing:
 		return
-	var spec := AvatarSpec.from_dict(AppConfig.get_avatar())
+	var spec := Avatars.get_mine()
+	spec.body = AvatarSpec.CLASSIC
 	spec.set_color(zone, color)
-	AppConfig.set_avatar(spec.to_dict())
+	Avatars.set_mine(spec)
 
 
 # --- Montagem -------------------------------------------------------------------

@@ -1,0 +1,97 @@
+class_name AvatarModel
+extends RefCounted
+## QUAL CORPO MOSTRAR (Fase 25.1): escolhe o modelo de uma receita e o carrega. Só o
+## AvatarBody conhece esta peça, e ele não sabe de onde o modelo veio.
+##
+## Cada receita tem uma CHAVE (key_of): duas receitas com a mesma chave usam o mesmo modelo, e
+## só as cores mudam. O at_hand() devolve o modelo se ele já está na memória; se não, o ask()
+## o carrega em segundo plano e avisa. Todos os que esperam a mesma chave são avisados no
+## mesmo quadro: é o que faz os dois corpos do jogador trocarem juntos.
+##
+## O que não tem corpo (o avatar montado, por enquanto, ou um arquivo que não abriu) mostra o
+## Clássico.
+
+const CLASSIC_SCENE: PackedScene = preload("res://assets/quaternius/animated_human.glb")
+
+## A chave pedida.
+var key: String
+## O modelo, novo e fora da árvore: é de quem pediu.
+var root: Node3D
+## Da sola ao topo da cabeça (m).
+var height: float
+## O modelo é pintado pelas cores da receita (o Clássico), e não pelos materiais dele?
+var uses_palette: bool
+
+## Enquanto um corpo a segura, o próximo igual não espera.
+var _scene: PackedScene
+
+## As cenas que algum corpo ainda usa.
+static var _scenes: Dictionary[String, WeakRef] = {}
+## Quem espera cada chave que está carregando.
+static var _waiting: Dictionary[String, Array] = {}
+## As que não abriram: não se tenta de novo.
+static var _broken: Dictionary[String, bool] = {}
+
+
+static func key_of(spec: AvatarSpec) -> String:
+	if spec == null or AvatarGallery.shared().find(spec.body) == null:
+		return AvatarSpec.CLASSIC
+	return spec.body
+
+
+## O modelo desta chave, montado agora, ou null se ele ainda não está na memória.
+static func at_hand(wanted: String) -> AvatarModel:
+	if wanted == AvatarSpec.CLASSIC or _broken.has(wanted):
+		return _build(wanted, CLASSIC_SCENE, true)
+	if _waiting.has(wanted) or not _scenes.has(wanted):
+		return null
+	var scene := _scenes[wanted].get_ref() as PackedScene
+	return _build(wanted, scene, false) if scene != null else null
+
+
+## Carrega em segundo plano e chama "who" com a chave; nessa hora o at_hand() a tem.
+static func ask(wanted: String, who: Callable) -> void:
+	if _waiting.has(wanted):
+		if not who in _waiting[wanted]:
+			_waiting[wanted].append(who)
+		return
+	if _waiting.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(_look_for_ready)
+	_waiting[wanted] = [who]
+	ResourceLoader.load_threaded_request(_path(wanted), "PackedScene")
+
+
+## A cada quadro, só enquanto algo carrega.
+static func _look_for_ready() -> void:
+	for wanted: String in _waiting.keys():
+		if ResourceLoader.load_threaded_get_status(_path(wanted)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		# Também na falha: é o que faz a Godot soltar o pedido.
+		var scene := ResourceLoader.load_threaded_get(_path(wanted)) as PackedScene
+		if scene != null:
+			_scenes[wanted] = weakref(scene)
+		else:
+			_broken[wanted] = true
+			push_warning("O personagem \"%s\" não abriu; fica o Clássico." % wanted)
+		var waiting := _waiting[wanted]
+		_waiting.erase(wanted)
+		for who: Callable in waiting:
+			if who.is_valid():
+				who.call(wanted)
+	if _waiting.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_look_for_ready)
+
+
+static func _path(wanted: String) -> String:
+	return AvatarGallery.shared().find(wanted).model
+
+
+static func _build(wanted: String, scene: PackedScene, palette: bool) -> AvatarModel:
+	var model := AvatarModel.new()
+	model.key = wanted
+	model.root = scene.instantiate() as Node3D
+	model.uses_palette = palette
+	model.height = AvatarBody.DEFAULT_HEIGHT if palette \
+			else clampf(AvatarGallery.shared().find(wanted).height, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT)
+	model._scene = scene
+	return model

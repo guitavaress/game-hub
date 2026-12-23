@@ -1,0 +1,589 @@
+extends SceneTree
+## Teste da receita do avatar e da porta única (Fase 25.1):
+##   - AvatarSpec: a receita 1 vira o Clássico com as mesmas cores; cada campo estranho,
+##     sozinho, vira o padrão; a maior receita cabe na rede e chega inteira;
+##   - config.cfg: ida e volta; o arquivo novo começa com o astronauta, e o antigo, não;
+##   - Avatars: a fila e os amigos num arquivo à parte, com JSON estragado, grande demais ou
+##     cortado no meio da troca; só guarda quem é amigo;
+##   - AvatarBody: trocar de modelo não perde nada (modificadores, cabeça, sombra, camadas,
+##     holograma, cama, gesto, fase do passo), não deixa nó sobrando e só vale o último pedido;
+##   - PlayerAvatar: os dois corpos trocam no mesmo quadro.
+## Guarda o config.cfg e devolve no fim. Os arquivos do Avatars ficam numa pasta só do teste.
+
+const CONFIG := "user://config.cfg"
+const FOLDER := "user://teste_avatars"
+const ASTRONAUT := "astronauta"
+## Um corpo que nunca pode aparecer: é uma poltrona, sem esqueleto.
+const MIDDLE := "teste_do_meio"
+const MISSING := "teste_sem_arquivo"
+const FRIEND := "76561190000000001"
+const STRANGER := "76561190000000009"
+const Protocol := preload("res://autoload/meeting/meeting_protocol.gd")
+
+var failures := 0
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	load("res://tests/quiet_friends.gd").install(root)
+	_check_recipe()
+	_check_network()
+	_check_config()
+	_check_files()
+	_check_gallery()
+	await _check_first_model()
+	await _check_swap_walking()
+	await _check_swap_resting()
+	await _check_swap_still()
+	await _check_ten_swaps()
+	await _check_last_wins()
+	await _check_player()
+
+	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
+	quit(1 if failures > 0 else 0)
+
+
+# --- A receita -----------------------------------------------------------------------------
+
+func _full_recipe(body: String = "woman") -> Dictionary:
+	var parts := PackedByteArray()
+	for i in 16:
+		parts.append(240 + i)
+	return {"version": 2, "body": body, "finish": 4, "walk": 3, "parts": parts, "colors": {"skin": "#8d5524",
+			"eyes": "#1a3c6e", "hair": "#d4a017", "shirt": "#c0392b", "pants": "#27ae60", "outfit": "#112233",
+			"shoes": "#445566", "hat": "#778899"}}
+
+
+func _check_recipe() -> void:
+	print("== a receita ==")
+	var old := {"version": 1, "body": "human", "colors": {"skin": "#8d5524", "eyes": "#1a3c6e", "hair": "#d4a017",
+			"shirt": "#c0392b", "pants": "#27ae60"}}
+	var spec := AvatarSpec.from_dict(old)
+	var same := true
+	for zone: String in old["colors"]:
+		same = same and spec.to_dict()["colors"][zone] == old["colors"][zone]
+	_check("a receita 1 vira o Clássico com as mesmas 5 cores", spec.body == "human" and same and AvatarSpec.ZONES.size() == 5)
+	old["body"] = ASTRONAUT
+	old["finish"] = 3
+	spec = AvatarSpec.from_dict(old)
+	_check("a receita 1 é sempre o Clássico, sem acabamento", spec.body == "human" and spec.finish == 0)
+
+	var full := _full_recipe()
+	_check("a receita 2 inteira vai e volta igual", AvatarSpec.from_dict(full).to_dict() == full)
+	_check("um personagem não tem peças", AvatarSpec.from_dict(_full_recipe(ASTRONAUT)).parts.is_empty()
+			and AvatarSpec.from_dict(_full_recipe(ASTRONAUT)).body == ASTRONAUT)
+
+	# Um campo estranho por vez: só ele vira o padrão.
+	var standard := AvatarSpec.new().to_dict()
+	var too_many := PackedByteArray()
+	too_many.resize(17)
+	var strange: Array[Array] = [["body", "dragao"], ["body", 7], ["body", null], ["finish", 5], ["finish", -1],
+			["finish", 1.5], ["finish", NAN], ["finish", INF], ["finish", "2"], ["finish", true], ["walk", 4],
+			["walk", [1]], ["parts", too_many], ["parts", [1, 2]], ["parts", "0g"], ["parts", "abc"], ["parts", "-f+f"],
+			["parts", "00".repeat(17)], ["parts", 3], ["colors", "azul"], ["colors", null]]
+	var wrong: Array[String] = []
+	for case in strange:
+		var data := _full_recipe()
+		data[case[0]] = case[1]
+		var expected := _full_recipe()
+		expected[case[0]] = standard[case[0]]
+		if case[0] == "body":
+			expected["parts"] = PackedByteArray()  # o Clássico não tem peças
+		if AvatarSpec.from_dict(data).to_dict() != expected:
+			wrong.append(str(case))
+	_check("cada campo estranho, sozinho, vira o padrão (%d casos) %s" % [strange.size(), " ".join(wrong)], wrong.is_empty())
+	var one_color := _full_recipe()
+	one_color["colors"]["hat"] = "chapeu"
+	_check("uma cor inválida só muda ela", AvatarSpec.from_dict(one_color).hat_color == AvatarSpec.DEFAULT_COLORS["hat"]
+			and AvatarSpec.from_dict(one_color).shoes_color == Color("445566"))
+
+
+func _check_network() -> void:
+	print("== a receita na rede ==")
+	var full := _full_recipe()
+	var bytes := var_to_bytes(full).size()
+	_check("a maior receita cabe (%d de %d bytes)" % [bytes, Protocol.MAX_AVATAR_BYTES], bytes <= Protocol.MAX_AVATAR_BYTES)
+	var arrived := Protocol.parse(Protocol.hello("1234", full))
+	_check("ela chega inteira do outro lado", AvatarSpec.from_dict(arrived.get("avatar", {})).to_dict() == full)
+	var welcome := Protocol.parse(Protocol.welcome(3, {}, [[1, full], [2, full]]))
+	_check("e também no pacote de boas-vindas", welcome.get("peers", {}).get(2, {}) == full)
+	var old := {"version": 1, "body": "human", "colors": {"skin": "#8d5524"}}
+	_check("a receita 1 passa como veio", Protocol.clean_avatar(old) == old)
+	var too_many := PackedByteArray()
+	too_many.resize(17)
+	for case: Array in [["finish", 5], ["finish", -1], ["finish", 2.0], ["finish", "2"], ["walk", 4], ["walk", true],
+			["parts", too_many], ["parts", [1]], ["parts", "0a"], ["finish", null]]:
+		var data := _full_recipe()
+		data[case[0]] = case[1]
+		_check("%s = %s é recusado" % [case[0], str(case[1]).left(20)], Protocol.clean_avatar(data).is_empty())
+
+
+# --- O que fica gravado ----------------------------------------------------------------------
+
+func _check_config() -> void:
+	print("== o config.cfg ==")
+	var app := root.get_node("AppConfig")
+	var avatars := root.get_node("Avatars")
+	var backup := FileAccess.get_file_as_string(CONFIG)
+	var original: Dictionary = app.get_avatar()
+	var heard: Array[int] = [0]
+	var count := func() -> void: heard[0] += 1
+	avatars.mine_changed.connect(count)
+	avatars.set_mine(AvatarSpec.from_dict(_full_recipe()))
+	avatars.mine_changed.disconnect(count)
+	_check("trocar o avatar avisa uma vez", heard[0] == 1)
+	_check("e o get_mine o devolve", avatars.get_mine().to_dict() == _full_recipe())
+	_check("é o que vai para o amigo", avatars.network_recipe() == _full_recipe())
+	avatars.get_mine().set_color("skin", Color.RED)
+	_check("mexer na cópia não muda o avatar", avatars.get_mine().to_dict() == _full_recipe())
+	_check("ler do arquivo devolve o mesmo", _read_config().to_dict() == _full_recipe())
+	avatars.set_mine(AvatarSpec.new())
+	_check("voltar ao padrão não deixa nada para trás", _read_config().to_dict() == AvatarSpec.new().to_dict())
+
+	DirAccess.remove_absolute(CONFIG)
+	var first := _read_config()
+	_check("um config.cfg novo começa com o astronauta", first.body == ASTRONAUT)
+	_check("e continua com ele quando o hub reabre", _read_config().body == ASTRONAUT)
+	_store(CONFIG, "[video]\nquality=\"alta\"\n")
+	_check("um arquivo antigo sem a seção fica no Clássico", _read_config().body == "human" and _read_config().body == "human")
+	_store(CONFIG, "[avatar]\nbody=\"human\"\nskin=\"#8d5524\"\nshirt=\"\"\n")
+	_check("um arquivo da versão de antes fica com o corpo e as cores", _read_config().body == "human"
+			and _read_config().skin_color == Color("8d5524") and _read_config().shirt_color == AvatarSpec.DEFAULT_COLORS["shirt"])
+	_store(CONFIG, "[avatar]\nbody=\"dragao\"\nskin=\"#8d5524\"\nfinish=\"x\"\nparts=[1]\n")
+	_check("um arquivo estragado à mão vira o padrão, campo a campo", _read_config().body == "human"
+			and _read_config().finish == 0 and _read_config().skin_color == Color("8d5524"))
+
+	var fresh: Node = load("res://autoload/app_config.gd").new()
+	root.add_child(fresh)
+	fresh.set_avatar(_full_recipe())
+	fresh.free()
+	_check("e gravar por cima dele conserta", _read_config().to_dict() == _full_recipe())
+
+	app.set_avatar(original)
+	_store(CONFIG, backup)
+	_check("o config.cfg voltou", FileAccess.get_file_as_string(CONFIG) == backup and app.get_avatar() == original)
+
+
+## O avatar que um hub recém-aberto leria do arquivo.
+func _read_config() -> AvatarSpec:
+	var fresh: Node = load("res://autoload/app_config.gd").new()
+	root.add_child(fresh)
+	var spec := AvatarSpec.from_dict(fresh.get_avatar())
+	fresh.free()
+	return spec
+
+
+func _store(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+## Um Avatars recém-aberto, na pasta do teste.
+func _open_avatars() -> Node:
+	var avatars: Node = load("res://autoload/avatars.gd").new()
+	avatars.folder = FOLDER
+	root.add_child(avatars)
+	return avatars
+
+
+func _check_files() -> void:
+	print("== a fila e os amigos ==")
+	_clean_folder()
+	var service := root.get_node("FriendsService")
+	service._friend_ids = PackedStringArray([FRIEND])
+	var avatars := _open_avatars()
+	var nothing := range(6).all(func(i: int) -> bool: return avatars.get_saved(i) == null)
+	_check("a fila nasce com 6 lugares vazios", avatars.SLOTS == 6 and nothing and avatars.get_saved(6) == null and avatars.get_saved(-1) == null)
+	var full := AvatarSpec.from_dict(_full_recipe())
+	avatars.save_to(5, full)
+	avatars.save_to(0, AvatarSpec.new())
+	avatars.save_to(6, full)
+	var heard: Array[String] = []
+	avatars.friend_changed.connect(func(id: String) -> void: heard.append(id))
+	avatars.remember_friend(FRIEND, _full_recipe(ASTRONAUT))
+	avatars.remember_friend(FRIEND, _full_recipe(ASTRONAUT))
+	avatars.remember_friend(STRANGER, _full_recipe())
+	avatars.remember_friend("", _full_recipe())
+	_check("avisa uma vez, e só do amigo", heard == [FRIEND])
+	_check("quem não é amigo não é guardado", avatars.recipe_for_friend(STRANGER) == null)
+	avatars.free()
+
+	avatars = _open_avatars()
+	_check("reaberto, a fila é a mesma, com as peças", avatars.get_saved(5) != null and avatars.get_saved(5).to_dict() == _full_recipe()
+			and avatars.get_saved(0) != null and avatars.get_saved(1) == null)
+	var known: AvatarSpec = avatars.recipe_for_friend(FRIEND)
+	_check("e o amigo também", known != null and known.body == ASTRONAUT and known.finish == 4)
+	avatars.erase_saved(5)
+	avatars.free()
+	avatars = _open_avatars()
+	_check("apagar um lugar vale depois de reabrir", avatars.get_saved(5) == null and avatars.get_saved(0) != null)
+	avatars.free()
+
+	# O arquivo de amigos com o nome trocado no meio da gravação.
+	var friends_file := FOLDER.path_join("amigos.json")
+	var good := FileAccess.get_file_as_string(friends_file)
+	DirAccess.rename_absolute(friends_file, friends_file + ".novo")
+	avatars = _open_avatars()
+	_check("caiu no meio da troca: vale o arquivo novo", avatars.recipe_for_friend(FRIEND) != null)
+	avatars.free()
+	_store(friends_file, good)
+	_store(friends_file + ".novo", good.left(40))
+	avatars = _open_avatars()
+	_check("caiu no meio da gravação: vale o de antes", avatars.recipe_for_friend(FRIEND) != null)
+	avatars.free()
+	DirAccess.remove_absolute(friends_file + ".novo")
+
+	for text: String in ["", "{", "[]", "null", "{\"slots\": 3, \"friends\": [1]}", "{\"slots\": [[], 1, \"a\", null, {}, {}, {}, {}], \"friends\": {\"abc\": {}}}",
+			"{\"slots\": [{\"version\": 2, \"body\": [], \"parts\": {}}], \"friends\": {\"%s\": \"x\"}}" % FRIEND, "[".repeat(5000),
+			" ".repeat(300 * 1024) + good]:
+		_store(friends_file, text)
+		_store(FOLDER.path_join("meus.json"), text)
+		avatars = _open_avatars()
+		_check("arquivo estranho (%s) não derruba nada" % text.strip_edges().left(24), avatars.recipe_for_friend(FRIEND) == null
+				and avatars.get_saved(5) == null and avatars.recipe_for_friend("abc") == null)
+		avatars.save_to(5, full)
+		_check("  e ainda dá para guardar", avatars.get_saved(5) != null)
+		avatars.free()
+
+	# Amigos demais: sai o que mudou há mais tempo, e o arquivo cabe no teto.
+	var friends := PackedStringArray()
+	for i in 301:
+		friends.append(str(76561190000001000 + i))
+	service._friend_ids = friends
+	_clean_folder()
+	avatars = _open_avatars()
+	for id in friends:
+		avatars.remember_friend(id, _full_recipe())
+	avatars.free()
+	avatars = _open_avatars()
+	_check("guarda os 300 amigos mais recentes", avatars.recipe_for_friend(friends[0]) == null
+			and avatars.recipe_for_friend(friends[1]) != null and avatars.recipe_for_friend(friends[300]) != null)
+	service._friend_ids = PackedStringArray()
+	avatars.remember_friend(friends[1], _full_recipe("man"))
+	_check("sem a lista de amigos, ninguém é guardado", avatars.recipe_for_friend(friends[1]).body == "woman")
+	avatars.free()
+	_clean_folder()
+
+
+func _clean_folder() -> void:
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER.path_join(file))
+	DirAccess.remove_absolute(FOLDER)
+
+
+func _check_gallery() -> void:
+	print("== a galeria ==")
+	var gallery := AvatarGallery.shared()
+	var ids := {}
+	for character in gallery.characters:
+		ids[character.id] = true
+		_check("%s: arquivo, altura, nome e licença" % character.id, ResourceLoader.exists(character.model) and not character.display_name.is_empty()
+				and character.height >= AvatarGallery.MIN_HEIGHT and character.height <= AvatarGallery.MAX_HEIGHT
+				and character.license.contains("CC0") and character.id == character.id.to_lower())
+	_check("o Clássico é o primeiro, e nenhum id repete", gallery.characters[0].id == AvatarSpec.CLASSIC and ids.size() == gallery.characters.size())
+	_check("a altura do Clássico é a do corpo", is_equal_approx(gallery.characters[0].height, AvatarBody.DEFAULT_HEIGHT))
+	# Dois personagens só do teste, na memória.
+	for row: Array in [[MIDDLE, "res://assets/models/home/armchair.glb"], [MISSING, "res://assets/nao_existe.glb"]]:
+		var character := AvatarCharacter.new()
+		character.id = row[0]
+		character.model = row[1]
+		gallery.characters.append(character)
+
+
+# --- O corpo ---------------------------------------------------------------------------------
+
+func _spec(body: String) -> AvatarSpec:
+	var spec := AvatarSpec.new()
+	spec.body = body
+	return spec
+
+
+## Espera o modelo pedido aparecer (até 5 s).
+func _arrive(body: AvatarBody) -> void:
+	var limit := Time.get_ticks_msec() + 5000
+	while body._shown.key != body._wanted and Time.get_ticks_msec() < limit:
+		await process_frame
+
+
+## Espera tudo o que está carregando chegar (até 5 s), e mais uns quadros.
+func _all_loaded() -> void:
+	var limit := Time.get_ticks_msec() + 5000
+	while not AvatarModel._waiting.is_empty() and Time.get_ticks_msec() < limit:
+		await process_frame
+	for i in 3:
+		await process_frame
+
+
+func _modifiers(body: AvatarBody) -> Array[StringName]:
+	var names: Array[StringName] = []
+	for child in body.get_skeleton().get_children():
+		if child is SkeletonModifier3D:
+			names.append(child.name)
+	return names
+
+
+func _bone(body: AvatarBody, bone: StringName) -> Vector3:
+	var skeleton := body.get_skeleton()
+	return body.to_local(skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
+
+
+func _check_first_model() -> void:
+	print("== o primeiro modelo ==")
+	var body := AvatarBody.new()
+	body.spec = _spec(ASTRONAUT)
+	root.add_child(body)
+	_check("enquanto carrega, o corpo tem esqueleto e nada aparece", body.get_skeleton() != null
+			and not body.get_meshes()[0].is_visible_in_tree())
+	await _arrive(body)
+	_check("chegou o astronauta, com o material dele", body._shown.key == ASTRONAUT and body.get_meshes()[0].is_visible_in_tree()
+			and body.get_meshes()[0].material_override == null)
+	var skeleton := body.get_skeleton()
+	var top := body.to_local(skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HEAD_TOP)).origin).y
+	_check("com 1,70 m (%.3f)" % top, absf(top - 1.7) < 0.01 and is_equal_approx(body.height, 1.7))
+	var arms := skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.LEFT_UPPER_ARM)).origin \
+			- skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM)).origin
+	_check("olhando para +Z", (body.global_basis.inverse() * skeleton.global_basis * arms).normalized().x > 0.95)
+	# Outro corpo igual não espera, e um corpo sem modelo é o Clássico, na hora.
+	var second := AvatarBody.new()
+	second.spec = _spec(ASTRONAUT)
+	root.add_child(second)
+	_check("o segundo astronauta já nasce pronto", second._shown.key == ASTRONAUT and second.get_meshes()[0].is_visible_in_tree())
+	for id: String in ["man", "woman"]:
+		second.apply_spec(AvatarSpec.from_dict(_full_recipe(id)))
+		_check("\"%s\" ainda não tem corpo: mostra o Clássico com as cores" % id, second.get_meshes()[0].material_override == second.get_palette()
+				and Color(second.get_palette().get_shader_parameter("shirt_color")).is_equal_approx(Color("c0392b")))
+	second.apply_spec(_spec(MISSING))
+	await _arrive(second)
+	_check("o arquivo que não abre: mostra o Clássico", second._shown.key == MISSING and second.get_meshes()[0].material_override == second.get_palette()
+			and second.get_meshes()[0].is_visible_in_tree())
+	body.free()
+	second.free()
+
+
+## Andando, olhando, com a mão indo a um ponto, sem cabeça e com a sombra à parte.
+func _check_swap_walking() -> void:
+	print("== trocar andando ==")
+	var body := AvatarBody.new()
+	root.add_child(body)
+	body.settle()
+	body.set_process(false)  # daqui em diante, o tempo do corpo é o do teste
+	var target := Node3D.new()
+	target.position = Vector3(0.3, 1.1, 0.5)
+	root.add_child(target)
+	body.set_rest(0.05)
+	body.set_head_hidden(true)
+	body.set_shadow_mode(AvatarBody.ShadowMode.OFF)
+	body.set_render_layers(AvatarBody.reflection_layers())
+	body.set_shadow_twin_layers(AvatarBody.view_layers(true))
+	body.get_meshes()[0].transparency = 0.4
+	body.set_detail(AvatarBody.Detail.FULL)
+	body.reach(target)
+	body.look_at_point(Vector3(2.0, 1.5, 3.0))
+	for i in 40:
+		body.move(Vector3(0.0, 0.0, 1.6), true)
+		body.advance(1.0 / 60.0)
+	for id: String in [ASTRONAUT, "human"]:
+		var phase := body.get_step_phase()
+		var head := body._look._head
+		var old := body.get_skeleton()
+		var arms: Array[float] = []
+		var read := func() -> void:
+			arms.append(_bone(body, AvatarClips.RIGHT_UPPER_ARM).y - _bone(body, AvatarClips.RIGHT_HAND).y)
+		body.model_changed.connect(read)
+		body.apply_spec(_spec(id))
+		await _arrive(body)
+		body.model_changed.disconnect(read)
+		_check("%s: outro esqueleto, e o aviso saiu uma vez" % id, body.get_skeleton() != old and arms.size() == 1)
+		_check("  já na pose, sem os braços em T (a mão %.2f m abaixo do ombro)" % arms[0], arms[0] > 0.2)
+		_check("  os modificadores na ordem fixa %s" % str(_modifiers(body)), _modifiers(body) == AvatarBody.MODIFIER_ORDER)
+		_check("  a fase do passo e o olhar seguem", phase >= 0.0 and body.get_step_phase() == phase and body._look._head == head
+				and body._look.active)
+		_check("  a mão segue indo ao ponto", body.is_reaching())
+		_check("  sem cabeça e com o detalhe", body.is_head_hidden() and body._head_modifier.active
+				and body._head_modifier.bone == body.get_skeleton().find_bone(AvatarClips.NECK) and body.get_detail() == AvatarBody.Detail.FULL)
+		_check("  as camadas, a sombra e a transparência", body.get_meshes().all(func(m: MeshInstance3D) -> bool:
+				return (m.layers == AvatarBody.reflection_layers() and is_equal_approx(m.transparency, 0.4)
+						and m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)))
+		_check("  a sombra à parte", body.get_shadow_twin_layers() == AvatarBody.view_layers(true)
+				and body.get_shadow_twins().size() == body.get_meshes().size() and body.get_shadow_twins()[0].is_inside_tree()
+				and body.get_shadow_twins()[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				and body.get_shadow_twins()[0].material_override == body.get_meshes()[0].material_override)
+		var before := body.get_step_phase()
+		for i in 30:
+			body.move(Vector3(0.0, 0.0, 1.6), true)
+			body.advance(1.0 / 60.0)
+		_check("  e segue andando, com os pés perto do chão (%.2f m)" % minf(_bone(body, AvatarClips.LEFT_TOES).y, _bone(body, AvatarClips.RIGHT_TOES).y),
+				body.get_step_phase() != before and minf(_bone(body, AvatarClips.LEFT_TOES).y, _bone(body, AvatarClips.RIGHT_TOES).y) < 0.12)
+	body.free()
+	target.free()
+
+
+## Na cama e, depois, dançando.
+func _check_swap_resting() -> void:
+	print("== trocar deitado e dançando ==")
+	var body := AvatarBody.new()
+	root.add_child(body)
+	body.settle()
+	body.set_process(false)
+	body.set_rest(2.0, 0.5)
+	for i in 5:
+		body.advance(1.0 / 60.0)
+	body.apply_spec(_spec(ASTRONAUT))
+	await _arrive(body)
+	var lying: Array[Vector3] = []
+	var read := func() -> void: lying.assign([_bone(body, AvatarClips.HEAD), _bone(body, AvatarClips.LEFT_FOOT)])
+	body.get_skeleton().skeleton_updated.connect(read)
+	body.advance(1.0 / 60.0)
+	await process_frame
+	_check("deitado: segue deitado, na altura do colchão (cabeça %.2f, pé %.2f)" % [lying[0].y, lying[1].y], body.get_rest() == 2.0
+			and absf(lying[0].y - lying[1].y) < 0.25 and lying[0].y > 0.5 and lying[0].z < -0.2 and lying[1].z > 0.2)
+	body.get_skeleton().skeleton_updated.disconnect(read)
+	body.set_rest(0.0)
+	body.settle()
+	body.advance(1.0 / 60.0)
+	body.play_gesture(AvatarGestures.DANCE_1)
+	for i in 50:
+		body.advance(1.0 / 60.0)
+	var time := body.get_gestures().time
+	body.apply_spec(null)
+	_check("dançando: a dança segue de onde estava", body._shown.key == "human" and body.get_gesture() == AvatarGestures.DANCE_1
+			and time > 0.5 and body.get_gestures().time == time and body.is_in_group(AvatarGestures.DANCING))
+	body.free()
+
+
+## O corpo que nunca anda, com o material de holograma.
+func _check_swap_still() -> void:
+	print("== trocar um holograma ==")
+	for overlay: bool in [false, true]:
+		var glow := StandardMaterial3D.new()
+		var body := AvatarBody.new()
+		body.cast_shadows = false
+		if overlay:
+			body.overlay_material = glow
+		else:
+			body.override_material = glow
+		root.add_child(body)
+		body.play_idle(0.5)
+		var player := body.get_animation_player()
+		var at := player.current_animation_position
+		body.apply_spec(_spec(ASTRONAUT))
+		var seen: Array[float] = []
+		body.model_changed.connect(func() -> void: seen.append(player.current_animation_position))
+		await _arrive(body)
+		await process_frame
+		var mesh := body.get_meshes()[0]
+		_check("o material do holograma (%s) segue" % ("por cima" if overlay else "no lugar"), body._shown.key == ASTRONAUT
+				and (mesh.material_overlay if overlay else mesh.material_override) == glow and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		_check("a mesma animação, no mesmo ponto (%.2f -> %.2f), e ela mexe o esqueleto novo" % [at, seen[0]], body.get_animation_player() == player
+				and player.current_animation == AvatarBody.IDLE_ANIMATION and seen[0] >= at and seen[0] < at + 1.0
+				and _bone(body, AvatarClips.LEFT_HAND).y < _bone(body, AvatarClips.LEFT_UPPER_ARM).y - 0.2)
+		body.free()
+
+
+func _check_ten_swaps() -> void:
+	print("== trocar dez vezes ==")
+	var body := AvatarBody.new()
+	root.add_child(body)
+	body.settle()
+	body.set_process(false)
+	body.set_rest(1.0)
+	body.set_shadow_twin_layers(1)
+	body.play_gesture(AvatarGestures.WAVE)
+	body.advance(0.02)
+	await process_frame
+	var nodes := body.find_children("*", "", true, false).size()
+	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	var order := _modifiers(body)
+	for i in 10:
+		body.apply_spec(_spec(ASTRONAUT if i % 2 == 0 else "human"))
+		await _arrive(body)
+		body.advance(0.02)
+	await process_frame
+	await process_frame
+	_check("nenhum nó sobra no corpo (%d) nem solto" % nodes, body.find_children("*", "", true, false).size() == nodes
+			and Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) <= orphans)
+	_check("um modelo só, com os modificadores de antes, na ordem", body.get_child_count() == 1 and _modifiers(body) == order and order.size() == 4)
+	body.free()
+
+
+func _check_last_wins() -> void:
+	print("== só o último pedido vale ==")
+	var body := AvatarBody.new()
+	root.add_child(body)
+	var shown: Array[String] = []
+	body.model_changed.connect(func() -> void: shown.append(body._shown.key))
+	var painted := _spec(MIDDLE)
+	painted.shirt_color = Color.RED
+	body.apply_spec(painted)
+	_check("enquanto carrega, o corpo de antes fica como era", body._shown.key == "human" and body.get_meshes()[0].is_visible_in_tree()
+			and Color(body.get_palette().get_shader_parameter("shirt_color")).is_equal_approx(AvatarSpec.DEFAULT_COLORS["shirt"]))
+	body.apply_spec(_spec("human"))
+	body.apply_spec(_spec(ASTRONAUT))
+	await _arrive(body)
+	await _all_loaded()
+	_check("três pedidos seguidos: só o último aparece %s" % str(shown), shown == [ASTRONAUT])
+	body.apply_spec(_spec(MIDDLE))
+	body.apply_spec(_spec(ASTRONAUT))
+	await _all_loaded()
+	_check("desistir no meio: fica o que estava %s" % str(shown), shown == [ASTRONAUT])
+
+	# Fora da árvore na hora em que o modelo chega, e apagado antes de ele chegar.
+	body.apply_spec(null)
+	body.apply_spec(_spec(MIDDLE))
+	body.apply_spec(_spec(ASTRONAUT))
+	root.remove_child(body)
+	await _all_loaded()
+	root.add_child(body)
+	await process_frame
+	await _arrive(body)
+	_check("fora da árvore na chegada: troca ao voltar", body._shown.key == ASTRONAUT)
+	body.free()
+	await process_frame
+	var gone := AvatarBody.new()
+	gone.spec = _spec(ASTRONAUT)
+	root.add_child(gone)
+	gone.free()
+	await _all_loaded()
+	_check("o corpo apagado no meio da carga não atrapalha", AvatarModel._waiting.is_empty())
+
+
+# --- O jogador ---------------------------------------------------------------------------------
+
+func _check_player() -> void:
+	print("== os dois corpos do jogador ==")
+	var app := root.get_node("AppConfig")
+	var avatars := root.get_node("Avatars")
+	var backup := FileAccess.get_file_as_string(CONFIG)
+	var original: Dictionary = app.get_avatar()
+	var rig: Node3D = load("res://player/player_avatar.gd").new()
+	root.add_child(rig)
+	var first: AvatarBody = rig.get_first_person_body()
+	var full: AvatarBody = rig.get_full_body()
+	var when: Array[int] = []
+	for body: AvatarBody in [first, full]:
+		body.model_changed.connect(func() -> void: when.append(Engine.get_process_frames()))
+	for id: String in [ASTRONAUT, "human", ASTRONAUT]:
+		when.clear()
+		avatars.set_mine(_spec(id))
+		await _arrive(first)
+		await _arrive(full)
+		_check("%s: os dois trocam no mesmo quadro" % id, first._shown.key == id and full._shown.key == id
+				and when.size() == 2 and when[0] == when[1])
+	_check("o de primeira pessoa segue sem cabeça e sem sombra", first.is_head_hidden() and not full.is_head_hidden()
+			and first.get_shadow_mode() == AvatarBody.ShadowMode.OFF and full.get_shadow_twin_layers() != 0)
+	rig.free()
+	app.set_avatar(original)
+	_store(CONFIG, backup)
+
+
+func _check(label: String, ok: bool) -> void:
+	print("  [%s] %s" % ["ok" if ok else "FALHOU", label])
+	if not ok:
+		failures += 1

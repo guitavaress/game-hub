@@ -28,7 +28,8 @@ extends Node3D
 ##   - a cama (Fase 23.12): hold_rest() e release_rest(). Os dois corpos ficam
 ##     soltos do jogador e andam, sentam e deitam juntos: na primeira pessoa
 ##     você vê o seu corpo deitado (o sem cabeça), e o espelho vê o inteiro.
-## As cores vêm do config.cfg ([avatar]) e mudam na hora.
+## O avatar é o do autoload Avatars. Ao mudar, os dois corpos trocam no mesmo quadro (o
+## AvatarModel avisa os dois juntos). A câmera não muda com a altura dele.
 
 ## Quanto (m) os corpos ficam para trás da câmera na primeira pessoa: olhando
 ## para baixo, a câmera fica na frente do pescoço, e não dentro dele, e vê o
@@ -64,11 +65,11 @@ var _come: float = 0.0
 
 
 func _ready() -> void:
-	var spec := AvatarSpec.from_dict(AppConfig.get_avatar())
+	var spec := Avatars.get_mine()
 	_first = _make_body("FirstPersonBody", spec)
 	_first.set_head_hidden(true)
 	_full = _make_body("FullBody", spec)
-	AppConfig.settings_changed.connect(_on_settings_changed)
+	Avatars.mine_changed.connect(_on_mine_changed)
 	_apply()
 
 
@@ -324,8 +325,7 @@ func _place_bodies() -> void:
 	_full.transform = Transform3D(Basis(Vector3.UP, PI), back.rotated(Vector3.UP, _full.get_hips_turn()))
 
 
-func _on_settings_changed(section: String, _key: String) -> void:
-	if section == "avatar":
-		var spec := AvatarSpec.from_dict(AppConfig.get_avatar())
-		_first.apply_spec(spec)
-		_full.apply_spec(spec)
+func _on_mine_changed() -> void:
+	var spec := Avatars.get_mine()
+	_first.apply_spec(spec)
+	_full.apply_spec(spec)

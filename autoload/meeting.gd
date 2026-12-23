@@ -7,7 +7,7 @@ extends Node
 ##
 ## Este autoload só embrulha uma MeetingSession (a lógica, em autoload/meeting/)
 ## e liga o que é do hub: a porta vem do config.cfg ([meeting] port) e o avatar
-## é o seu (seção [avatar]). Não conhece casa nem mundo: só avisa por sinais e
+## é o seu (autoload Avatars). Não conhece casa nem mundo: só avisa por sinais e
 ## responde perguntas. Quem desenha os visitantes e veste a sala é a casa.
 ##
 ## A pose: {"p": Vector3 (relativa à sala), "y": float (giro), "v": float
@@ -56,12 +56,12 @@ func _exit_tree() -> void:
 
 ## Abre a sua casa para visita, na porta do config.cfg.
 func host() -> Error:
-	return _session.host(AppConfig.get_meeting_port(), _my_avatar())
+	return _session.host(AppConfig.get_meeting_port(), Avatars.network_recipe())
 
 
 ## Entra na casa de alguém: "ip" ou "ip:porta" e os 4 dígitos do código.
 func join(address: String, code: String) -> Error:
-	return _session.join(address, code, AppConfig.get_meeting_port(), _my_avatar())
+	return _session.join(address, code, AppConfig.get_meeting_port(), Avatars.network_recipe())
 
 
 func leave() -> void:
@@ -110,12 +110,6 @@ func send_pose(pose: Dictionary) -> void:
 ## (0 a 65535) e o pacote Opus (1 a 512 bytes). Sem encontro, não sai nada.
 func send_voice(frame: int, bytes: PackedByteArray) -> void:
 	_session.send_voice(frame, bytes)
-
-
-## O seu avatar como vai para a rede: passa pelo AvatarSpec, para sair sempre
-## no formato certo (mesmo com o config.cfg editado à mão).
-func _my_avatar() -> Dictionary:
-	return AvatarSpec.from_dict(AppConfig.get_avatar()).to_dict()
 
 
 func _on_problem(message: String) -> void:

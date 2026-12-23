@@ -1,0 +1,9 @@
+Os personagens da galeria do hub. Todos são CC0 1.0 (domínio público,
+https://creativecommons.org/publicdomain/zero/1.0/).
+
+1. astronauta.glb: "Astronaut White Suit", da Stuffin3D
+   (https://stuffin3d.com/product/astronaut-white-suit), CC0. O modelo foi feito com IA
+   pela Stuffin3D e retocado no Blender. O esqueleto e os pesos são deste projeto, e as
+   imagens foram reduzidas para 1024 px.
+
+ossos_humanoides.tres (o mapa dos nomes dos ossos) é do projeto (MIT).
