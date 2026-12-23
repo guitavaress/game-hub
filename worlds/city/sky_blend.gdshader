@@ -32,6 +32,11 @@ uniform float night_ground_top = 0.7;
 // (só o brilho fica). Pesa também nos reflexos: o asfalto molhado reflete o
 // céu cinza, e não o azul.
 uniform float overcast_grey : hint_range(0.0, 1.0) = 0.0;
+// O teto de brilho do céu que se VÊ (24.15). Na foto do dia o disco do sol vale
+// 72.559, contra 0,34 do céu comum: com ele no quadro, a exposição automática
+// (o "olho" da câmera) fechava, e o meio-dia parecia noite. Com 16 o sol
+// continua branco e com halo, e a cena fica com a luz da hora.
+const float VISIBLE_SKY_MAX = 16.0;
 
 // Direção de olhar -> coordenada na foto panorâmica (formato equiretangular).
 vec2 panorama_uv(vec3 direction, float turn) {
@@ -58,4 +63,9 @@ void sky() {
 	float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
 	color = mix(color, vec3(luma), overcast_grey);
 	COLOR = color * tint * energy;
+	// Só no céu desenhado na tela: a luz ambiente e os reflexos saem do cubemap,
+	// que continua com a foto inteira.
+	if (!AT_CUBEMAP_PASS) {
+		COLOR = min(COLOR, vec3(VISIBLE_SKY_MAX));
+	}
 }
