@@ -349,7 +349,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **O sinal da pose final** é o `skeleton_updated` do esqueleto: o `modification_processed` que o plano citava é de cada modificador, e um modificador desligado não o emite.
 
 **O fechamento**
-- [ ] **24.14 A rodada final** (tamanho: grande, a conferência da fase · quem: a coordenadora, com um worker Sonnet para os vídeos · esforço: medium · trilha A)
+- [x] **24.14 A rodada final** — `0692d68`, 2026-12-23 (tamanho: grande, a conferência da fase · quem: a coordenadora, com um worker Sonnet para os vídeos · esforço: medium · trilha A)
   - Faz: `tools/filmar_corpo.gd` grava os vídeos (Movie Maker, com janela, no ambiente da bateria); a medida em rodadas alternadas, `main` e fase; o ajuste fino; a bateria completa, a `--matriz` e a prova com janela; o README, a ROADMAP e o Início.
   - **Marco do dono:** os vídeos de cada situação, ao lado da abertura do trailer.
   - Commit: `Fase 24.14: o corpo com peso, pronto`
