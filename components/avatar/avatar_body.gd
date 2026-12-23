@@ -15,6 +15,10 @@ extends Node3D
 ## do nó é para onde se OLHA; o quadril acompanha no tempo dele. Quem nunca chama
 ## move() (o holograma) só toca o play_idle() e não paga nada disto.
 ##
+## Fase 24.9: o corpo OLHA (AvatarLook). look_at_point() vira a cabeça e o tronco para um
+## ponto do mundo, até o limite do pescoço; look_ahead() volta para a frente. Vale para
+## qualquer corpo, também o que nunca anda.
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -39,7 +43,7 @@ enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
 ## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
 ## parte da pose que o anterior deixou). Quem entra depois só acha o lugar dele na
-## lista: "Look" (24.9: o tronco e a cabeça) e "Hand" (24.10). Os pés no chão (24.8) são
+## lista: "Hand" (24.10). O "Look" é o tronco e a cabeça (24.9). Os pés no chão (24.8) são
 ## parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
 ## Deitado ou sentado, os do meio desligam.
 const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"HeadHider"]
@@ -91,6 +95,8 @@ var _palette: ShaderMaterial
 ## O movimento (criado no primeiro move() ou settle()).
 var _motion: AvatarMotion
 var _legs: AvatarLegs
+## O olhar (criado no primeiro move(), settle() ou look_at_point()).
+var _look: AvatarLook
 var _detail: Detail = Detail.AUTO
 
 
@@ -153,7 +159,7 @@ func _ready() -> void:
 	_head_modifier.active = _head_hidden
 	_add_modifier(&"HeadHider", _head_modifier)
 	_fit()
-	set_process(_motion != null)
+	set_process(_motion != null or _look != null)
 
 
 func _process(delta: float) -> void:
@@ -219,12 +225,34 @@ func move(velocity: Vector3, on_floor: bool) -> void:
 	var jumped := _motion.feed(global_transform.orthonormalized(), velocity, on_floor)
 	if jumped != Transform3D.IDENTITY:
 		_legs.feet.carry(jumped)
+		_look.carry(AvatarMotion.yaw_of(jumped.basis))
 
 
 ## Recomeça a pose já, de frente e sem transição: chegou a um lugar novo.
 func settle() -> void:
 	_make_motion()
 	_motion.settle()
+	_look.forget()
+
+
+## OLHA PARA UM PONTO do mundo (Fase 24.9), até look_ahead() ou outro ponto. A cabeça vai
+## aos poucos e para no limite do pescoço (AvatarLook.YAW_MAX). Só depois do add_child.
+func look_at_point(point: Vector3) -> void:
+	_make_look()
+	_look.point = point
+
+
+## Volta a olhar para a frente do corpo (é como ele nasce).
+func look_ahead() -> void:
+	if _look != null:
+		_look.point = Vector3.INF
+
+
+## Onde a animação do passo deixou a cabeça na última pose (m, no espaço do quadril), sem
+## contar o olhar nem o que as pernas fazem com o quadril (a escada, a freada): é o que a
+## câmera da primeira pessoa segue. INF = não há pose.
+func get_walk_head() -> Vector3:
+	return _look.walk_head if _look != null else Vector3.INF
 
 
 ## Um pé tocou o chão desde a última pergunta? (O som do passo.)
@@ -267,14 +295,28 @@ func get_feet() -> AvatarFeet:
 ## quadros). As contas correm sempre; a pose, que custa, só no corpo que aparece: ao
 ## voltar, ele já está na fase certa do passo.
 func advance(delta: float) -> void:
+	if _motion != null:
+		_motion.advance(delta)
+	if _look != null:
+		_look.advance(delta)
 	if _motion == null:
-		return
-	_motion.advance(delta)
+		return  # o corpo que nunca anda: a pose dele é a do AnimationPlayer
 	if is_visible_in_tree():
 		_motion.pose_clips(delta)
+		_look.read_walk()
 		_skeleton.advance(delta)
 	else:
 		_legs.forget()
+		_look.walk_head = Vector3.INF
+
+
+func _make_look() -> void:
+	if _look != null:
+		return
+	_look = AvatarLook.new()
+	_look.setup(self, _skeleton)
+	_add_modifier(&"Look", _look)
+	set_process(true)
 
 
 func _make_motion() -> void:
@@ -285,6 +327,7 @@ func _make_motion() -> void:
 	_legs = AvatarLegs.new()
 	_legs.setup(self, _motion, _skeleton)
 	_add_modifier(&"Legs", _legs)
+	_make_look()
 	# Os modificadores rodam quando o corpo anda o tempo dele, e não a cada quadro.
 	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	set_process(true)

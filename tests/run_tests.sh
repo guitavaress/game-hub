@@ -92,6 +92,7 @@ GRUPO_MATRIZ=(
 	# A 3ª pessoa: o jogador nasce na vista gravada no config.cfg (20.5).
 	check_third_person           # a câmera de trás, partindo de cada vista
 	check_player_avatar          # o corpo do jogador nas duas vistas
+	check_cabeca                 # o olhar do corpo e a câmera que segue a cabeça (24.9), nas duas vistas
 	# A casa e o espelho: a luz por qualidade (17.2; 23.5: o ambiente é o da
 	# cidade), e o espelho vê o corpo do jogador (a vista) com a qualidade
 	# dele (20.3).

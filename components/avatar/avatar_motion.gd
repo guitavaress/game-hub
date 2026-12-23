@@ -4,7 +4,8 @@ extends RefCounted
 ## no chão, e decide a mistura dos clipes, a fase do passo, a inclinação, o giro do
 ## quadril, o pulo e o pouso. Quem usa o corpo não conhece esta peça: só o AvatarBody
 ## (move, take_step) fala com ela. Quem põe o resultado nos ossos é o AvatarLegs, que
-## também diz onde entram os pés (24.8), a cabeça (24.9) e a mão (24.10).
+## também diz onde entram os pés (24.8) e a mão (24.10). O tronco e a cabeça são do
+## AvatarLook (24.9), que parte do quadril daqui.
 ##
 ## As contas correm sempre, mesmo com o corpo escondido; só a pose (a árvore e os
 ## ossos) fica parada, que é a parte cara. É por isso que os dois corpos do jogador,
@@ -61,10 +62,6 @@ const LAND_TIME: float = 0.22
 ## a troca de visão (o corpo avança os 0,3 m do recuo da primeira pessoa).
 const PLACE_JUMP: float = 0.25
 const JUMP_SECONDS: float = 0.2
-## A cabeça e o tronco voltam para onde se olha (a 24.9 põe o limite e a altura).
-const HEAD_TIME: float = 0.05
-const TRUNK_TIME: float = 0.12
-const TRUNK_SHARE: float = 0.55
 ## O maior atraso do quadril em relação ao olhar, logo acima do TURN_LIMIT. Com 70° ou
 ## mais, num giro rápido andando, o ombro aparecia na câmera da primeira pessoa.
 const TWIST_MAX: float = deg_to_rad(62.0)
@@ -80,8 +77,6 @@ var walk: float = 0.0
 var air: float = 0.0
 var hips_yaw: float = 0.0
 var step_yaw: float = 0.0
-var trunk_yaw: float = 0.0
-var head_yaw: float = 0.0
 ## O tamanho do passo, em relação ao do clipe.
 var stride: float = 1.0
 ## Para onde (X e Z do mundo) e quanto (rad) o corpo se inclina.
@@ -136,8 +131,6 @@ func feed(place: Transform3D, velocity: Vector3, on_floor: bool) -> Transform3D:
 		var turn := yaw_of(motion.basis)
 		hips_yaw += turn
 		step_yaw += turn
-		trunk_yaw += turn
-		head_yaw += turn
 		_before = _before.rotated(-turn)
 		_acceleration = _acceleration.rotated(-turn)
 		lean = lean.rotated(-turn)
@@ -227,9 +220,6 @@ func advance(delta: float) -> void:
 	_update_heading(delta, front, flat)
 	_update_air(delta)
 	_update_weight(delta, flat)
-	var twist := wrapf(front - hips_yaw, -PI, PI)
-	head_yaw = lerp_angle(head_yaw, hips_yaw + twist, follow(delta, HEAD_TIME))
-	trunk_yaw = lerp_angle(trunk_yaw, hips_yaw + twist * TRUNK_SHARE, follow(delta, TRUNK_TIME))
 
 
 ## Toca os clipes na mistura de agora (só para o corpo que alguém vê).
@@ -261,8 +251,6 @@ func _restart(front: float, flat: Vector2, speed: float) -> void:
 	_fall = 0.0
 	hips_yaw = front
 	step_yaw = front
-	trunk_yaw = front
-	head_yaw = front
 
 
 # --- O passo ---------------------------------------------------------------------------

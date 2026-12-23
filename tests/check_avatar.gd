@@ -198,7 +198,7 @@ func _check_motion() -> void:
 	for child in body.get_skeleton().get_children():
 		if child is SkeletonModifier3D:
 			order.append(child.name)
-	_check("os modificadores na ordem do corpo %s" % str(order), order == [&"Rest", &"Legs", &"HeadHider"])
+	_check("os modificadores na ordem do corpo %s" % str(order), order == [&"Rest", &"Legs", &"Look", &"HeadHider"])
 	body.set_rest(0.0)
 	body.set_process(true)
 
