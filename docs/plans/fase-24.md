@@ -321,7 +321,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **A câmera da 1ª pessoa não se mexe nas danças** (0,00 cm). Sentado, o corpo recua 36 cm, para não se ver o pescoço aberto ao olhar para baixo.
     - **O que o dono pode estranhar:** na 1ª pessoa, olhando para a frente, só o apontar aparece; os outros se veem na sombra, no espelho ou com V, e a roda lembra disso. Nenhum gesto vale sentado ou deitado na cama.
     - **Falta testar com um controle de verdade** (só houve eventos falsos).
-- [ ] **24.12 O gesto no encontro** (tamanho: grande, contrato de rede · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+- [x] **24.12 O gesto no encontro** — `2f35cf1`, 2026-12-23 (tamanho: grande, contrato de rede · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: o campo `g` na pose, a `VERSION` 3, o `MAX_FIELDS` 7, a conferência, o corpo da visita que faz o gesto, anda de lado e de ré e entra na dança.
   - Arquivos: `autoload/meeting/meeting_protocol.gd`, `autoload/meeting/meeting_session.gd` (se preciso), `worlds/home/home_visit.gd`, `components/remote_avatar/remote_avatar.gd`, `tests/check_meeting.gd`, `tests/check_remote_avatar.gd`, `tests/check_home_visit.gd`.
   - Teste:
@@ -330,12 +330,23 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `medir_encontro_casa` com quatro dançando; a bateria completa.
   - Manual: com duas janelas (`bash tools/abrir_segunda_janela.sh`), dance numa e veja na outra; escolha a mesma dança ao lado: as duas entram no compasso.
   - Commit: `Fase 24.12: o gesto no encontro`
-- [ ] **24.13 Os amigos da praça com vida** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `hologramas`)
+  - **Resultado (2026-12-23):** num encontro, cada um vê os gestos do outro, e a mesma dança fica no mesmo compasso nas duas telas. Quem chega no meio já vê a dança. Os consertos da revisão estão em `4be3b9c`.
+    - **A rede:** a pose ganhou só o número do gesto (`g`, de 0 a 15). `VERSION` 3 e `MAX_FIELDS` 7. A versão antiga é recusada nos dois sentidos, com o aviso de sempre, e isso foi provado com o código antigo de verdade.
+    - **O gesto é um estado:** a dança segue o número; o que acaba sozinho toca uma vez por mudança dele, mesmo perdendo metade dos pacotes.
+    - **A revisão achou um defeito que os testes não viam:** na 1ª pessoa, quem sentava no chão de costas para a parede sumia da tela do amigo. A pose agora leva os pés do jogador, e não o corpo recuado para trás da câmera.
+    - **Anotado, sem conserto:** acenar, abrir o menu por mais de 3 s e voltar faz o aceno recomeçar na tela do amigo.
+    - **Falta testar entre dois computadores.** As duas pessoas precisam da versão nova.
+- [x] **24.13 Os amigos da praça com vida** — `11296e6`, 2026-12-23 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `hologramas`)
   - Faz: a pose parada varia por amigo, a cabeça olha para você a até ~4 m e volta devagar, o aceno sai uma vez por aproximação (só repete depois de você se afastar), e a foto do rosto acompanha a cabeça.
   - Arquivos: `components/friend_npc/friend_npc.gd`, `tests/check_holograms.gd`.
   - Teste: `check_holograms`: dois amigos têm poses diferentes e a mesma a cada abertura; de perto a cabeça olha, de longe não; um aceno por aproximação; a foto fica a até 2 cm da cabeça; os pés não usam IK. E o `check_friends_wall`.
   - Vídeo: chegar à roda de amigos da praça e dar a volta, com os amigos falsos da bateria.
   - Commit: `Fase 24.13: os amigos da praça com vida`
+  - **Resultado (2026-12-23):** cada amigo tem a sua pose parada, sempre a mesma. Quem chega a até 4 m vê o amigo se virar, olhar e acenar uma vez; ao se afastar, ele volta devagar. O segundo commit é o `6e8326a`.
+    - **Ele se vira, o que o plano não previa:** na praça os amigos ficam virados para o chafariz, e quem chega por fora via as costas deles, sem olhar nem aceno. Só a figura gira; a base e o nome ficam.
+    - **Ele olha para o jogador, e não para a câmera:** vale na 3ª pessoa.
+    - **O custo:** com 30 amigos longe, igual ao de antes; com 8 perto, cerca de 0,1 a 0,25 ms a mais.
+    - **O sinal da pose final** é o `skeleton_updated` do esqueleto: o `modification_processed` que o plano citava é de cada modificador, e um modificador desligado não o emite.
 
 **O fechamento**
 - [ ] **24.14 A rodada final** (tamanho: grande, a conferência da fase · quem: a coordenadora, com um worker Sonnet para os vídeos · esforço: medium · trilha A)
