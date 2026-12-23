@@ -16,6 +16,8 @@ const ASTRONAUT := "astronauta"
 ## Um corpo que nunca pode aparecer: é uma poltrona, sem esqueleto.
 const MIDDLE := "teste_do_meio"
 const MISSING := "teste_sem_arquivo"
+## O astronauta de novo, com outro nome: um segundo personagem que abre.
+const OTHER := "teste_outro"
 const FRIEND := "76561190000000001"
 const STRANGER := "76561190000000009"
 const Protocol := preload("res://autoload/meeting/meeting_protocol.gd")
@@ -38,9 +40,11 @@ func _run() -> void:
 	await _check_first_model()
 	await _check_swap_walking()
 	await _check_swap_resting()
+	await _check_pieces()
 	await _check_swap_still()
 	await _check_ten_swaps()
 	await _check_last_wins()
+	await _check_ask_inside()
 	await _check_player()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -289,8 +293,8 @@ func _check_gallery() -> void:
 				and character.license.contains("CC0") and character.id == character.id.to_lower())
 	_check("o Clássico é o primeiro, e nenhum id repete", gallery.characters[0].id == AvatarSpec.CLASSIC and ids.size() == gallery.characters.size())
 	_check("a altura do Clássico é a do corpo", is_equal_approx(gallery.characters[0].height, AvatarBody.DEFAULT_HEIGHT))
-	# Dois personagens só do teste, na memória.
-	for row: Array in [[MIDDLE, "res://assets/models/home/armchair.glb"], [MISSING, "res://assets/nao_existe.glb"]]:
+	# Três personagens só do teste, na memória.
+	for row: Array in [[OTHER, "res://assets/models/avatar/personagens/astronauta.glb"], [MIDDLE, "res://assets/models/home/armchair.glb"], [MISSING, "res://assets/nao_existe.glb"]]:
 		var character := AvatarCharacter.new()
 		character.id = row[0]
 		character.model = row[1]
@@ -458,6 +462,64 @@ func _check_swap_resting() -> void:
 	body.free()
 
 
+## A cama, o olhar e a mão leem o esqueleto novo: o corpo que trocou de modelo fica na mesma
+## pose de um que já nasceu com ele e recebeu os mesmos passos.
+func _check_pieces() -> void:
+	print("== as peças leem o esqueleto novo ==")
+	var keeper := AvatarBody.new()  # segura o astronauta na memória: as trocas são na hora
+	keeper.spec = _spec(ASTRONAUT)
+	root.add_child(keeper)
+	await _arrive(keeper)
+	var target := Node3D.new()
+	target.position = Vector3(0.25, 1.1, 0.35)
+	root.add_child(target)
+	var starts: Dictionary[String, Callable] = {
+		"a cama, sentando": func(body: AvatarBody) -> void: body.set_rest(0.7, 0.5),
+		"o olhar": func(body: AvatarBody) -> void: body.look_at_point(Vector3(0.3, 1.2, 0.5)),
+		"a mão": func(body: AvatarBody) -> void: body.reach(target),
+	}
+	for piece in starts:
+		for ids: Array in [["human", ASTRONAUT], [ASTRONAUT, "human"]]:
+			var swapped := await _pose_of(ids[0], ids[1], starts[piece])
+			var born := await _pose_of(ids[1], ids[1], starts[piece])
+			var worst := 0.0
+			for i in born.size():
+				worst = maxf(worst, swapped[i].distance_to(born[i]))
+			_check("%s, de %s para %s: a pose de quem já nasceu assim (%.4f m)" % [piece, ids[0], ids[1], worst],
+					born.size() == AvatarClips.BONES.size() + 1 and swapped.size() == born.size() and worst < 0.002)
+	keeper.free()
+	target.free()
+
+
+## Onde ficam os ossos (m, no corpo), e por fim a cabeça que a câmera segue, de um corpo que
+## nasce "first", começa "start" e no meio do caminho vira "second".
+func _pose_of(first: String, second: String, start: Callable) -> Array[Vector3]:
+	var body := AvatarBody.new()
+	body.spec = _spec(first)
+	root.add_child(body)
+	body.settle()
+	body.set_process(false)
+	body.set_detail(AvatarBody.Detail.SIMPLE)
+	start.call(body)
+	for i in 10:
+		body.advance(1.0 / 60.0)
+	await process_frame  # a pose sai no fim do quadro: é aí que a cama lê o esqueleto de antes
+	body.apply_spec(_spec(second))
+	for i in 60:
+		body.advance(1.0 / 60.0)
+	var pose: Array[Vector3] = []
+	body.get_skeleton().skeleton_updated.connect(func() -> void:
+		pose.clear()
+		for bone in AvatarClips.BONES:
+			pose.append(_bone(body, bone)))
+	body.advance(1.0 / 60.0)
+	await process_frame
+	var head := body._look.walk_head
+	pose.append(head if head.is_finite() else Vector3.ZERO)
+	body.free()
+	return pose
+
+
 ## O corpo que nunca anda, com o material de holograma.
 func _check_swap_still() -> void:
 	print("== trocar um holograma ==")
@@ -552,6 +614,33 @@ func _check_last_wins() -> void:
 	gone.free()
 	await _all_loaded()
 	_check("o corpo apagado no meio da carga não atrapalha", AvatarModel._waiting.is_empty())
+
+
+## Conta os erros que a Godot escreve no log.
+class ErrorCounter extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_WARNING:
+			errors.append(rationale if not rationale.is_empty() else code)
+
+
+## Quem ouve o model_changed pede outro personagem, que também precisa carregar.
+func _check_ask_inside() -> void:
+	print("== pedir outro modelo de dentro do aviso ==")
+	var counter := ErrorCounter.new()
+	OS.add_logger(counter)
+	var body := AvatarBody.new()
+	root.add_child(body)
+	body.model_changed.connect(func() -> void: body.apply_spec(_spec(OTHER)), CONNECT_ONE_SHOT)
+	body.apply_spec(_spec(ASTRONAUT))
+	var loading := AvatarModel._waiting.has(ASTRONAUT)
+	await _all_loaded()
+	await _arrive(body)
+	OS.remove_logger(counter)
+	_check("o segundo chega, sem erro no log %s" % str(counter.errors), loading and body._shown.key == OTHER and counter.errors.is_empty())
+	body.free()
 
 
 # --- O jogador ---------------------------------------------------------------------------------

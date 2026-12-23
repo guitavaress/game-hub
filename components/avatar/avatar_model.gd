@@ -55,31 +55,24 @@ static func ask(wanted: String, who: Callable) -> void:
 		if not who in _waiting[wanted]:
 			_waiting[wanted].append(who)
 		return
-	if _waiting.is_empty():
-		(Engine.get_main_loop() as SceneTree).process_frame.connect(_look_for_ready)
 	_waiting[wanted] = [who]
 	ResourceLoader.load_threaded_request(_path(wanted), "PackedScene")
-
-
-## A cada quadro, só enquanto algo carrega.
-static func _look_for_ready() -> void:
-	for wanted: String in _waiting.keys():
-		if ResourceLoader.load_threaded_get_status(_path(wanted)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			continue
-		# Também na falha: é o que faz a Godot soltar o pedido.
-		var scene := ResourceLoader.load_threaded_get(_path(wanted)) as PackedScene
-		if scene != null:
-			_scenes[wanted] = weakref(scene)
-		else:
-			_broken[wanted] = true
-			push_warning("O personagem \"%s\" não abriu; fica o Clássico." % wanted)
-		var waiting := _waiting[wanted]
-		_waiting.erase(wanted)
-		for who: Callable in waiting:
-			if who.is_valid():
-				who.call(wanted)
-	if _waiting.is_empty():
-		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_look_for_ready)
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	while ResourceLoader.load_threaded_get_status(_path(wanted)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await tree.process_frame
+	# Também na falha: é o que faz a Godot soltar o pedido.
+	var scene := ResourceLoader.load_threaded_get(_path(wanted)) as PackedScene
+	if scene != null:
+		_scenes[wanted] = weakref(scene)
+	else:
+		_broken[wanted] = true
+		push_warning("O personagem \"%s\" não abriu; fica o Clássico." % wanted)
+	var waiting := _waiting[wanted]
+	_waiting.erase(wanted)
+	for each: Callable in waiting:
+		if each.is_valid():
+			each.call(wanted)
 
 
 static func _path(wanted: String) -> String:
