@@ -277,7 +277,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **A revisão achou um tranco do quadril** que o teste não via, porque só media em velocidade constante: até 25,9 cm num quadro ao arrancar na 1ª pessoa. Agora são 6,2, e o `check_passo` mede todos os quadros, com arranque, freada, meia-volta e curva.
     - **O custo:** 0,16 a 0,23 ms por corpo, em até 4 corpos e a até 15 m. Os dois corpos do jogador contam como um. Medido antes dos consertos.
     - **Para o dono julgar:** descendo a escada da cabana, o corpo agacha até 37 cm. Com um teto menor, o pé pousa no ar, acima do degrau.
-- [ ] **24.9 A cabeça e a câmera** (tamanho: grande, a sensação da 1ª pessoa · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+- [x] **24.9 A cabeça e a câmera** — `49ef73f`, 2026-12-23 (tamanho: grande, a sensação da 1ª pessoa · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: a cabeça e o tronco do corpo seguem o olhar (na 3ª pessoa, no espelho e na sombra), com limite de ângulo e de velocidade; a câmera da 1ª pessoa segue a cabeça no lugar da onda; a opção "Balanço da câmera" zera tudo.
   - Arquivos: `components/avatar/avatar_body.gd` (o olhar), `player/camera_feel.gd`, `player/player.gd`, `player/player_avatar.gd`, `tests/check_cabeca.gd` (novo), `tests/check_camera_feel.gd`, `tests/check_third_person.gd`, `tests/run_tests.sh` (`GRUPO_MATRIZ`).
   - Teste:
@@ -286,6 +286,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Vídeo: andar e correr na 1ª pessoa, olhar em volta na 3ª e diante do espelho.
   - Manual: ande olhando para um letreiro: ele fica firme. Em Esc › Controles, desligue o "Balanço da câmera": a câmera não balança.
   - Commit: `Fase 24.9: a cabeça e a câmera`
+  - **Resultado (2026-12-23):** a câmera da 1ª pessoa balança com a cabeça do corpo (1,3 cm na rua, 4,4 correndo), sem tranco ao arrancar, frear, descer escada nem viajar. O corpo olha para onde você olha: a cabeça vai primeiro, o peito acompanha em parte. Os consertos da revisão estão em `ebd3db6`.
+    - **A peça:** `avatar_look.gd` ("Look"), com `look_at_point()` e `look_ahead()`, que servem também ao holograma (24.13). O corpo que não anda para de fazer a conta quando a cabeça volta à frente.
+    - **A cabeça da câmera é lida da animação do passo, antes de as pernas mexerem no quadril.** Lida depois, a descida do quadril virava tranco.
+    - **O ponto firme fica a 12 m,** e não a 5 como no protótipo: os letreiros, de 10 a 40 m, andam no máximo 2 pixels correndo.
+    - **O braço da 1ª pessoa balança 45%:** olhando para baixo, ele não chega mais ao meio da tela.
+    - **O `check_cabeca` roda em tempo acelerado** (`--fixed-fps`, pelo `run_tests.sh`): de 148 para 9 s.
+    - **Para o dono julgar:** numa meia-volta brusca olhando para baixo, o ombro aparece num canto por cerca de 0,25 s. Em casa, a câmera balança 4,2 cm ao andar, mais do que na rua. Parada, ela acompanha a respiração do corpo (até 6 mm).
 - [ ] **24.10 A mão na porta e no elevador** (tamanho: grande, contrato entre o jogador, a casa e o elevador · quem: Opus, worker novo · esforço: high · trilha B, worktree `maos`)
   - Faz: o puxador da porta da casa vira uma barra comprida, com a pega a 1,25 m, nos dois temas (a escolha do dono na 24.4); o `reach()` do corpo (o braço por `TwoBoneIK3D`, o cotovelo para baixo e para fora, a palma no puxador), o `Player.reach_for()`, a porta da casa que corre com a mão dos dois lados, e o botão do elevador apertado ao entrar na cabine. Escolhe a mão mais perto.
   - Arquivos: `components/avatar/avatar_hand.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `player/player.gd` (`reach_for`), `player/player_avatar.gd`, `worlds/home/home.gd` (a porta), `components/elevator/elevator.gd`, `components/elevator/elevator_cab.gd`, `tests/check_maos.gd` (novo), `tests/check_elevador.gd`, `tests/check_torre_casa.gd`.
