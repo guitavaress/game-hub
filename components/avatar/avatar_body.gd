@@ -240,6 +240,9 @@ func settle() -> void:
 func look_at_point(point: Vector3) -> void:
 	_make_look()
 	_look.point = point
+	if not _look.active:
+		_look.wake()
+		set_process(true)
 
 
 ## Volta a olhar para a frente do corpo (é como ele nasce).
@@ -298,9 +301,12 @@ func advance(delta: float) -> void:
 	if _motion != null:
 		_motion.advance(delta)
 	if _look != null:
-		_look.advance(delta)
+		_look.advance(delta, _motion != null)
 	if _motion == null:
-		return  # o corpo que nunca anda: a pose dele é a do AnimationPlayer
+		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar não há conta.
+		if _look == null or not _look.active:
+			set_process(false)
+		return
 	if is_visible_in_tree():
 		_motion.pose_clips(delta)
 		_look.read_walk()
@@ -316,7 +322,6 @@ func _make_look() -> void:
 	_look = AvatarLook.new()
 	_look.setup(self, _skeleton)
 	_add_modifier(&"Look", _look)
-	set_process(true)
 
 
 func _make_motion() -> void:
@@ -328,6 +333,7 @@ func _make_motion() -> void:
 	_legs.setup(self, _motion, _skeleton)
 	_add_modifier(&"Legs", _legs)
 	_make_look()
+	_look.wake()
 	# Os modificadores rodam quando o corpo anda o tempo dele, e não a cada quadro.
 	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	set_process(true)

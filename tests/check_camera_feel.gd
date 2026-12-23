@@ -42,13 +42,13 @@ func _run() -> void:
 		_walk(feel, delta, 5.0, false)
 		low = low.min(feel.get_offset())
 		high = high.max(feel.get_offset())
-		# O ponto a 5 m, visto pela câmera: continua no meio da tela.
-		var seen: Vector3 = camera.transform.affine_inverse() * (rest * Vector3(0.0, 0.0, -5.0))
+		# O ponto olhado, visto pela câmera: continua no meio da tela.
+		var seen: Vector3 = camera.transform.affine_inverse() * (rest * Vector3(0.0, 0.0, -feel.GAZE_DISTANCE))
 		drift = maxf(drift, Vector2(seen.x, seen.y).length())
 	print("   de %s a %s cm" % [(low * 100.0).snappedf(0.1), (high * 100.0).snappedf(0.1)])
 	_check("a câmera segue a cabeça nos três eixos", (high - low).x > 0.02 and (high - low).y > 0.03 and (high - low).z > 0.008)
 	_check("e não passa do teto (1,8, 2,8 e 1,5 cm)", _inside(low) and _inside(high))
-	_check("o ponto olhado a 5 m não sai do meio da tela (%.5f m)" % drift, drift < 0.0001)
+	_check("o ponto olhado a %.0f m não sai do meio da tela (%.5f m)" % [feel.GAZE_DISTANCE, drift], drift < 0.0001)
 	_check("a câmera acompanha o deslocamento", camera.position.is_equal_approx(rest.origin + feel.get_offset()))
 	_check("andando, o FOV continua o base", is_equal_approx(camera.fov, 75.0))
 
@@ -94,6 +94,18 @@ func _run() -> void:
 		feel.update(delta, 0.0, true, false, true)
 	var lift: Vector3 = Basis(Vector3.RIGHT, deg_to_rad(-60.0)) * feel.get_offset()
 	_check("olhando para baixo, a cabeça que sobe ainda sobe no mundo (%s)" % lift, lift.y > 0.01 and Vector2(lift.x, lift.z).length() < 0.0001)
+	# O lado: a frente do corpo é o +Z, então a esquerda dele (+X) é o -X da câmera.
+	for case: Array in [["a cabeça vai para a esquerda", Vector3(0.02, 0.0, 0.0), 0.0],
+			["o quadril virado 90°, e a cabeça vai para a frente dele", Vector3(0.0, 0.0, 0.02), PI / 2.0]]:
+		feel.update(delta, 0.0, true, false, false)  # recomeça do zero
+		for i in 60:
+			feel.follow_head(HEAD, case[2], 0.0)
+			feel.update(delta, 0.0, true, false, true)
+		for i in 6:
+			feel.follow_head(HEAD + case[1], case[2], 0.0)
+			feel.update(delta, 0.0, true, false, true)
+		var aside: Vector3 = feel.get_offset()
+		_check("%s: a câmera vai para a esquerda (%.1f mm)" % [case[0], aside.x * 1000.0], aside.x < -0.003 and absf(aside.z) < 0.001)
 	# A chegada a outro lugar no meio do balanço (o elevador): sem um salto da câmera.
 	for i in 37:
 		_walk(feel, delta, 5.0, false)

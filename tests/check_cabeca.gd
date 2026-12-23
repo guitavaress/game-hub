@@ -8,14 +8,20 @@ extends SceneTree
 ##   - no jogador: a cabeça do corpo inteiro (a 3ª pessoa, o espelho e a sombra) segue a
 ##     mira, para os lados e na altura; parado, só ela e o tronco viram;
 ##   - a câmera da 1ª pessoa: andando, segue a cabeça com o teto por eixo, e o ponto olhado
-##     a 5 m não anda na tela; não dá saltos de um quadro para o outro a 60, 144 e 240; com
+##     (CameraFeel.GAZE_DISTANCE) não anda na tela; os letreiros, de 5 a 40 m, andam poucos
+##     pixels; não dá saltos de um quadro para o outro a 60, 144 e 240; com
 ##     a opção desligada, não sai do repouso; virar e olhar para baixo não a arrastam;
 ##   - descendo a escada na velocidade da rua, a câmera não afunda com o quadril;
 ##   - no foco (a tela e a luneta), na viagem, na cama, na abertura e na 3ª pessoa, nada
 ##     disto mexe na câmera (uma conferência por porta de entrada);
 ##   - o teleporte, o elevador e a casa que muda de lugar não dão tranco na câmera, e a
 ##     cabeça do corpo viaja junto: em relação à sala, ela olha para o mesmo lado;
-##   - na 1ª pessoa, o braço não sobe até o meio da tela.
+##   - na 1ª pessoa, o braço não sobe até o meio da tela, e numa meia-volta olhando para
+##     baixo o ombro não passa na frente da câmera.
+##
+## RODA EM TEMPO ACELERADO, com --fixed-fps 60 (o run_tests.sh já passa; à mão:
+## bash tools/godot_da_bateria.sh --headless --fixed-fps 60 --path . -s res://tests/check_cabeca.gd).
+## Cada parte escolhe a taxa que mede (_set_rate), e o teste confere que é ela mesma.
 
 const CONFIG := "user://config.cfg"
 const RATES: Array[int] = [30, 60, 144]
@@ -39,25 +45,23 @@ class FakeScreen:
 		pass
 
 
-## O contrato da cama (Player.start_rest).
 ## O mais rápido (m/s) que o balanço anda, em qualquer taxa: 0,67, ao frear da corrida e ao
 ## chegar a outro lugar. Um salto de 2,6 cm num quadro dá 1,6 a 60 quadros e 6,2 a 240.
 const RUN_SPEED := 0.8
+## Quanto (pixels, de uma tela de 1080 linhas) um letreiro pode andar de cima a baixo ou de
+## um lado ao outro, correndo, a cada distância (m).
+const SIGNS: Dictionary[float, float] = {5.0: 4.5, 12.0: 0.1, 20.0: 1.5, 40.0: 2.5}
 
 ## Avisa depois do quadro do jogador: a câmera como ela vai para a tela.
 class After:
 	extends Node
 	signal ticked
-	## A duração (s) que vale para a câmera deste quadro: a pose que ela lê é do anterior.
-	var span: float = 1.0
-	var _last: float = 0.0
 
-	func _process(delta: float) -> void:
-		span = maxf(delta, _last)
-		_last = delta
+	func _process(_delta: float) -> void:
 		ticked.emit()
 
 
+## O contrato da cama (Player.start_rest).
 class FakeBed:
 	extends Node3D
 
@@ -88,6 +92,10 @@ func _run() -> void:
 	app.set_view("first")
 	app.set_camera_motion(true)
 	_build_floor()
+	await _set_rate(60)
+	if failures > 0:
+		quit(1)
+		return
 	# Depois de "--", só estas partes (ex.: "-- camera braco"); sem nada, todas.
 	var parts := OS.get_cmdline_user_args()
 	if parts.is_empty() or "olhar" in parts:
@@ -182,12 +190,28 @@ func _check_others() -> void:
 	watch.skeleton.skeleton_updated.disconnect(watch._measure)
 	watch.skeleton = still.get_skeleton()
 	watch.skeleton.skeleton_updated.connect(watch._measure)
+	# O primeiro olhar já vai aos poucos: nada de virar tudo num quadro só.
+	await process_frame
+	await process_frame
+	var idle := _aim(watch)
+	var last := idle
+	var snap := 0.0
 	still.look_at_point(_point(Vector2(50.0, -20.0)))
-	await create_timer(0.8).timeout
+	for i in 48:
+		await process_frame
+		snap = maxf(snap, _aim(watch).distance_to(last))
+		last = _aim(watch)
+	_check("o primeiro olhar não dá um estalo (até %.1f° num quadro)" % snap, snap > 2.0 and snap < rad_to_deg(AvatarLook.SPEED_MAX) / 60.0 + 1.5)
 	_check("mandado, ele olha (%s)" % _aim(watch), _aim(watch).distance_to(Vector2(50.0, -20.0)) < HEAD_LOOSE)
 	still.look_ahead()
-	await create_timer(0.8).timeout
-	_check("e volta (%s)" % _aim(watch), _aim(watch).length() < HEAD_LOOSE)
+	await _seconds(2.0)
+	_check("e volta para a pose dele (%s, era %s)" % [_aim(watch), idle], _aim(watch).distance_to(idle) < 3.0)
+	_check("de volta, ele para de fazer a conta", not still.is_processing()
+			and not (still.get_skeleton().get_node("Look") as SkeletonModifier3D).active)
+	still.rotation.y = 2.0
+	still.look_at_point(still.global_position + still.global_basis * _point(Vector2(-40.0, 0.0)))
+	await _seconds(0.8)
+	_check("virado para outro lado e mandado de novo, ele olha (%s)" % _aim(watch), _aim(watch).distance_to(Vector2(-40.0, 0.0)) < HEAD_LOOSE)
 	still.queue_free()
 	watch.body.queue_free()
 	# Na cama a pose é toda dela: olhar para o lado não muda osso nenhum.
@@ -261,7 +285,7 @@ func _check_camera() -> void:
 		await _seconds(1.5)
 		var low := Vector3.INF
 		var high := -Vector3.INF
-		var drift := 0.0
+		var spots: Dictionary[float, Rect2] = {}
 		var together := 0.0
 		var heads := 0.0
 		var middle := full.get_walk_head().y
@@ -270,7 +294,9 @@ func _check_camera() -> void:
 			var offset: Vector3 = feel.get_offset()
 			low = low.min(offset)
 			high = high.max(offset)
-			drift = maxf(drift, _drift())
+			for far: float in SIGNS:
+				var spot := _on_screen(far)
+				spots[far] = spots[far].expand(spot) if far in spots else Rect2(spot, Vector2.ZERO)
 			# Sobe quando a cabeça sobe? (a mesma pose: a do quadro anterior)
 			middle = lerpf(middle, feel._head.y, 0.03)
 			together += offset.y * (feel._head.y - middle)
@@ -278,7 +304,13 @@ func _check_camera() -> void:
 		_check("%s: balança %s cm, dentro do teto" % [case[0], ((high - low) * 100.0).snappedf(0.1)],
 				(high - low).y > 0.008 and _inside(low) and _inside(high))
 		_check("%s: junto com a cabeça (%.2f)" % [case[0], together / heads], together / heads > 0.5)  # ela chega um pouco depois (SWAY_SMOOTH)
-		_check("%s: o ponto olhado a 5 m não sai do lugar na tela (%.3f°)" % [case[0], drift], drift < 0.02)
+		var told: Array[String] = []
+		var firm := true
+		for far: float in SIGNS:
+			var moves := maxf(spots[far].size.x, spots[far].size.y)
+			told.append("%.0f m: %.1f" % [far, moves])
+			firm = firm and moves < SIGNS[far]
+		_check("%s: o letreiro anda na tela, em pixels, a %s" % [case[0], ", ".join(told)], firm and feel.GAZE_DISTANCE in SIGNS)
 		app.set_camera_motion(false)
 		var moved := 0.0
 		for i in 40:
@@ -313,7 +345,7 @@ func _check_smooth() -> void:
 	print("== A câmera, quadro a quadro ==")
 	for case: Array in [[60, false], [144, false], [240, false], [60, true], [240, true]]:
 		var rate: int = case[0]
-		Engine.max_fps = rate
+		await _set_rate(rate)
 		await _place()
 		Input.action_press("move_forward")
 		if case[1]:
@@ -333,7 +365,7 @@ func _check_smooth() -> void:
 			var delta := root.get_process_delta_time()
 			run += delta
 			var now: Vector3 = feel.get_offset()
-			fastest = maxf(fastest, (now - offset).length() / after.span)
+			fastest = maxf(fastest, (now - offset).length() / root.get_process_delta_time())
 			off = maxf(off, absf((camera.global_position - spot).y - (now - offset).y))
 			offset = now
 			spot = camera.global_position
@@ -341,9 +373,9 @@ func _check_smooth() -> void:
 		Input.action_release("move_forward")
 		Input.action_release("sprint")
 		_check("a %d quadros, %s: o balanço anda até %.2f m/s (%d quadros), e nada mais a mexe na altura (%.2f mm)" % [rate,
-				"correndo" if case[1] else "andando", fastest, frames, off * 1000.0], frames > 60 and fastest < (RUN_SPEED if case[1] else 0.3) and off < 0.0005)
+				"correndo" if case[1] else "andando", fastest, frames, off * 1000.0], absi(frames - roundi(rate * 1.5)) <= 1 and fastest < (RUN_SPEED if case[1] else 0.3) and off < 0.0005)
 		await _seconds(0.4)
-	Engine.max_fps = 0
+	await _set_rate(60)
 
 
 ## Arrancar, frear e dar meia-volta afundam, inclinam e giram o quadril: a câmera só segue o
@@ -383,7 +415,7 @@ func _check_changes() -> void:
 					turned += step
 				await after.ticked
 				time += root.get_process_delta_time()
-				fastest = maxf(fastest, feel.get_offset().distance_to(before) / after.span)
+				fastest = maxf(fastest, feel.get_offset().distance_to(before) / root.get_process_delta_time())
 				before = feel.get_offset()
 				low = low.min(before)
 				high = high.max(before)
@@ -408,7 +440,7 @@ func _check_stairs() -> void:
 	var before: Vector3 = feel.get_offset()
 	for i in 1500:
 		await after.ticked
-		fastest = maxf(fastest, feel.get_offset().distance_to(before) / after.span)
+		fastest = maxf(fastest, feel.get_offset().distance_to(before) / root.get_process_delta_time())
 		before = feel.get_offset()
 		lowest = minf(lowest, before.y)
 		sunk = minf(sunk, full._legs._drop)
@@ -446,25 +478,16 @@ func _check_states() -> void:
 		await _seconds(0.3)
 
 	await _run_up()
-	player.travel_to(Transform3D(Basis.IDENTITY, Vector3(5.0, 0.02, 5.0)), "", 0.2, 0.2)
-	await process_frame
-	await process_frame
-	var worst := 0.0
-	var frames := 0
-	while player.is_traveling():
-		worst = maxf(worst, _from_rest())
-		frames += 1
-		await process_frame
+	await _check_handover("na viagem", func() -> void:
+		player.travel_to(Transform3D(Basis.IDENTITY, Vector3(5.0, 0.02, 5.0)), "", 0.6, 0.6))
+	_check("(ainda viajando)", player.is_traveling())
 	_stop()
-	_check("na viagem, a câmera fica no repouso (%.4f m, %d quadros)" % [worst, frames], worst == 0.0 and frames > 10)
+	while player.is_traveling():
+		await process_frame
 	await _seconds(0.3)
 
 	await _run_up()
-	player.start_intro()
-	await process_frame
-	await process_frame
-	worst = await _worst_from_rest(30)
-	_check("na abertura, também (%.4f m)" % worst, worst == 0.0)
+	await _check_handover("na abertura", player.start_intro)
 	player.finish_intro()
 	_stop()
 	await _seconds(0.3)
@@ -473,14 +496,11 @@ func _check_states() -> void:
 	root.add_child(bed)
 	bed.global_position = Vector3(2.0, 0.7, 2.0)
 	await _run_up()
-	_check("(a cama aceita o jogador)", player.start_rest(bed))
-	_stop()
-	await process_frame
-	await process_frame
-	worst = await _worst_from_rest(30)
-	_check("indo para a cama, a câmera fica no repouso (%.4f m)" % worst, worst == 0.0)
+	await _check_handover("indo para a cama", func() -> void:
+		_check("(a cama aceita o jogador)", player.start_rest(bed))
+		_stop())
 	player.lie_on_pillow(Transform3D(Basis.IDENTITY, Vector3(1.0, 0.02, 2.0)))
-	worst = 0.0
+	var worst := 0.0
 	for i in 30:
 		await after.ticked
 		worst = maxf(worst, camera.global_position.distance_to(bed.global_position))
@@ -502,6 +522,28 @@ func _check_states() -> void:
 	await _seconds(0.6)
 
 
+## No meio de uma corrida, a câmera passa a ser de outro: o balanço se desfaz sem salto, já
+## no primeiro quadro, e 0,3 s depois ela está no repouso.
+func _check_handover(label: String, take: Callable) -> void:
+	# Num quadro em que ela está bem fora do repouso: é onde o salto apareceria.
+	for i in 60:
+		await after.ticked
+		if feel.get_offset().length() > 0.02:
+			break
+	var before: Vector3 = feel.get_offset()
+	var was := before.length()
+	take.call()
+	var fastest := 0.0
+	for i in 18:
+		await after.ticked
+		var now: Vector3 = camera.position - player._view_rest().origin
+		fastest = maxf(fastest, now.distance_to(before) / root.get_process_delta_time())
+		before = now
+	var worst := await _worst_from_rest(12)
+	_check("%s, os %.1f cm do balanço se desfazem sem salto (%.2f m/s), até o repouso (%.2f mm)" % [label, was * 100.0, fastest, worst * 1000.0],
+			fastest < RUN_SPEED and worst < 0.0002)
+
+
 func _check_places() -> void:
 	print("== Um lugar novo ==")
 	await _run_up()
@@ -511,7 +553,7 @@ func _check_places() -> void:
 	var jump := 0.0
 	for i in 60:
 		await after.ticked
-		jump = maxf(jump, feel.get_offset().distance_to(before) / after.span)
+		jump = maxf(jump, feel.get_offset().distance_to(before) / root.get_process_delta_time())
 		before = feel.get_offset()
 	_check("o teleporte no meio da corrida: a câmera recomeça sem tranco (até %.2f m/s)" % jump, jump < RUN_SPEED)
 	jump = 0.0
@@ -520,7 +562,7 @@ func _check_places() -> void:
 		if i % 10 == 0:
 			player.shift_by(Transform3D(Basis(Vector3.UP, 1.3), Vector3(9.0, 0.0, -4.0)))
 		await after.ticked
-		jump = maxf(jump, feel.get_offset().distance_to(before) / after.span)
+		jump = maxf(jump, feel.get_offset().distance_to(before) / root.get_process_delta_time())
 		before = feel.get_offset()
 	_check("a casa muda de lugar com ele correndo: idem (até %.2f m/s)" % jump, jump < RUN_SPEED)
 	# A cabine do elevador: o teleport_to, com o olhar e a velocidade devolvidos.
@@ -534,7 +576,7 @@ func _check_places() -> void:
 		if i % 20 == 0:
 			Elevator.carry(player, cabs[i / 20 % 2], cabs[(i / 20 + 1) % 2])
 		await after.ticked
-		jump = maxf(jump, feel.get_offset().distance_to(before) / after.span)
+		jump = maxf(jump, feel.get_offset().distance_to(before) / root.get_process_delta_time())
 		before = feel.get_offset()
 	_stop()
 	_check("o elevador, com ele correndo na cabine: idem (até %.2f m/s)" % jump, jump < RUN_SPEED)
@@ -609,6 +651,24 @@ func _check_arms() -> void:
 			if pitch == -55.0:
 				_check("  mas o corpo continua à vista", top[0] < 1.0)
 	skeleton.skeleton_updated.disconnect(read)
+	# Numa meia-volta de 0,25 s, o peito do corpo sem cabeça não fica mais longe do olhar que o quadril.
+	var late := [0.0, 0.0]
+	var chest := func() -> void:
+		var line: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.LEFT_UPPER_ARM)).origin
+				- skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM)).origin)
+		line.y = 0.0
+		late[0] = maxf(late[0], rad_to_deg(line.angle_to(-player.global_basis.x)))
+		late[1] = maxf(late[1], absf(rad_to_deg(first.get_hips_turn())))
+	for way: float in [1.0, -1.0]:
+		await _run_up()
+		player.get_node("Head").rotation.x = deg_to_rad(-55.0)
+		skeleton.skeleton_updated.connect(chest)
+		for i in 30:
+			player.rotation.y += PI / 15.0 * way if i < 15 else 0.0
+			await process_frame
+		skeleton.skeleton_updated.disconnect(chest)
+		_stop()
+	_check("na meia-volta, os ombros ficam até %.0f° para trás do olhar, e o quadril, %.0f°" % late, late[1] > 40.0 and late[0] < late[1])
 
 
 # --- Ajudas --------------------------------------------------------------------------------------------
@@ -658,11 +718,12 @@ func _bone_front(walker: Passo.Walker, bone: StringName, pose: Transform3D) -> V
 	return owner_basis.inverse() * (pose.basis.orthonormalized() * rest.inverse()) * owner_basis.z
 
 
-## Quanto (graus) o ponto olhado a 5 m saiu do lugar na tela.
-func _drift() -> float:
+## Onde (pixels, a partir do meio, numa tela de 1080 linhas) está o ponto que fica no meio
+## da mira, a tantos metros, quando a câmera está no repouso.
+func _on_screen(far: float) -> Vector2:
 	var rest: Transform3D = player.get_node("Head").global_transform * player._view_rest()
-	var seen := camera.global_transform.affine_inverse() * (rest * Vector3(0.0, 0.0, -5.0))
-	return rad_to_deg(Vector3.FORWARD.angle_to(seen))
+	var seen := camera.global_transform.affine_inverse() * (rest * Vector3(0.0, 0.0, -far))
+	return Vector2(seen.x, seen.y) / -seen.z * 540.0 / tan(deg_to_rad(feel.get_base_fov() / 2.0))
 
 
 ## Quanto (m) a câmera está fora do repouso.
@@ -735,8 +796,24 @@ func _stop() -> void:
 
 
 func _seconds(seconds: float) -> void:
-	for i in ceili(seconds * Engine.physics_ticks_per_second):
+	for i in ceili(seconds * 60.0):
 		await physics_frame
+
+
+## Quantos quadros por segundo de jogo. Com --fixed-fps 60, o time_scale faz cada quadro
+## valer 1/rate s; a física continua a 60 por segundo de jogo. Confere que pegou.
+func _set_rate(rate: int) -> void:
+	Engine.time_scale = 60.0 / rate
+	Engine.physics_ticks_per_second = roundi(3600.0 / rate)
+	# A Godot leva alguns quadros para assentar na taxa nova.
+	var delta := 0.0
+	for i in 60:
+		await process_frame
+		delta = root.get_process_delta_time()
+		if is_equal_approx(delta, 1.0 / rate):
+			break
+	if not is_equal_approx(delta, 1.0 / rate):
+		_check("a taxa é mesmo de %d quadros (o quadro dura %.2f ms; rodou com --fixed-fps 60?)" % [rate, delta * 1000.0], false)
 
 
 func _check(label: String, ok: bool) -> void:
