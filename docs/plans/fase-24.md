@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 14 subetapas estão prontas na branch `fase-24`. Antes do Release entram dois consertos da revisão geral: três defeitos da luz (24.15) e o fim de tarde com cor (24.16). O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** ver as fotos do fim de tarde (24.16) quando ficarem prontas, e pedir o merge na `main` com o Release 0.24.0.
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 14 subetapas estão prontas na branch `fase-24`. Antes do Release entram três coisas: três defeitos da luz (24.15) e o fim de tarde com cor (24.16), os dois prontos, e o dia que passa (24.17), que você pediu depois. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** ver o vídeo da tarde à noite (24.17) quando ficar pronto, e pedir o merge na `main` com o Release 0.24.0.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -390,6 +390,25 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Teste: `check_day_cycle`, `check_daynight`, `check_variants`, `check_sky3d`, `check_weather_director`.
   - **Marco do dono:** as folhas das ruas às 16h15, 16h45, 17h30, 18h e 18h30, antes e depois.
   - Commit: `Fase 24.16: o fim de tarde com cor`
+  - **Resultado (2026-12-23):** o dono disse sim às fotos no mesmo dia. Elas estão em `C:\Projetos\game-hub-referencias\fase-24\24.16\`; a `folha_sky3d.jpg` é o céu que ele usa.
+    - **A cor às 17h30:** nas ruas longe do sol, de 17 a 19% para 22 a 25%; contra o sol, de 24 a 28% para 33 a 40%. Às 16h15 e às 18h30, igual a antes.
+    - **As janelas têm uma curva só delas** (`DayNight.windows_amount`), das 16h45 às 18h30. Adiantar o `night_amount` levaria junto o sol do céu de fotos, os postes e a luz da casa; por isso ele não mudou, e a manhã e a noite das janelas também não.
+    - **O preço:** no Sky3D, às 18h, o quase preto vai de 5% para 10% na praça. No céu de fotos, o reflexo do sol no asfalto fica mais forte.
+    - **O céu do lado oposto ao sol** continua cinza-lilás no céu de fotos: fica para outra fase.
+- [ ] **24.17 O dia que passa** (tamanho: grande, dado salvo e o relógio da cidade · quem: Opus, o mesmo worker da 24.16 · esforço: high · worktree `tres-defeitos`, depois da 24.16)
+  - O porquê: o dono sentiu falta da tarde e de uma passagem fluida para a noite. Com a "Hora" em "Dia", a cidade fica parada às 14h; com o "Relógio", o fim de tarde passa uma vez por dia, em uma hora.
+  - Faz:
+    - **Hora: Ciclo**, uma opção nova: o dia inteiro passa em 1 hora, a partir da hora que está na tela. O sol e as sombras andam sem tranco;
+    - **Hora: Tarde**, parada às 17h30;
+    - **trocar a Hora no menu** passa o tempo para a frente, em poucos segundos, em vez de cortar;
+    - **um anoitecer mais longo:** o céu e a luz ambiente vão até a noite fechada às 19h45, com uma hora azul no meio, e os postes já acesos. O `night_amount` não muda;
+    - **no céu de fotos,** o sol apaga no poente e a lua acende no lugar dela, sem a sombra girar pela rua.
+  - O padrão continua "Relógio".
+  - Arquivos: `worlds/city/day_night.gd`, `autoload/app_config.gd`, `ui/settings_view.gd`, `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, e os testes `check_daynight`, `check_day_cycle`, `check_sky3d`, `check_pause_menu`.
+  - Teste: os cinco modos; o Ciclo dá 24 h da cidade em 60 min e continua certo depois de o hub dormir; a troca de modo passa por horas no meio e nunca anda para trás; valor desconhecido no `config.cfg` vira "Relógio".
+  - **Medida:** o Ciclo não pode custar mais de 0,3 ms por quadro que a hora parada (Alta, rua, 13h e 18h, nos dois céus).
+  - **Marco do dono:** um vídeo curto da passagem da tarde à noite na praça e numa rua, no Sky3D.
+  - Commit: `Fase 24.17: o dia que passa`
 
 ## Riscos
 - **O editor da Godot regrava o `project.godot`** (a ordem das seções e o formato), e o merge da 24.3 e da 24.11 para com ele sujo. Em 2026-12-22 o dono deixou desfazer, com o editor fechado. Se acontecer de novo: leia o diff, confira que só o formato mudou e use `git restore project.godot`.
@@ -441,6 +460,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 - 2026-12-22: **o `project.godot` do editor foi comparado:** as mesmas 65 chaves com os mesmos valores; só o formato mudou.
 - 2026-12-23: **o dono disse sim aos vídeos da 24.14.**
 - 2026-12-23: **a 24.15 e a 24.16 entram antes do Release 0.24.0** (ok do dono). Vieram da revisão geral do hub. O resto do relatório (a rua dos jogos, a praça, os monitores, os amigos de dia, o som) fica para outra fase.
+- 2026-12-23: **o dono disse sim às fotos da 24.16 e à 24.17, O dia que passa,** antes do Release. Ele perguntou por um céu mais dinâmico: o Sky3D já é isso e já está ligado no PC dele; o que faltava era o tempo andar, porque a "Hora" estava fixa em "Dia". O Ciclo fica em 1 hora por dia.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub com o loft, saia até a praça e troque a casa para a cabana e de volta. O hub continua aberto.
@@ -456,4 +476,5 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 11. Na cabana, de dia: a sala não tem véu cinza, e a montanha na janela continua com névoa.
 12. Às 22h, passe pelas lojas: a vitrine acesa mostra prateleiras, sem chuvisco. Às 13h, na praça, olhe para o sol: a cena continua clara.
 13. Às 17h30, ande por uma rua longe do sol: ela tem cor, e as primeiras janelas estão acesas.
-14. Deite na cama: o corpo senta e deita como antes, e o hub fecha.
+14. No menu, ponha a Hora em Tarde: o tempo passa até lá, sem corte. Ponha em Ciclo e ande pela rua uns 10 minutos: o sol desce, as janelas acendem e a noite chega aos poucos.
+15. Deite na cama: o corpo senta e deita como antes, e o hub fecha.
