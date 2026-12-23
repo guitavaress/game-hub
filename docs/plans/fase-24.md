@@ -384,7 +384,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **A cabana às 13h:** a cor (saturação) foi de 42% para 74%, e a sala ficou um pouco mais escura e mais quente. O loft não mudou. Ao sair, a névoa leva 1 s para voltar.
     - **O caminho mudou:** em vez de marcar os materiais da casa, a névoa de altura vai a zero com o jogador dentro. Marcar só os móveis deixaria o véu no corpo e nas telas. Na abertura e nas viagens de tela preta, vale na hora.
     - **Não medido:** quem está na varanda da cabana e é levado para dentro pela troca de tema vê o véu sumir em 1 s. Na Leve, a janela é um retrato e pode guardar a névoa de quando foi tirado.
-- [ ] **24.16 O fim de tarde com cor** (tamanho: grande, muda a hora em que as luzes da cidade acendem, um número que umas 25 peças leem · quem: Opus, o mesmo worker da 24.15 · esforço: high · worktree `tres-defeitos`, depois da 24.15)
+- [x] **24.16 O fim de tarde com cor** — `660e567`, 2026-12-23 (tamanho: grande, muda a hora em que as luzes da cidade acendem, um número que umas 25 peças leem · quem: Opus, o mesmo worker da 24.15 · esforço: high · worktree `tres-defeitos`, depois da 24.15)
   - Faz: às 17h30, as ruas longe do sol deixam de ficar cinza-amarronzadas. O momento "por-do-sol" ganha mais cor, um sol mais laranja, menos luz ambiente e menos névoa, e as luzes da cidade começam a acender às 16h45. O céu do lado oposto ao sol continua cinza-lilás: isso é no shader do céu e fica para outra fase.
   - Arquivos: `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, `worlds/city/day_night.gd`, `tests/check_day_cycle.gd`, `tests/check_daynight.gd`.
   - Teste: `check_day_cycle`, `check_daynight`, `check_variants`, `check_sky3d`, `check_weather_director`.
