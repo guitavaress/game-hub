@@ -1,11 +1,14 @@
 extends SceneTree
-## Teste do passo do corpo (Fase 24.6), a costura principal da fase: "dado um
+## Teste do passo do corpo (Fases 24.6 e 24.8), a costura principal da fase: "dado um
 ## movimento, onde o corpo fica". O teste escreve um movimento (a velocidade, para onde
 ## se olha e o chão), anda o tempo do corpo na taxa de quadros que quiser e lê a pose
 ## depois dos modificadores (o sinal skeleton_updated; fora dele, a Godot devolve a pose
 ## de antes do IK). Confere, a 30, 60 e 144 quadros por segundo:
 ##   - quanto a sola escorrega em cada contato e quanto ela afunda no chão, em cada
-##     situação (SITUATIONS): andar, correr, frear, curva, de lado, de ré, giro parado;
+##     situação (SITUATIONS): andar, correr, frear, curva, de lado, de ré, giro parado, a
+##     guia, a rampa e a escada da cabana (com os degraus só dos pés);
+##   - o pé no chão perto do lugar dele no clipe (é o que pega uma cadência errada: com a
+##     trava, ela não escorrega mais, ela estica a perna);
 ##   - andando, sempre há um pé no chão; o joelho nunca dobra para trás;
 ##   - a mesma situação dá os mesmos passos em qualquer taxa;
 ##   - o giro parado: até 60° os pés não saem do lugar e a cabeça já olhou; depois, os
@@ -14,33 +17,54 @@ extends SceneTree
 ##   - o peso, medido nos ossos contra um corpo igual sem peso (Weightless): a inclinação
 ##     para onde se acelera, até 5°, o quadril que afunda ao arrancar e ao pousar, e os
 ##     pés encolhidos no pulo;
-##   - um salto de lugar não inclina, não gira e não dá passo;
+##   - um salto de lugar não inclina, não gira, não dá passo e não estica a perna;
 ##   - o corpo escondido segue na mesma fase, e volta no lugar certo;
-##   - a própria régua: com a cadência travada em 1, o escorregão passa do limite.
+##   - o detalhe: longe da câmera os pés não fazem conta nenhuma, no máximo quatro corpos
+##     fazem, e na fronteira nada pisca nem estala;
+##   - a própria régua: sem a trava, o escorregão passa do limite; com a cadência travada
+##     em 1, a perna estica demais.
 
 const RATES: Array[int] = [30, 60, 144]
 ## A sola conta como no chão a menos disto (m), a mesma régua do protótipo.
 const CONTACT_HEIGHT := 0.01
-const MAX_SINK := 0.02
-## Cada situação: quanto dura (s) e o maior escorregão aceito por contato (cm), no passo
-## firme e no arranque ou na freada. Sem a trava do pé, sobra o que a mistura dos clipes
-## não acerta: são os números medidos nesta subetapa (o pior das três taxas), com uma
-## folga. A 24.8 (a trava) troca todos por 3. O que cada um tem:
-##   - no passo firme, 2 a 5 cm; na curva, o corpo gira em cima do pé (8);
-##   - no arranque, a base larga do parado se fecha com os pés no chão (17 a 40);
-##   - de ré, o pé patina mesmo: ele encosta ainda andando, e escorrega apoiado (41 a
-##     44). Quem resolve é a trava. A cadência da ré, este limite não pega: quem a
-##     confere é o check_avatar, pela tabela dos clipes.
+## Os limites da fase (cm): o escorregão por contato e o afundamento.
+const MAX_SLIP := 3.0
+const MAX_SINK := 2.0
+## Cada situação: quanto dura (s) e, em passo firme, o maior desvio (cm) entre o pé no chão
+## e o lugar dele no clipe, e o quanto (cm) o quadril pode descer para a perna alcançar. Com
+## a trava, é aí que um defeito aparece: o pé não escorrega, mas o corpo anda agachado. Na
+## rampa e na escada ele desce de verdade. São os números medidos, com uma folga.
 const SITUATIONS: Dictionary[String, Array] = {
-	"andar em casa (1,8)": [3.0, 3.5, 32.0],
-	"andar na rua (3,5)": [3.0, 5.5, 35.0],
-	"correr e frear (6,5)": [3.4, 5.5, 22.0],
-	"curva de 2,5 m": [3.0, 10.0, 36.0],
-	"de lado (1,8)": [3.0, 3.5, 45.0],
-	"de ré (1,1)": [3.0, 46.0, 49.0],
-	"giro parado (90°)": [2.0, 1.0, 5.0],
-	"devagar (0,7)": [3.0, 6.0, 28.0],
+	"andar em casa (1,8)": [3.0, 6.0, 2.0],
+	"andar na rua (3,5)": [3.0, 11.0, 10.0],
+	"correr e frear (6,5)": [3.4, 19.0, 13.0],
+	"curva de 2,5 m": [3.0, 16.0, 7.0],
+	"de lado (1,8)": [3.0, 6.0, 5.0],
+	"de ré (1,1)": [3.0, 15.0, 3.0],
+	"giro parado (90°)": [2.0, 1.0, 1.0],
+	"devagar (0,7)": [3.0, 12.0, 1.0],
+	"guia de 12 cm (1,8)": [4.0, 6.0, 12.0],
+	"guia de 12 cm (3,5)": [3.0, 18.0, 10.0],
+	"rampa de 20° (1,8)": [4.0, 10.0, 20.0],
+	"escada, descer (1,8)": [3.0, 14.0, 29.0],
+	"escada, descer (3,5)": [2.4, 11.0, 29.0],
+	"escada, subir (1,8)": [3.0, 16.0, 23.0],
+	"escada, subir (3,5)": [2.4, 10.0, 15.0],
+	"parar na escada (1,8)": [3.0, 14.0, 21.0],
 }
+## A distância (m) entre as pistas, lado a lado.
+const LANE := 8.0
+## A guia: onde começa e acaba (m) e a altura.
+const CURB := Vector3(1.6, 3.8, 0.12)
+## A rampa sobe daqui (m), por este tanto, e desce igual.
+const SLOPE := Vector2(1.2, 1.6)
+const SLOPE_ANGLE := deg_to_rad(20.0)
+## A escada da cabana (HomeCabin): o bico, dois degraus de 17 × 28 cm e a rampa invisível,
+## que acaba a 1 m do bico, 51 cm abaixo.
+const STAIR_TOP := 1.7
+const STAIR_RAMP := 1.0
+const STAIR_FALL := 0.51
+const STEP := Vector2(0.28, 0.17)
 ## Depois de quanto tempo (s) na mesma velocidade o passo é firme.
 const STEADY_SECONDS := 0.4
 
@@ -48,7 +72,17 @@ const STEADY_SECONDS := 0.4
 var failures := 0
 
 
-## O passo que não acompanha a velocidade (só para provar que a régua o pega).
+## Os pés sem a trava: no chão, eles seguem o clipe (só para provar que a régua o pega).
+class Unlocked:
+	extends AvatarFeet
+
+	func _choose(i: int, delta: float) -> void:
+		super(i, delta)
+		if feet[i].down:
+			feet[i].spot = feet[i].home
+
+
+## O passo que não acompanha a velocidade (idem).
 class LockedCadence:
 	extends AvatarMotion
 
@@ -83,12 +117,20 @@ class Walker:
 	var soles: Array[Array] = []
 	## Por ponto da sola (4): onde ele encostou (INF = no ar).
 	var touched: Array[Vector3] = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF]
-	## O maior escorregão (m) e quando: [no passo firme, no arranque ou na freada].
-	var slip: Array[float] = [0.0, 0.0]
-	var slip_at: Array[float] = [0.0, 0.0]
-	var steady: float = 0.0
-	var rough: Array[bool] = [true, true, true, true]
+	## O maior escorregão (m) e quando; o ponto mais fundo da sola (m) e quando.
+	var slip: float = 0.0
+	var slip_at: float = 0.0
 	var lowest: float = 1.0
+	var lowest_at: float = 0.0
+	## Há quanto tempo (s) na mesma velocidade, e o maior desvio (m) do pé então.
+	var steady: float = 0.0
+	var strain: float = 0.0
+	var releases: int = 0
+	## O quanto (m) o quadril desceu para as pernas alcançarem, em passo firme.
+	var drop: float = 0.0
+	## Onde a pista começa, e o chão dela: a altura para a sola e para o corpo.
+	var start: Vector3
+	var track: String = ""
 	## O pé mais baixo, no pior quadro: acima do chão = os dois no ar.
 	var flight: float = 0.0
 	var knee: float = 180.0
@@ -98,10 +140,16 @@ class Walker:
 	var hips: Transform3D
 	var head: Transform3D
 
-	func _init(root: Node, name: String) -> void:
+	func _init(root: Node, name: String, from: Vector3 = Vector3.ZERO) -> void:
 		label = name
+		start = from
+		for kind: String in ["guia", "rampa", "escada"]:
+			if kind in name:
+				track = kind
 		body = AvatarBody.new()
+		body.position = from + Vector3.UP * _body_height(0.0)
 		root.add_child(body)
+		body.set_detail(AvatarBody.Detail.FULL)
 		body.settle()
 		body.set_process(false)  # depois do settle, que o liga: quem anda o tempo é o teste
 		skeleton = body.get_skeleton()
@@ -112,10 +160,18 @@ class Walker:
 	func use_motion(kind: GDScript) -> void:
 		body._motion = kind.new(body._model, body.get_animation_player())
 		body._legs.motion = body._motion
+		body.get_feet().motion = body._motion
+
+	## Troca a peça dos pés (Unlocked).
+	func use_feet(kind: GDScript) -> void:
+		body._legs.feet = kind.new()
+		body._legs.setup_feet(skeleton)
 
 	func step(delta: float) -> void:
 		time += delta
 		body.global_position += Vector3(velocity.x, 0.0, velocity.z) * delta
+		if track != "":
+			body.global_position.y = _body_height(body.global_position.z - start.z)
 		body.rotation.y = look
 		steady = steady + delta if is_equal_approx(velocity.length(), _speed) and _speed > 0.0 else 0.0
 		_speed = velocity.length()
@@ -125,11 +181,44 @@ class Walker:
 			steps += 1
 			strides += 1 if body.get_step_phase() >= 0.0 else 0
 
+	## O chão debaixo de um ponto da sola, "ahead" m depois do começo da pista.
+	func _sole_height(ahead: float) -> float:
+		match track:
+			"guia":
+				return CURB.z if ahead > CURB.x and ahead < CURB.y else 0.0
+			"escada":
+				var past := _down_stairs(ahead)
+				if past < 0.0:
+					return STAIR_FALL
+				return maxf(STAIR_FALL - STEP.y * (floorf(past / STEP.x) + 1.0), 0.0)
+		return _body_height(ahead)
+
+	## A altura do corpo: a cápsula do jogador rola por cima da quina da guia, e na escada
+	## ele anda na rampa invisível.
+	func _body_height(ahead: float) -> float:
+		match track:
+			"guia":
+				var off := maxf(maxf(CURB.x - ahead, ahead - CURB.y), 0.0)
+				return maxf(CURB.z - 0.4 + sqrt(maxf(0.16 - off * off, 0.0)), 0.0)
+			"rampa":
+				var half := absf(ahead - SLOPE.x - SLOPE.y)
+				return maxf(SLOPE.y - half, 0.0) * tan(SLOPE_ANGLE)
+			"escada":
+				return STAIR_FALL * (1.0 - clampf(_down_stairs(ahead) / STAIR_RAMP, 0.0, 1.0))
+		return 0.0
+
+	## Quanto (m) depois do bico da varanda, no sentido de quem desce.
+	func _down_stairs(ahead: float) -> float:
+		return STAIR_TOP + STAIR_RAMP - ahead if "subir" in label else ahead - STAIR_TOP
+
 	func bone(bone_name: StringName) -> Transform3D:
 		return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone_name))
 
 	func foot_height(foot: int) -> float:
-		return minf(points[foot * 2].y, points[foot * 2 + 1].y)
+		return minf(_above(points[foot * 2]), _above(points[foot * 2 + 1]))
+
+	func _above(point: Vector3) -> float:
+		return point.y - _sole_height(point.z - start.z)
 
 	func _measure() -> void:
 		poses += 1
@@ -140,21 +229,25 @@ class Walker:
 		hips = bone(AvatarClips.HIPS)
 		head = bone(AvatarClips.HEAD)
 		for i in 4:
-			lowest = minf(lowest, points[i].y)
-			if points[i].y > 0.01:
+			var above := _above(points[i])
+			if above < lowest:
+				lowest = above
+				lowest_at = time
+			if above > CONTACT_HEIGHT:
 				touched[i] = Vector3.INF
 			elif touched[i] == Vector3.INF:
 				touched[i] = points[i]
-				rough[i] = false
 			else:
 				var gone := points[i] - touched[i]
 				var far := Vector2(gone.x, gone.z).length()
-				# Um contato que pegou um pedaço do arranque ou da freada é de lá.
-				rough[i] = rough[i] or steady < STEADY_SECONDS
-				var kind := 1 if rough[i] else 0
-				if far > slip[kind]:
-					slip[kind] = far
-					slip_at[kind] = time
+				if far > slip:
+					slip = far
+					slip_at = time
+		if steady >= STEADY_SECONDS:
+			strain = maxf(strain, body.get_feet().strain())
+			drop = maxf(drop, -body._legs._drop)
+		else:
+			releases = body.get_feet().releases
 		flight = maxf(flight, minf(foot_height(0), foot_height(1)))
 		for side: String in ["Left", "Right"]:
 			knee = minf(knee, _knee(side))
@@ -199,6 +292,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	_build_tracks()
+	for i in 3:
+		await physics_frame
 	var steps: Dictionary[String, Array] = {}
 	for rate in RATES:
 		await _check_situations(rate, steps)
@@ -212,6 +308,7 @@ func _run() -> void:
 		await _check_weight(rate)
 	await _check_jump_of_place()
 	await _check_hidden()
+	await _check_detail()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -230,7 +327,7 @@ func _check_situations(rate: int, steps: Dictionary[String, Array]) -> void:
 	var delta := 1.0 / rate
 	var walkers: Array[Walker] = []
 	for label in SITUATIONS:
-		walkers.append(Walker.new(root, label))
+		walkers.append(Walker.new(root, label, _lane(label)))
 	var longest := 0.0
 	for label in SITUATIONS:
 		longest = maxf(longest, SITUATIONS[label][0])
@@ -243,11 +340,15 @@ func _check_situations(rate: int, steps: Dictionary[String, Array]) -> void:
 		await _tick(moving, delta)
 	await process_frame
 	for walker in walkers:
-		for kind in 2:
-			var limit: float = SITUATIONS[walker.label][1 + kind]
-			_check("%s, %s: escorrega até %.1f cm (limite %.1f), aos %.2f s" % [walker.label, ["passo firme", "arranque e freada"][kind],
-					walker.slip[kind] * 100.0, limit, walker.slip_at[kind]], walker.poses > 30 and walker.slip[kind] * 100.0 <= limit)
-		_check("%s: afunda até %.1f cm" % [walker.label, maxf(-walker.lowest, 0.0) * 100.0], walker.lowest > -MAX_SINK)
+		_check("%s: escorrega até %.1f cm, aos %.2f s" % [walker.label, walker.slip * 100.0, walker.slip_at],
+				walker.poses > 30 and walker.slip * 100.0 <= MAX_SLIP)
+		_check("%s: afunda até %.1f cm, aos %.2f s" % [walker.label, maxf(-walker.lowest, 0.0) * 100.0, walker.lowest_at],
+				walker.lowest * 100.0 > -MAX_SINK)
+		var loose := walker.body.get_feet().releases - walker.releases
+		_check("%s: em passo firme, o pé fica a até %.1f cm do clipe, o quadril desce até %.1f e a trava não solta (%d; %d no arranque)" % [
+				walker.label, walker.strain * 100.0, walker.drop * 100.0, loose, walker.releases],
+				walker.strain * 100.0 <= float(SITUATIONS[walker.label][1])
+				and walker.drop * 100.0 <= float(SITUATIONS[walker.label][2]) and loose == 0)
 		_check("%s: joelho nunca para trás (%.0f°)" % [walker.label, walker.knee], walker.knee > -15.0)
 		if walker.label.begins_with("andar em casa") or walker.label.begins_with("devagar"):
 			_check("%s: sempre um pé no chão (o mais baixo, %.1f cm)" % [walker.label, walker.flight * 100.0], walker.flight < 0.03)
@@ -257,22 +358,86 @@ func _check_situations(rate: int, steps: Dictionary[String, Array]) -> void:
 		walker.body.queue_free()
 
 
-## A régua pega um passo errado? Com a cadência travada em 1, o pé tem de patinar.
+## A régua pega um passo errado? Sem a trava, o pé patina; com a cadência travada em 1, a
+## trava segura o pé, e a perna fica para trás.
 func _check_ruler() -> void:
-	print("== A régua, com a cadência travada em 1 ==")
+	print("== A régua ==")
+	var labels: Array[String] = ["andar em casa (1,8)", "de ré (1,1)", "escada, descer (1,8)"]
 	var walkers: Array[Walker] = []
-	for label: String in ["andar na rua (3,5)", "correr e frear (6,5)"]:
-		var walker := Walker.new(root, label)
-		walker.use_motion(LockedCadence)
+	for label in labels:
+		var walker := Walker.new(root, label, _lane(label))
+		walker.use_feet(Unlocked)
 		walkers.append(walker)
-	for i in 120:
+	var locked := Walker.new(root, "andar na rua (3,5)")
+	locked.use_motion(LockedCadence)
+	walkers.append(locked)
+	for i in 180:
 		for walker in walkers:
 			_drive(walker, 1.0 / 60.0)
 		await _tick(walkers, 1.0 / 60.0)
 	for walker in walkers:
-		var limit: float = SITUATIONS[walker.label][1]
-		_check("%s: passa do limite (%.1f cm, limite %.1f)" % [walker.label, walker.slip[0] * 100.0, limit], walker.slip[0] * 100.0 > limit)
+		if walker != locked:
+			_check("%s, sem a trava: passa do limite (%.1f cm)" % [walker.label, walker.slip * 100.0], walker.slip * 100.0 > MAX_SLIP * 2.0)
 		walker.body.queue_free()
+	_check("com a cadência travada em 1, a perna estica (%.1f cm, solta %d vezes)" % [locked.strain * 100.0,
+			locked.body.get_feet().releases], locked.strain * 100.0 > float(SITUATIONS[locked.label][1]))
+
+
+# --- As pistas ------------------------------------------------------------------------------
+
+func _lane(label: String) -> Vector3:
+	return Vector3(LANE * SITUATIONS.keys().find(label), 0.0, 0.0)
+
+
+## O chão de verdade, com colisão: um piso liso e, nas pistas que pedem, a guia, a rampa e
+## a escada (a rampa no mundo e os degraus na camada dos pés, como na cabana).
+func _build_tracks() -> void:
+	var world := StaticBody3D.new()
+	var feet := AvatarFeet.make_surface()
+	var ramps := StaticBody3D.new()
+	AvatarFeet.hide_from_feet(ramps)
+	root.add_child(ramps)
+	root.add_child(world)
+	root.add_child(feet)
+	_solid(world, Vector3(-200.0, -1.0, -200.0), Vector3(400.0, 0.0, 200.0))
+	for label in SITUATIONS:
+		var x := _lane(label).x
+		if "guia" in label:
+			_solid(world, Vector3(x - 2.0, -0.5, CURB.x), Vector3(x + 2.0, CURB.z, CURB.y))
+		elif "rampa" in label:
+			var top := SLOPE.y * tan(SLOPE_ANGLE)
+			_wedge(world, x, [Vector2(SLOPE.x, 0.0), Vector2(SLOPE.x + SLOPE.y, top), Vector2(SLOPE.x + SLOPE.y * 2.0, 0.0)])
+		elif "escada" in label:
+			# Descendo, a varanda vem primeiro; subindo, o espelho disto.
+			var way := -1.0 if "subir" in label else 1.0
+			var nose := STAIR_TOP + (STAIR_RAMP if way < 0.0 else 0.0)
+			_solid(world, Vector3(x - 2.0, -0.5, nose - way * 8.0), Vector3(x + 2.0, STAIR_FALL, nose))
+			_wedge(ramps, x, [Vector2(nose, 0.0), Vector2(nose, STAIR_FALL), Vector2(nose + way * STAIR_RAMP, 0.0)])
+			for i: int in [1, 2]:
+				_solid(feet, Vector3(x - 2.0, -0.5, nose + way * STEP.x * (i - 1)),
+						Vector3(x + 2.0, STAIR_FALL - STEP.y * i, nose + way * STEP.x * i))
+
+
+func _solid(body: StaticBody3D, from: Vector3, to: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = (to - from).abs()
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = (from + to) / 2.0
+	body.add_child(shape)
+
+
+## Um prisma de 4 m de largura, com este perfil (z, y).
+func _wedge(body: StaticBody3D, x: float, profile: Array[Vector2]) -> void:
+	var points := PackedVector3Array()
+	for p in profile:
+		points.append(Vector3(x - 2.0, p.y, p.x))
+		points.append(Vector3(x + 2.0, p.y, p.x))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	body.add_child(shape)
 
 
 ## O movimento de cada situação: arranca e freia no tempo do peso médio (0,30 e 0,25 s).
@@ -295,6 +460,11 @@ func _drive(walker: Walker, delta: float) -> void:
 			speed = 2.5
 			walker.look += walker.velocity.length() / 2.5 * delta
 			ahead = Vector3.BACK.rotated(Vector3.UP, walker.look)
+		"guia de 12 cm (1,8)", "rampa de 20° (1,8)": speed = 1.8 if t < 3.4 else 0.0
+		"guia de 12 cm (3,5)": speed = 3.5 if t < 2.2 else 0.0
+		"escada, descer (1,8)", "escada, subir (1,8)": speed = 1.8 if t < 2.3 else 0.0
+		"escada, descer (3,5)", "escada, subir (3,5)": speed = 3.5 if t < 1.6 else 0.0
+		"parar na escada (1,8)": speed = 1.8 if t < 1.2 else 0.0
 		"giro parado (90°)":
 			walker.look = minf(maxf(t - 0.3, 0.0) / 0.2, 1.0) * PI / 2.0
 	var change := speed / 0.30 if speed > 0.0 else 26.0 if "6,5" in walker.label else 14.0
@@ -521,9 +691,67 @@ func _check_hidden() -> void:
 	var worst := 0.0
 	for i in 4:
 		worst = maxf(worst, seen.points[i].distance_to(hidden.points[i]))
-	_check("ao voltar, a mesma pose já no primeiro quadro (%.2f cm)" % (worst * 100.0), worst < 0.005)
+	_check("ao voltar, já no primeiro quadro, quase a mesma pose (%.1f cm: o lugar da trava)" % (worst * 100.0), worst < 0.08)
+	for i in 80:  # uma volta do passo
+		await _tick(both, delta)
+	worst = 0.0
+	for i in 4:
+		worst = maxf(worst, seen.points[i].distance_to(hidden.points[i]))
+	_check("e uma volta depois os dois pisam no mesmo lugar (%.2f cm)" % (worst * 100.0), worst < 0.005)
 	for walker in both:
 		walker.body.queue_free()
+
+
+# --- O detalhe por distância ------------------------------------------------------------------
+
+func _check_detail() -> void:
+	print("== O detalhe por distância ==")
+	var delta := 1.0 / 60.0
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var walker := Walker.new(root, "longe")
+	walker.body.set_detail(AvatarBody.Detail.AUTO)
+	var all: Array[Walker] = [walker]
+	var feet := walker.body.get_feet()
+	camera.position = Vector3(0.0, 0.0, 20.0)
+	for i in 60:
+		await _tick(all, delta)
+	_check("a 20 m, os pés não fazem conta (%d raios, peso %.1f)" % [feet.rays, feet.weight], feet.rays == 0 and feet.weight == 0.0)
+	# Chega a 12 m, e depois fica indo e vindo em volta da fronteira.
+	var before := walker.points.duplicate()
+	var jump := 0.0
+	var changes := 0
+	var was := false
+	for i in 600:
+		camera.position.z = 14.0 + 0.9 * sin(i * 0.2) if i >= 60 else lerpf(20.0, 12.0, i / 60.0)
+		walker.look = deg_to_rad(30.0)  # torto, para a trava e o clipe discordarem
+		await _tick(all, delta)
+		var on := feet.weight > 0.5
+		changes += 1 if on != was else 0
+		was = on
+		for k in 4:
+			jump = maxf(jump, walker.points[k].distance_to(before[k]))
+		before = walker.points.duplicate()
+	_check("a 12 m eles ligam, e em volta da fronteira (13 a 15 m) não piscam (%d trocas)" % changes, was and changes == 1)
+	_check("e ligar não estala (o maior passo num quadro: %.1f cm)" % (jump * 100.0), jump < 0.01)
+	camera.position.z = 16.0
+	for i in 30:
+		await _tick(all, delta)
+	_check("a 16 m, desligam (%d raios)" % feet.rays, feet.rays == 0 and feet.weight == 0.0)
+	# Seis corpos perto: só os quatro mais perto pisam no chão.
+	camera.position = Vector3(0.0, 1.0, -3.0)
+	for i in 5:
+		var other := Walker.new(root, "vizinho %d" % i, Vector3(0.0, 0.0, 1.0 + i))
+		other.body.set_detail(AvatarBody.Detail.AUTO)
+		all.append(other)
+	for i in 40:
+		await _tick(all, delta)
+	var full := all.map(func(w: Walker) -> bool: return w.body.get_feet().weight == 1.0)
+	_check("de seis corpos perto, só os quatro mais perto (%s)" % [full], full == [true, true, true, true, false, false])
+	for each in all:
+		each.body.queue_free()
+	camera.queue_free()
 
 
 func _check(label: String, ok: bool) -> void:

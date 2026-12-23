@@ -27,6 +27,8 @@ const TREE_HEIGHT_RANGE: Vector2 = Vector2(5.0, 6.5)
 const STREET_TREE: String = "res://assets/models/trees/street_tree.glb"
 ## O nome do TreeModel que junta as árvores de rua de um "parent" (a cidade).
 const STREET_TREES_NODE: String = "StreetTrees"
+## O corpo das placas do chão, só para os pés (_add_feet_pad).
+const FEET_PADS_NODE: String = "FeetPads"
 ## Onde ficam os arbustos dentro da floreira (a partir do centro, em metros).
 const PLANTER_BUSH_SPOTS: Array[Vector2] = [Vector2(-0.4, -0.35), Vector2(0.42, -0.2), Vector2(-0.05, 0.42)]
 
@@ -514,6 +516,24 @@ static func add_pad(parent: Node3D, center: Vector3, pad_size: Vector2, material
 	pad.position = center + Vector3(0.0, height / 2.0, 0.0)
 	pad.material_override = material
 	parent.add_child(pad)
+	# A placa não tem colisão (4 a 7 cm não seguram ninguém): a sola do corpo pisa nela
+	# por uma superfície só dos pés. Num chão que já tem colisão, não precisa.
+	if center.y <= 0.0 and not parent is CollisionObject3D:
+		_add_feet_pad(parent, pad.position, mesh.size)
+
+
+## Uma caixa na superfície dos pés do "parent": um corpo só para todas as placas dele, e
+## as formas direto no corpo, sem um nó para cada uma.
+static func _add_feet_pad(parent: Node3D, middle: Vector3, size: Vector3) -> void:
+	var surface := parent.get_node_or_null(FEET_PADS_NODE) as StaticBody3D
+	if surface == null:
+		surface = AvatarFeet.make_surface(FEET_PADS_NODE)
+		parent.add_child(surface)
+	var box := BoxShape3D.new()
+	box.size = size
+	var owner_id := surface.create_shape_owner(surface)
+	surface.shape_owner_set_transform(owner_id, Transform3D(Basis.IDENTITY, middle))
+	surface.shape_owner_add_shape(owner_id, box)
 
 
 static func make_material(material_color: Color) -> StandardMaterial3D:

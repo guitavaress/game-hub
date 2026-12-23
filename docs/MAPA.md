@@ -57,6 +57,7 @@
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
+- `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
 - `components/avatar/avatar_legs.gd` — O QUADRIL, AS PERNAS E O TRONCO (Fase 24.6): põe nos ossos o que o AvatarMotion
 - `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
 - `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não

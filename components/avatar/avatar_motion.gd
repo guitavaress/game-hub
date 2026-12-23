@@ -87,6 +87,10 @@ var stride: float = 1.0
 ## Para onde (X e Z do mundo) e quanto (rad) o corpo se inclina.
 var lean: Vector2 = Vector2.ZERO
 var sink: float = 0.0
+## Onde na volta cada pé pisa, por quanto dela ele fica no chão, e as voltas por segundo.
+var contacts: Array[float] = [0.0, 0.0]
+var holds: Array[float] = [1.0, 1.0]
+var cadence: float = 0.0
 ## Muda a cada recomeço (settle): os pés esquecem onde estavam.
 var restarts: int = 0
 
@@ -160,6 +164,36 @@ func hips_turn() -> float:
 ## A fase do passo (0 a 1; 0 = o pé esquerdo no chão, debaixo do quadril), ou -1 parado.
 func phase() -> float:
 	return _phase if walking else -1.0
+
+
+## Onde este pé está no passo (0 = esquerdo): de -1 (acabou de pisar) a 0 (vai sair) no
+## chão, e de 0 a 1 (vai pisar) no voo. Parado, -1.
+func swing(foot: int) -> float:
+	if not walking:
+		return -1.0
+	var since := fposmod(_phase - contacts[foot], 1.0) - holds[foot]
+	return since / holds[foot] if since < 0.0 else since / (1.0 - holds[foot])
+
+
+## Quanto da volta (0 a 1) falta para este pé pisar de novo.
+func turns_to_land(foot: int) -> float:
+	return fposmod(contacts[foot] - _phase, 1.0)
+
+
+## O mesmo, em segundos.
+func time_to_land(foot: int) -> float:
+	return turns_to_land(foot) / cadence if cadence > 0.0 else 0.0
+
+
+## Quanto (m) à frente do quadril este pé pisa: o que o corpo anda até passar por cima dele.
+func step_ahead(foot: int) -> float:
+	var ahead := fposmod(0.5 * foot - contacts[foot], 1.0)
+	return ahead * travel().length() / cadence if cadence > 0.0 else 0.0
+
+
+## A velocidade no plano, no mundo.
+func travel() -> Vector3:
+	return Vector3(_velocity.x, 0.0, _velocity.z)
 
 
 func is_airborne() -> bool:
@@ -250,7 +284,9 @@ func _update_step(delta: float, flat: Vector2, speed: float) -> void:
 	var gait := _gait(speed)
 	var natural := lerpf(_number(FORWARD[0], "speed"), _number(AvatarClips.WALK_BACK, "speed"), _back)
 	var length: float = gait["stride"]
-	var cadence := speed / length
+	contacts = gait["contacts"]
+	holds = gait["holds"]
+	cadence = speed / length
 	stride = 1.0
 	if speed < natural:
 		# Mais devagar que o clipe: menos passos, e mais curtos.
@@ -262,7 +298,6 @@ func _update_step(delta: float, flat: Vector2, speed: float) -> void:
 		stride = speed / (cadence * length)
 	var from := _phase
 	_phase = fposmod(_phase + cadence * delta, 1.0)
-	var contacts: Array[float] = gait["contacts"]
 	for foot in 2:
 		# Passou pelo ponto em que o pé pisa? Um pé só pisa depois do outro.
 		var was := fposmod(from - contacts[foot], 1.0)
@@ -281,20 +316,28 @@ func _gait(speed: float) -> Dictionary:
 	var slow := FORWARD[k - 1]
 	var fast := FORWARD[k]
 	var weight := clampf(inverse_lerp(_number(slow, "speed"), _number(fast, "speed"), speed), 0.0, 1.0)
-	var contacts: Array[float] = []
+	var lands: Array[float] = []
+	var stays: Array[float] = []
 	for foot in 2:
 		var ahead := _between(AvatarClips.contacts(slow)[foot], AvatarClips.contacts(fast)[foot], weight)
-		contacts.append(_between(ahead, AvatarClips.contacts(AvatarClips.WALK_BACK)[foot], _back))
+		lands.append(_between(ahead, AvatarClips.contacts(AvatarClips.WALK_BACK)[foot], _back))
+		stays.append(lerpf(lerpf(_hold(slow, foot), _hold(fast, foot), weight), _hold(AvatarClips.WALK_BACK, foot), _back))
 	return {
 		"stride": lerpf(lerpf(AvatarClips.stride(slow), AvatarClips.stride(fast), weight),
 				AvatarClips.stride(AvatarClips.WALK_BACK), _back),
-		"contacts": contacts,
+		"contacts": lands,
+		"holds": stays,
 	}
 
 
 ## Mistura duas frações da volta pelo caminho mais curto (0,95 e 0,05 são vizinhas).
 static func _between(a: float, b: float, weight: float) -> float:
 	return fposmod(a + wrapf(b - a, -0.5, 0.5) * weight, 1.0)
+
+
+## Por quanto da volta este pé fica no chão, no clipe.
+static func _hold(clip: StringName, foot: int) -> float:
+	return float((AvatarClips.CLIPS[clip][["left", "right"][foot]] as Array)[1])
 
 
 static func _number(clip: StringName, key: String) -> float:
