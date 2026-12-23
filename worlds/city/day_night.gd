@@ -14,7 +14,9 @@ extends Node
 ## e noite (19h). Este relógio só mistura o momento de antes com o de depois.
 ##
 ## O "quanto é noite" (night_amount) NÃO vem dos momentos e não mudou: os
-## postes acendem às 18h e as janelas uma a uma até 18h30, como antes.
+## postes acendem às 18h, como antes. As janelas e as vitrines dos prédios têm
+## uma curva só delas (windows_amount, Fase 24.16): começam às 16h45 e estão
+## todas acesas às 18h30.
 ##
 ## F8 adianta o relógio da cidade em 3 horas (para testar sem esperar).
 ##
@@ -32,6 +34,9 @@ extends Node
 
 ## Quanto está de noite: 0.0 = dia claro, 1.0 = noite fechada.
 signal night_changed(night: float)
+## Quanto das janelas e das vitrines dos prédios está aceso (0 a 1; veja
+## windows_amount).
+signal windows_changed(amount: float)
 ## O relógio da cidade foi adiantado com F8 (hora nova, de 0 a 24).
 signal clock_advanced(hour: float)
 ## Entrou um momento novo do dia (o id do day_cycle.tres, ex.: "tarde"). Não
@@ -45,6 +50,10 @@ signal hour_applied
 
 const UPDATE_INTERVAL: float = 1.0
 const HOURS_PER_F8: float = 3.0
+## As janelas dos prédios começam a acender a esta hora (Fase 24.16) e estão
+## todas acesas nesta outra.
+const WINDOWS_START_HOUR: float = 16.75
+const WINDOWS_ALL_ON_HOUR: float = 18.5
 ## Quanto tempo as 3 horas do F8 levam para passar (Fase 19.4).
 const ADVANCE_SECONDS: float = 2.0
 ## Horas usadas quando a opção "Hora" é "dia" ou "noite" (menu de pausa).
@@ -181,6 +190,7 @@ var hour_offset: float = 0.0:
 var sunset_glow_u: float = 0.5
 
 var _night: float = -1.0
+var _windows: float = -1.0
 ## O id do momento da última hora aplicada ("" antes da primeira).
 var _moment_id: String = ""
 ## A passagem do F8 (veja advance_clock): o deslocamento sem dar a volta nas
@@ -306,6 +316,16 @@ static func night_amount(hour: float) -> float:
 	return 1.0 - clampf(daylight, 0.0, 1.0)
 
 
+## Quanto das janelas e das vitrines dos prédios está aceso (0 a 1) na hora
+## dada. Elas têm uma curva só delas porque começam antes da noite (24.16):
+## adiantar o night_amount levaria junto o sol (que gira para o lugar da lua),
+## os postes e a casa por dentro. De manhã elas seguem o night_amount.
+static func windows_amount(hour: float) -> float:
+	if hour >= 12.0:
+		return smoothstep(WINDOWS_START_HOUR, WINDOWS_ALL_ON_HOUR, hour)
+	return clampf(night_amount(hour) / night_amount(WINDOWS_ALL_ON_HOUR), 0.0, 1.0)
+
+
 func update_now() -> void:
 	apply_hour(current_hour())
 
@@ -362,6 +382,10 @@ func apply_hour(hour: float) -> void:
 	if absf(night - _night) > 0.005:
 		_night = night
 		night_changed.emit(night)
+	var windows := windows_amount(hour)
+	if absf(windows - _windows) > 0.005:
+		_windows = windows
+		windows_changed.emit(windows)
 
 	var id := get_cycle().moment_at(hour).id
 	if id != _moment_id:
@@ -554,3 +578,7 @@ func _apply_fog() -> void:
 
 func get_night() -> float:
 	return maxf(_night, 0.0)
+
+
+func get_windows() -> float:
+	return maxf(_windows, 0.0)

@@ -6,8 +6,9 @@ extends Resource
 ## e recebe a mistura do momento de antes com o de depois.
 ##
 ## O arquivo (profiles/day_cycle.tres) é gerado por tools/gerar_ciclo_do_dia.gd.
-## Quem acende à noite (postes, janelas...) NÃO olha esta lista: segue o
-## DayNight.night_amount(hora), que não mudou.
+## Quem acende à noite NÃO olha esta lista: os postes e o néon seguem o
+## DayNight.night_amount(hora), que não mudou, e as janelas dos prédios, o
+## DayNight.windows_amount(hora).
 
 ## Os momentos, em ordem de hora (de 0 a 24). Depois do último vem o primeiro
 ## do dia seguinte.
