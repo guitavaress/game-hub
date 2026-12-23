@@ -12,6 +12,9 @@ extends SceneTree
 ##   - a sala de quem visita troca para a de quem convida e volta ao sair;
 ##   - room_changed em rajada veste a casa uma vez só por quadro;
 ##   - nome fora do catálogo e cor fora do "#rrggbb" são ignorados;
+##   - o gesto (Fase 24.12): o jogador dança na casa dele, e a casa da visita o vê dançar;
+##     a visita que dança perto entra no compasso dele, e quem chega depois já vê a dança;
+##     na 1ª pessoa, sentado no chão de costas para a parede ou para a cama, a visita o vê ali;
 ##   - o config.cfg não muda.
 ## Guarda o config.cfg no começo e devolve no fim. Nenhum endereço ou código é impresso.
 
@@ -27,8 +30,8 @@ const AVATAR_B := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", 
 ## A "casa de quem convida" (no lugar do config.cfg dele).
 const HOST_CHOICES := {"theme": "cabana", "layout": "espelhada", "wall": "#336699", "neon": "#ff00aa"}
 ## As poses fixas de cada um (relativas à sala).
-const HOST_POSE := {"p": Vector3(1.5, 0.0, -1.0), "y": 0.5, "v": 2.0, "f": true}
-const GUEST_POSE := {"p": Vector3(-2.0, 0.0, 1.0), "y": -1.0, "v": 0.0, "f": true}
+const HOST_POSE := {"p": Vector3(1.5, 0.0, -1.0), "y": 0.5, "v": 2.0, "f": true, "g": 0}
+const GUEST_POSE := {"p": Vector3(-2.0, 0.0, 1.0), "y": -1.0, "v": 0.0, "f": true, "g": 0}
 
 var failures := 0
 var _sessions: Array = []
@@ -123,6 +126,9 @@ func _run() -> void:
 	_check("a placa de quem visita: de visita", guest_home.get_door_status() == "De visita")
 	_check("a placa não mostra endereço nem código (de visita)", _door_is_private(guest_home, host))
 
+	await _check_dance(host_home, guest_home, host, guest)
+	guest_id = host.get_peers()[0]  # ela saiu e entrou de novo
+
 	print("== a sala de quem visita ==")
 	_check("quem visita veste o tema de quem convida", guest_home.get_profile().id == "cabana")
 	_check("e a disposição", guest_home.get_layout().id == "espelhada")
@@ -198,6 +204,108 @@ func _run() -> void:
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## O jogador de verdade na casa de quem convida: o gesto sai dele, passa pela rede e chega ao
+## corpo que a visita vê. No fim, tudo volta às poses fixas.
+func _check_dance(host_home: Node3D, guest_home: Node3D, host: Variant, guest: Variant) -> void:
+	print("== o gesto ==")
+	var host_visit: Node3D = host_home.get_visit()
+	var guest_visit: Node3D = guest_home.get_visit()
+	var fixed_host: Callable = host_visit.pose_source
+	var fixed_guest: Callable = guest_visit.pose_source
+	var player: Node3D = load("res://player/player.tscn").instantiate()
+	root.add_child(player)
+	player.teleport_to(host_home.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 0.0)))
+	player.set_indoors(true, host_home.outside_hidden_layers)
+	host_visit.pose_source = Callable()
+	var guest_gesture := [0]
+	guest_visit.pose_source = func() -> Dictionary:
+		return {"p": Vector3(1.5, 0.0, 0.0), "y": 0.0, "v": 0.0, "f": true, "g": guest_gesture[0]}
+	var visitor: Node3D = host_visit.get_visitor(host.get_peers()[0])
+	await _pump(func() -> bool:
+		return (visitor.position.distance_to(Vector3(1.5, 0.0, 0.0)) < 0.01
+				and not host_visit._player_pose().is_empty() and guest_visit.get_visitor(1).position.length() < 0.2))
+	var pose: Dictionary = host_visit._player_pose()
+	_check("a pose do jogador leva só o número do gesto a mais", pose.keys() == ["p", "y", "v", "f", "g"]
+			and typeof(pose["g"]) == TYPE_INT and pose["g"] == 0)
+	await _pump(func() -> bool:
+		player.play_gesture(3)  # até o corpo assentar da chegada
+		return player.get_gesture() == 3)
+	_check("dançando, a pose diz 3", host_visit._player_pose().get("g") == 3)
+	await _pump(func() -> bool: return guest_visit.get_visitor(1).get_body().get_gesture() == 3)
+	_check("a visita vê quem convida dançar", guest_visit.get_visitor(1).get_body().get_gesture() == 3)
+	guest_gesture[0] = 3
+	await _pump(func() -> bool: return visitor.get_body().get_gesture() == 3)
+	var mine: Node3D = player.get_avatar().get_full_body()
+	var apart := absf(wrapf(visitor.get_body().get_gesture_phase() - mine.get_gesture_phase(), -0.5, 0.5))
+	_check("a visita dança perto do jogador, no compasso dele (a %.4f de volta)" % apart,
+			visitor.get_body().get_gesture() == 3 and mine.get_gesture() == 3 and apart < 0.01)
+
+	guest.leave()
+	await _pump(func() -> bool: return host_visit.get_visitor_count() == 0 and guest_visit.get_visitor_count() == 0)
+	guest.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool:
+		return guest_visit.get_visitor(1) != null and guest_visit.get_visitor(1).get_body().get_gesture() == 3)
+	_check("quem chega depois já vê a dança", guest_visit.get_visitor(1) != null
+			and guest_visit.get_visitor(1).get_body().get_gesture() == 3)
+	player.get_avatar().stop_gesture()
+	await _pump(func() -> bool: return guest_visit.get_visitor(1).get_body().get_gesture() == 0)
+	_check("o jogador para, e a visita o vê parar", guest_visit.get_visitor(1).get_body().get_gesture() == 0)
+
+	await _check_sitting(player, host_home, guest_home, guest)
+	player.free()
+	host_visit.pose_source = fixed_host
+	guest_visit.pose_source = fixed_guest
+	await _pump(func() -> bool: return host_visit.get_visitor_count() == 1 and guest_home.get_profile().id == "cabana")
+
+
+## Na 1ª pessoa, o corpo de quem senta no chão recua 0,66 m para trás da câmera. De costas para
+## a parede ele sai da sala, e de costas para a cama cai no lugar de quem deita: a visita tem
+## de ver o jogador onde ele está, e sentado no chão.
+func _check_sitting(player: Node3D, host_home: Node3D, guest_home: Node3D, guest: Variant) -> void:
+	print("== sentado no chão, na 1ª pessoa ==")
+	var host_visit: Node3D = host_home.get_visit()
+	var full: Node3D = player.get_avatar().get_full_body()
+	var bed: Node3D = host_home.get_bed()
+	var arrived: Array = []
+	var listen := func(id: int, pose: Dictionary) -> void:
+		if id == 1:
+			arrived.append(pose)
+	guest.peer_pose.connect(listen)
+	_check("o jogador está na 1ª pessoa", player.get_avatar().get_view() == "first")
+	for theme: String in ["loft", "cabana"]:
+		host_home.set_choices({"theme": theme, "layout": "padrao", "wall": "", "neon": ""})
+		await _pump(func() -> bool: return guest_home.get_profile().id == theme)
+		# (o jogador olha para -Z: as costas ficam para o +Z dele)
+		var by_wall := host_home.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, host_home.ROOM_SIZE.z / 2.0 - 0.45))
+		var by_bed := bed.global_transform * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(bed._half_width() + 0.45, 0.05, bed._hips_z()))
+		for place: Array in [["a parede", by_wall], ["a cama", by_bed]]:
+			player.teleport_to(place[1])
+			await _pump(func() -> bool:
+				player.play_gesture(6)  # até o corpo assentar da chegada
+				return player.get_gesture() == 6 and full.get_gestures().weight == 1.0)
+			# O caso é mesmo o do defeito? O corpo recuado está fora da sala, ou no lugar da cama.
+			var astray: bool = bed.amount_at(full.global_position) > 0.0 if place[0] == "a cama" \
+					else host_home.to_local(full.global_position).z > host_home.ROOM_SIZE.z / 2.0
+			arrived.clear()
+			await _pump(func() -> bool: return arrived.size() >= 5)
+			var seen: Node3D = guest_home.get_visit().get_visitor(1)
+			var away: float = seen.position.distance_to(host_home.to_local(player.global_position))
+			_check("%s, de costas para %s: o corpo recuado está fora do lugar, e a pose sai com o 6" % [theme, place[0]], astray
+					and host_visit._player_pose().get("g") == 6 and arrived.size() >= 5 and arrived.back()["g"] == 6)
+			_check("  a visita o vê sentado no chão, onde ele está (a %.1f cm)" % (away * 100.0), seen.visible and away < 0.02
+					and seen.get_body().get_gesture() == 6 and seen.get_body().get_rest() == 0.0)
+			player.get_avatar().stop_gesture()
+	guest.peer_pose.disconnect(listen)
+	# No provador, o corpo está solto do jogador: aí vale o lugar do corpo, e não os pés.
+	var stand := host_home.global_transform * Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 1.0))
+	player.get_avatar().hold_pose(stand)
+	_check("no provador, a pose leva o lugar do corpo solto", player.get_avatar().is_posed()
+			and (host_visit._player_pose().get("p", Vector3.INF) as Vector3).distance_to(Vector3(1.0, 0.0, 1.0)) < 0.01
+			and host_home.to_local(player.global_position).distance_to(Vector3(1.0, 0.0, 1.0)) > 0.5)
+	player.get_avatar().release_pose()
+	host_home.set_choices(HOST_CHOICES)
 
 
 func _new_session() -> Variant:

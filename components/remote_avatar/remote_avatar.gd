@@ -7,11 +7,12 @@ extends Node3D
 ##   var remoto := RemoteAvatar.new()
 ##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict()
 ##   casa.add_child(remoto)
-##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool})
+##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool, "g": int})
 ##   remoto.attach_voice(alto_falante)  # opcional (Fase 21.8): a voz sai da cabeça
 ##
 ## A pose é a do contrato: "p" = posição local (relativa ao pai, nos pés), "y" =
-## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão.
+## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão,
+## "g" = o número do gesto (AvatarGestures; o que o corpo não conhece vale 0).
 ## Os dados vêm da rede e não são de confiança: dado inválido vira o padrão (no
 ## setup) ou é ignorado (na pose), e nada daqui carrega arquivo por causa dele.
 ##
@@ -19,6 +20,11 @@ extends Node3D
 ## haver duas amostras entre as quais misturar (o movimento sai liso mesmo com
 ## poucos pacotes por segundo). Sem pose por IDLE_TIMEOUT, some com um fade; ao
 ## chegar pose de novo, volta.
+##
+## O GESTO (Fase 24.12) chega como estado, repetido em cada pose. A dança e o sentar seguem
+## enquanto o número disser. O que acaba sozinho (acenar, apontar, comemorar) toca uma vez
+## por mudança do número: a pose ainda o repete por um instante depois que ele acabou aqui.
+## Para onde olhar não vem pela rede: apontar é para a frente do corpo.
 
 ## Atraso (s) entre a pose recebida e a mostrada.
 const INTERP_DELAY: float = 0.1
@@ -42,7 +48,7 @@ const VOICE_HEIGHT: float = 1.55
 var _body: AvatarBody
 ## Relógio próprio (s), somado a cada quadro: o teste o avança por step().
 var _clock: float = 0.0
-## Amostras {"t": s, "p": Vector3, "y": float, "v": float, "f": bool}, em ordem de tempo.
+## Amostras {"t": s, "p": Vector3, "y": float, "v": float, "f": bool, "g": int}, em ordem de tempo.
 var _samples: Array[Dictionary] = []
 var _last_pose_at: float = -1.0
 ## 1 = visível, 0 = sumiu.
@@ -52,6 +58,10 @@ var _shown_velocity: Vector3 = Vector3.ZERO
 ## Para onde ele anda, no espaço do pai (a última direção que se viu).
 var _direction: Vector3 = Vector3.BACK
 var _shown_floor: bool = true
+var _shown_gesture: int = AvatarGestures.NONE
+## O último número pedido ao corpo, e se ele já começou a fazê-lo.
+var _asked: int = AvatarGestures.NONE
+var _began: bool = false
 ## O corpo faz sombra agora (muda na metade do fade).
 var _shadow_on: bool = true
 
@@ -83,12 +93,13 @@ func push_pose(pose: Dictionary) -> void:
 	var y: Variant = pose.get("y")
 	var v: Variant = pose.get("v")
 	var f: Variant = pose.get("f")
-	if not (p is Vector3 and (y is float or y is int) and (v is float or v is int) and f is bool):
+	var g: Variant = pose.get("g")
+	if not (p is Vector3 and (y is float or y is int) and (v is float or v is int) and f is bool and g is int):
 		return
 	var pos: Vector3 = p
 	if not (pos.is_finite() and is_finite(float(y)) and is_finite(float(v))):
 		return
-	_samples.append({"t": _clock, "p": pos, "y": float(y), "v": maxf(float(v), 0.0), "f": f})
+	_samples.append({"t": _clock, "p": pos, "y": float(y), "v": maxf(float(v), 0.0), "f": f, "g": g})
 	if _samples.size() > MAX_SAMPLES:
 		_samples.remove_at(0)
 	_last_pose_at = _clock
@@ -134,6 +145,7 @@ func step(delta: float) -> void:
 	_apply_alpha()
 	if _alpha > 0.0:
 		_body.move(_shown_velocity, _shown_floor)
+	_update_gesture(AvatarGestures.NONE if silent else _shown_gesture)
 
 
 ## A opacidade atual (0 a 1), para o teste.
@@ -169,7 +181,26 @@ func _apply_sample(time: float) -> void:
 	position = (a["p"] as Vector3).lerp(b["p"], weight)
 	rotation.y = lerp_angle(float(a["y"]), float(b["y"]), weight)
 	_shown_velocity = _velocity_between(a, b, lerpf(float(a["v"]), float(b["v"]), weight))
-	_shown_floor = bool(a["f"]) if weight < 0.5 else bool(b["f"])
+	var near := a if weight < 0.5 else b
+	_shown_floor = near["f"]
+	_shown_gesture = near["g"]
+
+
+## Leva o corpo ao gesto que a pose diz. O corpo pode recusar (ele ainda está freando
+## quando o número chega): aí o pedido se repete no quadro seguinte, até ele começar.
+## Um número que o corpo não conhece só para o que havia (AvatarBody.play_gesture).
+func _update_gesture(wanted: int) -> void:
+	if wanted != _asked:
+		_asked = wanted
+		_began = false
+	if wanted == AvatarGestures.NONE:
+		if _body.get_gesture() != AvatarGestures.NONE:
+			_body.stop_gesture()
+		return
+	if _began and not AvatarGestures.TABLE[wanted]["loop"]:
+		return
+	_body.play_gesture(wanted)
+	_began = _began or _body.get_gesture() == wanted
 
 
 ## A velocidade no espaço do corpo (Fase 24.6): o "v" da rede diz quanto, e as posições
