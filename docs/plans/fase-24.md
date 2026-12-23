@@ -307,7 +307,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **O que mudou:** parado de frente para a porta, entre 1,25 e 2,5 m, ela espera fechada. Antes, abria a 2,5 m.
     - **A visita não abre a porta** e não estende a mão: nada novo na rede.
     - **Para o dono julgar:** no patamar curto da torre, a mão para a uns 5 cm da barra; na cabana, à noite e por fora, o puxador de ferro quase some na sombra; na 1ª pessoa, a barra passa perto dos olhos por um instante.
-- [ ] **24.11 Os gestos** (tamanho: grande, tela nova e entrada · quem: Opus, worker novo · esforço: high · trilha A)
+- [x] **24.11 Os gestos** — `a0d754d`, 2026-12-23 (tamanho: grande, tela nova e entrada · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz: a tabela dos seis, o tocar e o cancelar no corpo, o apontar por código, a roda, a ação `gesture` (G e ↓), a linha na lista de teclas e no "COMO JOGAR", e o dançar junto entre dois corpos no mesmo hub.
   - Arquivos: `components/avatar/avatar_gestures.gd` (novo), `components/avatar/avatar_body.gd`, `ui/gesture_wheel.gd` (novo), `player/player.gd`, `project.godot` (só a ação), a lista de teclas do menu, `tests/check_gestos.gd` (novo), `tests/check_theme.gd`, `tests/check_gamepad.gd`, `tests/check_input_device.gd`.
   - Teste:
@@ -315,6 +315,12 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_theme`, `check_gamepad`, `check_menu_keyboard`, `check_first_time`, `check_cama` e a bateria completa.
   - Captura: a roda de dia e à noite, em 1280×720 e em 2560×1440. Vídeo: os seis gestos.
   - Commit: `Fase 24.11: os gestos`
+  - **Resultado (2026-12-23):** segurar G (↓ no controle) abre a roda com os seis gestos; o mouse ou o analógico direito escolhe, e soltar faz. Apontar segue a mira por 3 s, e dois corpos a até 4 m, na mesma dança, entram no mesmo compasso.
+    - **As peças:** `avatar_gestures.gd` (a tabela dos números, que não mudam nunca, e o gesto de um corpo) e `gesture_wheel.gd` (a roda, dentro do HUD). O apontar usa o braço da 24.10.
+    - **Quem cancela:** o corpo pergunta se está andando, no ar ou na cama; o jogador pergunta num lugar só (`_can_gesture`) pelo foco, pela viagem, pelos painéis e pelo hub dormindo.
+    - **A câmera da 1ª pessoa não se mexe nas danças** (0,00 cm). Sentado, o corpo recua 36 cm, para não se ver o pescoço aberto ao olhar para baixo.
+    - **O que o dono pode estranhar:** na 1ª pessoa, olhando para a frente, só o apontar aparece; os outros se veem na sombra, no espelho ou com V, e a roda lembra disso. Nenhum gesto vale sentado ou deitado na cama.
+    - **Falta testar com um controle de verdade** (só houve eventos falsos).
 - [ ] **24.12 O gesto no encontro** (tamanho: grande, contrato de rede · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: o campo `g` na pose, a `VERSION` 3, o `MAX_FIELDS` 7, a conferência, o corpo da visita que faz o gesto, anda de lado e de ré e entra na dança.
   - Arquivos: `autoload/meeting/meeting_protocol.gd`, `autoload/meeting/meeting_session.gd` (se preciso), `worlds/home/home_visit.gd`, `components/remote_avatar/remote_avatar.gd`, `tests/check_meeting.gd`, `tests/check_remote_avatar.gd`, `tests/check_home_visit.gd`.
