@@ -254,6 +254,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Vídeo: correr e frear, sair de casa para a rua.
   - Manual: com o controle, incline pouco o analógico: o passo é lento. Ande, corra com Shift e solte: o corpo freia em um ou dois passos.
   - Commit: `Fase 24.7: o jogador com peso`
+  - **Resultado (2026-12-22):** o jogador anda a 3,5 m/s na rua (6,5 com Shift) e a 1,8 em casa (3,5 com Shift); de ré, 60%. Leva 0,30 s para arrancar e 0,25 s para parar, e já se move no primeiro passo da física.
+    - **O analógico** vale o quanto foi inclinado. **Na porta de casa,** a velocidade muda em 0,8 s, sem tranco.
+    - **O tranco acima de 60 quadros por segundo acabou:** a câmera fugia até 8,7 cm por quadro a 144, correndo, e agora foge 0. Só o jogador é suavizado (`_smooth_motion`); a interpolação do projeto ficou desligada, porque mexeria no metrô, no elevador e nas portas.
+    - **O som do passo** sai quando o pé toca o chão, nas duas visões.
+    - **As contas** moram em `player/player_motion.gd`, sem nó e sem estado, e dão o mesmo resultado a 30, 60 e 144.
+    - **Sobra conhecida:** quem anda dentro da cabine no instante em que o elevador troca de andar pode ver a câmera pular uns 5 cm, num quadro.
+    - **De ré com Shift** (3,9 m/s) as passadas ainda são largas.
 - [ ] **24.8 Os pés no chão** (tamanho: grande, IK e colisão · quem: Opus, worker novo · esforço: high · trilha B, worktree `pes`, depois da 24.6 · revisão de risco: segundo Opus, só leitura)
   - Faz: o raio de cada pé, a trava no contato, o pé que acompanha a inclinação do chão, o quadril que desce, a superfície dos pés na escada da cabana e o nível de detalhe por distância. O IK desliga no ar, na cama, no gesto de sentar e no holograma.
   - Arquivos: `components/avatar/avatar_feet.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `worlds/city/home_cabin.gd` (a superfície dos degraus), `tests/check_passo.gd` (rampa e degraus), `tests/check_cabana_trilha.gd`.
