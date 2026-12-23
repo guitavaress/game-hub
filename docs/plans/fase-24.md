@@ -244,7 +244,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **Para a 24.7:** a física a 60 Hz sozinha faz o pé escorregar 8,2 cm por contato a 144 quadros, contra 2,6 a 60.
     - **Para a 24.9:** olhando para baixo ao correr ou de lado, a mão chega perto do meio da tela.
     - **O custo:** 0,11 ms por corpo à vista e 0,46 ms por quatro, numa cena vazia com janela.
-- [ ] **24.7 O jogador com peso** (tamanho: grande, a sensação do controle · quem: Opus, o mesmo worker da 24.6 · esforço: high · trilha A)
+- [x] **24.7 O jogador com peso** — `f79390c`, 2026-12-23 (tamanho: grande, a sensação do controle · quem: Opus, o mesmo worker da 24.6 · esforço: high · trilha A)
   - Faz: as velocidades de casa e da rua, a aceleração e a freada escolhidas no portão, o analógico proporcional e o som do passo sempre pelo contato do pé (nas duas visões; saem o `WALK_STRIDE`, o `SPRINT_STRIDE` e a conta por distância). A passagem de casa para a rua muda a velocidade aos poucos.
   - Arquivos: `player/player_motion.gd` (novo, a função pura), `player/player.gd`, `tests/check_jogador_peso.gd` (novo), `tests/check_footsteps.gd`, e os testes que andam por tempo ou esperam 5 e 9 m/s.
   - Teste:
@@ -261,7 +261,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **As contas** moram em `player/player_motion.gd`, sem nó e sem estado, e dão o mesmo resultado a 30, 60 e 144.
     - **Sobra conhecida:** quem anda dentro da cabine no instante em que o elevador troca de andar pode ver a câmera pular uns 5 cm, num quadro.
     - **De ré com Shift** (3,9 m/s) as passadas ainda são largas.
-- [ ] **24.8 Os pés no chão** (tamanho: grande, IK e colisão · quem: Opus, worker novo · esforço: high · trilha B, worktree `pes`, depois da 24.6 · revisão de risco: segundo Opus, só leitura)
+- [x] **24.8 Os pés no chão** — `20c65b0`, 2026-12-23 (tamanho: grande, IK e colisão · quem: Opus, worker novo · esforço: high · trilha B, worktree `pes`, depois da 24.6 · revisão de risco: segundo Opus, só leitura)
   - Faz: o raio de cada pé, a trava no contato, o pé que acompanha a inclinação do chão, o quadril que desce, a superfície dos pés na escada da cabana e o nível de detalhe por distância. O IK desliga no ar, na cama, no gesto de sentar e no holograma.
   - Arquivos: `components/avatar/avatar_feet.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `worlds/city/home_cabin.gd` (a superfície dos degraus), `tests/check_passo.gd` (rampa e degraus), `tests/check_cabana_trilha.gd`.
   - Teste:
@@ -270,6 +270,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - sabotar uma cópia (sem a trava) e ver o teste ficar vermelho; a prova com janela da 24.1.
   - Vídeo: a escada da cabana, a guia da calçada e a trilha da montanha, de lado.
   - Commit: `Fase 24.8: os pés no chão`
+  - **Resultado (2026-12-23):** o pé fica onde pisou e usa o degrau, a guia e a placa da calçada. O pior escorregão é 1,7 cm e o afundamento é 0,0, em 16 situações a 30, 60 e 144 quadros. Os consertos da revisão estão em `6404dd6`.
+    - **A peça:** `avatar_feet.gd` (a trava, o passo, os raios e o detalhe por distância). Ela roda dentro do "Legs", porque o quadril só sabe quanto descer depois dos pés.
+    - **A camada 5, `so_pes`:** os degraus da cabana e as placas da calçada e da praça. Só os pés a enxergam, e o `check_cabana_trilha` confere. Vale o chão mais alto entre ela e o mundo (o plano dizia que ela vencia sempre).
+    - **O defeito da quina do protótipo** acabou: o pouso é decidido antes do fim do passo, e o último trecho é só para baixo.
+    - **A revisão achou um tranco do quadril** que o teste não via, porque só media em velocidade constante: até 25,9 cm num quadro ao arrancar na 1ª pessoa. Agora são 6,2, e o `check_passo` mede todos os quadros, com arranque, freada, meia-volta e curva.
+    - **O custo:** 0,16 a 0,23 ms por corpo, em até 4 corpos e a até 15 m. Os dois corpos do jogador contam como um. Medido antes dos consertos.
+    - **Para o dono julgar:** descendo a escada da cabana, o corpo agacha até 37 cm. Com um teto menor, o pé pousa no ar, acima do degrau.
 - [ ] **24.9 A cabeça e a câmera** (tamanho: grande, a sensação da 1ª pessoa · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: a cabeça e o tronco do corpo seguem o olhar (na 3ª pessoa, no espelho e na sombra), com limite de ângulo e de velocidade; a câmera da 1ª pessoa segue a cabeça no lugar da onda; a opção "Balanço da câmera" zera tudo.
   - Arquivos: `components/avatar/avatar_body.gd` (o olhar), `player/camera_feel.gd`, `player/player.gd`, `player/player_avatar.gd`, `tests/check_cabeca.gd` (novo), `tests/check_camera_feel.gd`, `tests/check_third_person.gd`, `tests/run_tests.sh` (`GRUPO_MATRIZ`).

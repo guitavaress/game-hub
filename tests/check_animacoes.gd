@@ -227,6 +227,8 @@ func _check_step_sound() -> void:
 	for speed: float in [2.0, 5.0]:
 		var heights: Array[float] = []
 		for i in 180:
+			# Ele anda de verdade: com o pé preso ao chão (24.8), uma esteira não vale.
+			avatar.position.z -= speed / 60.0
 			avatar.move(Vector3(0.0, 0.0, -speed), true)
 			body.advance(1.0 / 60.0)
 			await process_frame
