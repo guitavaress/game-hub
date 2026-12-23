@@ -68,6 +68,8 @@ const TWIST_MAX: float = deg_to_rad(62.0)
 
 ## Os passos para a frente, do mais lento ao mais rápido.
 const FORWARD: Array[StringName] = [AvatarClips.WALK, AvatarClips.RUN, AvatarClips.SPRINT]
+## De um gesto para o outro (24.11), quanto (s) dura a troca dos clipes.
+const GESTURE_SWITCH: float = 0.4
 const JUMP_PARTS: Array[StringName] = [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR, AvatarClips.JUMP_LAND]
 
 # --- O que o AvatarLegs lê (os ângulos são no mundo) ---
@@ -90,6 +92,10 @@ var cadence: float = 0.0
 var restarts: int = 0
 
 var _tree: AnimationTree
+## O gesto do corpo (24.11), a peça que troca um clipe pelo outro e o clipe de agora.
+var _gestures: AvatarGestures
+var _switch: AnimationNodeTransition
+var _gesture_clip: StringName = &""
 var _place: Transform3D = Transform3D.IDENTITY
 var _velocity: Vector3 = Vector3.ZERO
 var _on_floor: bool = true
@@ -111,7 +117,8 @@ var _fall: float = 0.0
 var _jump_part: StringName = &""
 
 
-func _init(model: Node3D, player: AnimationPlayer) -> void:
+func _init(model: Node3D, player: AnimationPlayer, gestures: AvatarGestures = AvatarGestures.new()) -> void:
+	_gestures = gestures
 	_tree = AnimationTree.new()
 	_tree.name = "MotionTree"
 	_tree.tree_root = _make_tree(player)
@@ -230,8 +237,25 @@ func pose_clips(delta: float) -> void:
 	_tree.set(&"parameters/way/blend_amount", _back)
 	_tree.set(&"parameters/step/seek_request", _phase)
 	_tree.set(&"parameters/walk/blend_amount", smoothstep(0.0, 1.0, walk))
+	_pose_gesture()
 	_tree.set(&"parameters/air/blend_amount", smoothstep(0.0, 1.0, air))
 	_tree.advance(delta)
+
+
+## O gesto entra por cima do parado e do passo, e por baixo do pulo. A hora do clipe vem
+## sempre do AvatarGestures: os dois corpos do jogador, e o vizinho, ficam na mesma.
+func _pose_gesture() -> void:
+	var clip := AvatarGestures.clip_of(_gestures.shown)
+	_tree.set(&"parameters/gesturing/blend_amount", _gestures.clip_share())
+	if clip == &"" or _gestures.weight <= 0.0:
+		_gesture_clip = &""
+		return
+	if clip != _gesture_clip:
+		# Vindo do parado, nada a trocar: o clipe já entra inteiro na mistura.
+		_switch.xfade_time = GESTURE_SWITCH if _gesture_clip != &"" else 0.0
+		_gesture_clip = clip
+		_tree.set(&"parameters/gesture/transition_request", String(clip))
+	_tree.set(StringName("parameters/%s_at/seek_request" % clip), _gestures.time)
 
 
 func _restart(front: float, flat: Vector2, speed: float) -> void:
@@ -451,7 +475,7 @@ static func yaw_of(basis: Basis) -> float:
 
 # --- A árvore dos clipes ---------------------------------------------------------------------------
 
-## parado ↔ (frente ↔ ré, na fase do passo) ↔ pulo.
+## parado ↔ (frente ↔ ré, na fase do passo) ↔ gesto ↔ pulo.
 func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 	var tree := AnimationNodeBlendTree.new()
 	var forward := AnimationNodeBlendSpace1D.new()
@@ -479,7 +503,22 @@ func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 	for i in JUMP_PARTS.size():
 		tree.add_node(JUMP_PARTS[i], _clip_node(JUMP_PARTS[i]))
 		tree.connect_node(&"jump", i, JUMP_PARTS[i])
-	tree.connect_node(&"air", 0, &"walk")
+	_switch = AnimationNodeTransition.new()
+	tree.add_node(&"gesture", _switch)
+	tree.add_node(&"gesturing", AnimationNodeBlend2.new())
+	for id: int in AvatarGestures.TABLE:
+		var clip := AvatarGestures.clip_of(id)
+		if clip == &"":
+			continue
+		var at := StringName("%s_at" % clip)
+		tree.add_node(clip, _clip_node(clip))
+		tree.add_node(at, AnimationNodeTimeSeek.new())
+		tree.connect_node(at, 0, clip)
+		_switch.add_input(clip)
+		tree.connect_node(&"gesture", _switch.get_input_count() - 1, at)
+	tree.connect_node(&"gesturing", 0, &"walk")
+	tree.connect_node(&"gesturing", 1, &"gesture")
+	tree.connect_node(&"air", 0, &"gesturing")
 	tree.connect_node(&"air", 1, &"jump")
 	tree.connect_node(&"output", 0, &"air")
 	return tree

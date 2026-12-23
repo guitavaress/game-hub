@@ -205,6 +205,12 @@ func _check_panels(theme: Theme) -> void:
 	_check("o cartão de controles usa o painel do tema", hint.get_theme_stylebox("panel") == theme.get_stylebox("panel", &"HubPanel"))
 	hint.set_process(false)  # não grava "visto" no config.cfg
 
+	var wheel = load("res://ui/gesture_wheel.gd").new()
+	root.add_child(wheel)
+	await process_frame
+	_check_clean("a roda de gestos", wheel)
+	wheel.queue_free()
+
 	var toast_script: GDScript = load("res://ui/toast.gd")
 	var colors := {}
 	for kind in 3:

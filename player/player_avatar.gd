@@ -46,6 +46,8 @@ const SPRINT_BACK: float = 0.17
 ## chega, nem aparece. Quanto (s) ele leva para ir e para voltar.
 const COME_SECONDS: float = 0.35
 const GO_BACK_SECONDS: float = 1.0
+## E sentado no chão (24.11): a câmera fica de pé, e veria o pescoço aberto lá embaixo.
+const SIT_BACK: float = 0.36
 var _first: AvatarBody
 var _full: AvatarBody
 var _view: String = AppConfig.VIEW_FIRST
@@ -82,7 +84,7 @@ func move(velocity: Vector3, on_floor: bool) -> void:
 			body.move(Vector3.ZERO, true)
 		else:
 			body.move(body.global_basis.inverse() * velocity, on_floor)
-	var reaching := is_reaching()
+	var reaching := is_reaching() or get_gesture() == AvatarGestures.POINT
 	_come = move_toward(_come, 1.0 if reaching else 0.0, get_process_delta_time() / (COME_SECONDS if reaching else GO_BACK_SECONDS))
 	_place_bodies()
 
@@ -122,6 +124,23 @@ func is_reaching() -> bool:
 
 func is_touching() -> bool:
 	return _full.is_touching()
+
+
+## Um gesto (Fase 24.11), nos dois corpos: o segundo entra na fase do primeiro.
+func play_gesture(id: int) -> void:
+	if is_posed():
+		return
+	_full.play_gesture(id)
+	_first.play_gesture(id)
+
+
+func stop_gesture() -> void:
+	_full.stop_gesture()
+	_first.stop_gesture()
+
+
+func get_gesture() -> int:
+	return _full.get_gesture()
 
 
 ## O jogador chegou a um lugar novo: os corpos recomeçam de frente, sem transição.
@@ -294,7 +313,9 @@ func _place_bodies() -> void:
 		return
 	var sprint := clampf(inverse_lerp(float(AvatarClips.CLIPS[AvatarClips.RUN]["speed"]),
 			float(AvatarClips.CLIPS[AvatarClips.SPRINT]["speed"]), _speed), 0.0, 1.0)
-	var back := Vector3(0.0, 0.0, (FIRST_PERSON_BACK + SPRINT_BACK * sprint) * (1.0 - smoothstep(0.0, 1.0, _come)))
+	var gestures := _first.get_gestures()
+	var sat := gestures.clip_share() if gestures.shown == AvatarGestures.SIT else 0.0
+	var back := Vector3(0.0, 0.0, (FIRST_PERSON_BACK + SPRINT_BACK * sprint) * (1.0 - smoothstep(0.0, 1.0, _come)) + SIT_BACK * sat)
 	_first.transform = Transform3D(Basis(Vector3.UP, PI), back.rotated(Vector3.UP, _first.get_hips_turn()))
 	if _posed:
 		return

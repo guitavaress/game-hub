@@ -48,13 +48,14 @@ func _run() -> void:
 		"jump": [&"button", JOY_BUTTON_A], "sprint": [&"button", JOY_BUTTON_LEFT_STICK],
 		"interact": [&"button", JOY_BUTTON_X], "search_game": [&"button", JOY_BUTTON_Y],
 		"open_map": [&"button", JOY_BUTTON_BACK], "release_mouse": [&"button", JOY_BUTTON_START],
+		"gesture": [&"button", JOY_BUTTON_DPAD_DOWN],
 		"tab_prev": [&"button", JOY_BUTTON_LEFT_SHOULDER], "tab_next": [&"button", JOY_BUTTON_RIGHT_SHOULDER],
 	}
 	var missing: Array[String] = []
 	for action in wanted:
 		if not InputMap.has_action(action) or not _has_event(action, wanted[action]):
 			missing.append(action)
-	_check("as 16 ações têm o botão ou eixo certo (faltando: %s)" % str(missing), missing.is_empty())
+	_check("as 17 ações têm o botão ou eixo certo (faltando: %s)" % str(missing), missing.is_empty())
 	# Fase 20.2: a tecla da visão (V no teclado, clique do analógico direito no controle).
 	_check("toggle_view: tecla V e o botão do analógico direito (índice 8)",
 			InputMap.has_action("toggle_view") and _has_key("toggle_view", KEY_V)

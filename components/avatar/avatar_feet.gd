@@ -80,6 +80,11 @@ const HEEL: float = 0.065
 ## Pontos da sola a menos disto (m) do mais baixo dividem o apoio.
 const SHARE: float = 0.008
 
+## Na dança (lift_floor): os lados (m) em que se mede o chão, e em quanto tempo (s) o corpo
+## sobe até ele.
+const LIFT_SIDE: float = 0.25
+const LIFT_TIME: float = 0.1
+
 ## O detalhe: liga a menos de um (m da câmera) e desliga a mais do outro.
 const NEAR: float = 13.0
 const FAR: float = 15.0
@@ -147,6 +152,9 @@ class Foot:
 	var reach: float
 	## Os dedos, no espaço do corpo: eles ficam no chão quando o calcanhar sobe.
 	var toes_pose: Transform3D
+	## O pé e os dedos do clipe, sem a sola entrar no chão: é o que vale na dança.
+	var plain: Transform3D
+	var plain_toes: Transform3D
 
 
 var body: AvatarBody
@@ -158,6 +166,10 @@ var weight: float = 0.0
 var rays: int = 0
 ## Quantas vezes a trava soltou por a perna não chegar (idem).
 var releases: int = 0
+
+## Num gesto em que os pés são do clipe (a dança), o quanto (m) o chão que se vê está acima
+## do chão do corpo: a calçada só existe para os pés (lift_floor).
+var floor_lift: float = 0.0
 
 var _fresh: bool = true
 var _near: bool = false
@@ -249,8 +261,10 @@ func aim(homes: Array[Transform3D], toes: Array[Transform3D], hips: Array[Vector
 		feet[i].hip = place * hips[i]
 		feet[i].reach = reach
 		# O pé do clipe, sem a sola entrar no plano do corpo.
-		plain.append(homes[i].translated(Vector3.UP * maxf(0.0, -_lowest(feet[i], homes[i].origin.y))))
-		feet[i].toes_pose = plain[i] * feet[i].toes_in_foot
+		plain.append(homes[i].translated(Vector3.UP * (floor_lift + maxf(0.0, -_lowest(feet[i], homes[i].origin.y)))))
+		feet[i].plain = plain[i]
+		feet[i].plain_toes = plain[i] * feet[i].toes_in_foot
+		feet[i].toes_pose = feet[i].plain_toes
 	var on := wanted and not motion.is_airborne() and _has_detail()
 	if _fresh:
 		weight = 1.0 if on else 0.0
@@ -275,6 +289,16 @@ func aim(homes: Array[Transform3D], toes: Array[Transform3D], hips: Array[Vector
 		targets.append(plain[i].interpolate_with(_raised(foot, flat, to_body), obeys))
 		foot.toes_pose = foot.toes_pose.interpolate_with(flat * foot.toes_in_foot, obeys)
 	return targets
+
+
+## Os pés vão pelo clipe ("share", de 0 a 1), e não pelo chão: mede em cima do que o corpo
+## está, no meio e dos dois lados, e vale o mais alto. Longe da câmera não custa nada.
+func lift_floor(place: Transform3D, share: float, delta: float) -> void:
+	var goal := 0.0
+	if share > 0.0 and _has_detail():
+		for side: float in [0.0, LIFT_SIDE, -LIFT_SIDE]:
+			goal = maxf(goal, _ground(place * Vector3(side, 0.0, 0.0), place.origin.y).y - place.origin.y)
+	floor_lift = lerpf(floor_lift, goal, AvatarMotion.follow(delta, LIFT_TIME))
 
 
 ## Quanto (0 a 1) o quadril desce por este pé: tudo no chão, e aos poucos para o pouso. O
