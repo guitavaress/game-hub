@@ -1,0 +1,469 @@
+class_name AvatarMotion
+extends RefCounted
+## O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
+## no chão, e decide a mistura dos clipes, a fase do passo, a inclinação, o giro do
+## quadril, o pulo e o pouso. Quem usa o corpo não conhece esta peça: só o AvatarBody
+## (move, take_step) fala com ela. Quem põe o resultado nos ossos é o AvatarLegs, que
+## também diz onde entram os pés (24.8), a cabeça (24.9) e a mão (24.10).
+##
+## As contas correm sempre, mesmo com o corpo escondido; só a pose (a árvore e os
+## ossos) fica parada, que é a parte cara. É por isso que os dois corpos do jogador,
+## que recebem o mesmo movimento, estão sempre na mesma fase do passo.
+##
+## O que é direção mora no MUNDO (o quadril, o caminho, a velocidade de antes): a
+## câmera vira na hora e o corpo espera. Um salto de lugar leva tudo junto (feed).
+
+## O peso (o médio, escolhido pelo dono na 24.4).
+const LEAN_MAX: float = deg_to_rad(5.0)
+## A aceleração (m/s²) que já inclina 3/4 do máximo.
+const LEAN_ACCELERATION: float = 7.0
+const LEAN_TIME: float = 0.08
+## Quanto (m) o quadril afunda ao arrancar e frear, e no pouso de um pulo parado.
+const BRAKE_SINK: float = 0.025
+const LAND_SINK: float = 0.06
+## A queda (m/s) de um pulo parado; uma maior afunda mais, até LAND_MAX vezes.
+const LAND_SPEED: float = 4.8
+const LAND_MAX: float = 1.6
+const SINK_TIME: float = 0.12
+## Quanto (s) o quadril leva para virar andando, e no giro parado.
+const HIPS_TIME: float = 0.10
+const TURN_TIME: float = 0.13
+## O giro parado: até TURN_LIMIT só a cabeça e o tronco vão; ou TURN_PATIENCE
+## segundos com mais de TURN_UNEASY.
+const TURN_LIMIT: float = deg_to_rad(60.0)
+const TURN_UNEASY: float = deg_to_rad(35.0)
+const TURN_PATIENCE: float = 1.2
+const TURN_MAX_SPEED: float = 4.0
+## De lado, o quadril gira esta parte do caminho; as pernas apontam o resto.
+const HIPS_SHARE: float = 0.55
+const LEGS_MAX: float = 0.85
+## De ré acima do primeiro ângulo (entre o olhar e o caminho), e só até o segundo.
+const BACK_ABOVE: float = deg_to_rad(115.0)
+const BACK_BELOW: float = deg_to_rad(100.0)
+const BACK_TIME: float = 0.15
+## Começa a andar acima de um; para abaixo do outro (ou antes, se está freando).
+const START_SPEED: float = 0.12
+const STOP_SPEED: float = 0.06
+const BRAKING_STOP_SPEED: float = 0.6
+const WALK_TIME: float = 0.16
+## Parado, o pé esquerdo fica à frente e à esquerda do direito (m, no clipe Idle).
+const IDLE_STANCE: Vector3 = Vector3(0.2, 0.0, 0.37)
+## A fase em que se sai andando com o pé esquerdo no chão e o direito já no ar.
+const START_PHASE: float = -0.05
+## Tempo (s) no ar antes de virar pulo: descer uma guia segue no passo.
+const AIR_GRACE: float = 0.15
+## Subindo mais rápido que isto (m/s) é pulo na hora.
+const JUMP_RISE: float = 1.0
+const AIR_TIME: float = 0.10
+const LAND_TIME: float = 0.22
+## Um salto de lugar: mais longe que isto (m), mais o que a velocidade explica em
+## JUMP_SECONDS. É o elevador, a casa que muda de endereço, a visita que reaparece e
+## a troca de visão (o corpo avança os 0,3 m do recuo da primeira pessoa).
+const PLACE_JUMP: float = 0.25
+const JUMP_SECONDS: float = 0.2
+## A cabeça e o tronco voltam para onde se olha (a 24.9 põe o limite e a altura).
+const HEAD_TIME: float = 0.05
+const TRUNK_TIME: float = 0.12
+const TRUNK_SHARE: float = 0.55
+## O maior atraso do quadril em relação ao olhar, logo acima do TURN_LIMIT. Com 70° ou
+## mais, num giro rápido andando, o ombro aparecia na câmera da primeira pessoa.
+const TWIST_MAX: float = deg_to_rad(62.0)
+
+## Os passos para a frente, do mais lento ao mais rápido.
+const FORWARD: Array[StringName] = [AvatarClips.WALK, AvatarClips.RUN, AvatarClips.SPRINT]
+const JUMP_PARTS: Array[StringName] = [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR, AvatarClips.JUMP_LAND]
+
+# --- O que o AvatarLegs lê (os ângulos são no mundo) ---
+var walking: bool = false
+## Quanto do passo aparece (0 parado, 1 andando) e quanto do pulo (0 a 1).
+var walk: float = 0.0
+var air: float = 0.0
+var hips_yaw: float = 0.0
+var step_yaw: float = 0.0
+var trunk_yaw: float = 0.0
+var head_yaw: float = 0.0
+## O tamanho do passo, em relação ao do clipe.
+var stride: float = 1.0
+## Para onde (X e Z do mundo) e quanto (rad) o corpo se inclina.
+var lean: Vector2 = Vector2.ZERO
+var sink: float = 0.0
+## Muda a cada recomeço (settle): os pés esquecem onde estavam.
+var restarts: int = 0
+
+var _tree: AnimationTree
+var _place: Transform3D = Transform3D.IDENTITY
+var _velocity: Vector3 = Vector3.ZERO
+var _on_floor: bool = true
+var _fresh: bool = true
+var _before: Vector2 = Vector2.ZERO
+var _acceleration: Vector2 = Vector2.ZERO
+var _lean_speed: Vector2 = Vector2.ZERO
+var _sink_speed: float = 0.0
+var _hips_speed: float = 0.0
+var _crooked: float = 0.0
+var _turning: bool = false
+var _back: float = 0.0
+var _phase: float = 0.0
+var _last_foot: int = 1
+var _stepped: bool = false
+var _air_seconds: float = 0.0
+var _airborne: bool = false
+var _fall: float = 0.0
+var _jump_part: StringName = &""
+
+
+func _init(model: Node3D, player: AnimationPlayer) -> void:
+	_tree = AnimationTree.new()
+	_tree.name = "MotionTree"
+	_tree.tree_root = _make_tree(player)
+	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	model.add_child(_tree)
+	_tree.anim_player = _tree.get_path_to(player)
+	_tree.active = true
+
+
+## O movimento de agora: "place" é o corpo no mundo, "velocity" é no espaço dele.
+## Se o corpo saltou de lugar, tudo que está no mundo salta junto: em relação à sala
+## (ou à cabine do elevador), nada mudou. Devolve o deslocamento desse salto.
+func feed(place: Transform3D, velocity: Vector3, on_floor: bool) -> Transform3D:
+	var motion := Transform3D.IDENTITY
+	if not _fresh and place.origin.distance_to(_place.origin) > PLACE_JUMP + velocity.length() * JUMP_SECONDS:
+		motion = place * _place.affine_inverse()
+		var turn := yaw_of(motion.basis)
+		hips_yaw += turn
+		step_yaw += turn
+		trunk_yaw += turn
+		head_yaw += turn
+		_before = _before.rotated(-turn)
+		_acceleration = _acceleration.rotated(-turn)
+		lean = lean.rotated(-turn)
+		_lean_speed = _lean_speed.rotated(-turn)
+	_place = place
+	_velocity = place.basis * velocity
+	_on_floor = on_floor
+	return motion
+
+
+## Recomeça do estado de agora, sem transição: de frente, sem inclinação nem passo
+## no meio. É a chegada a um lugar novo (o teleporte, o provador).
+func settle() -> void:
+	_fresh = true
+	restarts += 1
+
+
+## Quanto (rad) o quadril está virado em relação à frente do corpo. Com o limite do
+## advance(): quem pergunta antes dele já tem o olhar novo e ainda o quadril velho.
+func hips_turn() -> float:
+	return 0.0 if _fresh else clampf(wrapf(hips_yaw - yaw_of(_place.basis), -PI, PI), -TWIST_MAX, TWIST_MAX)
+
+
+## A fase do passo (0 a 1; 0 = o pé esquerdo no chão, debaixo do quadril), ou -1 parado.
+func phase() -> float:
+	return _phase if walking else -1.0
+
+
+func is_airborne() -> bool:
+	return _airborne
+
+
+## Um pé tocou o chão desde a última pergunta?
+func take_step() -> bool:
+	var stepped := _stepped
+	_stepped = false
+	return stepped
+
+
+## Um pé acabou o passinho do giro parado (o AvatarLegs avisa).
+func foot_landed() -> void:
+	_stepped = true
+
+
+## Avança as contas. A pose é à parte (pose_clips).
+func advance(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var front := yaw_of(_place.basis)
+	var flat := Vector2(_velocity.x, _velocity.z)
+	var speed := flat.length()
+	if _fresh:
+		_restart(front, flat, speed)
+	_acceleration = _acceleration.lerp((flat - _before) / delta, follow(delta, 0.05))
+	_before = flat
+	_update_step(delta, flat, speed)
+	_update_heading(delta, front, flat)
+	_update_air(delta)
+	_update_weight(delta, flat)
+	var twist := wrapf(front - hips_yaw, -PI, PI)
+	head_yaw = lerp_angle(head_yaw, hips_yaw + twist, follow(delta, HEAD_TIME))
+	trunk_yaw = lerp_angle(trunk_yaw, hips_yaw + twist * TRUNK_SHARE, follow(delta, TRUNK_TIME))
+
+
+## Toca os clipes na mistura de agora (só para o corpo que alguém vê).
+func pose_clips(delta: float) -> void:
+	_tree.set(&"parameters/forward/blend_position", _before.length())
+	_tree.set(&"parameters/way/blend_amount", _back)
+	_tree.set(&"parameters/step/seek_request", _phase)
+	_tree.set(&"parameters/walk/blend_amount", smoothstep(0.0, 1.0, walk))
+	_tree.set(&"parameters/air/blend_amount", smoothstep(0.0, 1.0, air))
+	_tree.advance(delta)
+
+
+func _restart(front: float, flat: Vector2, speed: float) -> void:
+	_fresh = false
+	_before = flat
+	_acceleration = Vector2.ZERO
+	lean = Vector2.ZERO
+	_lean_speed = Vector2.ZERO
+	sink = 0.0
+	_sink_speed = 0.0
+	_hips_speed = 0.0
+	_turning = false
+	_crooked = 0.0
+	walking = speed > START_SPEED
+	walk = 1.0 if walking else 0.0
+	air = 0.0
+	_airborne = false
+	_air_seconds = 0.0
+	_fall = 0.0
+	hips_yaw = front
+	step_yaw = front
+	trunk_yaw = front
+	head_yaw = front
+
+
+# --- O passo ---------------------------------------------------------------------------
+
+func _update_step(delta: float, flat: Vector2, speed: float) -> void:
+	var braking := _acceleration.dot(flat) < -speed
+	if not walking and speed > START_SPEED and not braking:
+		# Sai o pé que está atrás, no sentido do caminho; o outro fica no chão.
+		walking = true
+		var way := Vector3(flat.x, 0.0, flat.y).rotated(Vector3.UP, -hips_yaw)
+		_last_foot = 0 if way.dot(IDLE_STANCE) > 0.0 else 1
+		_phase = fposmod(START_PHASE + 0.5 * _last_foot, 1.0)
+	elif walking and (speed < STOP_SPEED or (braking and speed < BRAKING_STOP_SPEED)):
+		walking = false
+	walk = move_toward(walk, 1.0 if walking else 0.0, delta / WALK_TIME)
+	if not walking:
+		return
+	# A tabela é do AvatarClips: a volta misturada, e onde cada pé pisa nela.
+	var gait := _gait(speed)
+	var natural := lerpf(_number(FORWARD[0], "speed"), _number(AvatarClips.WALK_BACK, "speed"), _back)
+	var length: float = gait["stride"]
+	var cadence := speed / length
+	stride = 1.0
+	if speed < natural:
+		# Mais devagar que o clipe: menos passos, e mais curtos.
+		cadence = natural / length * (0.55 + 0.45 * speed / natural)
+		stride = speed / (cadence * length)
+	elif _back > 0.5:
+		# Não há clipe de ré rápido: metade em mais passos, metade em passos maiores.
+		cadence = natural / length * sqrt(speed / natural)
+		stride = speed / (cadence * length)
+	var from := _phase
+	_phase = fposmod(_phase + cadence * delta, 1.0)
+	var contacts: Array[float] = gait["contacts"]
+	for foot in 2:
+		# Passou pelo ponto em que o pé pisa? Um pé só pisa depois do outro.
+		var was := fposmod(from - contacts[foot], 1.0)
+		var now := fposmod(_phase - contacts[foot], 1.0)
+		if foot != _last_foot and now < was:
+			_last_foot = foot
+			_stepped = _stepped or not _airborne
+
+
+## O passo a esta velocidade: quanto anda por volta e onde cada pé pisa, misturados
+## com os mesmos pesos que a árvore dá aos clipes.
+func _gait(speed: float) -> Dictionary:
+	var k := 1
+	while k < FORWARD.size() - 1 and speed > _number(FORWARD[k], "speed"):
+		k += 1
+	var slow := FORWARD[k - 1]
+	var fast := FORWARD[k]
+	var weight := clampf(inverse_lerp(_number(slow, "speed"), _number(fast, "speed"), speed), 0.0, 1.0)
+	var contacts: Array[float] = []
+	for foot in 2:
+		var ahead := _between(AvatarClips.contacts(slow)[foot], AvatarClips.contacts(fast)[foot], weight)
+		contacts.append(_between(ahead, AvatarClips.contacts(AvatarClips.WALK_BACK)[foot], _back))
+	return {
+		"stride": lerpf(lerpf(AvatarClips.stride(slow), AvatarClips.stride(fast), weight),
+				AvatarClips.stride(AvatarClips.WALK_BACK), _back),
+		"contacts": contacts,
+	}
+
+
+## Mistura duas frações da volta pelo caminho mais curto (0,95 e 0,05 são vizinhas).
+static func _between(a: float, b: float, weight: float) -> float:
+	return fposmod(a + wrapf(b - a, -0.5, 0.5) * weight, 1.0)
+
+
+static func _number(clip: StringName, key: String) -> float:
+	return float(AvatarClips.CLIPS[clip][key])
+
+
+# --- Para onde o quadril e as pernas apontam ------------------------------------------------
+
+func _update_heading(delta: float, front: float, flat: Vector2) -> void:
+	var target := hips_yaw
+	var time := HIPS_TIME
+	if walking:
+		_turning = false
+		_crooked = 0.0
+		var path := wrapf(atan2(flat.x, flat.y) - front, -PI, PI)
+		var backwards := absf(path) > (BACK_BELOW if _back > 0.5 else BACK_ABOVE)
+		_back = move_toward(_back, 1.0 if backwards else 0.0, delta / BACK_TIME)
+		if backwards:
+			path = wrapf(path + PI, -PI, PI)
+		target = front + path * HIPS_SHARE
+		step_yaw = lerp_angle(step_yaw, front + path, follow(delta, 0.05))
+	else:
+		if walk <= 0.0:
+			_back = 0.0
+		var off := wrapf(front - hips_yaw, -PI, PI)
+		_crooked = _crooked + delta if absf(off) > TURN_UNEASY else 0.0
+		if absf(off) > TURN_LIMIT or _crooked > TURN_PATIENCE:
+			_turning = true
+		if _turning:
+			target = front
+			time = TURN_TIME
+			if absf(off) < deg_to_rad(3.0) and absf(_hips_speed) < 0.3:
+				_turning = false
+	var spring := _spring(wrapf(hips_yaw - target, -PI, PI), _hips_speed, time, delta)
+	var turned := wrapf(target + spring.x - hips_yaw, -PI, PI)
+	_hips_speed = spring.y
+	if not walking:
+		turned = clampf(turned, -TURN_MAX_SPEED * delta, TURN_MAX_SPEED * delta)
+		_hips_speed = clampf(_hips_speed, -TURN_MAX_SPEED, TURN_MAX_SPEED)
+	# O tronco só torce até TWIST_MAX: num giro rápido, o quadril é arrastado. Sem isto
+	# ele ficava de costas para o olhar, na frente da câmera da primeira pessoa.
+	hips_yaw = front + clampf(wrapf(hips_yaw + turned - front, -PI, PI), -TWIST_MAX, TWIST_MAX)
+	if not walking:
+		step_yaw = lerp_angle(step_yaw, hips_yaw, follow(delta, 0.05))
+	step_yaw = hips_yaw + clampf(wrapf(step_yaw - hips_yaw, -PI, PI), -LEGS_MAX, LEGS_MAX)
+
+
+# --- O pulo --------------------------------------------------------------------------------
+
+func _update_air(delta: float) -> void:
+	if _on_floor:
+		if _airborne:
+			_airborne = false
+			_play_jump(AvatarClips.JUMP_LAND)
+			var force := clampf(_fall / LAND_SPEED, 0.0, LAND_MAX)
+			# O empurrão que leva a mola até LAND_SINK e a traz de volta.
+			_sink_speed -= LAND_SINK * force * exp(1.0) * _stiffness(SINK_TIME)
+		_air_seconds = 0.0
+		_fall = 0.0
+		air = move_toward(air, 0.0, delta / (AIR_TIME if walking else LAND_TIME))
+		return
+	_air_seconds += delta
+	_fall = maxf(_fall, -_velocity.y)
+	if not _airborne and (_velocity.y > JUMP_RISE or _air_seconds >= AIR_GRACE):
+		_airborne = true
+		_play_jump(AvatarClips.JUMP_START if _velocity.y > JUMP_RISE else AvatarClips.JUMP_AIR)
+	if _airborne:
+		air = move_toward(air, 1.0, delta / AIR_TIME)
+		if _jump_part == AvatarClips.JUMP_START and _velocity.y < JUMP_RISE:
+			_play_jump(AvatarClips.JUMP_AIR)
+
+
+func _play_jump(part: StringName) -> void:
+	_jump_part = part
+	_tree.set(&"parameters/jump/transition_request", String(part))
+
+
+# --- A inclinação e o molejo ------------------------------------------------------------------
+
+func _update_weight(delta: float, flat: Vector2) -> void:
+	var push := _acceleration.length()
+	var wanted := Vector2.ZERO
+	if push > 0.01:
+		wanted = _acceleration / push * LEAN_MAX * tanh(push / LEAN_ACCELERATION) * (1.0 - air)
+	var x := _spring(lean.x - wanted.x, _lean_speed.x, LEAN_TIME, delta)
+	var y := _spring(lean.y - wanted.y, _lean_speed.y, LEAN_TIME, delta)
+	lean = wanted + Vector2(x.x, y.x)
+	_lean_speed = Vector2(x.y, y.y)
+	# Só arrancar e frear afundam (na curva, a força é de lado).
+	var along := absf(_acceleration.dot(flat.normalized())) if flat.length() > 0.01 else push
+	var low := -BRAKE_SINK * tanh(along / LEAN_ACCELERATION) * (1.0 - air)
+	var bounce := _spring(sink - low, _sink_speed, SINK_TIME, delta)
+	sink = low + bounce.x
+	_sink_speed = bounce.y
+
+
+# --- Ajudantes ----------------------------------------------------------------------------------
+
+## Uma mola que chega sem passar do ponto, pela conta exata: dá o mesmo resultado em
+## qualquer taxa de quadros. "off" é o quanto falta; devolve (o que ainda falta, a
+## velocidade). "time" é o tempo em que ela faz metade do caminho.
+static func _spring(off: float, speed: float, time: float, delta: float) -> Vector2:
+	var w := _stiffness(time)
+	var push := speed + w * off
+	var fade := exp(-w * delta)
+	return Vector2((off + push * delta) * fade, (speed - w * push * delta) * fade)
+
+
+static func _stiffness(time: float) -> float:
+	return 1.68 / time
+
+
+## O quanto seguir um alvo neste quadro, igual em qualquer taxa de quadros.
+static func follow(delta: float, time: float) -> float:
+	return 1.0 - exp(-delta / time)
+
+
+static func yaw_of(basis: Basis) -> float:
+	return atan2(basis.z.x, basis.z.z)
+
+
+# --- A árvore dos clipes ---------------------------------------------------------------------------
+
+## parado ↔ (frente ↔ ré, na fase do passo) ↔ pulo.
+func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
+	var tree := AnimationNodeBlendTree.new()
+	var forward := AnimationNodeBlendSpace1D.new()
+	forward.min_space = 0.0
+	forward.max_space = 20.0
+	for clip in FORWARD:
+		forward.add_blend_point(_step_node(clip), _number(clip, "speed"), -1, clip)
+	var jump := AnimationNodeTransition.new()
+	jump.xfade_time = 0.08
+	for part in JUMP_PARTS:
+		jump.add_input(part)
+	tree.add_node(&"idle", _clip_node(AvatarClips.IDLE))
+	tree.add_node(&"forward", forward)
+	tree.add_node(&"back", _step_node(AvatarClips.WALK_BACK))
+	tree.add_node(&"way", AnimationNodeBlend2.new())
+	tree.add_node(&"step", AnimationNodeTimeSeek.new())
+	tree.add_node(&"walk", AnimationNodeBlend2.new())
+	tree.add_node(&"jump", jump)
+	tree.add_node(&"air", AnimationNodeBlend2.new())
+	tree.connect_node(&"way", 0, &"forward")
+	tree.connect_node(&"way", 1, &"back")
+	tree.connect_node(&"step", 0, &"way")
+	tree.connect_node(&"walk", 0, &"idle")
+	tree.connect_node(&"walk", 1, &"step")
+	for i in JUMP_PARTS.size():
+		tree.add_node(JUMP_PARTS[i], _clip_node(JUMP_PARTS[i]))
+		tree.connect_node(&"jump", i, JUMP_PARTS[i])
+	tree.connect_node(&"air", 0, &"walk")
+	tree.connect_node(&"air", 1, &"jump")
+	tree.connect_node(&"output", 0, &"air")
+	return tree
+
+
+static func _clip_node(clip: StringName) -> AnimationNodeAnimation:
+	var node := AnimationNodeAnimation.new()
+	node.animation = clip
+	return node
+
+
+## Um clipe de passo com a volta esticada para 1 s: a mesma fase serve a todos, e os
+## pés de dois clipes misturados pisam juntos.
+static func _step_node(clip: StringName) -> AnimationNodeAnimation:
+	var node := _clip_node(clip)
+	node.use_custom_timeline = true
+	node.timeline_length = 1.0
+	node.stretch_time_scale = true
+	node.loop_mode = Animation.LOOP_LINEAR
+	return node

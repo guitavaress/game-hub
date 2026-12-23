@@ -3,7 +3,7 @@ tools/blender/juntar_animacoes.py a partir de três fontes, todas CC0 1.0 (domí
 público, https://creativecommons.org/publicdomain/zero/1.0/):
 
 1. "Animated Human", de Quaternius (https://poly.pizza/m/c3Ibh9I3udk):
-   Walk, Run e Jump. É também o esqueleto (o corpo está em assets/quaternius/).
+   Walk e Run. É também o esqueleto (o corpo está em assets/quaternius/).
 
 2. "Universal Animation Library" (Standard), de Quaternius
    (https://quaternius.com/packs/universalanimationlibrary.html):
