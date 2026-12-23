@@ -18,6 +18,11 @@ extends Node
 ## 19.7: um fundo "avulsos" (os pássaros da floresta) toca um dos arquivos de
 ## tempos em tempos (o intervalo e o tom do perfil), na mesma camada baixa e
 ## com o mesmo volume pelo peso; longe do bioma, não toca.
+##
+## 24.15: DENTRO DE CASA não há névoa de altura. Na Godot ela só depende da
+## altura do ponto, e não da distância: era um véu igual em tudo, até no móvel
+## a 1 m. Ao cruzar a porta ela some (e na saída volta) em DOOR_FOG_SECONDS. A
+## névoa de distância e a cor do bioma continuam, na vista da janela.
 
 const UPDATE_INTERVAL: float = 0.1
 const CITY_AMBIENCE_GROUP: StringName = &"city_ambience_bed"
@@ -34,6 +39,8 @@ const HIGH_WIND_BOOST_DB: float = 6.0
 const DEFAULT_LOOKOUT_HEIGHT: float = 32.0
 ## Bruma até um quarto da subida: a cota não acompanha o jogador.
 const FOG_HEIGHT_FRACTION: float = 0.25
+## Quanto a névoa de altura leva para sumir ao entrar em casa e voltar ao sair.
+const DOOR_FOG_SECONDS: float = 1.0
 
 var _spec: BiomeSpec
 var _zones: Array[Rect2] = []
@@ -56,6 +63,13 @@ var _audio_tween: Tween
 var _ducked_beds: Array[AudioStreamPlayer] = []
 ## Se a última mistura de névoa do DayNight foi escrita por esta.
 var _has_voice: bool = false
+## O peso da névoa que vai ao DayNight (o quanto passa da segunda colocada).
+var _fog_weight: float = 0.0
+## Quanto da névoa de altura vale: 1 na rua, 0 dentro de casa. "_door_target" é
+## para onde ela vai; -1 = ainda não olhou (a primeira vez entra já no ponto).
+var _height_share: float = 1.0
+var _door_target: float = -1.0
+var _door_tween: Tween
 
 
 ## base_height é o Y global do chão do bairro (0 na cidade atual).
@@ -153,14 +167,51 @@ func update_now() -> void:
 	var weights: Vector2 = wind_weights(_player.global_position)
 	_weight = weights.x
 	var runner_up: float = _runner_up_weight()
-	var voice: bool = runner_up >= 0.0
-	if voice and is_instance_valid(_day_night):
-		# O quanto passa da segunda colocada (sozinha, o próprio peso).
-		_day_night.set_fog_overlay(maxf(_weight - runner_up, 0.0),
-				_spec.fog_density_scale, _spec.fog_tint, _spec.fog_tint_amount,
-				_base_height + _lookout_height() * FOG_HEIGHT_FRACTION, _spec.fog_height_density)
-	_has_voice = voice
-	_mix_audio(weights, voice)
+	_has_voice = runner_up >= 0.0
+	# O quanto passa da segunda colocada (sozinha, o próprio peso).
+	_fog_weight = maxf(_weight - runner_up, 0.0)
+	_follow_door()
+	_send_fog()
+	_mix_audio(weights, _has_voice)
+
+
+## A névoa deste bioma vai ao DayNight, se esta é a voz.
+func _send_fog() -> void:
+	if not _has_voice or not is_instance_valid(_day_night):
+		return
+	_day_night.set_fog_overlay(_fog_weight, _spec.fog_density_scale, _spec.fog_tint, _spec.fog_tint_amount,
+			_base_height + _lookout_height() * FOG_HEIGHT_FRACTION, _spec.fog_height_density * _height_share)
+
+
+## O jogador está em casa? (O mesmo critério do DistrictWeather.)
+func _indoors() -> bool:
+	return _player.has_method("is_indoors") and bool(_player.call("is_indoors"))
+
+
+## Cruzou a porta de casa: a névoa de altura vai a 0 (dentro) ou volta (fora),
+## quadro a quadro, para não dar degrau. Todas as atmosferas acompanham, com ou
+## sem a voz. Sem passagem em dois casos: na primeira vez (quem abre o hub em
+## casa já está sem o véu) e na viagem rápida (o metrô, a visita), que troca de
+## lugar com a tela preta e clareia antes de 1 s.
+func _follow_door() -> void:
+	var target: float = 0.0 if _indoors() else 1.0
+	if target == _door_target:
+		return
+	var at_once: bool = _door_target < 0.0 \
+			or (_player.has_method("is_traveling") and bool(_player.call("is_traveling")))
+	_door_target = target
+	if _door_tween != null:
+		_door_tween.kill()
+	if at_once:
+		_height_share = target
+		return
+	_door_tween = create_tween()
+	_door_tween.tween_method(_set_height_share, _height_share, target, DOOR_FOG_SECONDS)
+
+
+func _set_height_share(value: float) -> void:
+	_height_share = value
+	_send_fog()
 
 
 ## O maior peso entre as outras atmosferas no mesmo ponto, ou -1 se outra
@@ -302,6 +353,9 @@ func _mix_audio(weights: Vector2, voice: bool) -> void:
 func _reset_effects() -> void:
 	if _audio_tween != null:
 		_audio_tween.kill()
+	if _door_tween != null:
+		_door_tween.kill()
+	_door_target = -1.0
 	_weight = 0.0
 	# Só a voz limpa a névoa: as outras não mexem na mistura de quem fala.
 	if _has_voice and is_instance_valid(_day_night):

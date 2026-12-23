@@ -284,7 +284,7 @@ func _check_walk(city: Node, deck: Node3D, field: Heightfield, trail: MountainTr
 	var reached := 0
 	Input.action_press("move_forward")
 	for goal in route:
-		for frame in 60 * 6:
+		for frame in 60 * 20:  # folga: quem decide é o lugar
 			await physics_frame
 			var here := Vector2(player.global_position.x, player.global_position.z)
 			var to_goal := goal - here

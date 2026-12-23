@@ -2,13 +2,28 @@ class_name AvatarBody
 extends Node3D
 ## O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 ## em pé na origem deste nó e olhando para +Z, pinta cada parte com a cor do
-## AvatarSpec e toca as animações (Idle e Walk). Os hologramas dos amigos
+## AvatarSpec e toca os movimentos da tabela (AvatarClips). Os hologramas dos amigos
 ## (FriendNpc) usam este corpo com o material de holograma por cima, e o seu
 ## corpo (PlayerAvatar, Fase 20.3: a primeira pessoa e o espelho) usa com as cores.
 ##
-## Fase 20.1: o corpo também anda sozinho pela velocidade (animate), esconde a
-## cabeça (set_head_hidden, para a primeira pessoa) e escolhe como faz sombra
-## (set_shadow_mode).
+## Fase 20.1: o corpo esconde a cabeça (set_head_hidden, para a primeira pessoa) e
+## escolhe como faz sombra (set_shadow_mode).
+##
+## Fase 24.6: o corpo ANDA COM PESO. Quem o usa chama move() a cada quadro, com a
+## velocidade, e o corpo escolhe os passos, se inclina, gira parado com os pés, pula e
+## afunda ao pousar (AvatarMotion e AvatarLegs, que ninguém de fora conhece). A frente
+## do nó é para onde se OLHA; o quadril acompanha no tempo dele. Quem nunca chama
+## move() (o holograma) só toca o play_idle() e não paga nada disto.
+##
+## Fase 24.9: o corpo OLHA (AvatarLook). look_at_point() vira a cabeça e o tronco para um
+## ponto do mundo, até o limite do pescoço; look_ahead() volta para a frente. Vale para
+## qualquer corpo, também o que nunca anda.
+##
+## Fase 24.10: a MÃO ALCANÇA (AvatarHand). reach() leva a mão mais perto a um ponto do
+## mundo, is_touching() diz se ela chegou, e release_hand() a solta.
+##
+## Fase 24.11: o corpo faz GESTOS (AvatarGestures). play_gesture() pede um pelo número, e
+## get_gesture() diz qual é o de agora. Andar, pular e deitar acabam com ele.
 ##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
@@ -24,46 +39,27 @@ const BODY_SCENES: Dictionary[String, PackedScene] = {
 	"human": preload("res://assets/quaternius/animated_human.glb"),
 }
 const PALETTE_SHADER: Shader = preload("res://components/avatar/avatar_palette.gdshader")
-const IDLE_ANIMATION: String = "Human Armature|Idle"
-const WALK_ANIMATION: String = "Human Armature|Walk"
-const RUN_ANIMATION: String = "Human Armature|Run"
-const JUMP_ANIMATION: String = "Human Armature|Jump"
-const DEFAULT_HEIGHT: float = 1.7
+const IDLE_ANIMATION: String = AvatarClips.IDLE
+## A altura (m) do topo da cabeça até a sola. O corpo sempre teve este tamanho na
+## tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
+const DEFAULT_HEIGHT: float = 1.797
 ## Como o corpo faz sombra: normal, nenhuma, ou só a sombra (o corpo some e a
 ## sombra fica; é como a sombra com cabeça aparece mesmo na primeira pessoa).
 enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
-## Velocidades horizontais (m/s). O jogador anda a 5 e corre a 9.
-## Fase 20.3: a corrida começa em 3,5. Com o Walk até 5 m/s, o passo ficava a
-## 3,15 vezes a velocidade normal (um desenho animado); a 5 m/s o Run fica a
-## 1,32 e a 9 m/s, a 2,38. Andar a 5 m/s é, de fato, um trote.
-const MOVE_THRESHOLD: float = 0.6   # abaixo disto: parado (Idle)
-const RUN_THRESHOLD: float = 3.5
-## Quanto o pé anda por ciclo da animação, na altura padrão de 1,7 m. Medido
-## amostrando o osso LeftFoot em 60 quadros de cada ciclo: nos quadros em que o
-## pé está no chão (altura a até 4 cm do mínimo), ele corre para trás na
-## velocidade do corpo; velocidade do pé x duração do ciclo = passada.
-## Walk: 1,585 m/s x 1,0 s = 1,585 m. Run: 3,78 m/s x 0,625 s = 2,362 m.
-const WALK_STRIDE: float = 1.585    # metros por ciclo do Walk (ciclo de 1,0 s)
-const RUN_STRIDE: float = 2.362     # metros por ciclo do Run (ciclo de 0,625 s)
-const WALK_CYCLE: float = 1.0       # segundos do Walk
-const RUN_CYCLE: float = 0.625      # segundos do Run
-## Limite da cadência: abaixo de 0,5 o passo vira câmera lenta, e acima de 3,2
-## (o jogador andando a 5 m/s) vira desenho animado. Fora disso o pé desliza um
-## pouco, o que é melhor que um corpo ridículo.
-const MIN_SPEED_SCALE: float = 0.5
-const MAX_SPEED_SCALE: float = 3.2
-## Tempo (s) da mistura entre duas animações, para a pose não dar um pulo.
-const BLEND_TIME: float = 0.2
-## Tempo (s) no ar antes de trocar para o Jump (Fase 20.3.1). Descer uma guia
-## tira o pé do chão por um instante, e o corpo pulava por um quadro.
-const AIR_GRACE: float = 0.15
+## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
+## parte da pose que o anterior deixou). O "Look" é o tronco e a cabeça (24.9), e o "Hand",
+## a mão que alcança (24.10). Os pés no chão (24.8) são parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
+## Deitado ou sentado, os do meio desligam.
+const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"HeadHider"]
+## O DETALHE dos pés no chão (24.8): pela distância da câmera (o normal), sempre ou nunca.
+enum Detail { AUTO, FULL, SIMPLE }
 ## Quanto o osso da cabeça encolhe ao esconder (não é zero, que quebra a matriz).
 const HIDDEN_HEAD_SCALE: float = 0.001
 ## O osso encolhido ao esconder a cabeça (Fase 20.3): o pescoço, que leva a
 ## cabeça junto. Só com o Head, olhando para baixo, a câmera via o toco do
 ## pescoço e a cabeça num ponto em cima dele.
-const HIDDEN_HEAD_BONE: String = "Neck"
+const HIDDEN_HEAD_BONE: StringName = AvatarClips.NECK
 ## Onde termina cada faixa do UV (v), na ordem do AvatarSpec.ZONES: abaixo de
 ## 0,2 é pele, até 0,36 olhos, até 0,5 cabelo, até 0,72 camiseta, e o resto calça.
 const ZONE_LIMITS: Array[float] = [0.2, 0.36, 0.5, 0.72]
@@ -101,8 +97,17 @@ var _meshes: Array[MeshInstance3D] = []
 ## primeira vez que alguém pede.
 var _shadow_twins: Array[MeshInstance3D] = []
 var _palette: ShaderMaterial
-## Quando (ms, Time.get_ticks_msec) o corpo saiu do chão; -1 = no chão.
-var _air_since: int = -1
+## O movimento (criado no primeiro move() ou settle()).
+var _motion: AvatarMotion
+var _legs: AvatarLegs
+## O olhar (criado no primeiro move(), settle() ou look_at_point()).
+var _look: AvatarLook
+## A mão que alcança (criada no primeiro reach()).
+var _hand: AvatarHand
+## O gesto de agora (24.11), e a pose a que volta o corpo que nunca anda.
+var _gestures: AvatarGestures = AvatarGestures.new()
+var _still_clip: StringName = IDLE_ANIMATION
+var _detail: Detail = Detail.AUTO
 
 
 ## A máscara de "layers" que deixa o corpo só no reflexo.
@@ -143,7 +148,10 @@ func _ready() -> void:
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
 		_meshes.append(node as MeshInstance3D)
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	_animation_player = _model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	# O corpo vem sem animação: os clipes são os mesmos para todos os corpos.
+	_animation_player = AnimationPlayer.new()
+	_model.add_child(_animation_player)
+	_animation_player.add_animation_library(&"", AvatarClips.library())
 
 	_palette = ShaderMaterial.new()
 	_palette.shader = PALETTE_SHADER
@@ -159,8 +167,13 @@ func _ready() -> void:
 	_head_modifier = HeadHider.new()
 	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
 	_head_modifier.active = _head_hidden
-	_skeleton.add_child(_head_modifier)
+	_add_modifier(&"HeadHider", _head_modifier)
 	_fit()
+	set_process(_motion != null or _look != null)
+
+
+func _process(delta: float) -> void:
+	advance(delta)
 
 
 ## Troca as cores na hora (o espelho chama a cada amostra clicada).
@@ -206,47 +219,284 @@ func set_render_layers(layers: int) -> void:
 		_swap(mesh, layers)
 
 
-## Parado, respirando. start = de onde começar (0 a 1), para dois corpos
-## lado a lado não respirarem juntos.
+## Parado, respirando, para o corpo que nunca anda (o holograma; quem anda usa o
+## settle). start = de onde começar (0 a 1), para dois corpos lado a lado não
+## respirarem juntos.
 func play_idle(start: float = 0.0) -> void:
-	_play_loop(IDLE_ANIMATION, start)
+	_animation_player.play(IDLE_ANIMATION)
+	_animation_player.seek(start * _animation_player.current_animation_length, true)
 
 
-func play_walk(start: float = 0.0) -> void:
-	_play_loop(WALK_ANIMATION, start)
+## O MOVIMENTO DE AGORA (Fase 24.6), a cada quadro: a velocidade (m/s) no espaço do
+## corpo (+Z para a frente, +X para a esquerda dele, Y para cima) e se está no chão.
+## Se o corpo saltou de lugar desde a última vez, a pose vai junto com ele.
+func move(velocity: Vector3, on_floor: bool) -> void:
+	_make_motion()
+	var jumped := _motion.feed(global_transform.orthonormalized(), velocity, on_floor)
+	if jumped != Transform3D.IDENTITY:
+		_legs.feet.carry(jumped)
+		_look.carry(AvatarMotion.yaw_of(jumped.basis))
 
 
-## Escolhe a animação pelo estado e acerta a cadência pela velocidade real.
-## horizontal_speed = m/s no plano (sem a vertical); on_floor falso = no ar.
-## Pode ser chamada todo quadro: só troca a animação quando o estado muda.
-## No ar, o Jump só entra depois de AIR_GRACE segundos (uma queda curta, como
-## descer uma guia, segue no passo).
-func animate(horizontal_speed: float, on_floor: bool) -> void:
-	if _animation_player == null:
+## Recomeça a pose já, de frente e sem transição: chegou a um lugar novo.
+func settle() -> void:
+	_make_motion()
+	_motion.settle()
+	_look.forget()
+	if _hand != null:
+		_hand.forget()
+	stop_gesture()
+	_gestures.forget()
+
+
+## OLHA PARA UM PONTO do mundo (Fase 24.9), até look_ahead() ou outro ponto. A cabeça vai
+## aos poucos e para no limite do pescoço (AvatarLook.YAW_MAX). Só depois do add_child.
+func look_at_point(point: Vector3) -> void:
+	_make_look()
+	_look.point = point
+	if not _look.active:
+		_look.wake()
+		set_process(true)
+
+
+## Volta a olhar para a frente do corpo (é como ele nasce).
+func look_ahead() -> void:
+	if _look != null:
+		_look.point = Vector3.INF
+
+
+## LEVA A MÃO MAIS PERTO até um ponto do mundo (Fase 24.10), até o release_hand(). O ponto
+## pode andar, e a mão vai junto. O AvatarHand diz como ele se orienta.
+func reach(target: Node3D) -> void:
+	_make_hand()
+	_hand.reach(target)
+
+
+## A mão volta aos poucos ao balanço do passo. (Não larga a de quem aponta: ela é do gesto.)
+func release_hand() -> void:
+	if _hand != null:
+		_hand.release()
+
+
+func is_reaching() -> bool:
+	return _hand != null and _hand.is_reaching()
+
+
+## A mão já está no ponto?
+func is_touching() -> bool:
+	return _hand != null and _hand.is_touching()
+
+
+## A mão deste corpo (null em quem nunca alcançou nada), para os testes.
+func get_hand() -> AvatarHand:
+	return _hand
+
+
+## FAZ UM GESTO (Fase 24.11), pelo número da tabela. O zero, um número que não existe ou um
+## gesto que não cabe agora (andando, no ar, na cama) só param o que havia. Pedir de novo o
+## que já está tocando não muda nada: recomeçar daria um pulo no braço.
+func play_gesture(id: int) -> void:
+	if id == _gestures.id:
 		return
-	var now := Time.get_ticks_msec()
-	if on_floor:
-		_air_since = -1
-	elif _air_since < 0:
-		_air_since = now
-	var animation := IDLE_ANIMATION
-	var cadence := 1.0
-	if not on_floor and now - _air_since >= int(AIR_GRACE * 1000.0):
-		animation = JUMP_ANIMATION
-	elif horizontal_speed >= RUN_THRESHOLD:
-		animation = RUN_ANIMATION
-		cadence = horizontal_speed / (RUN_STRIDE / RUN_CYCLE)
-	elif horizontal_speed >= MOVE_THRESHOLD:
-		animation = WALK_ANIMATION
-		cadence = horizontal_speed / (WALK_STRIDE / WALK_CYCLE)
-	cadence = clampf(cadence, MIN_SPEED_SCALE, MAX_SPEED_SCALE) if animation != IDLE_ANIMATION \
-			and animation != JUMP_ANIMATION else 1.0
-	if _animation_player.has_animation(animation) and _animation_player.current_animation != animation:
-		var anim := _animation_player.get_animation(animation)
-		# O pulo toca uma vez e segura a pose; o resto fica em loop.
-		anim.loop_mode = Animation.LOOP_NONE if animation == JUMP_ANIMATION else Animation.LOOP_LINEAR
-		_animation_player.play(animation, BLEND_TIME)
-	_animation_player.speed_scale = cadence
+	stop_gesture()
+	if not AvatarGestures.exists(id) or not _fits(id):
+		return
+	var fresh := _gestures.shown == AvatarGestures.NONE
+	_gestures.start(id, _dance_time(id))
+	if AvatarGestures.is_dance(id):
+		add_to_group(AvatarGestures.DANCING)
+	if _motion != null:
+		return
+	# O corpo que nunca anda (o holograma): o clipe toca no AnimationPlayer dele.
+	set_process(true)
+	if AvatarGestures.clip_of(id) == &"":
+		return
+	if fresh and _animation_player.current_animation != "":
+		_still_clip = _animation_player.current_animation
+	_animation_player.play(AvatarGestures.clip_of(id), (AvatarGestures.TABLE[id]["blend"] as Vector2).x)
+	_animation_player.seek(_gestures.time)
+
+
+## Para o gesto, que sai aos poucos.
+func stop_gesture() -> void:
+	if _hand != null:
+		_hand.point_to(Vector3.ZERO)
+	_gestures.stop()
+	if is_in_group(AvatarGestures.DANCING):
+		remove_from_group(AvatarGestures.DANCING)
+
+
+## APONTAR: o dedo vai para onde o corpo olha (look_at_point; sem ponto, em frente), com o
+## braço da mão que alcança.
+func _aim_finger() -> void:
+	var goal := _look.point if _look != null else Vector3.INF
+	_make_hand()
+	_hand.point_to(to_local(goal) - Vector3(0.0, AvatarHand.POINT_FROM, 0.0) if goal.is_finite() else Vector3.BACK)
+
+
+## O número do gesto de agora (0 = nenhum).
+func get_gesture() -> int:
+	return _gestures.id
+
+
+## Onde na volta (0 a 1) o gesto está.
+func get_gesture_phase() -> float:
+	return _gestures.phase()
+
+
+## O estado do gesto, para as peças do corpo e os testes.
+func get_gestures() -> AvatarGestures:
+	return _gestures
+
+
+## O corpo, como está agora, pode fazer este gesto?
+func _fits(id: int) -> bool:
+	return (get_rest() <= 0.0 or AvatarGestures.fits_seated(id)) \
+			and (_motion == null or not (_motion.walking or _motion.is_airborne()))
+
+
+## DANÇAR JUNTO: a hora (s) da dança do corpo mais perto que já faz a mesma, ou o começo.
+func _dance_time(id: int) -> float:
+	var at := 0.0
+	var nearest := AvatarGestures.TOGETHER
+	for node in get_tree().get_nodes_in_group(AvatarGestures.DANCING):
+		var other := node as AvatarBody
+		if other == self or other.get_gesture() != id or other.get_world_3d() != get_world_3d() or not other.is_visible_in_tree():
+			continue
+		var away := global_position.distance_to(other.global_position)
+		if away <= nearest:
+			nearest = away
+			at = other._gestures.time
+	return at
+
+
+## Onde a animação do passo deixou a cabeça na última pose (m, no espaço do quadril), sem
+## contar o olhar nem o que as pernas fazem com o quadril (a escada, a freada): é o que a
+## câmera da primeira pessoa segue. INF = não há pose, ou ela é de um gesto: na dança a
+## cabeça balança muito, e a visão não pode ir junto.
+func get_walk_head() -> Vector3:
+	return _look.walk_head if _look != null else Vector3.INF
+
+
+## Um pé tocou o chão desde a última pergunta? (O som do passo.)
+func take_step() -> bool:
+	return _motion != null and _motion.take_step()
+
+
+## A fase do passo (0 a 1; 0 = o pé esquerdo no chão, debaixo do quadril), ou -1 parado.
+func get_step_phase() -> float:
+	return _motion.phase() if _motion != null else -1.0
+
+
+## No ar de verdade (pulando ou caindo; descer uma guia não conta).
+func is_airborne() -> bool:
+	return _motion != null and _motion.is_airborne()
+
+
+## Quanto (rad) o quadril está virado em relação à frente do corpo: parado, ele espera
+## a câmera; de lado, ele só acompanha em parte.
+func get_hips_turn() -> float:
+	return _motion.hips_turn() if _motion != null else 0.0
+
+
+## Os pés acham o chão e ficam onde pisaram (AvatarFeet)? No normal, só nos corpos perto
+## da câmera; o teste e a captura escolhem.
+func set_detail(level: Detail) -> void:
+	_detail = level
+
+
+func get_detail() -> Detail:
+	return _detail
+
+
+## Os pés deste corpo (null em quem nunca andou), para os testes e a medida.
+func get_feet() -> AvatarFeet:
+	return _legs.feet if _legs != null else null
+
+
+## Anda o tempo do corpo (o _process chama; o teste também, para escolher a taxa de
+## quadros). As contas correm sempre; a pose, que custa, só no corpo que aparece: ao
+## voltar, ele já está na fase certa do passo.
+func advance(delta: float) -> void:
+	if _motion != null:
+		_motion.advance(delta)
+	if _gestures.shown != AvatarGestures.NONE:
+		_advance_gesture(delta)
+	if _look != null:
+		_look.advance(delta, _motion != null)
+	if _hand != null:
+		_hand.advance(delta)
+	if _motion == null:
+		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar, mão nem gesto não há conta.
+		if (_look == null or not _look.active) and (_hand == null or not _hand.is_working()) \
+				and _gestures.shown == AvatarGestures.NONE:
+			set_process(false)
+		return
+	if is_visible_in_tree():
+		_motion.pose_clips(delta)
+		_look.read_walk()
+		_skeleton.advance(delta)
+	else:
+		_legs.forget()
+		_look.walk_head = Vector3.INF
+
+
+## O corpo pergunta como ELE está, e não o que aconteceu: qualquer caminho que o faça
+## andar, cair ou deitar acaba com o gesto.
+func _advance_gesture(delta: float) -> void:
+	var was := _gestures.id
+	if was != AvatarGestures.NONE and not _fits(was):
+		stop_gesture()
+	if _gestures.id == AvatarGestures.POINT:
+		_aim_finger()
+		if _gestures.is_ending(delta):
+			stop_gesture()
+	was = _gestures.shown
+	_gestures.advance(delta)
+	if _motion == null and _gestures.id == AvatarGestures.NONE and _animation_player.current_animation != _still_clip:
+		_animation_player.play(_still_clip, (AvatarGestures.TABLE[was]["blend"] as Vector2).y)
+
+
+func _make_hand() -> void:
+	if _hand == null:
+		_hand = AvatarHand.new()
+		_hand.setup(self, _skeleton)
+		_add_modifier(&"Hand", _hand)
+	if _motion == null:
+		set_process(true)  # o corpo que nunca anda dorme quando a mão volta
+
+
+func _make_look() -> void:
+	if _look != null:
+		return
+	_look = AvatarLook.new()
+	_look.setup(self, _skeleton)
+	_add_modifier(&"Look", _look)
+
+
+func _make_motion() -> void:
+	if _motion != null:
+		return
+	_animation_player.stop()
+	_motion = AvatarMotion.new(_model, _animation_player, _gestures)
+	_legs = AvatarLegs.new()
+	_legs.setup(self, _motion, _skeleton)
+	_add_modifier(&"Legs", _legs)
+	_make_look()
+	_look.wake()
+	# Os modificadores rodam quando o corpo anda o tempo dele, e não a cada quadro.
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	set_process(true)
+
+
+## Põe um modificador no esqueleto, no lugar dele (MODIFIER_ORDER).
+func _add_modifier(modifier_name: StringName, modifier: SkeletonModifier3D) -> void:
+	modifier.name = modifier_name
+	_skeleton.add_child(modifier)
+	var place := MODIFIER_ORDER.find(modifier_name)
+	for other in _skeleton.get_children():
+		if other is SkeletonModifier3D and MODIFIER_ORDER.find(other.name) > place:
+			_skeleton.move_child(modifier, mini(modifier.get_index(), other.get_index()))
 
 
 ## Esconde a cabeça (a primeira pessoa não pode ver o próprio pescoço por dentro):
@@ -272,12 +522,13 @@ func set_rest(amount: float, mattress_top: float = 0.45) -> void:
 		if amount <= 0.0 or _skeleton == null:
 			return
 		_rest_modifier = AvatarRest.new()
-		_rest_modifier.name = "Rest"
 		_rest_modifier.body = self
-		_skeleton.add_child(_rest_modifier)
+		_add_modifier(&"Rest", _rest_modifier)
 	_rest_modifier.amount = clampf(amount, 0.0, 2.0)
 	_rest_modifier.mattress_top = mattress_top
 	_rest_modifier.active = amount > 0.0
+	if _hand != null and amount > 0.0:
+		_hand.forget()
 
 
 func get_rest() -> float:
@@ -343,27 +594,17 @@ func _apply_shadow_mode() -> void:
 		mesh.cast_shadow = setting
 
 
-func _play_loop(animation: String, start: float) -> void:
-	if not _animation_player.has_animation(animation):
-		return
-	_animation_player.speed_scale = 1.0
-	_animation_player.get_animation(animation).loop_mode = Animation.LOOP_LINEAR
-	_animation_player.play(animation)
-	_animation_player.seek(start * _animation_player.current_animation_length, true)
-
-
 ## Deixa o corpo com "height" de altura, em pé na origem deste nó e olhando
-## para +Z (o modelo vem noutra escala e virado para o lado). Era o _fit_body
-## do FriendNpc até a Fase 13.5.
+## para +Z, pela pose de descanso (em T), seja qual for a escala e a frente do modelo.
 func _fit() -> void:
-	var top := _bone_position(_skeleton.find_bone("HeadTop_End"))
-	var foot := _bone_position(_skeleton.find_bone("LeftToe_End"))
+	var top := _bone_position(_skeleton.find_bone(AvatarClips.HEAD_TOP))
+	var foot := _bone_position(_skeleton.find_bone(AvatarClips.LEFT_TOE_TIP))
 	var measured := top.y - minf(foot.y, global_position.y)
 	if measured > 0.01:
 		_model.scale *= height / measured
 	# Frente = do braço direito para o esquerdo, girado 90° (esquerda x cima).
-	var left := _bone_position(_skeleton.find_bone("LeftArm"))
-	var right := _bone_position(_skeleton.find_bone("RightArm"))
+	var left := _bone_position(_skeleton.find_bone(AvatarClips.LEFT_UPPER_ARM))
+	var right := _bone_position(_skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM))
 	var forward := (left - right).cross(Vector3.UP)
 	forward.y = 0.0
 	if forward.length() > 0.001:

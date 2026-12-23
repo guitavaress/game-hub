@@ -15,6 +15,9 @@ extends SceneTree
 ##     da camada de dentro da casa;
 ##   - o jogador sai pela porta até a neve e volta, andando (sem tela preta, sem
 ##     viagem e sem cair), e vai pelo caminho até a trilha;
+##   - a superfície dos pés (24.8): os pés do corpo pisam nos dois degraus e na calçada, e
+##     nada além deles a enxerga (o jogador, o olhar, o braço da câmera, as áreas); na
+##     troca de cabine do elevador os pés vão junto, sem esticar a perna;
 ##   - a cabana some com o loft (o portão fecha) e volta com a cabana; quem
 ##     estava na varanda ou no quintal entra em casa (não fica preso);
 ##   - depois da troca de qualidade (a montanha refeita), a cabana continua no
@@ -25,6 +28,8 @@ const CONFIG: String = "user://config.cfg"
 ## Folga do assentamento (m) e o quanto o chão da sala fica acima da neve.
 const SETTLE_TOLERANCE: float = 0.02
 const FLOOR_LIFT: float = 0.51
+## De quantos pontos ele desce e sobe a escada, para ver onde os pés pisam.
+const STAIR_STARTS: int = 6
 ## A distância mínima da parede da janela até a linha da mureta (m).
 const WINDOW_TO_BORDER: float = 6.0
 ## A folga mínima de pinheiros, rochas e lampiões até a pegada da cabana e até o caminho.
@@ -71,6 +76,7 @@ func _run() -> void:
 		_check_rain(city)
 		_check_night(city)
 		await _check_walk(city)
+		await _check_feet(city)
 		await _check_theme(city, app)
 		await _check_quality(city, app, original_quality)
 	city.queue_free()
@@ -372,6 +378,98 @@ func _check_walk(city: Node3D) -> void:
 	_check_trace("pelo caminho")
 
 
+# --- A superfície dos pés (Fase 24.8) ------------------------------------------------------
+
+func _check_feet(city: Node3D) -> void:
+	print("== a superfície dos pés ==")
+	var feet_script: GDScript = load("res://components/avatar/avatar_feet.gd")
+	var mask: int = feet_script.surface_mask()
+	var home: Node3D = city.get_home()
+	var cabin: Node3D = city.get_home_cabin()
+	var terrain: Node3D = city._backdrop_terrain()
+	var player: CharacterBody3D = city.get_node("Player")
+	var steps: StaticBody3D = cabin.get_node("CabinSteps")
+	var pads: StaticBody3D = city.get_node("FeetPads")
+	var was := player.global_transform
+	_check("os degraus e as placas da rua são só dos pés, num corpo cada (%d placas)" % pads.get_shape_owners().size(),
+			steps.collision_layer == mask and pads.collision_layer == mask and pads.get_shape_owners().size() > 20)
+	# Ninguém mais procura nessa camada: nem o jogador, nem o olhar, nem a câmera.
+	var seers: Array[String] = []
+	var asked := 0
+	for node in root.find_children("*", "Node3D", true, false):
+		if node is CollisionObject3D or node is RayCast3D or node is SpringArm3D or node is ShapeCast3D:
+			asked += 1
+			if node.get("collision_mask") & mask:
+				seers.append(String(node.name))
+	_check("nenhum dos %d corpos, áreas, raios e braços a procura (%s)" % [asked, seers], asked > 50 and seers.is_empty()
+			and player.get_camera_arm().collision_mask & mask == 0
+			and player.get_node("Head/Camera3D/LookRay").collision_mask & mask == 0)
+	# O chão de cada um no meio de cada degrau: o jogador na rampa, os pés no degrau.
+	var body: Node3D = player._avatar.get_full_body()
+	var feet: RefCounted = body.get_feet()
+	for i: int in [1, 2]:
+		var spot := home.to_global(Vector3(3.8, 0.0, 5.9 + 0.28 * (i - 0.5)))
+		player.teleport_to(Transform3D(home.global_basis, spot + Vector3.UP * 0.1))
+		await _physics(20)
+		var stands: float = player.global_position.y - home.global_position.y
+		var steps_on: float = feet._ground(spot, player.global_position.y).y - home.global_position.y
+		_check("no degrau %d, o jogador fica na rampa (%.2f m) e o pé no degrau (%.2f)" % [i, stands, steps_on],
+				absf(steps_on + 0.17 * i) < 0.005 and stands > steps_on + 0.02)
+	var sidewalk := Vector3(0.0, 0.0, 8.0)
+	_check("na praça, o pé pisa na placa (%.3f m)" % feet._ground(sidewalk, 0.0).y, absf(feet._ground(sidewalk, 0.0).y - 0.045) < 0.002)
+	# Descendo e subindo de verdade. O passo da rua (1,3 m) pode pular os dois degraus, que
+	# somam 56 cm: são STAIR_STARTS pontos de partida, espalhados por um passo inteiro. Somados,
+	# os dois degraus são usados; em todos, o pé que pisa ali está na altura de um degrau, e
+	# não na da rampa, e a trava não solta.
+	for down: bool in [true, false]:
+		var used: Dictionary[int, bool] = {}
+		var before: int = feet.releases
+		var off := [0.0]
+		var watch := func() -> void:
+			for foot: RefCounted in feet.feet:
+				var local := home.to_local(foot.spot)
+				# Subindo, o tornozelo fica atrás do degrau (que acaba em 6,46), com a ponta nele.
+				if foot.down and local.z > 5.9 and local.z < 6.66:
+					var height: float = (home.global_position.y - foot.level) / 0.17
+					used[roundi(height)] = true
+					if local.z < 6.46:
+						off[0] = maxf(off[0], absf(height - roundf(height)) * 0.17)
+		var reached := 0
+		for i in STAIR_STARTS:
+			var shift := 1.3 * i / STAIR_STARTS
+			var from := home.to_global(Vector3(3.8, 0.05, 4.55 + shift) if down else Vector3(3.8, 0.1 - FLOOR_LIFT, 8.6 - shift))
+			var to := home.to_global(Vector3(3.8, -FLOOR_LIFT, 7.6) if down else Vector3(3.8, 0.0, 5.0))
+			# Já virado para onde vai: meia-volta num quadro só solta o pé (na 3ª pessoa), e aqui
+			# só interessa o que a escada faz com a trava.
+			var facing: Basis = home.global_basis * Basis(Vector3.UP, PI if down else 0.0)
+			player.teleport_to(Transform3D(facing, from))
+			await _physics(20)
+			process_frame.connect(watch)
+			reached += 1 if await _walk_to(player, terrain, to) else 0
+			process_frame.disconnect(watch)
+		_check("%s a escada %d vezes, os pés usam os dois degraus (%s), a até %.1f cm da altura deles, e a trava não solta (%d)" % [
+				"descendo" if down else "subindo", reached, used.keys(), off[0] * 100.0, feet.releases - before],
+				reached == STAIR_STARTS and used.has(1) and used.has(2) and off[0] < 0.01 and feet.releases == before)
+	# O elevador é um teleporte de uma cabine para a outra: os pés vão junto.
+	var from := Node3D.new()
+	var to := Node3D.new()
+	city.add_child(from)
+	city.add_child(to)
+	from.global_transform = player.global_transform
+	to.global_transform = Transform3D(Basis(Vector3.UP, 1.0), player.global_position + Vector3(3.0, 30.0, 0.0))
+	load("res://components/elevator/elevator.gd").carry(player, from, to)
+	await process_frame
+	await process_frame
+	var far := 0.0
+	for foot: RefCounted in feet.feet:
+		far = maxf(far, foot.spot.distance_to(body.global_position))
+	_check("na troca de cabine, os pés chegam com o corpo (a %.2f m dele)" % far, far < 0.6)
+	from.queue_free()
+	to.queue_free()
+	player.teleport_to(was)  # lá fora: dentro de casa, a troca do tema passa pelo escuro
+	await _physics(5)
+
+
 func _reset_trace() -> void:
 	_darkest = 0.0
 	_traveled = false
@@ -409,7 +507,7 @@ func _walk_through(player: CharacterBody3D, terrain: Node3D, points: Array[Vecto
 ## menos de "near" m do alvo, no chão. Devolve se chegou no tempo (o critério do
 ## check_torre_casa).
 func _walk_to(player: CharacterBody3D, terrain: Node3D, target: Vector3, near: float = 0.3,
-		limit: float = 10.0) -> bool:
+		limit: float = 30.0) -> bool:
 	Input.action_press("move_forward")
 	var start := Time.get_ticks_msec()
 	var arrived := false

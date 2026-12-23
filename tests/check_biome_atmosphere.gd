@@ -162,6 +162,7 @@ func _run() -> void:
 	_check("limite público de albedo da neve ≤ 0,85", atmosphere_script.SNOW_ALBEDO_MAX <= 0.85)
 	await _check_two_biomes(world, clock, env, bed)
 	await _check_shots(world, clock)
+	await _check_door(world, clock, env)
 	world.free()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -325,6 +326,122 @@ func _check_shots(world: Node3D, clock: Node) -> void:
 	world.remove_child(atmosphere)
 	atmosphere.free()
 	player.free()
+
+
+## 24.15: a névoa de altura fica fora de casa. Ao entrar ela vai a zero em 1 s,
+## sem degrau; na rua volta ao valor exato do bioma; a de distância e a cor não
+## mudam. Quem abre o hub em casa já começa sem ela, e um jogador sem
+## is_indoors() fica como antes.
+func _check_door(world: Node3D, clock: Node, env: Environment) -> void:
+	print("== a névoa de altura e a porta de casa (24.15) ==")
+	var atmosphere_script: GDScript = load("res://worlds/city/biome/biome_atmosphere.gd")
+	var zones: Array[Rect2] = [Rect2(0, 0, 20, 20)]
+	var spec: BiomeSpec = BiomeSpec.new()
+	spec.id = "teste_porta"
+	spec.fog_density_scale = 1.4
+	spec.fog_tint = Color(0.65, 0.72, 0.82)
+	spec.fog_tint_amount = 0.3
+	spec.fog_height_density = 0.01
+	var player: DoorPlayer = DoorPlayer.new()
+	world.add_child(player)
+	player.position = Vector3(10, 0, 10)
+	var atmosphere: Node = atmosphere_script.new()
+	atmosphere.setup(spec, zones, player, clock)
+	world.add_child(atmosphere)
+	var street: Array = [env.fog_density, env.fog_light_color, env.fog_height]
+	# O valor da rua (o Environment guarda com menos casas do que o perfil).
+	var full: float = env.fog_height_density
+	_check("na rua: a névoa de altura do bioma, já na primeira vez", is_equal_approx(full, 0.01))
+
+	player.indoors = true
+	atmosphere.update_now()
+	_check("cruzou a porta: nada muda no mesmo instante", env.fog_height_density == full)
+	var way: Array = _walk_door(atmosphere, env, 60)
+	_check("dentro de casa: chega a zero", env.fog_height_density == 0.0)
+	_check("sem degrau e sem voltar atrás (maior passo %.5f em 60 quadros)" % way[0], way[0] > 0.0 and way[0] < 0.01 * 0.03 and way[1])
+	_check("a névoa de distância, a cor e a cota ficam",
+			[env.fog_density, env.fog_light_color, env.fog_height] == street and env.fog_density > 0.0)
+	clock.update_now()
+	_check("o relógio da cidade não traz a névoa de volta", env.fog_height_density == 0.0)
+
+	player.indoors = false
+	atmosphere.update_now()
+	way = _walk_door(atmosphere, env, 60)
+	_check("de volta à rua: o valor exato do bioma (%.4f)" % env.fog_height_density, env.fog_height_density == full)
+	_check("e a volta também não dá degrau (%.5f)" % way[0], way[0] > 0.0 and way[0] < 0.01 * 0.03 and way[1])
+
+	# Meia-volta no meio da passagem: segue de onde está.
+	player.indoors = true
+	atmosphere.update_now()
+	atmosphere._door_tween.custom_step(0.5)
+	var middle: float = env.fog_height_density
+	player.indoors = false
+	atmosphere.update_now()
+	_check("meia-volta na porta: continua de onde estava (%.4f)" % middle, middle > 0.004 and middle < 0.006
+			and env.fog_height_density == middle)
+	_walk_door(atmosphere, env, 60)
+	_check("e volta ao valor do bioma", env.fog_height_density == full)
+
+	# Sem passo à mão: a passagem anda sozinha, no tempo do jogo.
+	player.indoors = true
+	await create_timer(1.4).timeout
+	_check("sozinha, em pouco mais de 1 s, some", env.fog_height_density == 0.0)
+
+	# A viagem rápida (metrô, visita) troca de lugar no escuro: vale na hora.
+	player.traveling = true
+	player.indoors = false
+	atmosphere.update_now()
+	_check("viagem para a rua: a névoa já está lá quando a tela clareia", env.fog_height_density == full)
+	player.indoors = true
+	atmosphere.update_now()
+	_check("viagem para casa: já sem o véu", env.fog_height_density == 0.0)
+	player.traveling = false
+
+	# Abrir o hub já em casa (e na rua): uma atmosfera nova, com o jogador já lá.
+	world.remove_child(atmosphere)
+	atmosphere.free()
+	_check("sem a atmosfera, nada fica para trás", env.fog_height_density == 0.0 and clock._fog_overlay_weight == 0.0)
+	for at_home: bool in [true, false]:
+		player.indoors = at_home
+		atmosphere = atmosphere_script.new()
+		atmosphere.setup(spec, zones, player, clock)
+		world.add_child(atmosphere)
+		_check("abrir o hub %s: no ponto desde o primeiro instante" % ("em casa" if at_home else "na rua"),
+				atmosphere.has_voice() and clock._fog_overlay_weight == 1.0
+				and env.fog_height_density == (0.0 if at_home else full))
+		world.remove_child(atmosphere)
+		atmosphere.free()
+	player.free()
+
+
+## Anda a passagem da porta em "steps" quadros iguais (1 s ao todo). Devolve o
+## maior passo da névoa de altura e se ela andou sempre para o mesmo lado.
+func _walk_door(atmosphere: Node, env: Environment, steps: int) -> Array:
+	var values: Array[float] = [env.fog_height_density]
+	for i: int in steps + 1:
+		if atmosphere._door_tween.is_valid():
+			atmosphere._door_tween.custom_step(1.0 / steps)
+		values.append(env.fog_height_density)
+	var biggest: float = 0.0
+	var one_way: bool = true
+	var direction: float = signf(values[-1] - values[0])
+	for i: int in range(1, values.size()):
+		var step: float = values[i] - values[i - 1]
+		biggest = maxf(biggest, absf(step))
+		one_way = one_way and step * direction >= 0.0
+	return [biggest, one_way]
+
+
+## Um jogador de mentira que sabe dizer se está em casa.
+class DoorPlayer extends Node3D:
+	var indoors: bool = false
+	var traveling: bool = false
+
+	func is_indoors() -> bool:
+		return indoors
+
+	func is_traveling() -> bool:
+		return traveling
 
 
 func _update_all(atmospheres: Array[Node]) -> void:

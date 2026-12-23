@@ -48,7 +48,7 @@ func _run() -> void:
 			await physics_frame
 		var was: bool = player.is_indoors()
 		Input.action_press("move_forward")
-		for i in 90:
+		for i in 600:  # folga: quem decide é sair da casa
 			await physics_frame
 			if not player.is_indoors():
 				break

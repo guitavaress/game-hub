@@ -9,6 +9,7 @@
 LICENSE                                                    game-hub.txt
 assets/brand/LICENSE.txt                                   game-hub-icone.txt
 assets/models/home/LICENSE                                 game-hub-modelos-casa.txt
+assets/models/avatar/LICENSE.txt                           game-hub-movimentos-avatar.txt
 assets/ambientcg/LICENSE.txt                               ambientcg.txt
 assets/polyhaven/LICENSE.txt                               polyhaven.txt
 assets/quaternius/LICENSE.txt                              quaternius.txt

@@ -34,6 +34,8 @@ var failures := 0
 var _darkest := 0.0
 var _traveled := false
 var _lowest := INF
+## A mão do jogador encostou num ponto (24.10), desde a última vez que se zerou.
+var _touched := false
 
 
 func _initialize() -> void:
@@ -263,15 +265,19 @@ func _check_way_in(city: Node, home: Node3D, tower: Node3D, player: CharacterBod
 	_check("entra na cabine", await _walk_to(player, low.global_position, 0.2))
 	var ride := await _ride(elevator, player, 1)
 	_check("o elevador sobe sozinho até a cabine de cima (%.1f s)" % ride, ride > 0.0 and ride < 12.0)
+	_check("e o dedo dele apertou o botão", _touched and not player.is_hand_reaching())
 	var high: Node3D = elevator.get_cab(1)
 	_check("sai da cabine para o patamar", await _walk_to(player, high.global_transform * Vector3(0.0, 0.0, 1.3)))
 	_check("e está no patamar, fora da sala", tower.holds_upper(player.global_position) and not home.holds(player.global_position))
 	var door := _home_point(home, home.DOOR_X, 5.0)
 	_check("vai até a frente da porta da casa", await _walk_to(player, door))
 	var opened := [0.0]
-	var watch := func() -> void: opened[0] = maxf(opened[0], home.get_door_amount())
+	var reached := [false]
+	var watch := func() -> void:
+		opened[0] = maxf(opened[0], home.get_door_amount())
+		reached[0] = reached[0] or player.is_hand_reaching()
 	_check("passa pela porta e entra na sala", await _walk_to(player, _home_point(home, home.DOOR_X, 2.0), 0.25, watch))
-	_check("a porta abriu sozinha na frente dele (%.2f)" % opened[0], opened[0] > 0.95)
+	_check("a porta abriu na frente dele (%.2f), com a mão no puxador" % opened[0], opened[0] > 0.95 and reached[0] and not player.is_hand_reaching())
 	await _physics(5)
 	_check("está em casa (dentro da sala, \"em casa\")", home.holds(player.global_position) and player.is_indoors())
 	_check("sem tela preta no caminho (%.3f)" % _darkest, _darkest < 0.01)
@@ -287,9 +293,10 @@ func _check_way_out(city: Node, home: Node3D, tower: Node3D, player: CharacterBo
 	var elevator: Node3D = tower.get_elevator()
 	var high: Node3D = elevator.get_cab(1)
 	_reset_trace()
-	_check("sai pela porta para o patamar", await _walk_to(player, _home_point(home, home.DOOR_X, 2.5))
+	_check("sai pela porta para o patamar", await _walk_to(player, _home_point(home, home.DOOR_X, 2.0))
 			and await _walk_to(player, _home_point(home, home.DOOR_X, 5.0)))
 	await _physics(3)
+	_check("a mão pegou o puxador e soltou", _touched and not player.is_hand_reaching())
 	_check("fora da sala, não está mais \"em casa\"", not player.is_indoors())
 	_check("entra na cabine de cima", await _walk_to(player, high.global_transform * Vector3(0.0, 0.0, 1.3))
 			and await _walk_to(player, high.global_position, 0.2))
@@ -328,7 +335,7 @@ func _check_locked(city: Node, home: Node3D, tower: Node3D, player: CharacterBod
 	var high: Node3D = elevator.get_cab(1)
 	await _walk_to(player, high.global_transform * Vector3(0.0, 0.0, 1.3))
 	await _walk_to(player, _home_point(home, home.DOOR_X, 4.9))
-	await _walk_to(player, _home_point(home, home.DOOR_X, 2.0), 0.25, Callable(), 2.0)
+	await _walk_to(player, _home_point(home, home.DOOR_X, 2.0), 0.25, Callable(), 4.0)
 	_check("a porta fica fechada (%.2f) e segura quem tenta passar" % home.get_door_amount(),
 			home.get_door_amount() < 0.01 and not home.holds(player.global_position))
 	_check("o cartão da porta mostra o motivo, sem dica de E", home.get_front_door().get_look_info()["detail"].begins_with("Montando")
@@ -388,12 +395,14 @@ func _check_without_mountain(city: Node, app: Node) -> void:
 # --- Andar --------------------------------------------------------------------
 
 func _reset_trace() -> void:
+	_touched = false
 	_darkest = 0.0
 	_traveled = false
 	_lowest = INF
 
 
 func _trace(player: CharacterBody3D) -> void:
+	_touched = _touched or player.is_hand_touching()
 	_darkest = maxf(_darkest, root.get_node("ScreenFade").get_amount())
 	_traveled = _traveled or player.is_traveling()
 	_lowest = minf(_lowest, player.global_position.y - _floor_under(player))
@@ -409,7 +418,7 @@ func _floor_under(player: CharacterBody3D) -> float:
 ## Anda (segurando "para a frente" e virando o corpo para o alvo) até chegar a
 ## menos de "near" m do alvo, no chão. Devolve se chegou no tempo.
 func _walk_to(player: CharacterBody3D, target: Vector3, near: float = 0.3, each_frame: Callable = Callable(),
-		limit: float = 8.0) -> bool:
+		limit: float = 25.0) -> bool:
 	Input.action_press("move_forward")
 	var start := Time.get_ticks_msec()
 	var arrived := false

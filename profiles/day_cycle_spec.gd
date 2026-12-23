@@ -1,13 +1,14 @@
 class_name DayCycleSpec
 extends Resource
 ## O DIA como uma lista de momentos (Fase 19.4): madrugada, nascer do sol,
-## manhã, meio-dia, tarde, pôr do sol, anoitecer e noite. Cada momento tem a
-## hora e os valores do céu (veja DayMoment). O DayNight pergunta sample(hora)
-## e recebe a mistura do momento de antes com o de depois.
+## manhã, meio-dia, tarde, pôr do sol, anoitecer, hora azul e noite. Cada
+## momento tem a hora e os valores do céu (veja DayMoment). O DayNight pergunta
+## sample(hora) e recebe a mistura do momento de antes com o de depois.
 ##
 ## O arquivo (profiles/day_cycle.tres) é gerado por tools/gerar_ciclo_do_dia.gd.
-## Quem acende à noite (postes, janelas...) NÃO olha esta lista: segue o
-## DayNight.night_amount(hora), que não mudou.
+## Quem acende à noite NÃO olha esta lista: os postes e o néon seguem o
+## DayNight.night_amount(hora), que não mudou, e as janelas dos prédios, o
+## DayNight.windows_amount(hora).
 
 ## Os momentos, em ordem de hora (de 0 a 24). Depois do último vem o primeiro
 ## do dia seguinte.

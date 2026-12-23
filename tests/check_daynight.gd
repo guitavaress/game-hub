@@ -70,6 +70,33 @@ func _run() -> void:
 	print("   13h: %d postes acesos | janelas: brilho %.2f | sol %.2f" % [lit, building._walls_material.get_shader_parameter("night"), day_night.sun.light_energy])
 	_check("tudo apagado às 13h", lit == 0 and building._walls_material.get_shader_parameter("night") == 0.0)
 
+	print("\n== o fim de tarde: as janelas começam antes dos postes (24.16) ==")
+	_set_hour(day_night, city, 17.5)
+	var want: float = script.windows_amount(17.5)
+	lit = lights.filter(func(l): return l.visible).size()
+	_check("17h30: parte das janelas em todos os prédios e na torre (%.2f), nenhum poste" % want,
+			_windows_are(city, want) and lit == 0)
+	# A torre refeita (troca de planta ou de tema) já nasce com o valor certo.
+	var old_tower: Node3D = city.get_home_tower()
+	old_tower.home_place = Transform3D.IDENTITY
+	city._sync_home_tower()
+	_check("a torre refeita às 17h30 já nasce com as janelas certas",
+			city.get_home_tower() != null and city.get_home_tower() != old_tower and _windows_are(city, want))
+	day_night.advance_clock(3.0)
+	await create_timer(script.ADVANCE_SECONDS + 0.3).timeout
+	_check("o F8 leva as janelas junto (20h30: todas)", _windows_are(city, 1.0))
+	var original_time: String = app.get_time_of_day()
+	app.set_time_of_day("dia")
+	day_night._process(script.PASSAGE_MAX_SECONDS)
+	_check("a opção Hora = dia apaga as janelas", _windows_are(city, 0.0))
+	app.set_time_of_day("noite")
+	day_night._process(script.PASSAGE_MAX_SECONDS)
+	_check("a opção Hora = noite acende todas", _windows_are(city, 1.0))
+	await _check_modes(app, day_night, script)
+	await _check_light_queue(app, city, script)
+	app.set_time_of_day(original_time)
+	day_night.hour_offset = 0.0
+
 	print("\n== o dia com contraste (17.6), sem mexer na noite (17.5) ==")
 	# Desde a 19.4 os valores são dado (profiles/day_cycle.tres): o meio-dia e a
 	# noite do ciclo são os da 17.6 e da 17.5 (o check_day_cycle confere).
@@ -165,6 +192,247 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
+## Os cinco modos da "Hora" (24.17). O tempo aqui é o do código: a passagem anda
+## por _process(segundos), e o Ciclo, puxando para trás o começo dele.
+func _check_modes(app: Node, day_night: Node, script: GDScript) -> void:
+	print("\n== os cinco modos da Hora (24.17) ==")
+	var limit: float = script.PASSAGE_MAX_SECONDS
+	var fixed: Dictionary[String, float] = {"dia": 14.0, "tarde": 17.5, "noite": 22.0}
+	_check("os modos são os cinco", app.TIME_OF_DAY_MODES == ["relogio", "ciclo", "dia", "tarde", "noite"])
+	for from: String in ["noite", "dia", "tarde"]:
+		for to: String in fixed:
+			app.set_time_of_day(from)
+			day_night._process(limit)
+			app.set_time_of_day(to)
+			var ahead: float = fposmod(fixed[to] - fixed[from], 24.0)
+			var trip: Dictionary = _ride(day_night)
+			_check("%s → %s: %.1f h para a frente, sem voltar, em %.1f s" % [from, to, ahead, trip["seconds"]],
+					absf(float(trip["hours"]) - ahead) < 0.01 and not trip["back"] and trip["seconds"] <= limit + 0.06
+					and is_equal_approx(day_night.current_hour(), fixed[to]))
+			_check("   e passa pelas horas do meio (%d passos)" % trip["steps"], from == to or trip["steps"] > 20)
+
+	app.set_time_of_day("dia")
+	day_night._process(limit)
+	app.set_time_of_day("noite")
+	day_night._process(1.5)
+	var middle: float = day_night.current_hour()
+	app.set_time_of_day("dia")
+	_check("trocar no meio (%.1f h): parte de onde está" % middle, middle > 14.1 and middle < 21.9
+			and is_equal_approx(day_night.current_hour(), middle))
+	var turned: Dictionary = _ride(day_night)
+	_check("   e segue para a frente até o destino novo", not turned["back"]
+			and absf(float(turned["hours"]) - fposmod(14.0 - middle, 24.0)) < 0.01 and turned["seconds"] <= limit + 0.06)
+	app.set_time_of_day("noite")
+	day_night._process(1.0)
+	day_night.advance_clock(3.0)
+	_ride(day_night)
+	_check("F8 no meio da troca: chega ao destino mais 3 h", is_equal_approx(day_night.current_hour(), 1.0))
+	app.set_time_of_day("noite")
+	day_night._process(limit)
+	app.set_time_of_day("noite")
+	_check("escolher de novo o mesmo modo não dá uma volta", not day_night.is_advancing())
+
+	print("\n== o Ciclo ==")
+	app.set_time_of_day("tarde")
+	day_night._process(limit)
+	app.set_time_of_day("ciclo")
+	_check("começa na hora que está na tela", not day_night.is_advancing() and absf(day_night.current_hour() - 17.5) < 0.05)
+	_check("a passagem leva no máximo 4 segundos", script.PASSAGE_MAX_SECONDS <= 4.0)
+	_check("um dia dura 60 minutos", is_equal_approx(script.CYCLE_MINUTES, 60.0))
+	for minutes: float in [5.0, 15.0, 60.0]:
+		var start: float = day_night.current_hour()
+		_pass_minutes(day_night, minutes)
+		_check("%.0f min depois: %.0f h a mais" % [minutes, minutes * 0.4],
+				_apart(day_night.current_hour(), start + minutes * 0.4) < 0.02)
+	day_night._set_mode("ciclo", 18.0)
+	day_night.update_now()
+	var nights: Array[float] = []
+	var listen := func(night: float) -> void: nights.append(night)
+	day_night.night_changed.connect(listen)
+	_pass_minutes(day_night, 0.5)
+	var before: Vector3 = day_night.sun.rotation
+	day_night._process(0.016)
+	_check("a cada quadro anda só o sol; os avisos esperam o passo da luz",
+			day_night.sun.rotation != before and nights.is_empty())
+	day_night._tick()
+	_check("   e o passo da luz avisa a cidade", nights.size() == 1)
+	day_night.night_changed.disconnect(listen)
+	var plain: float = day_night.current_hour()
+	day_night.advance_clock(3.0)
+	_ride(day_night)
+	_check("o F8 soma 3 horas no Ciclo", _apart(day_night.current_hour(), plain + 3.0) < 0.05)
+	var leaving: float = day_night.current_hour()
+	app.set_time_of_day("dia")
+	var out: Dictionary = _ride(day_night)
+	_check("sair do Ciclo passa o tempo para a frente", not out["back"] and out["steps"] > 20
+			and absf(float(out["hours"]) - fposmod(14.0 - leaving, 24.0)) < 0.05)
+
+	var fresh: Node = script.new()
+	fresh.environment = Environment.new()
+	app.set_time_of_day("ciclo")
+	root.add_child(fresh)
+	_check("abrir o hub no Ciclo começa na hora do PC", _apart(fresh.current_hour(), fresh._pc_hour()) < 0.05)
+	fresh.free()
+
+	print("\n== o hub dormindo ==")
+	var window: Node = root.get_node("HubWindow")
+	_check("(o hub está acordado)", not window.is_sleeping)
+	day_night.update_now()
+	window.is_sleeping = true
+	var asleep: Vector3 = day_night.sun.rotation
+	_pass_minutes(day_night, 20.0)
+	day_night._process(1.0)
+	day_night._tick()
+	_check("no Ciclo, a luz não anda", day_night.sun.rotation == asleep)
+	window.is_sleeping = false
+	var awake: float = day_night.current_hour()
+	window.woke_up.emit()
+	_check("ao acordar, a cidade já está na hora certa do Ciclo", not day_night.is_advancing()
+			and _apart(awake, day_night.current_hour()) < 0.05
+			and day_night.get_moment().sun_energy == day_night.get_cycle().sample(day_night.current_hour()).sun_energy)
+	app.set_time_of_day("dia")
+	day_night._process(limit)
+	app.set_time_of_day("noite")
+	day_night._process(1.0)
+	var stopped: float = day_night.current_hour()
+	window.is_sleeping = true
+	for i in 5:
+		await process_frame
+	day_night._process(1.0)
+	_check("a passagem que estava no meio também para", day_night.current_hour() == stopped and day_night.is_advancing())
+	window.is_sleeping = false
+	window.woke_up.emit()
+	_check("   e ao acordar já está no destino", not day_night.is_advancing()
+			and is_equal_approx(day_night.current_hour(), 22.0) and day_night.get_night() > 0.99)
+
+	print("\n== com o menu aberto (a árvore pausada) ==")
+	paused = true
+	app.set_time_of_day("dia")
+	var key := InputEventAction.new()
+	key.action = "advance_time"
+	key.pressed = true
+	Input.parse_input_event(key)
+	# Aqui é a espera de verdade: o que se prova é que o nó anda na pausa.
+	await create_timer(limit + 0.5).timeout
+	_check("a troca chega ao fim, e o F8 não responde", not day_night.is_advancing()
+			and is_equal_approx(day_night.current_hour(), 14.0) and day_night.get_night() < 0.01)
+	paused = false
+
+	print("\n== valor desconhecido no config.cfg ==")
+	app._config.set_value("video", "time_of_day", "meia-noite")
+	_check("vira relogio", app.get_time_of_day() == "relogio")
+	app._config.set_value("video", "time_of_day", "dia")
+	app.set_time_of_day("qualquer")
+	_check("e o menu não grava um modo que não existe", app.get_time_of_day() == "dia")
+
+
+## No Ciclo, os avisos da noite e das janelas saem aos poucos (24.17), por uma
+## fila só; em qualquer outra mudança de hora, todos recebem no mesmo quadro.
+func _check_light_queue(app: Node, city: Node, script: GDScript) -> void:
+	print("\n== o aviso da noite aos poucos, no Ciclo ==")
+	var day_night: Node = city._day_night
+	app.set_time_of_day("ciclo")
+	day_night._set_mode("ciclo", 18.1)
+	day_night.update_now()
+	_check("a hora posta de uma vez avisa todos já", city._lights_queue.is_empty() and _all_told(city))
+	var listeners: int = get_nodes_in_group("city_night").size() + city._district_signs.size() + 1
+	_pass_minutes(day_night, 0.1)
+	day_night._tick()
+	_check("um passo do Ciclo põe os %d na fila (e o chão)" % listeners, city._lights_queue.size() == listeners
+			and city.is_processing() and not _all_told(city))
+	for i in 5:
+		city._process(0.016)
+	_check("24 por quadro", city._lights_queue.size() == listeners - 5 * city.LIGHTS_PER_FRAME)
+	var next: int = city._lights_queue[0]
+	var first_night: float = day_night.get_night()
+	_pass_minutes(day_night, 0.1)
+	day_night._tick()
+	_check("um valor novo no meio não recomeça a fila: quem esperava segue na frente",
+			day_night.get_night() > first_night and city._lights_queue[0] == next and city._lights_queue.size() == listeners)
+	# Alguém sai da cidade antes da vez dele.
+	var gone := Node3D.new()
+	city.add_child(gone)
+	city._lights_queue.push_front(gone.get_instance_id())
+	gone.free()
+	var turns: int = 0
+	while not city._lights_queue.is_empty() and turns < 200:
+		city._process(0.016)
+		turns += 1
+	_check("no fim todos têm o valor mais novo, o chão também (%d quadros)" % turns, _all_told(city)
+			and is_equal_approx(CityDecor._ground_night, day_night.get_night()))
+	_check("e o _process da cidade desliga", not city.is_processing())
+
+	var ways: Dictionary[String, Callable] = {
+		"o F8": func() -> void:
+			day_night.advance_clock(3.0)
+			day_night._process(0.016),
+		"a troca da Hora": func() -> void:
+			app.set_time_of_day("noite")
+			day_night._process(0.016),
+		"acordar do hub": func() -> void: root.get_node("HubWindow").woke_up.emit(),
+		"abrir o menu": func() -> void:
+			paused = true
+			day_night._tick()
+			paused = false,
+	}
+	for way: String in ways:
+		app.set_time_of_day("ciclo")
+		day_night._set_mode("ciclo", 18.1)
+		day_night.hour_offset = 0.0
+		day_night.update_now()
+		_pass_minutes(day_night, 0.1)
+		day_night._tick()
+		city._process(0.016)
+		var waiting: int = city._lights_queue.size()
+		ways[way].call()
+		_check("%s no meio da fila: todos recebem no mesmo quadro" % way, waiting > 0
+				and city._lights_queue.is_empty() and _all_told(city) and not city.is_processing())
+	app.set_time_of_day("dia")
+	day_night._process(script.PASSAGE_MAX_SECONDS)
+
+
+## Os postes, os prédios, as placas e as janelas estão na noite de agora?
+func _all_told(city: Node) -> bool:
+	var night: float = city._day_night.get_night()
+	var seen: int = 0
+	for node: Node in get_nodes_in_group("city_night"):
+		if "_last_night" in node:
+			seen += 1
+			if not is_equal_approx(node._last_night, night):
+				return false
+		elif "_smooth_night" in node:
+			seen += 1
+			if not is_equal_approx(node._smooth_night, smoothstep(0.15, 0.85, night)):
+				return false
+	# (a cidade de teste é pequena: basta haver bastante gente conferida)
+	return seen > 30 and _windows_are(city, city._day_night.get_windows())
+
+
+## Anda a passagem até o fim, em passos de 0,05 s: quantas horas passaram, se
+## alguma vez voltou atrás, e quanto tempo levou.
+func _ride(day_night: Node) -> Dictionary:
+	var trip := {"hours": 0.0, "back": false, "seconds": 0.0, "steps": 0}
+	var last: float = day_night.current_hour()
+	while day_night.is_advancing() and trip["steps"] < 1000:
+		day_night._process(0.05)
+		var step: float = fposmod(day_night.current_hour() - last, 24.0)
+		trip["back"] = trip["back"] or step > 12.0
+		trip["hours"] += step
+		trip["seconds"] += 0.05
+		trip["steps"] += 1
+		last = day_night.current_hour()
+	return trip
+
+
+func _pass_minutes(day_night: Node, minutes: float) -> void:
+	day_night._cycle_start_ms -= int(minutes * 60000.0)
+
+
+## A distância entre duas horas, dando a volta nas 24.
+func _apart(a: float, b: float) -> float:
+	return absf(fposmod(a - b + 12.0, 24.0) - 12.0)
+
+
 func _fog_snapshot(env: Environment) -> Array:
 	return [env.fog_density, env.fog_light_color, env.fog_height, env.fog_height_density]
 
@@ -178,6 +446,21 @@ func _check_overlay(day_night: Node, label: String) -> void:
 					day_night.tint_keeping_brightness(env.fog_light_color, Color(0.65, 0.72, 0.82)), 0.18))
 			and is_equal_approx(observed[2], 4.8) and is_equal_approx(observed[3], 0.006))
 	day_night.set_fog_overlay(0.6, 2.0, Color(0.65, 0.72, 0.82), 0.3, 8.0, 0.01)
+
+
+## As janelas de todos os prédios (e da torre da casa) estão neste valor? A folga
+## é a do aviso, que só sai quando o valor anda mais que 0,005.
+func _windows_are(city: Node, want: float) -> bool:
+	var count := 0
+	for node: Node in get_nodes_in_group("city_windows"):
+		if not city.is_ancestor_of(node):
+			continue
+		# (sem citar a classe HomeTower: ela compilaria antes dos autoloads)
+		var material: ShaderMaterial = node.get("_core_material" if "_core_material" in node else "_walls_material")
+		if absf(float(material.get_shader_parameter("windows_on")) - want) > 0.006:
+			return false
+		count += 1
+	return count > 1
 
 
 func _set_hour(day_night, city, hour: float) -> void:

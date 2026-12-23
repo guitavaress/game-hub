@@ -89,7 +89,7 @@ func _run() -> void:
 
 func _check_protocol() -> void:
 	print("== protocolo ==")
-	_check("a versão do protocolo é a 2", Protocol.VERSION == 2)
+	_check("a versão do protocolo é a 3", Protocol.VERSION == 3)
 	_check("BYE continua 9; VOICE e PEER_VOICE são 10 e 11", Protocol.Kind.BYE == 9
 			and Protocol.Kind.VOICE == 10 and Protocol.Kind.PEER_VOICE == 11)
 	var bytes := PackedByteArray([1, 2, 3, 4, 5])
@@ -451,7 +451,7 @@ func _check_remote_avatar() -> void:
 	root.add_child(avatar)
 	var speaker: Node3D = Speaker.new()
 	avatar.attach_voice(speaker)
-	avatar.push_pose({"p": Vector3(3.0, 0.0, 1.0), "y": 0.0, "v": 0.0, "f": true})
+	avatar.push_pose({"p": Vector3(3.0, 0.0, 1.0), "y": 0.0, "v": 0.0, "f": true, "g": 0})
 	avatar.step(0.5)
 	_check("o alto-falante fica no avatar", avatar.get_voice() == speaker and speaker.get_parent() == avatar)
 	_check("na altura da boca (1,55 m), e anda junto", speaker.global_position.is_equal_approx(Vector3(3.0, 1.55, 1.0)))
@@ -698,7 +698,7 @@ func _check_version_one() -> void:
 	_drop(host)
 
 
-## Uma visita crua de 2 canais (HELLO da versão 2, código certo): entra, mas a casa
+## Uma visita crua de 2 canais (HELLO da versão de agora, código certo): entra, mas a casa
 ## não manda voz para ela (o canal 2 não existe) e segue de pé.
 func _check_two_channel_guest() -> void:
 	print("== visita de dois canais ==")

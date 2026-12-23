@@ -3,16 +3,17 @@ extends SceneTree
 ##   - o arquivo é o que o gerador faz (ninguém mexeu à mão);
 ##   - às 13h e às 22h (e nas horas fixas do menu) a cidade fica como antes;
 ##   - o "quanto é noite" (o que acende postes e janelas) é igual ao de antes,
-##     minuto a minuto, nas 24 horas;
+##     minuto a minuto, nas 24 horas; as janelas dos prédios têm uma curva só
+##     delas, que só muda das 16h45 às 18h30 (24.16);
 ##   - nenhuma passagem tem pulo: de um minuto para o seguinte, nada muda mais
 ##     que JUMP_LIMIT da faixa de cada valor no dia;
 ##   - o nascer do sol é rosado e tem o brilho no leste; a manhã é fria e
-##     limpa; a tarde é dourada.
+##     limpa; a tarde é dourada, e a cor dela chega ao pôr do sol (24.16).
 
 ## O maior passo permitido entre dois minutos, em fração da faixa do valor no
 ## dia inteiro (0,05 = a passagem mais curta leva pelo menos 20 minutos).
 const JUMP_LIMIT: float = 0.05
-const IDS: Array[String] = ["madrugada", "nascer", "manha", "meio-dia", "tarde", "por-do-sol", "anoitecer", "noite"]
+const IDS: Array[String] = ["madrugada", "nascer", "manha", "meio-dia", "tarde", "por-do-sol", "anoitecer", "hora-azul", "noite"]
 
 var failures: int = 0
 
@@ -55,6 +56,28 @@ func _run() -> void:
 		night_same = night_same and clock_script.night_amount(hour) == _old_night_amount(hour)
 	_check("night_amount igual ao de antes nas 24 horas (1441 minutos)", night_same)
 
+	print("\n== as janelas dos prédios, minuto a minuto (24.16) ==")
+	# Até a 24.15 elas seguiam a noite: noite / noite das 18h30, com teto em 1.
+	var windows_same: bool = true
+	var never_less: bool = true
+	var smooth: bool = true
+	var before: float = clock_script.windows_amount(0.0)
+	for minute: int in 24 * 60:
+		var hour: float = minute / 60.0
+		var now: float = clock_script.windows_amount(hour)
+		var old: float = clampf(_old_night_amount(hour) / _old_night_amount(18.5), 0.0, 1.0)
+		if hour <= 16.75 or hour >= 18.5:
+			windows_same = windows_same and is_equal_approx(now, old)
+		never_less = never_less and now >= old - 0.00001
+		smooth = smooth and absf(now - before) <= JUMP_LIMIT
+		before = now
+	_check("fora das 16h45 às 18h30, as janelas de sempre", windows_same)
+	_check("nenhuma hora com menos janelas que antes", never_less)
+	_check("elas acendem e apagam sem pulo", smooth)
+	_check("16h45 nenhuma, 17h30 uma parte (%.2f), 18h30 todas" % clock_script.windows_amount(17.5),
+			clock_script.windows_amount(16.75) == 0.0 and clock_script.windows_amount(17.5) > 0.2
+			and clock_script.windows_amount(17.5) < 0.5 and clock_script.windows_amount(18.5) == 1.0)
+
 	print("\n== sem pulo entre dois minutos ==")
 	var samples: Array[DayMoment] = []
 	for minute: int in 24 * 60 + 1:
@@ -88,6 +111,13 @@ func _run() -> void:
 	_check("tarde: sol mais dourado que o do meio-dia",
 			afternoon.sun_color.b / afternoon.sun_color.r < noon.sun_color.b / noon.sun_color.r - 0.15)
 	_check("tarde: a sombra mais marcada", afternoon.shadow_opacity > noon.shadow_opacity)
+	var sunset: DayMoment = cycle.sample(18.0)
+	_check("pôr do sol: a cor da tarde continua, com o sol mais laranja",
+			sunset.saturation >= afternoon.saturation
+			and sunset.sun_color.b / sunset.sun_color.r < afternoon.sun_color.b / afternoon.sun_color.r)
+	_check("pôr do sol: menos luz ambiente e menos névoa que a conta antiga (a sombra se lê)",
+			sunset.ambient < generator.hoje(18.0).ambient - 0.2
+			and sunset.fog_density < generator.hoje(18.0).fog_density)
 	_check("o momento das 10h é a manhã; das 17h, a tarde; das 22h, a noite",
 			cycle.moment_at(10.0).id == "manha" and cycle.moment_at(17.0).id == "tarde"
 			and cycle.moment_at(22.0).id == "noite" and cycle.moment_at(3.0).id == "noite")
@@ -117,7 +147,6 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 		"força do sol": func() -> float: return sun.light_energy,
 		"vermelho do sol": func() -> float: return sun.light_color.r,
 		"azul do sol": func() -> float: return sun.light_color.b,
-		"altura do sol": func() -> float: return sun.rotation.x,
 		"foto do pôr do sol": func() -> float: return float(sky.get_shader_parameter("sunset_weight")),
 		"tom do céu (verde)": func() -> float: return (sky.get_shader_parameter("tint") as Color).g,
 		# Fase 22.1: o glow largo da noite (na Leve fica parado nos padrões).
@@ -131,13 +160,24 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 	for name: String in readings:
 		values[name] = PackedFloat32Array()
 	var east_at_dawn: bool = true
+	var windows: Array[float] = []
+	clock.windows_changed.connect(func(amount: float) -> void: windows.append(amount))
 	var nights: Array[float] = []
 	clock.night_changed.connect(func(night: float) -> void: nights.append(night))
 	var moments_seen: Array[String] = []
 	clock.moment_changed.connect(func(id: String) -> void: moments_seen.append(id))
+	var swaps: PackedStringArray = PackedStringArray()
+	var lit_swap: float = 0.0
+	var last_turn: Basis = Basis.IDENTITY
 	for minute: int in 24 * 60 + 1:
 		var hour: float = minute / 60.0
 		clock.apply_hour(hour)
+		# 24.17: a luz muda de lugar (o sol pela lua) só quando está apagada.
+		var turn := Basis.from_euler(sun.rotation)
+		if minute > 0 and turn.z.angle_to(last_turn.z) > deg_to_rad(3.0):
+			swaps.append(_clock_text(minute))
+			lit_swap = maxf(lit_swap, maxf(sun.light_energy, values["força do sol"][-1]))
+		last_turn = turn
 		for name: String in readings:
 			values[name].append(readings[name].call())
 		if hour >= 5.5 and hour < 9.0:
@@ -161,11 +201,15 @@ func _check_applied(clock_script: GDScript, cycle: DayCycleSpec) -> void:
 				at = i
 		_check("%s: maior passo %.1f%% da faixa (às %s)" % [name, worst * 100.0, _clock_text(at)],
 				worst <= JUMP_LIMIT)
+	_check("o sol e a lua trocam de lugar duas vezes por dia (%s), com a luz apagada (%.3f)" % [", ".join(swaps), lit_swap],
+			swaps.size() == 2 and lit_swap < 0.02)
 	_check("de manhã, o brilho da foto do pôr do sol fica no leste", east_at_dawn)
 	# O aviso só sai quando a noite muda mais que 0,005 (como antes): o último
 	# valor pode ficar a um passo do 0 ou do 1.
 	_check("o aviso de noite ainda chega (night_changed: de 0 a 1)", nights.size() > 10
 			and float(nights.min()) < 0.01 and float(nights.max()) > 0.99)
+	_check("o aviso das janelas também (windows_changed: de 0 a 1)", windows.size() > 10
+			and float(windows.min()) < 0.01 and float(windows.max()) > 0.99)
 	# Revisão da 19.4: o aviso de momento novo (a janela da casa refaz o retrato).
 	# A primeira hora (0h) não avisa; a volta das 24h cai de novo na madrugada.
 	var expected: Array[String] = []

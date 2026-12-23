@@ -126,8 +126,15 @@ func _run() -> void:
 	await _frames(2)
 	_check("2º Esc: o menu de pausa não abre", not player.get_pause_menu().is_open())
 	await create_timer(0.8).timeout
-	_check("2º Esc: a câmera voltou para a cabeça", camera.position.length() < 0.001
-			and camera.rotation.length() < 0.001)
+	# Parada, a câmera ainda acompanha a respiração do corpo (24.9): alguns milímetros.
+	var off := 0.0
+	var turned := 0.0
+	for i in 120:
+		await process_frame
+		off = maxf(off, camera.position.length())
+		turned = maxf(turned, camera.rotation.length())
+	_check("2º Esc: a câmera voltou para a cabeça (%.1f mm, %.2f°)" % [off * 1000.0, rad_to_deg(turned)],
+			off < 0.01 and turned < 0.002)
 	_check("sem foco", not player.is_focused() and not screen.is_focused())
 	_check_mouse("o mouse é preso de novo", Input.MOUSE_MODE_CAPTURED)
 	_check("o HUD volta", hud.visible)

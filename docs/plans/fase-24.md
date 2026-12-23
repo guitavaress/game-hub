@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e a 24.5 (o esqueleto e as animações) está sendo feita. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** nenhuma por enquanto.
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 17 subetapas estão prontas na branch `fase-24`. As três últimas são da luz: três defeitos (24.15), o fim de tarde com cor (24.16) e o dia que passa (24.17). O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** nenhuma. Em 2026-12-23 você pediu o merge na `main` e o Release 0.24.0 ("pode juntar e publicar").
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -207,7 +207,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **O puxador:** a 1 m do chão, ele some da tela na 1ª pessoa antes de a mão chegar. Com a barra comprida, a mão aparece inteira.
 
 **Depois do "segue"**
-- [ ] **24.5 O esqueleto e as animações** (tamanho: grande, asset e importação · quem: Opus, worker novo · esforço: high · trilha A)
+- [x] **24.5 O esqueleto e as animações** — `2d4e2b0`, 2026-12-22 (tamanho: grande, asset e importação · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz:
     - `tools/blender/juntar_animacoes.py` gera `assets/models/avatar/movimentos.glb` com os clipes escolhidos, com a licença de cada fonte ao lado.
     - O modelo de hoje passa a ter os nomes humanoides na importação.
@@ -220,7 +220,14 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_avatar`, `check_cama`, `check_holograms`, `check_mirror`, `check_player_avatar`, `check_remote_avatar` e a bateria completa.
   - Captura: a folha do corpo em cada clipe, de frente e de lado; a cama antes e depois.
   - Commit: `Fase 24.5: o esqueleto e as animações`
-- [ ] **24.6 O corpo anda com peso** (tamanho: grande, a base da fase · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+  - **Resultado (2026-12-22):** o corpo tem os ossos com nome humanoide, o descanso em T e 18 movimentos em `assets/models/avatar/movimentos.glb`. A tabela deles é o `AvatarClips`.
+    - **Na tela:** a pose parada é em pé e relaxada, e não mais a de luta. O corpo aponta para onde anda; antes ficava uns 18° de lado. O tamanho e as cores são os mesmos.
+    - **Os passos medidos na sola** (velocidade; duração da volta): andar 1,67 m/s e 1,033 s; correr 5,33 e 0,633; corrida rápida 8,19 e 0,667; ré 1,12 e 1,0. São estes que valem, e não os do protótipo.
+    - **O modelo mora no mesmo arquivo** (`assets/quaternius/animated_human.glb`), regravado. A altura padrão passou de 1,7 para 1,797 m, a que ele já tinha na tela.
+    - **O `BoneMap` errado não avisa:** a Godot importa sem converter nada. Quem acusa é o `check_animacoes`.
+    - **Fica para a 24.6:** o clipe `Jump` inteiro, `WALK_STRIDE` e `RUN_STRIDE` só existem por causa do `animate()` e saem com ele.
+    - **Para a 24.6 e a 24.9 olharem:** como o corpo agora aponta para a frente, na 1ª pessoa, olhando para baixo ao correr, o braço chega perto do centro da tela.
+- [x] **24.6 O corpo anda com peso** — `5420091`, 2026-12-22 (tamanho: grande, a base da fase · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: o `move()` no lugar do `animate()`, com a mistura sincronizada, a cadência pela velocidade real, a inclinação, a freada, o andar de lado e de ré, o giro parado, o pulo em três partes e o pouso que afunda. O `take_step()` passa para o corpo. Os três que usam o corpo (o jogador, a visita e a cama) mudam juntos.
   - Arquivos: `components/avatar/avatar_motion.gd` (novo), `components/avatar/avatar_body.gd`, `player/player_avatar.gd`, `player/player.gd` (só o giro do corpo e a chamada), `components/remote_avatar/remote_avatar.gd`, `tests/check_passo.gd` (novo), `tests/check_avatar.gd`, `tests/check_player_avatar.gd`, `tests/check_remote_avatar.gd`, `tests/check_third_person.gd`.
   - Teste:
@@ -229,7 +236,15 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_cama`, `check_mirror`, `check_home_visit`, `check_footsteps` e a bateria completa.
   - Vídeo: andar, parar, virar parado, curva, ré e lado, na 3ª pessoa e no espelho.
   - Commit: `Fase 24.6: o corpo anda com peso`
-- [ ] **24.7 O jogador com peso** (tamanho: grande, a sensação do controle · quem: Opus, o mesmo worker da 24.6 · esforço: high · trilha A)
+  - **Resultado (2026-12-22):** o corpo do jogador e o da visita andam pelo `AvatarBody.move(velocidade, no chão)`. Os consertos da revisão estão em `30e5b72`.
+    - **Na tela:** o corpo se inclina 5° ao arrancar e ao frear, afunda 6 cm ao pousar, anda de lado com o rosto para a frente, e parado gira primeiro a cabeça e depois os pés, em passinhos.
+    - **As peças:** `avatar_motion.gd` faz as contas, `avatar_legs.gd` põe nos ossos, e a ordem dos modificadores mora no `AvatarBody.MODIFIER_ORDER`, com o lugar dos pés (24.8), da cabeça (24.9) e da mão (24.10).
+    - **O escorregão, ainda sem a trava:** 2 a 5 cm em passo firme (8 na curva), 17 a 31 no arranque e na freada, 40 de lado. De ré o pé patina mesmo (41 cm pela régua). A 24.8 baixa tudo isso para 3.
+    - **A revisão achou dois defeitos, consertados:** um giro de 180° em 0,25 s punha o próprio corpo na frente da câmera na 1ª pessoa, e o `check_passo` lia a conta em vez do osso (o peso podia sumir da tela com o teste verde).
+    - **Para a 24.7:** a física a 60 Hz sozinha faz o pé escorregar 8,2 cm por contato a 144 quadros, contra 2,6 a 60.
+    - **Para a 24.9:** olhando para baixo ao correr ou de lado, a mão chega perto do meio da tela.
+    - **O custo:** 0,11 ms por corpo à vista e 0,46 ms por quatro, numa cena vazia com janela.
+- [x] **24.7 O jogador com peso** — `f79390c`, 2026-12-23 (tamanho: grande, a sensação do controle · quem: Opus, o mesmo worker da 24.6 · esforço: high · trilha A)
   - Faz: as velocidades de casa e da rua, a aceleração e a freada escolhidas no portão, o analógico proporcional e o som do passo sempre pelo contato do pé (nas duas visões; saem o `WALK_STRIDE`, o `SPRINT_STRIDE` e a conta por distância). A passagem de casa para a rua muda a velocidade aos poucos.
   - Arquivos: `player/player_motion.gd` (novo, a função pura), `player/player.gd`, `tests/check_jogador_peso.gd` (novo), `tests/check_footsteps.gd`, e os testes que andam por tempo ou esperam 5 e 9 m/s.
   - Teste:
@@ -239,7 +254,14 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Vídeo: correr e frear, sair de casa para a rua.
   - Manual: com o controle, incline pouco o analógico: o passo é lento. Ande, corra com Shift e solte: o corpo freia em um ou dois passos.
   - Commit: `Fase 24.7: o jogador com peso`
-- [ ] **24.8 Os pés no chão** (tamanho: grande, IK e colisão · quem: Opus, worker novo · esforço: high · trilha B, worktree `pes`, depois da 24.6 · revisão de risco: segundo Opus, só leitura)
+  - **Resultado (2026-12-22):** o jogador anda a 3,5 m/s na rua (6,5 com Shift) e a 1,8 em casa (3,5 com Shift); de ré, 60%. Leva 0,30 s para arrancar e 0,25 s para parar, e já se move no primeiro passo da física.
+    - **O analógico** vale o quanto foi inclinado. **Na porta de casa,** a velocidade muda em 0,8 s, sem tranco.
+    - **O tranco acima de 60 quadros por segundo acabou:** a câmera fugia até 8,7 cm por quadro a 144, correndo, e agora foge 0. Só o jogador é suavizado (`_smooth_motion`); a interpolação do projeto ficou desligada, porque mexeria no metrô, no elevador e nas portas.
+    - **O som do passo** sai quando o pé toca o chão, nas duas visões.
+    - **As contas** moram em `player/player_motion.gd`, sem nó e sem estado, e dão o mesmo resultado a 30, 60 e 144.
+    - **Sobra conhecida:** quem anda dentro da cabine no instante em que o elevador troca de andar pode ver a câmera pular uns 5 cm, num quadro.
+    - **De ré com Shift** (3,9 m/s) as passadas ainda são largas.
+- [x] **24.8 Os pés no chão** — `20c65b0`, 2026-12-23 (tamanho: grande, IK e colisão · quem: Opus, worker novo · esforço: high · trilha B, worktree `pes`, depois da 24.6 · revisão de risco: segundo Opus, só leitura)
   - Faz: o raio de cada pé, a trava no contato, o pé que acompanha a inclinação do chão, o quadril que desce, a superfície dos pés na escada da cabana e o nível de detalhe por distância. O IK desliga no ar, na cama, no gesto de sentar e no holograma.
   - Arquivos: `components/avatar/avatar_feet.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `worlds/city/home_cabin.gd` (a superfície dos degraus), `tests/check_passo.gd` (rampa e degraus), `tests/check_cabana_trilha.gd`.
   - Teste:
@@ -248,7 +270,14 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - sabotar uma cópia (sem a trava) e ver o teste ficar vermelho; a prova com janela da 24.1.
   - Vídeo: a escada da cabana, a guia da calçada e a trilha da montanha, de lado.
   - Commit: `Fase 24.8: os pés no chão`
-- [ ] **24.9 A cabeça e a câmera** (tamanho: grande, a sensação da 1ª pessoa · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+  - **Resultado (2026-12-23):** o pé fica onde pisou e usa o degrau, a guia e a placa da calçada. O pior escorregão é 1,7 cm e o afundamento é 0,0, em 16 situações a 30, 60 e 144 quadros. Os consertos da revisão estão em `6404dd6`.
+    - **A peça:** `avatar_feet.gd` (a trava, o passo, os raios e o detalhe por distância). Ela roda dentro do "Legs", porque o quadril só sabe quanto descer depois dos pés.
+    - **A camada 5, `so_pes`:** os degraus da cabana e as placas da calçada e da praça. Só os pés a enxergam, e o `check_cabana_trilha` confere. Vale o chão mais alto entre ela e o mundo (o plano dizia que ela vencia sempre).
+    - **O defeito da quina do protótipo** acabou: o pouso é decidido antes do fim do passo, e o último trecho é só para baixo.
+    - **A revisão achou um tranco do quadril** que o teste não via, porque só media em velocidade constante: até 25,9 cm num quadro ao arrancar na 1ª pessoa. Agora são 6,2, e o `check_passo` mede todos os quadros, com arranque, freada, meia-volta e curva.
+    - **O custo:** 0,16 a 0,23 ms por corpo, em até 4 corpos e a até 15 m. Os dois corpos do jogador contam como um. Medido antes dos consertos.
+    - **Para o dono julgar:** descendo a escada da cabana, o corpo agacha até 37 cm. Com um teto menor, o pé pousa no ar, acima do degrau.
+- [x] **24.9 A cabeça e a câmera** — `49ef73f`, 2026-12-23 (tamanho: grande, a sensação da 1ª pessoa · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: a cabeça e o tronco do corpo seguem o olhar (na 3ª pessoa, no espelho e na sombra), com limite de ângulo e de velocidade; a câmera da 1ª pessoa segue a cabeça no lugar da onda; a opção "Balanço da câmera" zera tudo.
   - Arquivos: `components/avatar/avatar_body.gd` (o olhar), `player/camera_feel.gd`, `player/player.gd`, `player/player_avatar.gd`, `tests/check_cabeca.gd` (novo), `tests/check_camera_feel.gd`, `tests/check_third_person.gd`, `tests/run_tests.sh` (`GRUPO_MATRIZ`).
   - Teste:
@@ -257,7 +286,14 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Vídeo: andar e correr na 1ª pessoa, olhar em volta na 3ª e diante do espelho.
   - Manual: ande olhando para um letreiro: ele fica firme. Em Esc › Controles, desligue o "Balanço da câmera": a câmera não balança.
   - Commit: `Fase 24.9: a cabeça e a câmera`
-- [ ] **24.10 A mão na porta e no elevador** (tamanho: grande, contrato entre o jogador, a casa e o elevador · quem: Opus, worker novo · esforço: high · trilha B, worktree `maos`)
+  - **Resultado (2026-12-23):** a câmera da 1ª pessoa balança com a cabeça do corpo (1,3 cm na rua, 4,4 correndo), sem tranco ao arrancar, frear, descer escada nem viajar. O corpo olha para onde você olha: a cabeça vai primeiro, o peito acompanha em parte. Os consertos da revisão estão em `ebd3db6`.
+    - **A peça:** `avatar_look.gd` ("Look"), com `look_at_point()` e `look_ahead()`, que servem também ao holograma (24.13). O corpo que não anda para de fazer a conta quando a cabeça volta à frente.
+    - **A cabeça da câmera é lida da animação do passo, antes de as pernas mexerem no quadril.** Lida depois, a descida do quadril virava tranco.
+    - **O ponto firme fica a 12 m,** e não a 5 como no protótipo: os letreiros, de 10 a 40 m, andam no máximo 2 pixels correndo.
+    - **O braço da 1ª pessoa balança 45%:** olhando para baixo, ele não chega mais ao meio da tela.
+    - **O `check_cabeca` roda em tempo acelerado** (`--fixed-fps`, pelo `run_tests.sh`): de 148 para 9 s.
+    - **Para o dono julgar:** numa meia-volta brusca olhando para baixo, o ombro aparece num canto por cerca de 0,25 s. Em casa, a câmera balança 4,2 cm ao andar, mais do que na rua. Parada, ela acompanha a respiração do corpo (até 6 mm).
+- [x] **24.10 A mão na porta e no elevador** — `9dcbc48`, 2026-12-23 (tamanho: grande, contrato entre o jogador, a casa e o elevador · quem: Opus, worker novo · esforço: high · trilha B, worktree `maos`)
   - Faz: o puxador da porta da casa vira uma barra comprida, com a pega a 1,25 m, nos dois temas (a escolha do dono na 24.4); o `reach()` do corpo (o braço por `TwoBoneIK3D`, o cotovelo para baixo e para fora, a palma no puxador), o `Player.reach_for()`, a porta da casa que corre com a mão dos dois lados, e o botão do elevador apertado ao entrar na cabine. Escolhe a mão mais perto.
   - Arquivos: `components/avatar/avatar_hand.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `player/player.gd` (`reach_for`), `player/player_avatar.gd`, `worlds/home/home.gd` (a porta), `components/elevator/elevator.gd`, `components/elevator/elevator_cab.gd`, `tests/check_maos.gd` (novo), `tests/check_elevador.gd`, `tests/check_torre_casa.gd`.
   - Teste:
@@ -265,7 +301,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_elevador`, `check_torre_casa`, `check_cabana_trilha`, `check_home_visit` e a prova com janela da 24.1.
   - Vídeo: abrir a porta por dentro e por fora, e o elevador, na 1ª e na 3ª pessoa.
   - Commit: `Fase 24.10: a mão na porta e no elevador`
-- [ ] **24.11 Os gestos** (tamanho: grande, tela nova e entrada · quem: Opus, worker novo · esforço: high · trilha A)
+  - **Resultado (2026-12-23):** andando até a porta de casa, a mão mais perto pega a barra comprida, e a folha corre com ela; no elevador, o dedo aperta o botão, que afunda e acende. Atravessar leva o mesmo tempo que com a porta já aberta. O segundo commit é o `0a145ee`.
+    - **A peça:** `avatar_hand.gd` ("Hand"), com o mesmo IK de dois ossos das pernas, e não o `TwoBoneIK3D` do plano. O `Player._is_hand_free()` é o único lugar que diz se a mão pode ir.
+    - **A folha nunca segura ninguém:** ela sai no toque, no prazo de 0,35 s ou quando faltam 0,37 s para o jogador chegar, e corre mais se for preciso. Quem passa a atravessa quando ela já vai estar fora da frente dos olhos, e a câmera de trás também.
+    - **O que mudou:** parado de frente para a porta, entre 1,25 e 2,5 m, ela espera fechada. Antes, abria a 2,5 m.
+    - **A visita não abre a porta** e não estende a mão: nada novo na rede.
+    - **Para o dono julgar:** no patamar curto da torre, a mão para a uns 5 cm da barra; na cabana, à noite e por fora, o puxador de ferro quase some na sombra; na 1ª pessoa, a barra passa perto dos olhos por um instante.
+- [x] **24.11 Os gestos** — `a0d754d`, 2026-12-23 (tamanho: grande, tela nova e entrada · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz: a tabela dos seis, o tocar e o cancelar no corpo, o apontar por código, a roda, a ação `gesture` (G e ↓), a linha na lista de teclas e no "COMO JOGAR", e o dançar junto entre dois corpos no mesmo hub.
   - Arquivos: `components/avatar/avatar_gestures.gd` (novo), `components/avatar/avatar_body.gd`, `ui/gesture_wheel.gd` (novo), `player/player.gd`, `project.godot` (só a ação), a lista de teclas do menu, `tests/check_gestos.gd` (novo), `tests/check_theme.gd`, `tests/check_gamepad.gd`, `tests/check_input_device.gd`.
   - Teste:
@@ -273,7 +315,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_theme`, `check_gamepad`, `check_menu_keyboard`, `check_first_time`, `check_cama` e a bateria completa.
   - Captura: a roda de dia e à noite, em 1280×720 e em 2560×1440. Vídeo: os seis gestos.
   - Commit: `Fase 24.11: os gestos`
-- [ ] **24.12 O gesto no encontro** (tamanho: grande, contrato de rede · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+  - **Resultado (2026-12-23):** segurar G (↓ no controle) abre a roda com os seis gestos; o mouse ou o analógico direito escolhe, e soltar faz. Apontar segue a mira por 3 s, e dois corpos a até 4 m, na mesma dança, entram no mesmo compasso.
+    - **As peças:** `avatar_gestures.gd` (a tabela dos números, que não mudam nunca, e o gesto de um corpo) e `gesture_wheel.gd` (a roda, dentro do HUD). O apontar usa o braço da 24.10.
+    - **Quem cancela:** o corpo pergunta se está andando, no ar ou na cama; o jogador pergunta num lugar só (`_can_gesture`) pelo foco, pela viagem, pelos painéis e pelo hub dormindo.
+    - **A câmera da 1ª pessoa não se mexe nas danças** (0,00 cm). Sentado, o corpo recua 36 cm, para não se ver o pescoço aberto ao olhar para baixo.
+    - **O que o dono pode estranhar:** na 1ª pessoa, olhando para a frente, só o apontar aparece; os outros se veem na sombra, no espelho ou com V, e a roda lembra disso. Nenhum gesto vale sentado ou deitado na cama.
+    - **Falta testar com um controle de verdade** (só houve eventos falsos).
+- [x] **24.12 O gesto no encontro** — `2f35cf1`, 2026-12-23 (tamanho: grande, contrato de rede · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: o campo `g` na pose, a `VERSION` 3, o `MAX_FIELDS` 7, a conferência, o corpo da visita que faz o gesto, anda de lado e de ré e entra na dança.
   - Arquivos: `autoload/meeting/meeting_protocol.gd`, `autoload/meeting/meeting_session.gd` (se preciso), `worlds/home/home_visit.gd`, `components/remote_avatar/remote_avatar.gd`, `tests/check_meeting.gd`, `tests/check_remote_avatar.gd`, `tests/check_home_visit.gd`.
   - Teste:
@@ -282,18 +330,91 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `medir_encontro_casa` com quatro dançando; a bateria completa.
   - Manual: com duas janelas (`bash tools/abrir_segunda_janela.sh`), dance numa e veja na outra; escolha a mesma dança ao lado: as duas entram no compasso.
   - Commit: `Fase 24.12: o gesto no encontro`
-- [ ] **24.13 Os amigos da praça com vida** (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `hologramas`)
+  - **Resultado (2026-12-23):** num encontro, cada um vê os gestos do outro, e a mesma dança fica no mesmo compasso nas duas telas. Quem chega no meio já vê a dança. Os consertos da revisão estão em `4be3b9c`.
+    - **A rede:** a pose ganhou só o número do gesto (`g`, de 0 a 15). `VERSION` 3 e `MAX_FIELDS` 7. A versão antiga é recusada nos dois sentidos, com o aviso de sempre, e isso foi provado com o código antigo de verdade.
+    - **O gesto é um estado:** a dança segue o número; o que acaba sozinho toca uma vez por mudança dele, mesmo perdendo metade dos pacotes.
+    - **A revisão achou um defeito que os testes não viam:** na 1ª pessoa, quem sentava no chão de costas para a parede sumia da tela do amigo. A pose agora leva os pés do jogador, e não o corpo recuado para trás da câmera.
+    - **Anotado, sem conserto:** acenar, abrir o menu por mais de 3 s e voltar faz o aceno recomeçar na tela do amigo.
+    - **Falta testar entre dois computadores.** As duas pessoas precisam da versão nova.
+- [x] **24.13 Os amigos da praça com vida** — `11296e6`, 2026-12-23 (tamanho: pequena · quem: Sonnet, worker · esforço: medium · trilha B, worktree `hologramas`)
   - Faz: a pose parada varia por amigo, a cabeça olha para você a até ~4 m e volta devagar, o aceno sai uma vez por aproximação (só repete depois de você se afastar), e a foto do rosto acompanha a cabeça.
   - Arquivos: `components/friend_npc/friend_npc.gd`, `tests/check_holograms.gd`.
   - Teste: `check_holograms`: dois amigos têm poses diferentes e a mesma a cada abertura; de perto a cabeça olha, de longe não; um aceno por aproximação; a foto fica a até 2 cm da cabeça; os pés não usam IK. E o `check_friends_wall`.
   - Vídeo: chegar à roda de amigos da praça e dar a volta, com os amigos falsos da bateria.
   - Commit: `Fase 24.13: os amigos da praça com vida`
+  - **Resultado (2026-12-23):** cada amigo tem a sua pose parada, sempre a mesma. Quem chega a até 4 m vê o amigo se virar, olhar e acenar uma vez; ao se afastar, ele volta devagar. O segundo commit é o `6e8326a`.
+    - **Ele se vira, o que o plano não previa:** na praça os amigos ficam virados para o chafariz, e quem chega por fora via as costas deles, sem olhar nem aceno. Só a figura gira; a base e o nome ficam.
+    - **Ele olha para o jogador, e não para a câmera:** vale na 3ª pessoa.
+    - **O custo:** com 30 amigos longe, igual ao de antes; com 8 perto, cerca de 0,1 a 0,25 ms a mais.
+    - **O sinal da pose final** é o `skeleton_updated` do esqueleto: o `modification_processed` que o plano citava é de cada modificador, e um modificador desligado não o emite.
 
 **O fechamento**
-- [ ] **24.14 A rodada final** (tamanho: grande, a conferência da fase · quem: a coordenadora, com um worker Sonnet para os vídeos · esforço: medium · trilha A)
+- [x] **24.14 A rodada final** — `0692d68`, 2026-12-23 (tamanho: grande, a conferência da fase · quem: a coordenadora, com um worker Sonnet para os vídeos · esforço: medium · trilha A)
   - Faz: `tools/filmar_corpo.gd` grava os vídeos (Movie Maker, com janela, no ambiente da bateria); a medida em rodadas alternadas, `main` e fase; o ajuste fino; a bateria completa, a `--matriz` e a prova com janela; o README, a ROADMAP e o Início.
   - **Marco do dono:** os vídeos de cada situação, ao lado da abertura do trailer.
   - Commit: `Fase 24.14: o corpo com peso, pronto`
+  - **Resultado (2026-12-23):** o corpo com peso está pronto na branch `fase-24`. O dono disse sim aos vídeos no mesmo dia; o merge na `main` e o Release 0.24.0 esperam ele pedir.
+    - **Os vídeos:** `ABRA_PRIMEIRO.mp4` junta as cenas principais com legenda. Os 76 separados estão em `videos\`, com o `VIDEOS.md` ao lado; os `COMPARA_*` mostram a 0.23.1 à esquerda e a fase à direita. Tudo em `C:\Projetos\game-hub-referencias\fase-24\24.14\`, gravado por `tools/filmar_corpo.gd` com amigos falsos.
+    - **A medida** (desktop, Alta, 200 jogos, 1600 × 900, sem vsync, três rodadas alternadas; mediana do FPS médio):
+
+      | trecho | 13h antes → depois | 22h antes → depois |
+      |---|---|---|
+      | rua | 287 → 261 | 280 → 246 |
+      | casa | 336 → 287 | 313 → 267 |
+      | espelho | 354 → 304 | 330 → 294 |
+      | montanha | 333 → 330 | 306 → 302 |
+
+      São 0,3 a 0,6 ms a mais por quadro na rua e em casa: o preço de um corpo, que o protótipo já previa. O pior quadro quase não mudou. Num encontro com 3 visitas, o quadro vai de 3,1 para 4,1 ms (cerca de 240 FPS). A tela da Fase 23 tinha outro tamanho, por isso os números dela não se comparam com estes.
+    - **Os testes:** a bateria completa e a prova da troca de casa (4 trocas, 0 avisos) deram TUDO OK. A `--matriz` achou uma falha só, na 3ª pessoa, e era do teste: o `check_cabana_trilha` dava meia-volta num quadro antes de descer a escada, e a trava do pé soltava ali, ainda na varanda. Ele agora começa virado para a escada e passa nas 8 combinações.
+    - **Ninguém testou ainda:** o controle de verdade, o encontro entre dois computadores e o Linux.
+
+**Os consertos antes do Release** (achados da revisão geral do hub de 2026-12-23; o relatório e as provas estão em `C:\Projetos\game-hub-referencias\fase-24\revisao-geral\`)
+- [x] **24.15 Três defeitos da luz** — `8911f6d`, 2026-12-23 (tamanho: grande, mexe em shader · quem: Opus, worker novo · esforço: high · worktree `tres-defeitos`)
+  - Faz:
+    - **a vitrine com chuvisco:** à noite, parte das lojas acesas parece TV sem sinal. O sorteio da luz usa a direção da parede sem arredondar, e ela varia de pixel para pixel. Arredondar a direção resolve;
+    - **o meio-dia que vira noite:** de frente para o sol, a cena escurece. O disco do sol na foto do céu vale 72.559, contra 0,34 do céu comum, e o olho automático da câmera fecha por causa dele. O céu que se vê ganha um teto de 16; a luz ambiente e os reflexos continuam vindo da foto inteira;
+    - **a névoa dentro da cabana:** a névoa de altura da montanha não depende da distância e cobre a sala com um véu cinza. Dentro de casa ela vai a zero aos poucos, e a névoa de distância continua na vista da janela.
+  - Arquivos: `worlds/city/building_facade.gdshader`, `worlds/city/sky_blend.gdshader`, `worlds/city/biome/biome_atmosphere.gd`, `tests/check_biome_atmosphere.gd`.
+  - Teste: `check_biome_atmosphere`: dentro de casa a névoa de altura chega a zero sem degrau, e na rua volta ao valor do bioma. Os dois shaders se provam por captura, porque a bateria roda sem janela.
+  - Capturas, antes e depois: vitrines às 22h; a praça de frente para o sol às 13h e às 17h30; a saída da porta de casa às 13h (a adaptação do olho foi escolha da Fase 23); a cabana e o loft às 13h e às 22h, na Alta e na Leve, com a vista da janela.
+  - Commit: `Fase 24.15: a vitrine sem chuvisco, o meio-dia claro e a cabana sem névoa`
+  - **Resultado (2026-12-23):** os três defeitos saíram, com fotos antes e depois em `C:\Projetos\game-hub-referencias\fase-24\24.15\`. A bateria completa deu TUDO OK.
+    - **As vitrines:** nas 196 lojas da frente, vistas de lado, eram 3 com chuvisco e agora nenhuma. Algumas trocaram de acesa para apagada; o total aceso continua em 60%.
+    - **O sol:** de frente para ele, o brilho médio foi de 43 para 81 às 13h e de 53 para 94 às 17h30. As vistas sem o sol não mudaram, e a saída da porta às 13h também não. O céu "sky3d" não tinha o defeito.
+    - **A cabana às 13h:** a cor (saturação) foi de 42% para 74%, e a sala ficou um pouco mais escura e mais quente. O loft não mudou. Ao sair, a névoa leva 1 s para voltar.
+    - **O caminho mudou:** em vez de marcar os materiais da casa, a névoa de altura vai a zero com o jogador dentro. Marcar só os móveis deixaria o véu no corpo e nas telas. Na abertura e nas viagens de tela preta, vale na hora.
+    - **Não medido:** quem está na varanda da cabana e é levado para dentro pela troca de tema vê o véu sumir em 1 s. Na Leve, a janela é um retrato e pode guardar a névoa de quando foi tirado.
+- [x] **24.16 O fim de tarde com cor** — `660e567`, 2026-12-23 (tamanho: grande, muda a hora em que as luzes da cidade acendem, um número que umas 25 peças leem · quem: Opus, o mesmo worker da 24.15 · esforço: high · worktree `tres-defeitos`, depois da 24.15)
+  - Faz: às 17h30, as ruas longe do sol deixam de ficar cinza-amarronzadas. O momento "por-do-sol" ganha mais cor, um sol mais laranja, menos luz ambiente e menos névoa, e as luzes da cidade começam a acender às 16h45. O céu do lado oposto ao sol continua cinza-lilás: isso é no shader do céu e fica para outra fase.
+  - Arquivos: `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, `worlds/city/day_night.gd`, `tests/check_day_cycle.gd`, `tests/check_daynight.gd`.
+  - Teste: `check_day_cycle`, `check_daynight`, `check_variants`, `check_sky3d`, `check_weather_director`.
+  - **Marco do dono:** as folhas das ruas às 16h15, 16h45, 17h30, 18h e 18h30, antes e depois.
+  - Commit: `Fase 24.16: o fim de tarde com cor`
+  - **Resultado (2026-12-23):** o dono disse sim às fotos no mesmo dia. Elas estão em `C:\Projetos\game-hub-referencias\fase-24\24.16\`; a `folha_sky3d.jpg` é o céu que ele usa.
+    - **A cor às 17h30:** nas ruas longe do sol, de 17 a 19% para 22 a 25%; contra o sol, de 24 a 28% para 33 a 40%. Às 16h15 e às 18h30, igual a antes.
+    - **As janelas têm uma curva só delas** (`DayNight.windows_amount`), das 16h45 às 18h30. Adiantar o `night_amount` levaria junto o sol do céu de fotos, os postes e a luz da casa; por isso ele não mudou, e a manhã e a noite das janelas também não.
+    - **O preço:** no Sky3D, às 18h, o quase preto vai de 5% para 10% na praça. No céu de fotos, o reflexo do sol no asfalto fica mais forte.
+    - **O céu do lado oposto ao sol** continua cinza-lilás no céu de fotos: fica para outra fase.
+- [x] **24.17 O dia que passa** — `17a957b`, 2026-12-23 (tamanho: grande, dado salvo e o relógio da cidade · quem: Opus, o mesmo worker da 24.16 · esforço: high · worktree `tres-defeitos`, depois da 24.16)
+  - O porquê: o dono sentiu falta da tarde e de uma passagem fluida para a noite. Com a "Hora" em "Dia", a cidade fica parada às 14h; com o "Relógio", o fim de tarde passa uma vez por dia, em uma hora.
+  - Faz:
+    - **Hora: Ciclo**, uma opção nova: o dia inteiro passa em 1 hora, a partir da hora que está na tela. O sol e as sombras andam sem tranco;
+    - **Hora: Tarde**, parada às 17h30;
+    - **trocar a Hora no menu** passa o tempo para a frente, em poucos segundos, em vez de cortar;
+    - **um anoitecer mais longo:** o céu e a luz ambiente vão até a noite fechada às 19h45, com uma hora azul no meio, e os postes já acesos. O `night_amount` não muda;
+    - **no céu de fotos,** o sol apaga no poente e a lua acende no lugar dela, sem a sombra girar pela rua.
+  - O padrão continua "Relógio".
+  - Arquivos: `worlds/city/day_night.gd`, `autoload/app_config.gd`, `ui/settings_view.gd`, `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, e os testes `check_daynight`, `check_day_cycle`, `check_sky3d`, `check_pause_menu`.
+  - Teste: os cinco modos; o Ciclo dá 24 h da cidade em 60 min e continua certo depois de o hub dormir; a troca de modo passa por horas no meio e nunca anda para trás; valor desconhecido no `config.cfg` vira "Relógio".
+  - **Medida:** o Ciclo não pode custar mais de 0,3 ms por quadro que a hora parada (Alta, rua, 13h e 18h, nos dois céus).
+  - **Marco do dono:** um vídeo curto da passagem da tarde à noite na praça e numa rua, no Sky3D.
+  - Commit: `Fase 24.17: o dia que passa`
+  - **Resultado (2026-12-23):** a "Hora" tem cinco opções (Relógio, Ciclo, Dia, Tarde e Noite), e a passagem da tarde à noite ficou contínua. O vídeo é o `ABRA_PRIMEIRO.mp4`, em `C:\Projetos\game-hub-referencias\fase-24\24.17\`. A bateria completa, a `--matriz` e a prova da troca de casa deram TUDO OK.
+    - **No Sky3D, o céu passa do laranja ao rosa, ao azul e à noite.** Antes, as nuvens ficavam laranja até as 20h, com a noite já fechada. A noite fechada chega às 19h45, com a hora azul às 19h; o `night_amount` não mudou.
+    - **O custo do Ciclo:** até 0,12 ms por quadro. O aviso da noite chegava a uns 570 nós no mesmo quadro, uma vez por segundo, e atrasava esse quadro em cerca de 4 ms; no Ciclo, a cidade agora entrega o aviso a 24 nós por quadro.
+    - **O relógio anda com o menu aberto,** para a luz mudar atrás dele. O F8 continua só com o menu fechado, e com o hub dormindo nada anda.
+    - **No céu de fotos,** o sol apaga no poente e a lua acende no lugar dela, sem a sombra girar; o reflexo do sol baixo no asfalto é menor.
+    - **Fica anotado:** em junho, no Sky3D, o sol se põe às 17h15, e às 17h30 (a hora do botão "Tarde") a praça fica escura. Em dezembro, o chão da praça às 18h continua como na 24.16.
 
 ## Riscos
 - **O editor da Godot regrava o `project.godot`** (a ordem das seções e o formato), e o merge da 24.3 e da 24.11 para com ele sujo. Em 2026-12-22 o dono deixou desfazer, com o editor fechado. Se acontecer de novo: leia o diff, confira que só o formato mudou e use `git restore project.godot`.
@@ -343,6 +464,10 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 - 2026-12-22: **o dono pediu a Fase 24 inteira,** com os workers no Orca e os modelos e esforços deste plano (o Opus no 5.6, o Sonnet no 5.5). Vale como o "pode disparar" do lote.
 - 2026-12-22: **o protótipo (24.4) começa junto com os consertos,** porque não depende deles. A versão 0.23.1 continua saindo antes do resto.
 - 2026-12-22: **o `project.godot` do editor foi comparado:** as mesmas 65 chaves com os mesmos valores; só o formato mudou.
+- 2026-12-23: **o dono disse sim aos vídeos da 24.14.**
+- 2026-12-23: **a 24.15 e a 24.16 entram antes do Release 0.24.0** (ok do dono). Vieram da revisão geral do hub. O resto do relatório (a rua dos jogos, a praça, os monitores, os amigos de dia, o som) fica para outra fase.
+- 2026-12-23: **o dono disse sim às fotos da 24.16 e à 24.17, O dia que passa,** antes do Release. Ele perguntou por um céu mais dinâmico: o Sky3D já é isso e já está ligado no PC dele; o que faltava era o tempo andar, porque a "Hora" estava fixa em "Dia". O Ciclo fica em 1 hora por dia.
+- 2026-12-23: **o dono pediu o merge na `main` e o Release 0.24.0** ("pode juntar e publicar"), depois do vídeo da 24.17.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub com o loft, saia até a praça e troque a casa para a cabana e de volta. O hub continua aberto.
@@ -350,9 +475,13 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 3. Ande pela sala e vá até a porta: a mão alcança o puxador, e a porta corre com ela. No elevador, a mão aperta o botão.
 4. Na rua, na 3ª pessoa (V), ande, pare, corra com Shift e freie. Vire a câmera parado: os pés dão o passo do giro.
 5. Com o controle, incline pouco o analógico: o passo é lento.
-6. Suba a escada da cabana e uma guia, olhando os pés: cada pé pisa no degrau.
+6. Suba e desça a escada da cabana, olhando os pés: cada pé pisa no degrau.
 7. Na 1ª pessoa, ande olhando para um letreiro: ele fica firme. Desligue o "Balanço da câmera": a câmera não balança.
 8. Segure G, escolha um gesto e solte. Faça os seis na 3ª pessoa. Ande no meio de uma dança: ela para.
 9. Chegue perto dos amigos na praça: eles olham e acenam uma vez.
 10. Abra uma visita com duas janelas: dance numa, veja na outra e escolha a mesma dança ao lado.
-11. Deite na cama: o corpo senta e deita como antes, e o hub fecha.
+11. Na cabana, de dia: a sala não tem véu cinza, e a montanha na janela continua com névoa.
+12. Às 22h, passe pelas lojas: a vitrine acesa mostra prateleiras, sem chuvisco. Às 13h, na praça, olhe para o sol: a cena continua clara.
+13. Às 17h30, ande por uma rua longe do sol: ela tem cor, e as primeiras janelas estão acesas.
+14. No menu, ponha a Hora em Tarde: o tempo passa até lá, sem corte. Ponha em Ciclo e ande pela rua uns 10 minutos: o sol desce, as janelas acendem e a noite chega aos poucos.
+15. Deite na cama: o corpo senta e deita como antes, e o hub fecha.

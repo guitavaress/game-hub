@@ -18,7 +18,9 @@ Cada jogo instalado tem uma porta. Entre, espere o anel da mira encher e o jogo 
 
 Luz quente, um sofá, um canto de leitura e **a cidade de verdade na janela**. A sua casa mora na cidade: na **Alta** e na **Média**, o vidro é transparente, e você vê a rua ao vivo, com a chuva caindo e as luzes acendendo. O **loft** fica no alto de uma torre na praça, e você desce de elevador; a **cabana** fica no pé da trilha do RPG, com varanda e neve na porta (sem a montanha na cidade, ela também mora na torre). Nos dois, você sai andando, sem tela preta. Na estante, cada caixa tem a capa de um jogo seu: olhe para ela e segure **E** para jogar sem sair de casa.
 
-**Você tem corpo.** Olhando para baixo, você vê o seu avatar andando, e ele faz sombra no chão. Aperte **V** (ou o analógico direito no controle) para passar à **terceira pessoa**: a câmera vai para trás do ombro, você vê o avatar andar, correr e pular, e ela se aproxima sozinha quando bate numa parede, num prédio, numa árvore ou no teto da casa. A escolha fica guardada para a próxima vez.
+**Você tem corpo, e ele tem peso.** Olhando para baixo, você vê o seu avatar andando, e ele faz sombra no chão. Ele arranca, inclina na curva e freia; cada pé fica onde pisou, no degrau e na calçada; a cabeça olha para onde você olha. Chegando na porta de casa, a mão pega o puxador; no elevador, ela aperta o botão. Aperte **V** (ou o analógico direito no controle) para passar à **terceira pessoa**: a câmera vai para trás do ombro, você vê o avatar andar, correr e pular, e ela se aproxima sozinha quando bate numa parede, num prédio, numa árvore ou no teto da casa. A escolha fica guardada para a próxima vez.
+
+**Segure G para fazer um gesto** (**↓** no controle): acenar, apontar, duas danças, comemorar ou sentar no chão. Escolha com o mouse e solte. Quem dança a mesma dança ao seu lado entra no compasso.
 
 O mural reúne os amigos online. Na parede, suas estatísticas mostram as horas jogadas, os mais jogados e os maiores bairros. No espelho, você escolhe o visual do avatar. Em **Esc › Casa**, troque entre **loft e cabana**, mude as cores e escolha a posição dos móveis.
 
@@ -28,7 +30,7 @@ Para fechar o hub, vá dormir: olhe para a **cama** e aperte **E**. Os olhos fec
 
 Os jogos se agrupam em **dez bairros por categoria**, com arquitetura, cores, marcos e sons próprios. Cartas tem luzes de cassino; Terror tem néon falhando, névoa e garoa à noite. Fachadas mostram a arte dos jogos, e olhar para uma porta revela as horas jogadas e os amigos que estão ali.
 
-A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer do sol rosado, manhã fria e limpa, tarde dourada com sombras longas, pôr do sol e noite. As janelas acendem e o néon toma conta quando escurece. Na **Alta** e na **Média**, a luz tem cara de cinema: à noite, néons e postes ganham um halo largo, que começa no pôr do sol; de dia, a neve não estoura; as cores têm tom de filme, e a tela ganha vinheta e grão leves. Para ver tudo depressa, aperte **F8**, que adianta o relógio em três horas. Você também pode fixar dia ou noite pelo menu.
+A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer do sol rosado, manhã fria e limpa, tarde dourada com sombras longas, pôr do sol, uma hora azul e noite. As janelas começam a acender no fim da tarde, e o néon toma conta quando escurece. Na **Alta** e na **Média**, a luz tem cara de cinema: à noite, néons e postes ganham um halo largo, que começa no pôr do sol; de dia, a neve não estoura; as cores têm tom de filme, e a tela ganha vinheta e grão leves. Para ver tudo isso enquanto anda, ponha a **Hora** em **Ciclo** (**Esc › Configurações › Som e vídeo**): o dia inteiro passa em 1 hora. Você também pode deixar a cidade parada de dia, à tarde ou à noite, ou apertar **F8**, que adianta o relógio em três horas.
 
 **O tempo muda sozinho.** Ele abre, fecha e chove, com passagens suaves. O céu fecha, o chão molha e a chuva tem riscos, respingo no chão e som. O mesmo tempo aparece de um jeito em cada lugar: chuva na cidade, nevasca na montanha, poeira no deserto, folhas na floresta. Dentro de casa, a **janela** mostra o tempo lá fora, com a chuva escorrendo no vidro; na cabana, no pé da trilha, são flocos de neve. Para parar tudo isso, ou fixar um tempo, use **Esc › Configurações › Som e vídeo › Clima** (Dinâmico, Limpo, Nublado, Chuva ou Forte).
 
@@ -49,11 +51,11 @@ Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você jo
 
 ### Veja onde os amigos estão
 
-Com a integração opcional da Steam, amigos aparecem como **hologramas com seus avatares**, na porta do jogo que estão jogando. Quem está online sem jogar, ou num jogo que você não tem, fica na praça.
+Com a integração opcional da Steam, amigos aparecem como **hologramas com seus avatares**, na porta do jogo que estão jogando. Quem está online sem jogar, ou num jogo que você não tem, fica na praça. Cada um tem o seu jeito de ficar parado, e, quando você chega perto, ele **se vira, olha e acena**.
 
 ### Receba um amigo em casa
 
-Em **Esc › Encontro**, escolha **Abrir a casa para visita**: aparecem o endereço e um código de 4 dígitos. Na mesma rede, o amigo abre o hub dele, vai em **Esc › Encontro › Visitar**, digita o endereço e o código e entra **na sua casa**, com o tema e as cores dela. Cada um vê o avatar do outro andar, correr e pular pela sala, e o espelho mostra os dois. A porta diz quantas visitas há, e o hub avisa quando alguém chega ou sai. Cabem até 4 pessoas.
+Em **Esc › Encontro**, escolha **Abrir a casa para visita**: aparecem o endereço e um código de 4 dígitos. Na mesma rede, o amigo abre o hub dele, vai em **Esc › Encontro › Visitar**, digita o endereço e o código e entra **na sua casa**, com o tema e as cores dela. Cada um vê o avatar do outro andar, correr, pular e **fazer gestos** pela sala, e o espelho mostra os dois. A porta diz quantas visitas há, e o hub avisa quando alguém chega ou sai. Cabem até 4 pessoas.
 
 **Dá para conversar.** Durante um encontro, aperte **T** (ou **↑** no controle) para abrir o microfone: aparece **● Microfone aberto** em vermelho, embaixo à direita, enquanto ele estiver aberto. A voz de cada um sai do avatar dele e fica mais baixa quanto mais longe ele está. O microfone começa sempre fechado e fecha sozinho quando o encontro acaba, quando um jogo ou um app abre e quando o hub fecha. Nada da voz é gravado. O volume das vozes fica em **Esc › Configurações › Som e vídeo › Voz**.
 
@@ -63,7 +65,7 @@ Por enquanto, o encontro é só na mesma rede (casa, república, LAN). **Visitar
 
 **Projeto pessoal em desenvolvimento · versão 0.23.1 · atualizado em 22/12/2026.**
 
-A **Fase 23, A janela de verdade**, já está na `main`: a casa passou a morar na cidade, com o vidro transparente, a torre com elevador, a cabana na neve e a cama que fecha o hub. Antes dela, a **Fase 22, Luz de cinema**, mudou a luz da rua: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 22, a **Fase 21, Visitar amigos**, abriu a casa para um amigo na mesma rede, com o avatar dele na sua sala e voz por proximidade. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1).** Ele conserta duas coisas da 0.23.0: o hub não fecha mais ao trocar de casa estando na rua, e a janela da casa tem um caixilho só, com o vão seco na chuva.
+A **Fase 24, O corpo com peso**, é a mais nova: o corpo arranca, freia e pisa em cada degrau, a mão abre a porta, a tecla G abre a roda de gestos e os amigos da praça acenam. A luz também mudou: o fim de tarde ganhou cor, e o dia inteiro pode passar em 1 hora. Ela sai no próximo Release. Antes dela, a **Fase 23, A janela de verdade**, mudou a casa de lugar: ela passou a morar na cidade, com o vidro transparente, a torre com elevador, a cabana na neve e a cama que fecha o hub. Antes dela, a **Fase 22, Luz de cinema**, mudou a luz da rua: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 22, a **Fase 21, Visitar amigos**, abriu a casa para um amigo na mesma rede, com o avatar dele na sua sala e voz por proximidade. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1).** Ele conserta duas coisas da 0.23.0: o hub não fecha mais ao trocar de casa estando na rua, e a janela da casa tem um caixilho só, com o vão seco na chuva.
 
 ### Pacote do Windows
 
@@ -101,6 +103,7 @@ O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigo
 | **Tab** | Buscar um jogo; **Enter** traça a rota, **Shift + Enter** vai até a porta |
 | **M** | Abrir ou fechar o mapa da cidade |
 | **V** | Alternar entre primeira e terceira pessoa |
+| **G** (segure) | Roda de gestos: escolha com o mouse e solte |
 | **T** | Abrir ou fechar o microfone, durante um encontro (começa sempre fechado) |
 | **Esc** | Pausa e configurações; voltar ou fechar painéis; cancelar a espera de um jogo |
 | **Setas / Enter** | Navegar e escolher nos menus |
@@ -119,6 +122,7 @@ O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigo
 | **B** | Voltar; fechar painéis; cancelar a espera do jogo |
 | Direcional / **LB e RB** | Navegar / trocar de aba nos menus |
 | Direcional **↑** | Abrir ou fechar o microfone, durante um encontro (fora dos menus) |
+| Direcional **↓** (segure) | Roda de gestos: escolha com o analógico direito e solte (fora dos menus) |
 
 As dicas da tela mudam automaticamente entre teclado e controle.
 
@@ -233,7 +237,8 @@ ambience_volume=0.8
 quality="alta"
 ; Vinheta, grão e franja de cor (só na Alta e na Média): true ou false
 camera_effect=true
-; Hora da cidade: "relogio" (relógio do PC), "dia" ou "noite"
+; Hora da cidade: "relogio" (relógio do PC), "ciclo" (o dia inteiro passa em 1 hora),
+; "dia", "tarde" ou "noite"
 time_of_day="relogio"
 
 [apps]
@@ -286,7 +291,8 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - **Ícone (Fase 18):** o símbolo casa-portal do estudo de marca do próprio Game Hub (versão flat), em `assets/brand/icone.svg`. É arte do projeto, sob a mesma licença **MIT** (`assets/brand/LICENSE.txt`).
 - **Fonte:** Barlow e Barlow Condensed, de Jeremy Tribby ([Google Fonts](https://github.com/google/fonts)), licença **SIL Open Font License 1.1**. O texto da licença está em `assets/fonts/barlow/OFL.txt`.
 - **Árvores (Fase 19.3; 19.7):** a árvore de rua, o pinheiro e a árvore da floresta são modelos do próprio projeto, feitos por script no Blender ([`tools/blender/gerar_arvore.py`](tools/blender/gerar_arvore.py)), em `assets/models/trees/` (**MIT**, como o resto do repositório). As fotos de longe saem desses modelos, por [`tools/make_tree_impostor.gd`](tools/make_tree_impostor.gd). Até a 19.2, as árvores eram fotos da `jacaranda_tree` e da `fir_sapling_medium` da [Poly Haven](https://polyhaven.com) (**CC0**).
-- **Avatar e hologramas dos amigos:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk). Detalhes em `assets/quaternius/LICENSE.txt`.
+- **Avatar e hologramas dos amigos:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk) e regravado com o descanso em T (Fase 24.5). Detalhes em `assets/quaternius/LICENSE.txt`.
+- **Movimentos do avatar (Fase 24.5):** a [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) da Quaternius, o [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-assets) e os clipes do próprio "Animated Human", todos **CC0**, juntados por [`tools/blender/juntar_animacoes.py`](tools/blender/juntar_animacoes.py). Detalhes em `assets/models/avatar/LICENSE.txt`.
 - **Modelos e sons:** pacotes da [Kenney](https://kenney.nl), todos **CC0**. A licença de cada pacote está em `assets/kenney/<pacote>/License.txt`. Em uso: Nature Kit (arbustos), Impact Sounds (inclusive os passos na neve, `footstep_snow_000` a `004`, e na grama, `footstep_grass_000` a `004`, desde a 19.7), Interface Sounds, Sci-Fi Sounds, Casino Audio, RPG Audio (inclusive a porta da casa, `doorOpen_1` e `doorClose_4`, desde a 23.10.2) e Music Jingles. City Kit Roads e Mini Characters vieram da primeira versão visual e continuam na pasta, sem uso no momento.
 - **Menu de depuração (F3):** [Debug Menu](https://github.com/godot-extended-libraries/godot-debug-menu) v1.2.0, de Calinou, licença **MIT** (`addons/debug_menu/LICENSE.md`). F3 alterna entre FPS, tempos de quadro e hardware.
 - **Céu Sky3D (opção Céu = Sky3D):** [Sky3D](https://github.com/TokisanGames/Sky3D) v2.1.0, de Cory Petkovsek, J. Cuéllar e colaboradores, licença **MIT** (`addons/sky_3d/LICENSE.txt`); o mapa da Lua (`MoonMap.png`) é de GPoSM, também **MIT**. A Via Láctea original do addon (CC BY 4.0) ficou de fora: as estrelas são geradas por [`tools/gerar_estrelas.gd`](tools/gerar_estrelas.gd) (CC0).

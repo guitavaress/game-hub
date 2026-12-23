@@ -56,6 +56,13 @@
 - `components/ambient_emitter/ambient_emitter.gd` — Som ambiente em 3D: ouvido de perto e sumindo com a distância.
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
+- `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
+- `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
+- `components/avatar/avatar_gestures.gd` — OS GESTOS (Fase 24.11): a tabela, que a roda, o corpo e a rede leem, e o gesto que UM
+- `components/avatar/avatar_hand.gd` — A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
+- `components/avatar/avatar_legs.gd` — O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion
+- `components/avatar/avatar_look.gd` — O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
+- `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
 - `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
@@ -79,9 +86,10 @@
 
 ## player/
 
-- `player/camera_feel.gd` — O "peso" da câmera em primeira pessoa (Fase 11.2): balanço ao andar, afundada
+- `player/camera_feel.gd` — O "peso" da câmera em primeira pessoa (Fase 11.2): ela acompanha a cabeça do corpo,
 - `player/player.gd` — Jogador em primeira ou terceira pessoa.
 - `player/player_avatar.gd` — O SEU CORPO (Fase 20.3): o "rig" do jogador, filho do Player (criado por
+- `player/player_motion.gd` — O PESO do jogador (Fase 24.7): a que velocidade ele anda e em quanto tempo chega lá
 
 ## ui/
 
@@ -94,6 +102,7 @@
 - `ui/feedback_view.gd` — Conteúdo para o menu de pausa. O hospedeiro cuida da pausa e do mouse.
 - `ui/game_screen.gd` — Tela de um jogo, mostrada por cima de tudo (dentro da "cortina" do ScreenFade)
 - `ui/game_search.gd` — Busca de jogos (Tab): um campo de 500 px no alto da tela e, embaixo, os
+- `ui/gesture_wheel.gd` — A RODA DE GESTOS (Fase 24.11): segurar G (↓ no controle) mostra os gestos num círculo; o
 - `ui/hub_fonts.gd` — Fontes do hub (Barlow, licença OFL, em assets/fonts/barlow).
 - `ui/hub_theme.gd` — O TEMA DO HUB (Fase 12): um lugar só para as cores, as fontes, os tamanhos e
 - `ui/hud.gd` — HUD mínimo e discreto, montado por código:
@@ -217,6 +226,7 @@
 - `tools/capturar_pontos.gd` — Tira as CAPTURAS dos pontos de vista de referência de um bairro (Fase 15:
 - `tools/capturar_terceira.gd` — Tira as CAPTURAS da terceira pessoa (Fase 20.4), pela CÂMERA DO JOGADOR (a
 - `tools/checar_scripts.gd` — Confere se cada .gd passado compila (sintaxe e tipos), com os autoloads e os
+- `tools/filmar_corpo.gd` — Filma o corpo do jogador em cada situação (Fase 24.14), pelo Movie Maker da Godot.
 - `tools/folha_capturas.gd` — Junta várias capturas numa folha só, em grade, para o agente ler uma imagem
 - `tools/gerar_avatar_catalogo.gd` — Gera profiles/avatar_catalog.tres (Fase 13.11) pela própria Godot, para não
 - `tools/gerar_bioma.gd` — Gera os biomas como dado (profiles/biomes/<id>.tres), uma função por bioma.

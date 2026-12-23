@@ -4,8 +4,9 @@ Skills são instruções que o Claude Code carrega sozinho quando o pedido combi
 
 ## O que tem aqui
 
-**Própria do projeto (em português):**
+**Próprias do projeto (em português):**
 - `revisao-do-hub`: roteiro de revisão do hub (visual, sensação, orientação, UI, som, desempenho). Liga as skills abaixo às regras do AGENTS.md e entrega um relatório; não implementa nada.
+- `tecnicas-visuais`: catálogo de técnicas (luz, material, geometria, céu, água, câmera, animação, som, cenário) com o caminho de cada uma na Godot 4.7.2 e no Blender, e o que o hub já usa ou já reprovou. É nossa, e não uma mudança nas `godot-*`, porque atualizar aquelas apaga a pasta e copia de novo.
 - `triagem-falhas`: quando a bateria falha, roda `tools/jev/triar_falhas.py` e lê o resumo por teste (regressão, erro de script, tempo esgotado, ambiente, instável). Só código.
 
 **De jogos e design** (20, copiadas de [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)):

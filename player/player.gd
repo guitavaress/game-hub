@@ -24,6 +24,13 @@ extends CharacterBody3D
 ##   três portas dela: start_rest (o jogador para), lie_on_pillow (a câmera da
 ##   primeira pessoa troca de lugar, com a tela escura) e end_rest (de pé, ao
 ##   lado da cama). Nenhuma leva a câmera voando.
+## - A MÃO (Fase 24.10): a porta e o elevador pedem a mão com reach_for(ponto) e ouvem sim
+##   ou não. Ela vai sozinha, nada se aperta, e nada disto mexe na câmera nem no passo.
+## - OS GESTOS (Fase 24.11): segurar G (↓ no controle) abre a roda (GestureWheel), e soltar
+##   faz o gesto escolhido (play_gesture). A visão não muda sozinha. Andar, pular, focar,
+##   viajar, deitar, abrir um jogo e o hub dormir acabam com ele.
+## - O PESO (Fase 24.7): a velocidade muda aos poucos (PlayerMotion), mas o jogador se
+##   move já no primeiro passo da física, e a câmera obedece ao mouse na hora.
 ##
 ## A origem (posição) deste nó fica nos PÉS do jogador.
 
@@ -32,11 +39,7 @@ signal look_target_changed(text: String)
 ## Igual, mas com tudo que o alvo sabe dizer (veja GamePortal.get_look_info).
 signal look_info_changed(info: Dictionary)
 
-@export var walk_speed: float = 5.0
-@export var sprint_speed: float = 9.0
 @export var jump_velocity: float = 4.8
-## Quão rápido o jogador chega na velocidade desejada (maior = mais "seco").
-@export var acceleration: float = 12.0
 ## Radianos girados por pixel de movimento do mouse (vezes a opção do config).
 @export var mouse_sensitivity: float = 0.0025
 ## Alcance do raio de "olhar", em metros.
@@ -89,18 +92,19 @@ const THIRD_MAX_PITCH_DEGREES: float = 70.0
 ## O JEITO da terceira pessoa (a decisão do dono, na amostra da 20.4). Para
 ## testar o outro, troque o valor de THIRD_PERSON_STYLE aqui:
 ##   STYLE_SHOULDER ("ombro", o padrão): o avatar fica de costas para a câmera
-##     e gira com o mouse, como na primeira pessoa. Andando de lado, ele vira
-##     para o lado; para trás, anda de ré (o passo ao contrário);
+##     e olha para onde o mouse aponta, como na primeira pessoa. O quadril e os
+##     pés seguem o caminho no tempo deles (AvatarBody.move);
 ##   STYLE_FREE ("livre"): o mouse gira só a câmera, em volta do avatar, e o
 ##     avatar vira para onde anda.
 const STYLE_SHOULDER: String = "ombro"
 const STYLE_FREE: String = "livre"
 const THIRD_PERSON_STYLE: String = STYLE_SHOULDER
-## Rapidez com que o avatar vira para onde anda na terceira pessoa.
+## No jeito "livre": a rapidez com que o avatar vira para onde anda, e a velocidade
+## (m/s) a partir da qual ele vira.
 const AVATAR_TURN_FOLLOW: float = 10.0
-## Andando para trás: a parte "para trás" do movimento passa desta fração.
-## Abaixo disso (de lado), o avatar vira para o lado e anda para a frente.
-const BACKWARD_SHARE: float = 0.3
+const FREE_TURN_SPEED: float = 0.6
+## O ponto para onde a cabeça do corpo olha fica a esta distância (m), no meio da mira.
+const GAZE_FAR: float = 100.0
 ## Deitado, na primeira pessoa, quanto o olhar começa para cima (graus): o teto
 ## em cima e a janela embaixo. Depois quem olha é o jogador.
 const PILLOW_PITCH_DEGREES: float = 18.0
@@ -153,14 +157,18 @@ const LAND_SOUNDS: Array[AudioStream] = [
 	preload("res://assets/kenney/impact-sounds/impactSoft_heavy_000.ogg"),
 	preload("res://assets/kenney/impact-sounds/impactSoft_heavy_001.ogg"),
 ]
-## Distância andada entre um passo e outro (metros), andando e correndo.
-const WALK_STRIDE: float = 2.2
-const SPRINT_STRIDE: float = 3.0
 ## Só toca o som de aterrissar se estiver caindo mais rápido que isso (m/s).
 const LAND_SOUND_MIN_SPEED: float = 4.0
-## No ar o controle é menor: a velocidade horizontal muda neste tanto (0..1)
-## do que mudaria no chão.
-const AIR_CONTROL: float = 0.35
+## Quanto tempo (s) a velocidade leva para passar da de casa para a da rua (e de volta).
+const DOOR_SECONDS: float = 0.8
+## O caminho pedido é de ré acima deste ângulo com o olhar, e deixa de ser abaixo do
+## outro (os do corpo, AvatarMotion).
+const BACK_ABOVE: float = deg_to_rad(115.0)
+const BACK_BELOW: float = deg_to_rad(100.0)
+## A MÃO (24.10): só vai a um ponto a menos deste ângulo da frente do corpo, e só se, neste
+## passo, o jogador chega ao alcance dele neste tempo (s).
+const HAND_ANGLE: float = deg_to_rad(75.0)
+const HAND_AHEAD: float = 0.55
 
 @onready var _head: Node3D = $Head
 @onready var _camera: Camera3D = $Head/Camera3D
@@ -174,6 +182,8 @@ var _pause_menu: PauseMenu
 var _game_search: GameSearch
 var _world_map: WorldMap
 var _transit_panel: TransitPanel
+## A roda de gestos (Fase 24.11), dentro do HUD.
+var _gesture_wheel: GestureWheel
 ## O acabamento de câmera (Fase 22.4): vinheta, grão e franja abaixo do HUD.
 var _camera_finish: CameraFinish
 ## true durante a abertura (a tela "GAME HUB" por cima da casa): o jogador
@@ -234,9 +244,8 @@ var _arm_reach_now: float = ARM_LENGTH_OUTDOOR
 ## (_cast_arm), e a câmera chega no lugar certo já no primeiro quadro.
 var _arm_fresh_frames: int = 0
 var third_person_style: String = THIRD_PERSON_STYLE
-## Para onde o avatar olha no mundo (giro no Y) e se ele anda de ré agora.
+## Para onde o avatar olha no mundo (giro no Y).
 var _facing: float = 0.0
-var _backwards: bool = false
 
 ## INTERAGIR (E): quem está sendo olhado e responde ao E, há quanto tempo o E
 ## está segurado nele, e se o E já disparou nesta segurada.
@@ -247,12 +256,20 @@ var _interact_was_pressed: bool = false
 
 var _steps_player: AudioStreamPlayer
 var _body_player: AudioStreamPlayer
-## Quanto já andou desde o último passo (metros).
-var _stride_progress: float = 0.0
+## O PESO (PlayerMotion): a passagem entre casa (0) e rua (1), se o pedido é de ré, e a
+## maior velocidade da manobra de agora.
+var _street: float = 1.0
+var _back: bool = false
+var _peak: float = 0.0
+## Onde o último passo da física começou e acabou (veja _smooth_motion).
+var _step_from: Vector3 = Vector3.ZERO
+var _step_to: Vector3 = Vector3.ZERO
+## O lugar da cabeça no jogador, sem o alisado.
+var _head_rest: Vector3 = Vector3.ZERO
 ## Quantos passos tocaram desde que o jogador nasceu (os testes contam).
 var steps_played: int = 0
 var _was_on_floor: bool = true
-## Balanço, afundada e FOV da câmera (veja CameraFeel).
+## O balanço da cabeça, a afundada e o FOV da câmera (veja CameraFeel).
 var _camera_feel: CameraFeel
 ## O seu corpo (veja PlayerAvatar).
 var _avatar: PlayerAvatar
@@ -262,7 +279,6 @@ var _sprinting: bool = false
 var _sensitivity_scale: float = 1.0
 ## Idem, para o analógico direito do controle.
 var _stick_scale: float = 1.0
-var _stride_length: float = WALK_STRIDE
 ## Do que é o chão em que se pisa (a marca "footstep" do corpo de colisão).
 var _surface: String = DEFAULT_SURFACE
 
@@ -278,6 +294,10 @@ func _ready() -> void:
 	# camada. Ela vê o corpo de primeira pessoa (Fase 20.3).
 	_camera.cull_mask &= ~AvatarBody.reflection_layers()
 	_camera_rest = _camera.transform
+	_head_rest = _head.position
+	# O quadro do jogador vem antes do dos outros: quem lê a câmera (o espelho, as placas,
+	# os monitores) já a acha no lugar em que ela vai aparecer (_smooth_motion).
+	process_priority = -1
 	_avatar = PlayerAvatar.new()
 	_avatar.name = "Avatar"
 	add_child(_avatar)
@@ -298,6 +318,8 @@ func _ready() -> void:
 	add_child(_world_map)
 	_transit_panel = TransitPanel.new()
 	add_child(_transit_panel)
+	_gesture_wheel = GestureWheel.new()
+	_hud.add_child(_gesture_wheel)
 	# O aviso do microfone aberto: camada própria, que o HUD não esconde.
 	add_child(MicBadge.new())
 	# O acabamento de câmera (Fase 22.4): uma camada abaixo do HUD, que segue
@@ -339,6 +361,8 @@ func _ready() -> void:
 	# Dormiu e acordou por qualquer outro caminho: ninguém volta de um jogo
 	# deitado, com o hub prestes a fechar.
 	HubWindow.woke_up.connect(_leave_bed_now)
+	# Dormindo, nada aqui corre (o mundo está pausado): ao acordar, o gesto já acabou.
+	HubWindow.woke_up.connect(_drop_gesture)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -353,6 +377,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"voice_mic") and not event.is_echo():
 		if DisplayServer.window_is_focused() and Voice.toggle_mic():
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(&"gesture"):
+		_gesture_wheel.hold(not is_third_person())  # se não pode, o _update_gesture já a fecha
+		return
+	if event is InputEventMouseMotion and _gesture_wheel.is_open():
+		_gesture_wheel.push((event as InputEventMouseMotion).screen_relative)  # escolhe, e a câmera não vira
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# screen_relative: o movimento em pixels da TELA. O "relative" vem na
@@ -393,26 +423,31 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 		_play_random(_body_player, JUMP_SOUNDS)
 
-	# Direção pedida pelo teclado, convertida para "para onde o jogador está virado".
+	# O caminho pedido, de 0 a 1: o teclado pede tudo (também na diagonal); o analógico,
+	# o quanto foi inclinado, com a zona morta das ações.
 	var input_dir := Vector2.ZERO if _is_movement_locked() else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if input_dir != Vector2.ZERO:
 		_hud.on_player_moved()  # o aviso de volta do jogo pode sair
-	var direction := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
-	var target_velocity := direction * speed
-
-	# Aproxima a velocidade atual da desejada aos poucos (movimento mais suave).
-	var blend := 1.0 - exp(-acceleration * delta)
-	if not is_on_floor():
-		blend *= AIR_CONTROL
-	_sprinting = speed > walk_speed and input_dir != Vector2.ZERO
-	velocity.x = lerpf(velocity.x, target_velocity.x, blend)
-	velocity.z = lerpf(velocity.z, target_velocity.z, blend)
+	var path := transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)
+	if input_dir != Vector2.ZERO:
+		var off := absf(wrapf(atan2(-path.x, -path.z) - _facing, -PI, PI))
+		_back = off > (BACK_BELOW if _back else BACK_ABOVE)
+	_sprinting = Input.is_action_pressed("sprint") and input_dir != Vector2.ZERO
+	_street = move_toward(_street, 0.0 if _indoors else 1.0, delta / DOOR_SECONDS)
+	var wanted := Vector2(path.x, path.z) * PlayerMotion.full_speed(_street, _sprinting, _back)
+	var flat := Vector2(velocity.x, velocity.z)
+	_peak = PlayerMotion.peak(_peak, flat, wanted)
+	flat = PlayerMotion.advance(flat, wanted, _peak, is_on_floor(), delta)
+	velocity.x = flat.x
+	velocity.z = flat.y
 
 	var falling_speed := -velocity.y
+	_step_from = global_position
 	move_and_slide()
+	_step_to = global_position
+	_head.position = _head_rest  # o raio do olhar e o braço medem do lugar de verdade
 	_update_surface()
-	_update_footsteps(delta, speed, falling_speed)
+	_update_footsteps(falling_speed)
 	_update_look_target()
 	_update_interact(delta)
 	if _arm_fresh_frames > 0:
@@ -428,6 +463,9 @@ func _look_with_stick(delta: float) -> void:
 	if in_intro or _focus_screen != null or (is_overlay_open() and _bed == null):
 		return
 	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if _gesture_wheel.is_open():
+		_gesture_wheel.tilt(stick)
+		return
 	if stick == Vector2.ZERO:
 		return
 	stick *= stick.length()  # curva quadrática
@@ -437,24 +475,26 @@ func _look_with_stick(delta: float) -> void:
 	_clamp_pitch()
 
 
-## A câmera ganha o balanço a cada quadro de tela (e não de física), para não
-## engasgar em monitores de taxa alta. Parada durante o foco e a viagem.
+## A câmera segue a cabeça do corpo a cada quadro de tela (e não de física), para não
+## engasgar em monitores de taxa alta. No foco, quem manda nela é a tela.
 func _process(delta: float) -> void:
+	_smooth_motion()
 	# O deslizar do foco primeiro: o resto (o corpo aparece?) já vê a câmera
 	# no lugar deste quadro.
 	_advance_slide(delta)
 	_look_with_stick(delta)
+	_update_gesture()
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
 	var free := _focus_screen == null and not _traveling and not in_intro and _bed == null
 	_update_arm(delta)
 	var rest := _view_rest()
 	_camera_feel.set_rest(rest, 1.0 - _view_blend())
-	_camera_feel.update(delta, horizontal_speed, _stride_progress / _stride_length,
-			is_on_floor(), _sprinting, free)
-	if _focus_screen == null and not free:
-		# Viagem e abertura: o CameraFeel não mexe, mas a câmera acompanha o
-		# braço (sem isto, chegando perto de uma parede ela ficaria dentro).
-		_camera.transform = rest
+	# A pose do corpo sai no fim do quadro: esta é a do quadro anterior, e a câmera fica
+	# no lugar certo já para quem a lê neste (o espelho, as placas). Na viagem, na abertura
+	# e na cama não há cabeça a seguir: o balanço se desfaz aos poucos.
+	var body := _avatar.get_full_body()
+	_camera_feel.follow_head(body.get_walk_head() if free else Vector3.INF, body.get_hips_turn(), _head.rotation.x)
+	_camera_feel.update(delta, horizontal_speed, is_on_floor(), _sprinting and free, _focus_screen == null)
 	if _on_pillow:
 		_put_camera_on_pillow()
 	# O raio do olhar sai do ombro, e não da câmera: o que está entre a câmera
@@ -463,14 +503,31 @@ func _process(delta: float) -> void:
 	# O corpo anda junto. No foco, na viagem e na abertura ele some da câmera
 	# (ela sai do lugar); na terceira pessoa, também com o braço curto demais.
 	_update_facing(delta)
-	_avatar.animate(horizontal_speed, is_on_floor(), _backwards)
+	# A visão antes do movimento: ela muda o lugar do corpo, e os pés vão junto.
 	_avatar.set_view(AppConfig.VIEW_THIRD if _view_progress > 0.0 else AppConfig.VIEW_FIRST)
+	_avatar.move(velocity, is_on_floor())
 	var hidden := not free or _is_camera_close()
 	if _focus_screen != null:
 		hidden = not _update_focus_body()
 	elif _bed != null:
 		hidden = _is_camera_close()  # deitando, você vê o seu corpo
 	_avatar.set_hidden(hidden)
+	if _avatar.is_reaching() and not _is_hand_free():
+		_avatar.release_hand()
+
+
+## A FÍSICA ANDA A 60 POR SEGUNDO, e a tela, à taxa do monitor: num de 144, o jogador
+## andaria aos trancos. A cabeça (com a câmera) e o corpo aparecem no meio do caminho
+## entre os dois últimos passos da física; a cápsula, que é quem conta para o mundo, não
+## muda. Só o lugar é alisado: o giro do mouse vale na hora. Mudou de lugar por outro
+## caminho (teleporte, elevador)? Não há de onde vir, e ele já aparece lá.
+func _smooth_motion() -> void:
+	var behind := Vector3.ZERO
+	if is_physics_processing() and global_position == _step_to:
+		behind = (_step_from - _step_to) * (1.0 - Engine.get_physics_interpolation_fraction())
+	behind = global_basis.inverse() * behind
+	_head.position = _head_rest + behind
+	_avatar.position = behind
 
 
 # --- Terceira pessoa ----------------------------------------------------------
@@ -584,34 +641,22 @@ func _view_rest() -> Transform3D:
 	return Transform3D(_camera_rest.basis, _camera_rest.origin + _arm.position + Vector3(0.0, 0.0, _arm_now))
 
 
-## Para onde o corpo olha. Na primeira pessoa, para a frente do jogador. Na
-## terceira:
-##   - ombro: de costas para a câmera; andando de lado, vira para o lado; para
-##     trás, olha para a frente e anda de ré;
-##   - livre: vira para onde anda e fica assim parado (a câmera gira em volta).
+## Para onde o avatar olha: para a frente do jogador, nas duas visões. O quadril e os
+## pés se viram sozinhos para o caminho (de lado, de ré, no giro parado: é do corpo).
+## Só no jeito "livre" da terceira pessoa ele vira para onde anda e fica assim parado
+## (a câmera gira em volta).
 func _update_facing(delta: float) -> void:
-	_backwards = false
-	if _view_progress <= 0.0 or _avatar.is_posed():
+	var free_turn := third_person_style == STYLE_FREE and _view_progress > 0.0 and not _avatar.is_posed()
+	if not free_turn:
 		_facing = rotation.y
 		_avatar.rotation.y = 0.0
+		_avatar.look_at_point(_head.global_position - _head.global_basis.z * GAZE_FAR)
 		return
+	_avatar.look_ahead()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	var moving := flat.length() > AvatarBody.MOVE_THRESHOLD
-	var follow := 1.0 - exp(-AVATAR_TURN_FOLLOW * delta)
-	if third_person_style == STYLE_FREE:
-		if moving:
-			_facing = lerp_angle(_facing, atan2(-flat.x, -flat.z), follow)
-		_avatar.rotation.y = wrapf(_facing - rotation.y, -PI, PI)
-		return
-	var local_yaw := 0.0
-	if moving:
-		var local := global_basis.inverse() * flat  # no espaço do jogador: -Z = frente
-		if local.z > BACKWARD_SHARE * local.length():
-			_backwards = true
-			local = -local
-		local_yaw = atan2(-local.x, -local.z)
-	_avatar.rotation.y = lerp_angle(_avatar.rotation.y, local_yaw, follow)
-	_facing = rotation.y + _avatar.rotation.y
+	if flat.length() > FREE_TURN_SPEED:
+		_facing = lerp_angle(_facing, atan2(-flat.x, -flat.z), 1.0 - exp(-AVATAR_TURN_FOLLOW * delta))
+	_avatar.rotation.y = wrapf(_facing - rotation.y, -PI, PI)
 
 
 ## Lê a marca do chão em que o jogador pisa (a colisão de baixo do
@@ -635,38 +680,17 @@ func get_surface() -> String:
 	return _surface
 
 
-## Passos: um som a cada "passada" (mais longa correndo); e um "tum" ao cair.
-func _update_footsteps(delta: float, speed: float, falling_speed: float) -> void:
-	if _bed != null:
-		# O corpo anda sozinho até a cama: o passo dele também se ouve.
-		if _avatar.take_step():
-			_play_step()
-		return
+## O som do passo sai quando o pé do corpo toca o chão, nas duas visões (e na ida até a
+## cama, que ele faz sozinho); e um "tum" ao cair.
+func _update_footsteps(falling_speed: float) -> void:
 	var on_floor := is_on_floor()
 	if on_floor and not _was_on_floor:
 		_camera_feel.land(falling_speed)
 		if falling_speed > LAND_SOUND_MIN_SPEED:
 			_play_random(_body_player, LAND_SOUNDS)
 	_was_on_floor = on_floor
-
-	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
-	var stride := SPRINT_STRIDE if speed > walk_speed else WALK_STRIDE
-	_stride_length = stride
-	# Na terceira pessoa o pé está na tela: o som sai quando o pé da animação
-	# toca o chão (PlayerAvatar.take_step), e não pela distância andada.
-	var by_animation := _view_progress >= 0.5
-	var foot_down := _avatar.take_step()
-	if on_floor and horizontal_speed > 1.0:
-		_stride_progress += horizontal_speed * delta
-		if _stride_progress >= stride:
-			_stride_progress = 0.0
-			if not by_animation:
-				_play_step()
-		if by_animation and foot_down:
-			_play_step()
-	else:
-		# Parado: o primeiro passo ao voltar a andar sai logo.
-		_stride_progress = stride * 0.7
+	if _avatar.take_step():
+		_play_step()
 
 
 ## O som de um passo, na superfície em que se pisa (os testes contam).
@@ -693,6 +717,111 @@ func _play_random(sound: AudioStreamPlayer, streams: Array) -> void:
 ## O seu corpo (o espelho reflete o inteiro e pede a pose do provador).
 func get_avatar() -> PlayerAvatar:
 	return _avatar
+
+
+# --- A mão (Fase 24.10) ---------------------------------------------------------
+
+## PEDE A MÃO para um ponto do mundo (o puxador, o botão; o AvatarHand diz como o ponto se
+## orienta). Devolve se ela vai: longe, de costas, correndo, no ar, com a mão ocupada, num
+## painel, no foco, na cama ou em viagem, não. Quem pediu nunca espera por ela além do
+## próprio prazo: pergunta is_hand_touching(), e solta com release_hand().
+func reach_for(point: Node3D) -> bool:
+	if not could_reach_for(point) or not _gets_near(point.global_position):
+		return false
+	_avatar.reach(point)
+	return true
+
+
+## A mão iria até este ponto, se ele estivesse perto? (A porta pergunta de longe, para
+## saber se espera a mão ou se já abre.)
+func could_reach_for(point: Node3D) -> bool:
+	if _avatar.is_reaching() or not _is_hand_free():
+		return false
+	var way := point.global_position - global_position
+	return absf(wrapf(atan2(-way.x, -way.z) - _facing, -PI, PI)) < HAND_ANGLE
+
+
+func is_hand_reaching() -> bool:
+	return _avatar.is_reaching()
+
+
+func is_hand_touching() -> bool:
+	return _avatar.is_touching()
+
+
+func release_hand() -> void:
+	_avatar.release_hand()
+
+
+## Uma folha que se abre na frente dele o deixa passar ("on"): nem o corpo bate nela, nem
+## ela encolhe o braço da câmera de trás. Quem abre a porta decide quando.
+func pass_through(leaf: PhysicsBody3D, on: bool) -> void:
+	if on:
+		add_collision_exception_with(leaf)
+		_arm.add_excluded_object(leaf.get_rid())
+	else:
+		remove_collision_exception_with(leaf)
+		_arm.remove_excluded_object(leaf.get_rid())
+
+
+## O ÚNICO lugar que diz se a mão pode ir, e continuar indo (pergunta ao estado, e não ao
+## caminho que levou a ele). Num gesto (24.11), as mãos são dele.
+func _is_hand_free() -> bool:
+	return _can_interact() and not _sprinting and not HubWindow.is_sleeping \
+			and _avatar.get_gesture() == AvatarGestures.NONE and not _avatar.is_posed() and not _avatar.get_full_body().is_airborne()
+
+
+## Neste passo, o ponto fica ao alcance do braço em até HAND_AHEAD segundos?
+func _gets_near(point: Vector3) -> bool:
+	var way := Vector2(point.x - global_position.x, point.z - global_position.z)
+	var pace := Vector2(velocity.x, velocity.z)
+	var seconds := clampf(way.dot(pace) / maxf(pace.length_squared(), 0.0001), 0.0, HAND_AHEAD)
+	return (way - pace * seconds).length() < AvatarHand.FAR
+
+
+# --- Os gestos (Fase 24.11) ------------------------------------------------------
+
+## Faz um gesto (o número da tabela, AvatarGestures), se der agora.
+func play_gesture(id: int) -> void:
+	if _can_gesture():
+		_avatar.play_gesture(id)
+
+
+## O gesto de agora (0 = nenhum). Com o hub dormindo é sempre 0: o corpo está parado no
+## meio dele, mas ninguém está ali.
+func get_gesture() -> int:
+	return _avatar.get_gesture() if not HubWindow.is_sleeping else AvatarGestures.NONE
+
+
+func get_gesture_wheel() -> GestureWheel:
+	return _gesture_wheel
+
+
+## O ÚNICO lugar que diz se dá para gesticular, e continuar (pergunta ao estado, e não ao
+## caminho que levou a ele). O que é do corpo (andar, pular, deitar) ele mesmo responde. O
+## controle chega mesmo com o hub atrás de outro programa: sem a janela em foco, não.
+func _can_gesture() -> bool:
+	return _can_interact() and _hud.visible and not HubWindow.is_sleeping \
+			and DisplayServer.window_is_focused()
+
+
+## A cada quadro: soltou a tecla? E o gesto de agora ainda pode seguir?
+func _update_gesture() -> void:
+	if _avatar.get_gesture() != AvatarGestures.NONE and (not _can_interact() or HubWindow.is_sleeping):
+		_avatar.stop_gesture()
+	if not _gesture_wheel.is_held():
+		return
+	if not _can_gesture():
+		_gesture_wheel.cancel()
+	elif not Input.is_action_pressed(&"gesture"):
+		var picked := _gesture_wheel.release()
+		if picked != AvatarGestures.NONE:
+			play_gesture(picked)
+
+
+func _drop_gesture() -> void:
+	_gesture_wheel.cancel()
+	_avatar.stop_gesture()
 
 
 ## O HUD do jogador (para o mundo mostrar avisos, por exemplo).
@@ -727,6 +856,8 @@ func is_overlay_open() -> bool:
 ## na fila dele e aparecem quando ele volta.
 func _update_hud_visibility() -> void:
 	_hud.visible = not in_intro and not is_overlay_open()
+	if not _hud.visible:
+		_gesture_wheel.cancel()
 
 
 func get_world_map() -> WorldMap:
@@ -769,6 +900,7 @@ func teleport_to(target: Transform3D) -> void:
 	# O avatar chega virado para a frente (na terceira pessoa "livre", também).
 	_facing = rotation.y
 	_avatar.rotation.y = 0.0
+	_avatar.settle()
 	# O braço chega medido no lugar novo, e a câmera vai junto já (sem um
 	# quadro dentro de um prédio, nem preso curto na medida do lugar velho).
 	_arm_fresh_frames = 2
@@ -788,12 +920,15 @@ func teleport_to(target: Transform3D) -> void:
 func shift_by(motion: Transform3D) -> void:
 	var moved := motion * global_transform
 	global_transform = Transform3D(moved.basis.orthonormalized(), moved.origin)
+	_step_from = motion * _step_from  # o meio do caminho em que ele aparece vai junto
+	_step_to = global_position
 	velocity = motion.basis * velocity
 	var turn := motion.basis.get_euler().y
 	_facing = wrapf(_facing + turn, -PI, PI)
 	_arm_fresh_frames = 2
 	# No provador o corpo inteiro fica solto do jogador: ele cuida de si.
 	_avatar.shift_by(motion)
+	_avatar.release_hand()
 	if _slide_t < 1.0:
 		_slide_from = motion * _slide_from
 		_slide_to = motion * _slide_to

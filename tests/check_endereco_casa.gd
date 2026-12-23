@@ -32,7 +32,7 @@ const VISITING := 3  # MeetingSession.State.VISITING
 const OFF := 0
 const AVATAR := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14",
 		"hair": "#3b2a20", "shirt": "#aa0000", "pants": "#2f3b52"}}
-const VISITOR_POSE := {"p": Vector3(-2.0, 0.0, 1.0), "y": -1.0, "v": 0.0, "f": true}
+const VISITOR_POSE := {"p": Vector3(-2.0, 0.0, 1.0), "y": -1.0, "v": 0.0, "f": true, "g": 0}
 ## Um lugar qualquer, girado, para o move_to direto.
 const SOMEWHERE := Vector3(40.0, 30.0, -25.0)
 const SOMEWHERE_YAW := 1.1

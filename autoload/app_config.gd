@@ -65,7 +65,8 @@ const VIDEO_SECTION_TEXT: String = """
 ; Qualidade do 3D: "alta" (tudo ligado), "media" (sem reflexos na tela) ou
 ; "leve" (sem reflexos nem sombreamento extra e 3D em 50%: para PCs fracos).
 quality="alta"
-; Hora da cidade: "relogio" (segue o relógio do PC), "dia" ou "noite".
+; Hora da cidade: "relogio" (segue o relógio do PC), "ciclo" (o dia inteiro
+; passa em 1 hora) ou parada em "dia", "tarde" ou "noite".
 time_of_day="relogio"
 ; Céu da cidade: "fotos" (fotos HDRI) ou "sky3d" (sol, lua e nuvens calculados).
 sky="fotos"
@@ -180,7 +181,7 @@ const ADDED_SECTIONS: Dictionary[String, String] = {
 
 ## Valores aceitos para as opções de vídeo.
 const QUALITY_LEVELS: Array[String] = ["leve", "media", "alta"]
-const TIME_OF_DAY_MODES: Array[String] = ["relogio", "dia", "noite"]
+const TIME_OF_DAY_MODES: Array[String] = ["relogio", "ciclo", "dia", "tarde", "noite"]
 ## Céu da cidade: "fotos" (três fotos HDRI misturadas) ou "sky3d" (o addon
 ## Sky3D: sol, lua, estrelas e nuvens calculados). Spike de 2026-10.
 const SKY_MODES: Array[String] = ["fotos", "sky3d"]
@@ -329,7 +330,7 @@ func set_quality(level: String) -> void:
 	GraphicsQuality.apply_to_viewport(get_tree().root, level)
 
 
-## Hora da cidade: "relogio" (relógio do PC), "dia" ou "noite".
+## Hora da cidade: um dos TIME_OF_DAY_MODES (o que cada um faz está no DayNight).
 func get_time_of_day() -> String:
 	var mode := str(_config.get_value("video", "time_of_day", "relogio")).strip_edges().to_lower()
 	return mode if mode in TIME_OF_DAY_MODES else "relogio"

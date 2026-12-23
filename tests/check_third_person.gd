@@ -14,8 +14,8 @@ extends SceneTree
 ##   - em casa o braço é mais curto e a câmera fica dentro da sala (paredes e
 ##     teto);
 ##   - na terceira pessoa o balanço de andar desliga (o pouso e o FOV ficam);
-##   - o jeito "ombro" (padrão): o avatar fica de costas; andando para trás,
-##     o passo toca ao contrário; o jeito "livre": o avatar vira para onde anda.
+##   - o jeito "ombro" (padrão): o avatar fica de costas; de lado, o quadril acompanha
+##     em parte, e de ré, não (24.6); o jeito "livre": o avatar vira para onde anda.
 ## Fase 20.5 (o que depende da visão):
 ##   - a camada só da câmera (CameraBlock, a 4): o braço bate nela, o jogador
 ##     e o raio do olhar não; as árvores têm volume de copa e as luminárias
@@ -268,7 +268,10 @@ func _run() -> void:
 	_check("um volume dela atrás: o braço encurta (%.2f m)" % player.get_arm_length(),
 			player.get_arm_length() < 1.6 and camera.global_position.z < block.global_position.z - 0.2)
 	Input.action_press("move_back")
-	await create_timer(0.7).timeout
+	for i in 60 * 10:  # folga: quem decide é o lugar
+		await physics_frame
+		if player.global_position.z > block.global_position.z + 0.6:
+			break
 	Input.action_release("move_back")
 	_check("e o jogador atravessa o volume andando (z %.1f > %.1f)" % [player.global_position.z, block.global_position.z],
 			player.global_position.z > block.global_position.z + 0.5)
@@ -340,15 +343,14 @@ func _run() -> void:
 		if player.steps_played != before:
 			counted += player.steps_played - before
 			before = player.steps_played
-			var anim: AnimationPlayer = full.get_animation_player()
-			var phase: float = fposmod(anim.current_animation_position / anim.current_animation_length, 1.0)
-			var contacts: Array = avatar.STEP_CONTACTS.get(String(anim.current_animation), [])
+			var phase: float = full.get_step_phase()
+			var contacts: Array = full._motion._gait(player.velocity.length())["contacts"]
 			var near := contacts.any(func(c: float) -> bool: return absf(wrapf(phase - c, -0.5, 0.5)) < 0.12)
 			if not near:
 				off_beat += 1
 	Input.action_release("move_forward")
-	# A 5 m/s toca o Run a ~1,3: um pé no chão a cada ~0,24 s (antes: um som a cada 2,2 m = 0,44 s).
-	_check("andando 2 s: %d passos (um por pé no chão)" % counted, counted >= 6 and counted <= 11)
+	# A 3,5 m/s, a volta de dois passos tem ~2,6 m: um pé no chão a cada ~0,37 s.
+	_check("andando 2 s: %d passos (um por pé no chão)" % counted, counted >= 5 and counted <= 8)
 	_check("cada som cai com o pé no chão (%d fora)" % off_beat, off_beat == 0)
 	player.teleport_to(open_spot)
 	await create_timer(0.5).timeout
@@ -378,17 +380,18 @@ func _run() -> void:
 	_check("parado: o avatar de costas para a câmera", absf(avatar.rotation.y) < 0.01)
 	Input.action_press("move_back")
 	await create_timer(0.8).timeout
-	var animation: AnimationPlayer = full.get_animation_player()
-	_check("andando para trás: de costas, o passo ao contrário (%.2f)" % animation.speed_scale,
-			absf(avatar.rotation.y) < 0.05 and animation.speed_scale < 0.0)
+	_check("andando para trás: de costas, e o quadril não se vira (%.0f°)" % rad_to_deg(full.get_hips_turn()),
+			absf(avatar.rotation.y) < 0.01 and absf(full.get_hips_turn()) < 0.1 and full.get_step_phase() >= 0.0)
 	Input.action_release("move_back")
 	Input.action_press("move_right")
 	await create_timer(0.8).timeout
-	_check("andando de lado: vira para o lado (%.0f°), o passo para a frente" % rad_to_deg(avatar.rotation.y),
-			absf(absf(avatar.rotation.y) - PI / 2.0) < 0.15 and animation.speed_scale > 0.0)
+	_check("andando de lado: o quadril vira %.0f° para lá, e o corpo segue olhando para a frente" % rad_to_deg(full.get_hips_turn()),
+			absf(rad_to_deg(full.get_hips_turn()) + 90.0 * AvatarMotion.HIPS_SHARE) < 6.0 and absf(avatar.rotation.y) < 0.01)
 	Input.action_release("move_right")
 	await create_timer(1.0).timeout
-	_check("parou: de costas de novo", absf(avatar.rotation.y) < 0.05)
+	# Torto mais de 35°, os pés dão o passo da volta depois de 1,2 s.
+	await create_timer(1.2).timeout
+	_check("parou: os pés se ajeitam, de costas de novo (%.0f°)" % rad_to_deg(full.get_hips_turn()), absf(full.get_hips_turn()) < 0.1)
 
 	print("== o jeito livre ==")
 	player.third_person_style = player.STYLE_FREE

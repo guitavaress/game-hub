@@ -19,7 +19,7 @@ extends SkeletonModifier3D
 
 ## Quanto (m) a origem do corpo recua de "em pé" até "sentado".
 const SIT_BACK: float = 0.39
-## Do quadril ao meio da cabeça, deitado (m, no corpo de 1,7 m).
+## Do quadril ao meio da cabeça, deitado (m).
 const HIPS_TO_HEAD: float = 0.7
 ## A altura do osso do quadril: em pé; e acima do colchão, sentado e deitado.
 const HIPS_STANDING: float = 0.85
@@ -34,48 +34,48 @@ const BLEND_FROM: float = 0.12
 const BLEND_TO: float = 0.45
 
 ## Os ossos que a pose escreve, do pai para o filho: [osso, o osso para onde ele
-## aponta, a parte do corpo que o gira, o giro (graus, em Y) que desfaz a
-## torção da pose de descanso do modelo (ele fica em pé meio de lado)].
+## aponta, a parte do corpo que o gira]. O descanso do modelo é uma T reta (Fase
+## 24.5): nenhum osso precisa de um giro só dele.
 const BONES: Array[Array] = [
-	["Hips", "", "torso", 28.0],
-	["Spine", "Spine1", "torso", 0.0],
-	["Spine1", "Spine2", "torso", 0.0],
-	["Spine2", "Neck", "chest", 0.0],
-	["Neck", "Head", "neck", 0.0],
-	["Head", "HeadTop_End", "head", 0.0],
-	["LeftShoulder", "", "chest", 0.0],
-	["LeftArm", "LeftForeArm", "chest", 0.0],
-	["LeftForeArm", "LeftHand", "chest", 0.0],
-	["RightShoulder", "", "chest", 0.0],
-	["RightArm", "RightForeArm", "chest", 0.0],
-	["RightForeArm", "RightHand", "chest", 0.0],
-	["LeftUpLeg", "LeftLeg", "thigh", 35.0],
-	["LeftLeg", "LeftFoot", "shin", 35.0],
-	["LeftFoot", "LeftToeBase", "foot", 35.0],
-	["RightUpLeg", "RightLeg", "thigh", 50.0],
-	["RightLeg", "RightFoot", "shin", 50.0],
-	["RightFoot", "RightToeBase", "foot", 50.0],
+	[AvatarClips.HIPS, &"", "torso"],
+	[AvatarClips.SPINE, AvatarClips.CHEST, "torso"],
+	[AvatarClips.CHEST, AvatarClips.UPPER_CHEST, "torso"],
+	[AvatarClips.UPPER_CHEST, AvatarClips.NECK, "chest"],
+	[AvatarClips.NECK, AvatarClips.HEAD, "neck"],
+	[AvatarClips.HEAD, AvatarClips.HEAD_TOP, "head"],
+	[AvatarClips.LEFT_SHOULDER, &"", "chest"],
+	[AvatarClips.LEFT_UPPER_ARM, AvatarClips.LEFT_LOWER_ARM, "chest"],
+	[AvatarClips.LEFT_LOWER_ARM, AvatarClips.LEFT_HAND, "chest"],
+	[AvatarClips.RIGHT_SHOULDER, &"", "chest"],
+	[AvatarClips.RIGHT_UPPER_ARM, AvatarClips.RIGHT_LOWER_ARM, "chest"],
+	[AvatarClips.RIGHT_LOWER_ARM, AvatarClips.RIGHT_HAND, "chest"],
+	[AvatarClips.LEFT_UPPER_LEG, AvatarClips.LEFT_LOWER_LEG, "thigh"],
+	[AvatarClips.LEFT_LOWER_LEG, AvatarClips.LEFT_FOOT, "shin"],
+	[AvatarClips.LEFT_FOOT, AvatarClips.LEFT_TOES, "foot"],
+	[AvatarClips.RIGHT_UPPER_LEG, AvatarClips.RIGHT_LOWER_LEG, "thigh"],
+	[AvatarClips.RIGHT_LOWER_LEG, AvatarClips.RIGHT_FOOT, "shin"],
+	[AvatarClips.RIGHT_FOOT, AvatarClips.RIGHT_TOES, "foot"],
 ]
 ## Para onde cada osso aponta, como se o corpo estivesse em pé e reto (+X = a
 ## esquerda dele): [sentado, deitado]. A parte do corpo gira isto depois.
-const AIMS: Dictionary[String, Array] = {
-	"Spine": [Vector3(0.0, 1.0, 0.0), Vector3(0.0, 1.0, 0.0)],
-	"Spine1": [Vector3(0.0, 1.0, 0.05), Vector3(0.0, 1.0, 0.0)],
-	"Spine2": [Vector3(0.0, 1.0, 0.12), Vector3(0.0, 1.0, 0.0)],
-	"Neck": [Vector3(0.0, 1.0, 0.2), Vector3(0.0, 1.0, 0.0)],
-	"Head": [Vector3(0.0, 1.0, 0.15), Vector3(0.0, 1.0, 0.1)],
+const AIMS: Dictionary[StringName, Array] = {
+	AvatarClips.SPINE: [Vector3(0.0, 1.0, 0.0), Vector3(0.0, 1.0, 0.0)],
+	AvatarClips.CHEST: [Vector3(0.0, 1.0, 0.05), Vector3(0.0, 1.0, 0.0)],
+	AvatarClips.UPPER_CHEST: [Vector3(0.0, 1.0, 0.12), Vector3(0.0, 1.0, 0.0)],
+	AvatarClips.NECK: [Vector3(0.0, 1.0, 0.2), Vector3(0.0, 1.0, 0.0)],
+	AvatarClips.HEAD: [Vector3(0.0, 1.0, 0.15), Vector3(0.0, 1.0, 0.1)],
 	# Sentado, as mãos nas coxas. Deitado, a mão esquerda na barriga e o braço
 	# direito ao longo do corpo.
-	"LeftArm": [Vector3(0.3, -0.95, 0.12), Vector3(0.42, -0.9, -0.02)],
-	"LeftForeArm": [Vector3(-0.12, -0.5, 0.85), Vector3(-0.78, -0.4, 0.42)],
-	"RightArm": [Vector3(-0.3, -0.95, 0.12), Vector3(-0.32, -0.94, -0.02)],
-	"RightForeArm": [Vector3(0.12, -0.5, 0.85), Vector3(-0.1, -0.99, 0.02)],
-	"LeftUpLeg": [Vector3(0.12, -1.0, 0.0), Vector3(0.08, -1.0, 0.0)],
-	"LeftLeg": [Vector3(0.02, -1.0, 0.0), Vector3(0.06, -1.0, 0.0)],
-	"LeftFoot": [Vector3(0.2, -0.45, 1.0), Vector3(0.35, -0.3, 1.0)],
-	"RightUpLeg": [Vector3(-0.12, -1.0, 0.0), Vector3(-0.08, -1.0, 0.0)],
-	"RightLeg": [Vector3(-0.02, -1.0, 0.0), Vector3(-0.06, -1.0, 0.0)],
-	"RightFoot": [Vector3(-0.2, -0.45, 1.0), Vector3(-0.35, -0.3, 1.0)],
+	AvatarClips.LEFT_UPPER_ARM: [Vector3(0.3, -0.95, 0.12), Vector3(0.42, -0.9, -0.02)],
+	AvatarClips.LEFT_LOWER_ARM: [Vector3(-0.12, -0.5, 0.85), Vector3(-0.78, -0.4, 0.42)],
+	AvatarClips.RIGHT_UPPER_ARM: [Vector3(-0.3, -0.95, 0.12), Vector3(-0.32, -0.94, -0.02)],
+	AvatarClips.RIGHT_LOWER_ARM: [Vector3(0.12, -0.5, 0.85), Vector3(-0.1, -0.99, 0.02)],
+	AvatarClips.LEFT_UPPER_LEG: [Vector3(0.12, -1.0, 0.0), Vector3(0.08, -1.0, 0.0)],
+	AvatarClips.LEFT_LOWER_LEG: [Vector3(0.02, -1.0, 0.0), Vector3(0.06, -1.0, 0.0)],
+	AvatarClips.LEFT_FOOT: [Vector3(0.2, -0.45, 1.0), Vector3(0.35, -0.3, 1.0)],
+	AvatarClips.RIGHT_UPPER_LEG: [Vector3(-0.12, -1.0, 0.0), Vector3(-0.08, -1.0, 0.0)],
+	AvatarClips.RIGHT_LOWER_LEG: [Vector3(-0.02, -1.0, 0.0), Vector3(-0.06, -1.0, 0.0)],
+	AvatarClips.RIGHT_FOOT: [Vector3(-0.2, -0.45, 1.0), Vector3(-0.35, -0.3, 1.0)],
 }
 
 ## O corpo dono do esqueleto (o AvatarBody).
@@ -87,7 +87,7 @@ var mattress_top: float = 0.45
 
 ## O esqueleto na pose de descanso, no referencial do corpo (lido uma vez):
 ## osso → o giro dele, a direção para onde aponta e o pai.
-var _rest: Dictionary[String, Dictionary] = {}
+var _rest: Dictionary[StringName, Dictionary] = {}
 var _thigh: float = 0.4
 var _shin: float = 0.4
 
@@ -142,10 +142,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var lie := clampf(amount - 1.0, 0.0, 1.0)
 	var done: Dictionary[int, Basis] = {}
 	for entry in BONES:
-		var bone_name: String = entry[0]
+		var bone_name: StringName = entry[0]
 		var rest: Dictionary = _rest[bone_name]
 		var tilt := Basis(Vector3.RIGHT, -deg_to_rad(float(pose[entry[2]])))
-		var straight := tilt * Basis(Vector3.UP, deg_to_rad(float(entry[3])))
+		var straight := tilt
 		if AIMS.has(bone_name):
 			var aims: Array = AIMS[bone_name]
 			var wanted := (tilt * (aims[0] as Vector3).lerp(aims[1], lie)).normalized()
@@ -157,7 +157,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		done[bone] = target
 		var local := (done[parent].inverse() * target if done.has(parent) else target).get_rotation_quaternion()
 		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(local, weight))
-	var hips: int = _rest["Hips"]["bone"]
+	var hips: int = _rest[AvatarClips.HIPS]["bone"]
 	var spot := to_skeleton * Vector3(0.0, float(pose["hips"]), 0.0)
 	skeleton.set_bone_pose_position(hips, skeleton.get_bone_pose_position(hips).lerp(spot, weight))
 
@@ -170,11 +170,11 @@ func _read_rest(skeleton: Skeleton3D, to_skeleton: Transform3D) -> void:
 		var bone := skeleton.find_bone(entry[0])
 		var place := to_body * skeleton.get_bone_global_rest(bone)
 		var aim := Vector3.UP
-		if not (entry[1] as String).is_empty():
+		if not (entry[1] as StringName).is_empty():
 			var tip := to_body * skeleton.get_bone_global_rest(skeleton.find_bone(entry[1]))
 			aim = tip.origin - place.origin
-		if entry[0] == "LeftUpLeg":
+		if entry[0] == AvatarClips.LEFT_UPPER_LEG:
 			_thigh = aim.length()
-		elif entry[0] == "LeftLeg":
+		elif entry[0] == AvatarClips.LEFT_LOWER_LEG:
 			_shin = aim.length()
 		_rest[entry[0]] = {"bone": bone, "basis": place.basis.orthonormalized(), "aim": aim.normalized()}

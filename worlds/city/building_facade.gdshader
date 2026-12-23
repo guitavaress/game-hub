@@ -162,7 +162,12 @@ void fragment() {
 				normal_map = vec3(0.5, 0.5, 1.0);
 				// "Interior" de loja: manchas borradas de luz, prateleiras e um
 				// degradê (mais claro no alto). Sorteio fixo por loja.
-				vec2 shop = vec2(cell_index, dot(n.xz, vec2(3.0, 7.0))) + seed;
+				// A direção da parede entra arredondada (24.15): ela varia um
+				// tiquinho de pixel para pixel, e o sorteio fazia disso um
+				// chuvisco. As quatro paredes continuam com números diferentes em
+				// qualquer giro do prédio; só a 30 e a 60 graus exatos (nenhum
+				// fica assim) o arredondar cairia no meio e voltaria a variar.
+				vec2 shop = vec2(cell_index, dot(round(n.xz), vec2(3.0, 7.0))) + seed;
 				float lit = step(hash(shop), SHOP_LIT) * smoothstep(0.0, 0.3, windows_on);
 				float pick = hash(shop.yx + 1.7);
 				vec3 light = pick < 0.5 ? warm_light : (pick < 0.85 ? soft_light : cool_light);

@@ -1,4 +1,5 @@
 Modelos de Quaternius (https://quaternius.com), licença CC0 1.0 (domínio público).
 Usado: "Animated Human" (animated_human.glb), baixado de https://poly.pizza/m/c3Ibh9I3udk
-(~1.600 triângulos, animações Idle, Walk, Run, Jump, Punch, Working e Death).
-No hub, vira o corpo dos hologramas dos amigos (com o shader de holograma por cima).
+(~1.600 triângulos). É o corpo do jogador, das visitas e dos hologramas dos amigos.
+Regravado na Fase 24.5 por tools/blender/juntar_animacoes.py: em metros, de frente para o
++Z, com o descanso em T e sem as animações, que foram para assets/models/avatar/movimentos.glb.

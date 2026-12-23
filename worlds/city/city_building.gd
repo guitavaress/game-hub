@@ -43,8 +43,6 @@ const HERO_TOP_MARGIN: float = 0.9
 const KEEP_OUT_GROUP: StringName = &"scatter_keep_out"
 ## Metal escuro das molduras e do painel da capa.
 const DARK_METAL: Color = Color("1A1D22")
-## Hora em que todas as janelas sorteadas já estão acesas.
-const WINDOWS_ALL_ON_HOUR: float = 18.5
 ## Térreo: concreto escuro (#3A3D43 depois da tinta).
 const BASE_FOLDER: String = "Concrete048"
 const BASE_TINT: Color = Color(0.37, 0.41, 0.51)
@@ -88,8 +86,9 @@ var _hero_mode: bool = false
 
 
 func _ready() -> void:
-	# O relógio da cidade (DayNight) acende as janelas de todo mundo nesse grupo.
+	# O relógio da cidade (DayNight) acende o néon e as janelas por estes grupos.
 	add_to_group("city_night")
+	add_to_group("city_windows")
 	add_to_group(KEEP_OUT_GROUP)
 	if variant == null:
 		variant = BuildingVariant.from_app_id(game.app_id, _profile_weights(false))
@@ -303,18 +302,14 @@ func _on_hero_ready(app_id: int, texture: Texture2D) -> void:
 		_show_hero(texture)
 
 
-## 0 = dia, 1 = noite: à noite, parte das janelas acende, o néon fica mais
-## forte e o logo brilha um pouco.
+## 0 = dia, 1 = noite: à noite, o néon fica mais forte e o logo brilha um
+## pouco. As janelas têm a vez delas (set_windows).
 func set_night(night: float) -> void:
 	var smooth_night := smoothstep(0.15, 0.85, night)
-	# Janelas: começam a acender às 17h30 (night > 0) e estão todas acesas às
-	# 18h30, uma a uma (de manhã, apagam no caminho contrário). Vale para o
-	# corpo e para o recuo (se houver).
-	var all_on := DayNight.night_amount(WINDOWS_ALL_ON_HOUR)
+	# Vale para o corpo e para o recuo (se houver).
 	for walls in [_walls_material, variant.top_walls_material]:
 		if walls != null:
 			walls.set_shader_parameter("night", smooth_night)
-			walls.set_shader_parameter("windows_on", clampf(night / all_on, 0.0, 1.0))
 	variant.set_night(night)
 	# Néon: mesma regra das fachadas e dos letreiros (0,15 de dia, 3,2 à noite).
 	_smooth_night = smooth_night
@@ -322,6 +317,14 @@ func set_night(night: float) -> void:
 	if _logo != null:
 		var glow := 1.0 + 0.6 * night
 		_logo.modulate = Color(glow, glow, glow)
+
+
+## Janelas e vitrines (0 = todas apagadas, 1 = todas as sorteadas acesas): elas
+## acendem uma a uma (veja DayNight.windows_amount), no corpo e no recuo.
+func set_windows(amount: float) -> void:
+	for walls in [_walls_material, variant.top_walls_material]:
+		if walls != null:
+			walls.set_shader_parameter("windows_on", amount)
 
 
 ## Carregando a porta: o brilho do vão e o néon da moldura ganham força.

@@ -40,6 +40,7 @@ const HINTS: Dictionary[String, Array] = {
 	"nav": [["↑↓"], ["↑↓"]],
 	"tabs": [["←→"], ["LB", "RB"]],
 	"mic": [["T"], ["↑"]],
+	"gesture": [["G"], ["↓"]],
 }
 
 ## A cor de cada botão do controle Xbox (as outras teclas não têm cor).

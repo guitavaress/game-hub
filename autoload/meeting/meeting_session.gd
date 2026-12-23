@@ -38,7 +38,7 @@ signal state_changed
 signal peer_joined(id: int)
 ## Alguém deixou de estar presente (saiu, caiu, foi desligado, ou eu saí).
 signal peer_left(id: int)
-## A pose de alguém: {"p": Vector3, "y": float, "v": float, "f": bool}.
+## A pose de alguém: {"p": Vector3, "y": float, "v": float, "f": bool, "g": int}.
 signal peer_pose(id: int, pose: Dictionary)
 ## Um pedaço da voz de alguém (Fase 21.8): o número do quadro (0 a 65535) e o
 ## pacote Opus, já conferidos (o tamanho e a faixa, não o som).

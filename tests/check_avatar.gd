@@ -2,7 +2,8 @@ extends SceneTree
 ## Teste do avatar como dado e corpo (Fase 13.6):
 ##   - AvatarSpec: to_dict -> from_dict devolve o mesmo, e dado ruim não quebra;
 ##   - a seção [avatar] do config.cfg grava e lê o mesmo;
-##   - AvatarBody: ~1,7 m, olhando para +Z, Idle e Walk em loop;
+##   - AvatarBody: ~1,8 m, olhando para +Z, Idle em loop; o move() anda na cadência da
+##     velocidade, pula e volta (24.6; o passo no chão é do check_passo);
 ##   - animate (20.1): Idle/Walk/Run/Jump pela velocidade, cadência, cabeça e sombra;
 ##   - cada parte (faixa do UV) é a parte certa do corpo e recebe a cor certa;
 ##   - FriendNpc com e sem avatar.
@@ -111,19 +112,17 @@ func _check_body() -> void:
 	await process_frame
 
 	var skeleton := body.get_skeleton()
-	var top := _bone(skeleton, "HeadTop_End")
+	var top := _bone(skeleton, AvatarClips.HEAD_TOP)
 	var height := top.y - body.global_position.y
 	print("   altura %.3f m" % height)
-	_check("~1,7 m de altura", absf(height - 1.7) < 0.08)
-	var forward := (_bone(skeleton, "LeftArm") - _bone(skeleton, "RightArm")).cross(Vector3.UP).normalized()
+	_check("~1,8 m de altura, sem o _fit esticar o modelo", absf(height - AvatarBody.DEFAULT_HEIGHT) < 0.005
+			and absf(skeleton.global_basis.get_scale().y - 1.0) < 0.002)
+	var forward := (_bone(skeleton, AvatarClips.LEFT_UPPER_ARM) - _bone(skeleton, AvatarClips.RIGHT_UPPER_ARM)).cross(Vector3.UP).normalized()
 	_check("olhando para +Z do pai", forward.dot(holder.global_basis.z.normalized()) > 0.95)
 
 	var player := body.get_animation_player()
 	body.play_idle(0.5)
 	_check("Idle em loop", player.current_animation == AvatarBody.IDLE_ANIMATION
-			and player.get_animation(player.current_animation).loop_mode == Animation.LOOP_LINEAR)
-	body.play_walk()
-	_check("Walk em loop", player.current_animation == AvatarBody.WALK_ANIMATION
 			and player.get_animation(player.current_animation).loop_mode == Animation.LOOP_LINEAR)
 
 	var meshes := body.find_children("*", "MeshInstance3D", true, false)
@@ -147,83 +146,70 @@ func _check_body() -> void:
 	holder.queue_free()
 
 
-## Fase 20.1: o corpo anda pela velocidade, esconde a cabeça e escolhe a sombra.
+## Fase 24.6: o corpo anda pela velocidade (move). Fase 20.1: esconde a cabeça e
+## escolhe a sombra.
 func _check_motion() -> void:
 	print("== AvatarBody: andar, cabeça e sombra ==")
 	var body := AvatarBody.new()
 	root.add_child(body)
 	await process_frame
-	var player := body.get_animation_player()
+	_check("sem move, o corpo não gasta nada (o holograma)", not body.is_processing() and body.get_step_phase() < 0.0)
+	body.set_process(false)
 
-	body.animate(0.0, true)
-	_check("parado: Idle", player.current_animation == AvatarBody.IDLE_ANIMATION)
-	body.animate(0.3, true)
-	_check("abaixo do limiar de andar: Idle", player.current_animation == AvatarBody.IDLE_ANIMATION)
-	body.animate(3.0, true)
-	_check("3 m/s: Walk", player.current_animation == AvatarBody.WALK_ANIMATION)
-	var walk_scale := player.speed_scale
-	# 20.3: o andar do jogador (5 m/s) já é um trote, no Run.
-	body.animate(5.0, true)
-	_check("5 m/s (o andar do jogador): Run", player.current_animation == AvatarBody.RUN_ANIMATION)
-	var jog_scale := player.speed_scale
-	_check("5 m/s: passo perto do natural (%.2f)" % jog_scale, jog_scale > 1.0 and jog_scale < 1.6)
-	body.animate(9.0, true)
-	_check("9 m/s: Run", player.current_animation == AvatarBody.RUN_ANIMATION)
-	var run_scale := player.speed_scale
-	# 20.3.1: uma queda curta (descer uma guia) segue no passo; o Jump só
-	# entra depois de AIR_GRACE segundos no ar.
-	body.animate(5.0, false)
-	_check("acabou de sair do chão: segue no Run", player.current_animation == AvatarBody.RUN_ANIMATION)
-	# Pelo relógio (o corpo também mede por ele): o create_timer pode disparar
-	# antes, se o quadro anterior demorou.
-	var left_floor := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - left_floor < int(AvatarBody.AIR_GRACE * 1000.0) + 50:
-		await process_frame
-	body.animate(5.0, false)
-	_check("no ar por mais de %.2f s: Jump (mesmo andando)" % AvatarBody.AIR_GRACE,
-			player.current_animation == AvatarBody.JUMP_ANIMATION)
-	body.animate(5.0, true)
-	body.animate(5.0, false)
-	_check("de volta ao chão, a tolerância recomeça", player.current_animation == AvatarBody.RUN_ANIMATION)
-	body.animate(0.0, true)
-	_check("de volta ao chão parado: Idle", player.current_animation == AvatarBody.IDLE_ANIMATION)
+	body.move(Vector3.ZERO, true)
+	body.set_process(false)
+	_check("parado: sem passo", _cadence(body, Vector3.ZERO) == 0.0 and body.get_step_phase() < 0.0)
+	_check("abaixo do limiar de andar: sem passo", _cadence(body, Vector3(0.0, 0.0, 0.05)) == 0.0)
+	# Na velocidade natural de cada clipe, a volta dura o que a tabela diz.
+	for clip: StringName in [AvatarClips.WALK, AvatarClips.RUN, AvatarClips.SPRINT]:
+		var row: Dictionary = AvatarClips.CLIPS[clip]
+		var cadence := _cadence(body, Vector3(0.0, 0.0, row["speed"]))
+		_check("%s a %.2f m/s: uma volta em %.3f s" % [clip, row["speed"], 1.0 / cadence], absf(1.0 / cadence - float(row["cycle"])) < 0.01)
+	var row_back: Dictionary = AvatarClips.CLIPS[AvatarClips.WALK_BACK]
+	_check("de ré, a volta é a do clipe de ré", absf(1.0 / _cadence(body, Vector3(0.0, 0.0, -row_back["speed"])) - float(row_back["cycle"])) < 0.01)
+	var slow := _cadence(body, Vector3(0.0, 0.0, 0.8))
+	var medium := _cadence(body, Vector3(0.0, 0.0, 3.0))
+	var fast := _cadence(body, Vector3(0.0, 0.0, 9.0))
+	_check("a cadência cresce com a velocidade (%.2f < %.2f < %.2f voltas por segundo)" % [slow, medium, fast],
+			slow > 0.3 and slow < medium and medium < fast and fast < 2.0)
+	_check("de lado, as pernas dão o passo de quem anda para a frente", is_equal_approx(_cadence(body, Vector3(3.0, 0.0, 0.0)), medium))
 
-	# Cadência: cresce com a velocidade e respeita a faixa.
-	body.animate(2.0, true)
-	var slow := player.speed_scale
-	body.animate(3.0, true)
-	var medium := player.speed_scale
-	_check("Walk: a cadência cresce com a velocidade (%.2f < %.2f)" % [slow, medium], slow < medium)
-	body.animate(8.0, true)
-	var run_slow := player.speed_scale
-	body.animate(12.0, true)
-	var run_fast := player.speed_scale
-	_check("Run: a cadência cresce com a velocidade", run_slow < run_fast)
-	body.animate(0.7, true)
-	_check("cadência mínima respeitada", player.speed_scale >= AvatarBody.MIN_SPEED_SCALE - 0.0001)
-	body.animate(100.0, true)
-	_check("cadência máxima respeitada", is_equal_approx(player.speed_scale, AvatarBody.MAX_SPEED_SCALE))
-	_check("pelo passo medido: 3, 5 e 9 m/s dão cadência dentro da faixa",
-			walk_scale <= AvatarBody.MAX_SPEED_SCALE and run_scale < AvatarBody.MAX_SPEED_SCALE
-			and walk_scale >= AvatarBody.MIN_SPEED_SCALE and jog_scale < run_scale)
-	body.animate(0.0, true)
-	_check("parado volta a cadência 1", is_equal_approx(player.speed_scale, 1.0))
+	# 20.3.1: uma queda curta (descer uma guia) segue no passo; o pulo só entra depois
+	# de AIR_GRACE segundos, ou já, se o corpo sobe.
+	var ahead := Vector3(0.0, -0.5, 5.0)
+	_cadence(body, ahead)
+	_air(body, ahead, AvatarMotion.AIR_GRACE - 0.04)
+	_check("acabou de sair do chão: segue no passo", not body.is_airborne() and body.get_step_phase() >= 0.0)
+	_air(body, ahead, 0.08)
+	_check("no ar por mais de %.2f s: caindo" % AvatarMotion.AIR_GRACE, body.is_airborne())
+	_cadence(body, ahead)
+	_air(body, ahead, AvatarMotion.AIR_GRACE - 0.04)
+	_check("de volta ao chão, a tolerância recomeça", not body.is_airborne())
+	_cadence(body, Vector3.ZERO)
+	_air(body, Vector3(0.0, 4.7, 0.0), 0.02)
+	_check("pulando, já no primeiro quadro", body.is_airborne())
+	body.move(Vector3.ZERO, true)
+	body.advance(0.02)
+	_check("de volta ao chão, parado", not body.is_airborne() and body.get_step_phase() < 0.0)
 
-	# play_idle e play_walk seguem funcionando.
-	body.play_walk()
-	_check("play_walk ainda toca o Walk em cadência 1", player.current_animation == AvatarBody.WALK_ANIMATION
-			and is_equal_approx(player.speed_scale, 1.0))
-	body.play_idle()
-	_check("play_idle ainda toca o Idle", player.current_animation == AvatarBody.IDLE_ANIMATION)
+	# A ordem dos modificadores é a do corpo, seja qual for a ordem em que nascem.
+	body.set_rest(1.0)
+	var order: Array[StringName] = []
+	for child in body.get_skeleton().get_children():
+		if child is SkeletonModifier3D:
+			order.append(child.name)
+	_check("os modificadores na ordem do corpo %s" % str(order), order == [&"Rest", &"Legs", &"Look", &"HeadHider"])
+	body.set_rest(0.0)
+	body.set_process(true)
 
 	# Cabeça: encolhe mesmo com a animação rodando, e volta.
 	var skeleton := body.get_skeleton()
-	var head := skeleton.find_bone("Head")
+	var head := skeleton.find_bone(AvatarClips.HEAD)
 	# O modificador age só no desenho do quadro: lê-se a pose no skeleton_updated.
 	var seen: Array[float] = []
 	skeleton.skeleton_updated.connect(func() -> void:
 		seen.append(skeleton.get_bone_global_pose(head).basis.get_scale().x))
-	body.animate(5.0, true)
+	body.move(Vector3(0.0, 0.0, 5.0), true)
 	for i in 3:
 		await process_frame
 	var normal: float = seen[-1]
@@ -232,7 +218,7 @@ func _check_motion() -> void:
 	for i in 5:
 		await process_frame
 	var hidden: float = seen[-1]
-	_check("cabeça encolhida com o Walk rodando (%.3f -> %.4f)" % [normal, hidden],
+	_check("cabeça encolhida andando (%.3f -> %.4f)" % [normal, hidden],
 			not seen.is_empty() and hidden < normal * 0.05)
 	_check("is_head_hidden", body.is_head_hidden())
 	body.set_head_hidden(false)
@@ -284,6 +270,28 @@ func _check_motion() -> void:
 			.all(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
 	quiet.queue_free()
 	await process_frame
+
+## Meio segundo neste movimento, a 60 quadros, até assentar; devolve as voltas por
+## segundo que o passo dá depois disso.
+func _cadence(body: AvatarBody, velocity: Vector3) -> float:
+	for i in 60:
+		body.move(velocity, true)
+		body.advance(1.0 / 60.0)
+	var turns := 0.0
+	for i in 60:
+		var before := body.get_step_phase()
+		body.move(velocity, true)
+		body.advance(1.0 / 60.0)
+		if before >= 0.0:
+			turns += fposmod(body.get_step_phase() - before, 1.0)
+	return turns
+
+
+func _air(body: AvatarBody, velocity: Vector3, seconds: float) -> void:
+	for i in roundi(seconds * 100.0):
+		body.move(velocity, false)
+		body.advance(0.01)
+
 
 ## 24.1: a troca de camada segura (o _swap do AvatarBody). A Godot 4.7.2 deixa
 ## uma ligação velha com a luz se a malha muda de camada visível; o corpo esconde
@@ -379,12 +387,13 @@ func _check_zones() -> void:
 
 	_check("as 5 partes têm vértices %s" % str(total), total.all(func(n: int) -> bool: return n > 0))
 	var skin: Dictionary = counts[0]
-	_check("pele: cabeça, mãos e pés", skin.has("Head") and skin.has("LeftHand") and skin.has("RightToeBase"))
-	_check("olhos: só na cabeça", counts[1].keys() == ["Head"])
-	_check("cabelo: só na cabeça", counts[2].keys() == ["Head"])
+	_check("pele: cabeça, mãos e pés", skin.has(AvatarClips.HEAD)
+			and skin.has(AvatarClips.LEFT_HAND) and skin.has(AvatarClips.RIGHT_TOES))
+	_check("olhos: só na cabeça", counts[1].keys() == [String(AvatarClips.HEAD)])
+	_check("cabelo: só na cabeça", counts[2].keys() == [String(AvatarClips.HEAD)])
 	_check("cabelo fica acima dos olhos", height_sum[2] / total[2] > height_sum[1] / total[1])
-	_check("camiseta: tronco e ombros", _share(counts[3], ["Spine", "Hips", "Shoulder", "Arm"]) > 0.9)
-	_check("calça: pernas", _share(counts[4], ["UpLeg", "Leg", "Hips", "Foot"]) > 0.9)
+	_check("camiseta: tronco e ombros", _share(counts[3], ["Spine", "Chest", "Hips", "Shoulder", "Arm"]) > 0.9)
+	_check("calça: pernas", _share(counts[4], ["Leg", "Hips", "Foot"]) > 0.9)
 	_check("a camiseta não tem perna nem cabeça", _share(counts[3], ["Head", "Leg"]) < 0.1)
 
 
@@ -423,8 +432,8 @@ func _check_friend_npc() -> void:
 			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER)
 	_check("com avatar: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
 			.is_equal_approx(Color("d4a017")))
-	var top: Vector3 = _bone(plain._skeleton, "HeadTop_End")
-	_check("o holograma continua com ~1,7 m", absf(top.y - plain._figure.global_position.y - 1.7) < 0.08)
+	var top: Vector3 = _bone(plain._skeleton, AvatarClips.HEAD_TOP)
+	_check("o holograma continua com ~1,8 m", absf(top.y - plain._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
 	plain.queue_free()
 	colored.queue_free()
 	await process_frame
@@ -438,7 +447,7 @@ func _fake_friend(steam_id: String, friend_name: String) -> SteamFriend:
 	return friend
 
 
-func _bone(skeleton: Skeleton3D, bone_name: String) -> Vector3:
+func _bone(skeleton: Skeleton3D, bone_name: StringName) -> Vector3:
 	return (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(bone_name))).origin
 
 

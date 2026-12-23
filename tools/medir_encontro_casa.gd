@@ -22,7 +22,8 @@ extends SceneTree
 ## Uso (na raiz do projeto, COM janela, pela fila da Godot):
 ##   bash tools/com_trava.sh "$GODOT" --path . -s tools/medir_encontro_casa.gd -- [qualidade] [segundos] [partes]
 ## qualidade: leve, media ou alta (padrão alta); segundos por trecho (padrão 10);
-## partes: tudo (padrão), avatares (só as poses, sem voz) ou voz (só a voz).
+## partes: tudo (padrão), avatares (só as poses, sem voz), voz (só a voz) ou danca (só as
+## poses, com os quatro parados nos seus lugares fazendo a Dança 1; Fase 24.12).
 ## Nenhum microfone é aberto e nada é gravado. A qualidade do config.cfg volta no fim.
 
 const Session := preload("res://autoload/meeting/meeting_session.gd")
@@ -54,7 +55,8 @@ func _run() -> void:
 	var seconds := float(args[1]) if args.size() > 1 else 10.0
 	var parts := String(args[2]) if args.size() > 2 else "tudo"
 	var with_poses := parts != "voz"
-	var with_voice := parts != "avatares"
+	var dancing := parts == "danca"
+	var with_voice := parts != "avatares" and not dancing
 	var config := root.get_node("AppConfig")
 	var original_quality: String = config.get_quality()
 	config.set_quality(quality)
@@ -119,7 +121,7 @@ func _run() -> void:
 		var time: float = state["time"]
 		if with_poses:
 			for i in GUESTS:
-				guests[i].call("send_pose", _walk(time, i))
+				guests[i].call("send_pose", _dance(i) if dancing else _walk(time, i))
 		state["due"] += delta
 		while with_voice and state["due"] >= 0.02:
 			state["due"] -= 0.02
@@ -131,9 +133,15 @@ func _run() -> void:
 		for item: Array in capture.take_packets():
 			host.call("send_voice", int(item[0]) & 0xFFFF, item[1])
 		(state["main_us"] as Array).append(Time.get_ticks_usec() - begin)
+	if dancing:
+		player.get_avatar().play_gesture(3)
 	# Um pouco de aquecimento: as vozes enchem a fila e os avatares chegam.
 	await _measure(2.0, tick)
 	(state["main_us"] as Array).clear()
+	if dancing:
+		var visitors: Array = (visit.get("_visitors") as Dictionary).values()
+		print("MEDIDA_ENCONTRO dançando=%d (com o jogador)" % (int(player.get_gesture() == 3)
+				+ visitors.filter(func(visitor: Node) -> bool: return visitor.get_body().get_gesture() == 3).size()))
 	var busy := await _measure(seconds, tick)
 	var speakers := int(voice.call("get_speaker_count"))
 	capture.stop()
@@ -175,7 +183,12 @@ func _walk(time: float, i: int) -> Dictionary:
 	var angle := time * SPEED / CIRCLE + TAU * i / GUESTS
 	var spot := Vector3(cos(angle), 0.0, sin(angle)) * CIRCLE
 	var ahead := Vector3(-sin(angle), 0.0, cos(angle))
-	return {"p": spot, "y": atan2(ahead.x, ahead.z), "v": SPEED, "f": true}
+	return {"p": spot, "y": atan2(ahead.x, ahead.z), "v": SPEED, "f": true, "g": 0}
+
+
+## A pose de quem dança (a Dança 1 é o número 3): parada no lugar dela do círculo.
+func _dance(i: int) -> Dictionary:
+	return _walk(0.0, i).merged({"v": 0.0, "g": 3}, true)
 
 
 func _poll(host: RefCounted, guests: Array[RefCounted]) -> void:

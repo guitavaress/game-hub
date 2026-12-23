@@ -2,6 +2,13 @@ class_name DayNight
 extends Node
 ## Dia e noite seguindo o RELÓGIO do PC.
 ##
+## A opção "Hora" do menu diz que hora a cidade mostra:
+##   - "relogio": a hora do PC;
+##   - "ciclo" (Fase 24.17): o dia inteiro passa em CYCLE_MINUTES minutos, a
+##     partir da hora que está na tela (ou da hora do PC, ao abrir o hub);
+##   - "dia", "tarde" e "noite": a cidade fica parada numa hora.
+## Trocar de modo passa as horas para a frente, em poucos segundos, como o F8.
+##
 ## A cada segundo, olha a hora e ajusta o sol (posição, cor e força), o céu
 ## (mistura de três fotos HDRI: dia, pôr do sol e noite, veja sky_blend.gdshader),
 ## a neblina e a luz ambiente. Quando escurece, avisa pelo sinal night_changed
@@ -10,11 +17,14 @@ extends Node
 ## O dia é uma lista de MOMENTOS (Fase 19.4; profiles/day_cycle.tres, veja
 ## DayCycleSpec): madrugada (5h30), nascer do sol (6h30, rosado, com o brilho
 ## no leste), manhã (8h30, luz fria e limpa), meio-dia (11h às 14h30, o dia da
-## Fase 17.6), tarde (16h15, luz dourada), pôr do sol (18h), anoitecer (18h30)
-## e noite (19h). Este relógio só mistura o momento de antes com o de depois.
+## Fase 17.6), tarde (16h15, luz dourada), pôr do sol (18h), anoitecer (18h30),
+## hora azul (19h) e noite (19h45). Este relógio só mistura o momento de antes
+## com o de depois.
 ##
 ## O "quanto é noite" (night_amount) NÃO vem dos momentos e não mudou: os
-## postes acendem às 18h e as janelas uma a uma até 18h30, como antes.
+## postes acendem às 18h, como antes. As janelas e as vitrines dos prédios têm
+## uma curva só delas (windows_amount, Fase 24.16): começam às 16h45 e estão
+## todas acesas às 18h30.
 ##
 ## F8 adianta o relógio da cidade em 3 horas (para testar sem esperar).
 ##
@@ -32,6 +42,9 @@ extends Node
 
 ## Quanto está de noite: 0.0 = dia claro, 1.0 = noite fechada.
 signal night_changed(night: float)
+## Quanto das janelas e das vitrines dos prédios está aceso (0 a 1; veja
+## windows_amount).
+signal windows_changed(amount: float)
 ## O relógio da cidade foi adiantado com F8 (hora nova, de 0 a 24).
 signal clock_advanced(hour: float)
 ## Entrou um momento novo do dia (o id do day_cycle.tres, ex.: "tarde"). Não
@@ -43,13 +56,42 @@ signal moment_changed(id: String)
 ## entra pela janela (Fase 23.5).
 signal hour_applied
 
+## De quanto em quanto tempo a luz toda é refeita (o céu, a névoa, a luz
+## ambiente e os avisos aos grupos). No Ciclo a hora anda 24 vezes mais depressa:
+## o passo é menor, e o sol, que mexe a sombra, anda a cada quadro (_process).
 const UPDATE_INTERVAL: float = 1.0
+const CYCLE_UPDATE_INTERVAL: float = 0.25
+## Quantos minutos de verdade dura o dia inteiro no Ciclo.
+const CYCLE_MINUTES: float = 60.0
 const HOURS_PER_F8: float = 3.0
+## As janelas dos prédios começam a acender a esta hora (Fase 24.16) e estão
+## todas acesas nesta outra.
+const WINDOWS_START_HOUR: float = 16.75
+const WINDOWS_ALL_ON_HOUR: float = 18.5
 ## Quanto tempo as 3 horas do F8 levam para passar (Fase 19.4).
 const ADVANCE_SECONDS: float = 2.0
-## Horas usadas quando a opção "Hora" é "dia" ou "noite" (menu de pausa).
+## O máximo que uma passagem de horas leva, por mais horas que tenha.
+const PASSAGE_MAX_SECONDS: float = 4.0
+## Chegar a menos disto (em horas, um minuto) do destino já é ter chegado: sem
+## isso, um arredondamento daria uma volta de 24 horas.
+const ARRIVED_HOURS: float = 1.0 / 60.0
+## Horas usadas quando a opção "Hora" é "dia", "tarde" ou "noite" (menu de pausa).
 const FIXED_DAY_HOUR: float = 14.0
+const FIXED_AFTERNOON_HOUR: float = 17.5
 const FIXED_NIGHT_HOUR: float = 22.0
+
+## No céu de fotos, o sol e a "lua" são a mesma luz (Fase 24.17): o sol apaga e
+## se põe até PHOTO_SUNSET_HOUR, e a lua acende dali em diante, já no lugar dela.
+## De manhã é o contrário. Antes a luz girava de um lugar ao outro, e a sombra
+## varria a rua. Quando uma troca pela outra, a força é zero.
+const PHOTO_SUNRISE_HOUR: float = 6.1
+const PHOTO_SUNSET_HOUR: float = 18.5
+## Em quantas horas o sol apaga (ou acende), e em quantas a lua faz o mesmo.
+const PHOTO_SUN_FADE_HOURS: float = 0.65
+const PHOTO_MOON_FADE_HOURS: float = 0.5
+## Quanto do sol o asfalto espelha com ele baixo (1 = tudo, como ao meio-dia):
+## às 17h30, a mancha dele nas ruas que olham para o oeste estourava.
+const PHOTO_LOW_SUN_SPECULAR: float = 0.2
 
 ## O luar (Fase 17.5): uma luz fraca e fria, do alto, sem sombra, que só existe
 ## à noite. No Sky3D a lua segue o céu de verdade (fase e hora em que nasce), e
@@ -75,6 +117,14 @@ const OVERCAST_FOG: float = 2.6
 const OVERCAST_FOG_GREY: Color = Color(0.56, 0.59, 0.63)
 const OVERCAST_FOG_GREY_AMOUNT: float = 0.6
 const OVERCAST_SATURATION: float = 0.78
+## O Sky3D pinta as nuvens com a cor do sol no horizonte, e a deixava laranja
+## mesmo com o sol já posto (em dezembro, até as 20h). Aqui ela passa do laranja
+## do addon para o azul da hora azul (24.17) enquanto o sol desce abaixo do
+## horizonte: a passagem acaba quando o seno da altura dele chega a menos isto
+## (uns 7 graus).
+const SKY3D_SUNSET_LIGHT: Color = Color(0.98, 0.523, 0.294)
+const SKY3D_DUSK_LIGHT: Color = Color(0.34, 0.44, 0.72)
+const SKY3D_DUSK_DEPTH: float = 0.12
 ## Quanto da névoa cobre o céu fechado (0 a 1).
 const OVERCAST_SKY_FOG: float = 0.85
 ## No Sky3D, o céu fechado são as nuvens cobrindo quase tudo e o azul do ar
@@ -172,33 +222,45 @@ var cycle: DayCycleSpec
 var hour_offset: float = 0.0:
 	set(value):
 		hour_offset = value
-		if not _advancing and _advance_tween != null:
-			_advance_tween.kill()
-			_advance_tween = null
+		if not _advancing:
+			_pass_seconds = 0.0
 ## Onde fica o brilho do sol na foto do pôr do sol (0 a 1, da esquerda para a
 ## direita da foto panorâmica). O céu gira essa foto para o brilho ficar do lado
 ## do sol: oeste à tarde, leste de manhã. Quem escolhe a foto informa.
 var sunset_glow_u: float = 0.5
 
 var _night: float = -1.0
+var _windows: float = -1.0
 ## O id do momento da última hora aplicada ("" antes da primeira).
 var _moment_id: String = ""
-## A passagem do F8 (veja advance_clock): o deslocamento sem dar a volta nas
-## 24 h, até onde ele vai, e se é a própria passagem que mexe no hour_offset.
-var _advance_tween: Tween
+## A passagem das horas (veja _pass_hours): o deslocamento sem dar a volta nas
+## 24 h, de onde ele saiu e até onde vai; quantos segundos a passagem leva (0 =
+## nenhuma andando) e quantos já foram; e se é ela que mexe no hour_offset.
 var _advance_value: float = 0.0
+var _advance_from: float = 0.0
 var _advance_target: float = 0.0
+var _pass_seconds: float = 0.0
+var _pass_elapsed: float = 0.0
 var _advancing: bool = false
+## A opção "Hora" que está valendo, e de onde o Ciclo começou: a hora da cidade
+## e o relógio do programa (em ms) naquele instante.
+var _mode: String = "relogio"
+var _cycle_start_hour: float = 0.0
+var _cycle_start_ms: int = 0
+var _cycle_step: bool = false
+var _timer: Timer
 ## Sobe a cada settle_exposure: só o último pedido devolve a velocidade normal.
 var _settle_generation: int = 0
 
 
 func _ready() -> void:
-	var timer := Timer.new()
-	timer.wait_time = UPDATE_INTERVAL
-	timer.timeout.connect(update_now)
-	add_child(timer)
-	timer.start()
+	# O menu e o mapa pausam a árvore, e a cidade continua à vista atrás deles:
+	# o relógio anda também ali. Com o hub dormindo ele para (veja _tick).
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_timer = Timer.new()
+	_timer.timeout.connect(_tick)
+	add_child(_timer)
+	_set_mode(AppConfig.get_time_of_day(), _pc_hour())
 	AppConfig.settings_changed.connect(_on_settings_changed)
 	# A volta ao hub, por qualquer caminho (um jogo pela porta ou aberto por
 	# fora, um app pela mesa): quem dorme e acorda é sempre o HubWindow.
@@ -206,11 +268,52 @@ func _ready() -> void:
 	update_now()
 
 
+## O passo do relógio: refaz a luz toda na hora de agora. Durante uma passagem
+## de horas, quem refaz é ela, a cada quadro.
+func _tick() -> void:
+	if not HubWindow.is_sleeping and not is_advancing():
+		_cycle_step = _mode == "ciclo"
+		update_now()
+		_cycle_step = false
+
+
+## true durante os avisos de um passo normal do Ciclo: a hora andou só um
+## tico, e a cidade pode passar o aviso adiante aos poucos. Numa hora nova de
+## uma vez (o F8, a troca da "Hora", acordar) é false: todos mudam juntos.
+func is_cycle_step() -> bool:
+	return _cycle_step
+
+
+## A cada quadro: a passagem das horas, se houver uma; senão, no Ciclo, só o
+## sol, porque com o passo do _tick a sombra comprida da tarde andaria aos
+## pulos. Com o hub dormindo, nada anda.
+func _process(delta: float) -> void:
+	if HubWindow.is_sleeping:
+		return
+	if is_advancing():
+		_pass_elapsed = minf(_pass_elapsed + delta, _pass_seconds)
+		var value: float = Tween.interpolate_value(_advance_from, _advance_target - _advance_from,
+				_pass_elapsed, _pass_seconds, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+		if _pass_elapsed >= _pass_seconds:
+			_pass_seconds = 0.0
+			value = _advance_target
+		_set_advance(value)
+	elif _mode == "ciclo":
+		var hour := current_hour()
+		if sky3d != null:
+			sky3d.current_time = hour
+		elif sun != null:
+			_apply_photo_sun(hour)
+
+
 ## O hub acordou (Fase 22.2): enquanto ele dormia o relógio ficou parado e a
 ## cidade não foi desenhada, então a luz e o olho estão com a hora de antes.
-## A hora de agora entra já (sem esperar o próximo segundo) e o olho se acerta
-## depressa, debaixo da cortina que está sumindo.
+## A hora de agora entra já (sem esperar o próximo segundo, e sem terminar uma
+## passagem que tenha ficado no meio) e o olho se acerta depressa, debaixo da
+## cortina que está sumindo.
 func _on_hub_woke_up() -> void:
+	if is_advancing():
+		hour_offset = fposmod(_advance_target, 24.0)
 	update_now()
 	settle_exposure()
 
@@ -234,7 +337,8 @@ func settle_exposure() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("advance_time"):
+	# (este nó anda com a árvore pausada; o F8 continua só com o menu fechado)
+	if event.is_action_pressed("advance_time") and not get_tree().paused:
 		advance_clock(HOURS_PER_F8)
 
 
@@ -243,56 +347,95 @@ func _unhandled_input(event: InputEvent) -> void:
 ## (Fase 19.4). Outro toque no meio soma mais horas ao fim da passagem. O aviso
 ## clock_advanced sai na hora, com a hora em que o relógio vai parar.
 func advance_clock(hours: float) -> void:
-	if _advance_tween != null and _advance_tween.is_valid():
-		_advance_tween.kill()
-		_advance_target += hours
-	else:
-		_advance_value = hour_offset
-		_advance_target = hour_offset + hours
-	clock_advanced.emit(fposmod(current_hour() + _advance_target - _advance_value, 24.0))
-	if not is_inside_tree():
-		_set_advance(_advance_target)
+	var from := hour_offset
+	var to := hour_offset + hours
+	if is_advancing():
+		from = _advance_value
+		to = _advance_target + hours
+	clock_advanced.emit(fposmod(current_hour() + to - from, 24.0))
+	_pass_hours(from, to)
+
+
+## Leva o deslocamento do relógio de "from" a "to" (em horas, sem dar a volta
+## nas 24), no ritmo do F8 e em no máximo PASSAGE_MAX_SECONDS. A passagem que
+## estiver andando para, e esta segue do ponto em que ela estava.
+func _pass_hours(from: float, to: float) -> void:
+	_advance_from = from
+	_advance_target = to
+	_pass_elapsed = 0.0
+	if not is_inside_tree() or to <= from:
+		_pass_seconds = 0.0
+		_set_advance(to)
 		return
-	var seconds := ADVANCE_SECONDS * (_advance_target - _advance_value) / HOURS_PER_F8
-	_advance_tween = create_tween()
-	_advance_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_advance_tween.tween_method(_set_advance, _advance_value, _advance_target, seconds)
-	_advance_tween.finished.connect(func() -> void: _advance_tween = null)
+	_pass_seconds = minf(ADVANCE_SECONDS * (to - from) / HOURS_PER_F8, PASSAGE_MAX_SECONDS)
+	_move_offset(from)
 
 
-## Um passo da passagem do F8: põe o relógio no ponto e refaz a luz.
+## Um passo da passagem das horas: põe o relógio no ponto e refaz a luz.
 func _set_advance(value: float) -> void:
+	_move_offset(value)
+	update_now()
+
+
+func _move_offset(value: float) -> void:
 	_advance_value = value
 	_advancing = true
 	hour_offset = fposmod(value, 24.0)
 	_advancing = false
-	update_now()
 
 
-## true enquanto o F8 está passando as horas.
+## true enquanto as horas estão passando (o F8 ou a troca da "Hora").
 func is_advancing() -> bool:
-	return _advance_tween != null and _advance_tween.is_valid()
+	return _pass_seconds > 0.0
 
 
-## Hora da cidade, de 0.0 a 24.0 (ex.: 18.5 = 18:30). Segue o relógio do PC,
-## ou fica fixa de dia/de noite (menu de pausa, opção "Hora"); F8 soma horas.
+## Hora da cidade, de 0.0 a 24.0 (ex.: 18.5 = 18:30): a do modo escolhido no
+## menu (opção "Hora") mais as horas do F8.
 func current_hour() -> float:
-	var hour: float
-	match AppConfig.get_time_of_day():
+	return fposmod(_mode_hour() + hour_offset, 24.0)
+
+
+## A hora do modo, sem as horas somadas.
+func _mode_hour() -> float:
+	match _mode:
+		"ciclo":
+			return _cycle_start_hour + (Time.get_ticks_msec() - _cycle_start_ms) * 24.0 / (CYCLE_MINUTES * 60000.0)
 		"dia":
-			hour = FIXED_DAY_HOUR
+			return FIXED_DAY_HOUR
+		"tarde":
+			return FIXED_AFTERNOON_HOUR
 		"noite":
-			hour = FIXED_NIGHT_HOUR
-		_:
-			var now := Time.get_time_dict_from_system()
-			hour = now["hour"] + now["minute"] / 60.0 + now["second"] / 3600.0
-	return fposmod(hour + hour_offset, 24.0)
+			return FIXED_NIGHT_HOUR
+	return _pc_hour()
+
+
+func _pc_hour() -> float:
+	var now := Time.get_time_dict_from_system()
+	return now["hour"] + now["minute"] / 60.0 + now["second"] / 3600.0
+
+
+## Passa a valer este modo. O Ciclo começa na hora "from".
+func _set_mode(mode: String, from: float) -> void:
+	_mode = mode
+	_cycle_start_hour = from
+	_cycle_start_ms = Time.get_ticks_msec()
+	_timer.start(CYCLE_UPDATE_INTERVAL if mode == "ciclo" else UPDATE_INTERVAL)
+
+
+## Trocou a "Hora" no menu: o tempo passa da hora que está na tela até a do modo
+## novo, sempre para a frente (sem as horas do F8). O Ciclo parte de onde está.
+func _change_mode(mode: String) -> void:
+	var shown := current_hour()
+	_set_mode(mode, shown)
+	var ahead := fposmod(_mode_hour() - shown, 24.0)
+	if ahead > 24.0 - ARRIVED_HOURS:
+		ahead = 0.0
+	_pass_hours(-ahead, 0.0)
 
 
 func _on_settings_changed(section: String, key: String) -> void:
 	if section == "video" and key == "time_of_day":
-		hour_offset = 0.0  # trocou o modo: começa do zero (sem as horas do F8)
-		update_now()
+		_change_mode(AppConfig.get_time_of_day())
 	elif section == "video" and key == "quality" and environment != null:
 		# A luz de cinema liga ou desliga na hora, no momento que já está na
 		# tela (sem pular para outra hora).
@@ -304,6 +447,16 @@ func _on_settings_changed(section: String, key: String) -> void:
 static func night_amount(hour: float) -> float:
 	var daylight := smoothstep(5.5, 7.0, hour) - smoothstep(17.5, 19.0, hour)
 	return 1.0 - clampf(daylight, 0.0, 1.0)
+
+
+## Quanto das janelas e das vitrines dos prédios está aceso (0 a 1) na hora
+## dada. Elas têm uma curva só delas porque começam antes da noite (24.16):
+## adiantar o night_amount levaria junto o sol (que gira para o lugar da lua),
+## os postes e a casa por dentro. De manhã elas seguem o night_amount.
+static func windows_amount(hour: float) -> float:
+	if hour >= 12.0:
+		return smoothstep(WINDOWS_START_HOUR, WINDOWS_ALL_ON_HOUR, hour)
+	return clampf(night_amount(hour) / night_amount(WINDOWS_ALL_ON_HOUR), 0.0, 1.0)
 
 
 func update_now() -> void:
@@ -333,7 +486,6 @@ func get_moment() -> DayMoment:
 ## teste pode chamar direto, minuto a minuto.
 func apply_hour(hour: float) -> void:
 	var night := night_amount(hour)
-	var daylight := 1.0 - night
 	var moment := get_cycle().sample(hour)
 	_moment = moment
 
@@ -344,8 +496,9 @@ func apply_hour(hour: float) -> void:
 		_apply_sky3d_overcast()
 		if sky3d.sky != null:
 			sky3d.sky.sun_light_color = moment.sky3d_sun_color
+			_apply_sky3d_dusk()
 	elif sky_material != null and sun != null:
-		_apply_photo_sky(hour, daylight, moment)
+		_apply_photo_sky(hour, moment)
 	_apply_moonlight(moment.moonlight)
 
 	# Exposição, neblina, luz ambiente e brilho (glow).
@@ -362,6 +515,10 @@ func apply_hour(hour: float) -> void:
 	if absf(night - _night) > 0.005:
 		_night = night
 		night_changed.emit(night)
+	var windows := windows_amount(hour)
+	if absf(windows - _windows) > 0.005:
+		_windows = windows
+		windows_changed.emit(windows)
 
 	var id := get_cycle().moment_at(hour).id
 	if id != _moment_id:
@@ -410,33 +567,63 @@ func _apply_auto_exposure(moment: DayMoment) -> void:
 		camera_attributes.auto_exposure_scale = moment.auto_exposure_scale
 
 
-## O céu de fotos: mistura as três fotos e move o sol (ou a "lua") à mão.
-func _apply_photo_sky(hour: float, daylight: float, moment: DayMoment) -> void:
-	sky_material.set_shader_parameter("day_weight", moment.sky_day)
-	sky_material.set_shader_parameter("sunset_weight", moment.sky_sunset)
-	sky_material.set_shader_parameter("night_weight", moment.sky_night)
-	sky_material.set_shader_parameter("energy", moment.sky_energy * lerpf(1.0, OVERCAST_SKY, _overcast))
-	sky_material.set_shader_parameter("overcast_grey", OVERCAST_SKY_GREY * _overcast)
-	sky_material.set_shader_parameter("tint", moment.sky_tint)
+## O céu de fotos: mistura as três fotos e põe o sol (ou a "lua") no lugar.
+func _apply_photo_sky(hour: float, moment: DayMoment) -> void:
+	_set_sky("day_weight", moment.sky_day)
+	_set_sky("sunset_weight", moment.sky_sunset)
+	_set_sky("night_weight", moment.sky_night)
+	_set_sky("energy", moment.sky_energy * lerpf(1.0, OVERCAST_SKY, _overcast))
+	_set_sky("overcast_grey", OVERCAST_SKY_GREY * _overcast)
+	_set_sky("tint", moment.sky_tint)
 	# O brilho da foto do pôr do sol fica do lado do sol: leste de manhã (o
 	# nascer do sol), oeste à tarde. Na foto, o oeste (-X) fica em u = 0,25 e o
 	# leste (+X) em u = 0,75. A troca ao meio-dia não aparece: o peso da foto
 	# do pôr do sol é zero lá.
 	var sun_side_u := 0.25 if hour >= 12.0 else 0.75
-	sky_material.set_shader_parameter("sunset_rotation", sunset_glow_u - sun_side_u)
-
-	# Sol: nasce no leste às 6h, fica no alto ao meio-dia e se põe no oeste às
-	# 18h (à tarde ele já está baixo: as sombras ficam longas). À noite, a
-	# "lua" fica parada no alto; a passagem segue o "quanto é noite".
-	var arc := clampf((hour - 6.0) / 12.0, 0.0, 1.0)
-	var elevation := deg_to_rad(8.0 + 57.0 * sin(arc * PI))
-	var sun_yaw := lerpf(deg_to_rad(90.0), deg_to_rad(-90.0), arc)
-	var moon_elevation := deg_to_rad(MOONLIGHT_ELEVATION_DEG)
-	var moon_yaw := deg_to_rad(MOONLIGHT_YAW_DEG)
-	sun.rotation = Vector3(-lerpf(moon_elevation, elevation, daylight), lerp_angle(moon_yaw, sun_yaw, daylight), 0.0)
+	_set_sky("sunset_rotation", sunset_glow_u - sun_side_u)
 	sun.light_color = moment.sun_color
-	sun.light_energy = moment.sun_energy * lerpf(1.0, OVERCAST_SUN, _overcast)
 	sun.shadow_opacity = moment.shadow_opacity * lerpf(1.0, OVERCAST_SHADOW, _overcast)
+	_apply_photo_sun(hour)
+
+
+## Escreve no céu de fotos só o que mudou: cada escrita, mesmo de um valor
+## igual, faz a Godot refazer o mapa de reflexos do céu.
+func _set_sky(parameter: StringName, value: Variant) -> void:
+	if sky_material.get_shader_parameter(parameter) != value:
+		sky_material.set_shader_parameter(parameter, value)
+
+
+## O lugar e a força da luz do céu de fotos. De dia ela é o sol: nasce no leste
+## às 6h, fica no alto ao meio-dia e vai para o oeste até as 18h (à tarde ele já
+## está baixo: as sombras ficam longas). À noite é a "lua", parada no alto.
+func _apply_photo_sun(hour: float) -> void:
+	var strength := _moment.sun_energy * lerpf(1.0, OVERCAST_SUN, _overcast)
+	if hour <= PHOTO_SUNRISE_HOUR or hour >= PHOTO_SUNSET_HOUR:
+		sun.rotation = Vector3(-deg_to_rad(MOONLIGHT_ELEVATION_DEG), deg_to_rad(MOONLIGHT_YAW_DEG), 0.0)
+		sun.light_energy = strength * photo_moon_share(hour)
+		sun.light_specular = 1.0
+		return
+	var share := photo_sun_share(hour)
+	var arc := clampf((hour - 6.0) / 12.0, 0.0, 1.0)
+	# Enquanto apaga ele também desce até o horizonte: o sol que entra na casa
+	# olha só a direção, e some junto.
+	var height := sin(arc * PI)
+	var elevation := deg_to_rad(8.0 + 57.0 * height) * share
+	sun.rotation = Vector3(-elevation, lerpf(deg_to_rad(90.0), deg_to_rad(-90.0), arc), 0.0)
+	sun.light_energy = strength * share
+	sun.light_specular = lerpf(PHOTO_LOW_SUN_SPECULAR, 1.0, smoothstep(0.0, 0.5, height))
+
+
+## Quanto do sol do céu de fotos está aceso (0 a 1) na hora dada.
+static func photo_sun_share(hour: float) -> float:
+	return smoothstep(PHOTO_SUNRISE_HOUR, PHOTO_SUNRISE_HOUR + PHOTO_SUN_FADE_HOURS, hour) \
+			- smoothstep(PHOTO_SUNSET_HOUR - PHOTO_SUN_FADE_HOURS, PHOTO_SUNSET_HOUR, hour)
+
+
+## E quanto da lua.
+static func photo_moon_share(hour: float) -> float:
+	return 1.0 - smoothstep(PHOTO_SUNRISE_HOUR - PHOTO_MOON_FADE_HOURS, PHOTO_SUNRISE_HOUR, hour) \
+			+ smoothstep(PHOTO_SUNSET_HOUR, PHOTO_SUNSET_HOUR + PHOTO_MOON_FADE_HOURS, hour)
 
 
 ## O contraste e a saturação do momento (o dia com contraste é da Fase 17.6,
@@ -487,6 +674,20 @@ func set_weather_overlay(cover: float) -> void:
 ## Quanto o tempo fecha o céu agora (0 a 1).
 func get_weather_overlay() -> float:
 	return _overcast
+
+
+## O que muda no Sky3D enquanto o sol desce abaixo do horizonte (24.17): a cor
+## das nuvens, e quanto da luz ambiente vem do céu (de noite, menos: ele é quase
+## preto). O addon troca essa luz em 3 segundos no instante em que o sol se
+## põe, e no Ciclo a rua clareava de repente; aqui ela segue o sol.
+func _apply_sky3d_dusk() -> void:
+	var dusk := smoothstep(0.0, SKY3D_DUSK_DEPTH, -sky3d.sun.transform.basis.z.y)
+	sky3d.sky.sun_horizon_light_color = SKY3D_SUNSET_LIGHT.lerp(SKY3D_DUSK_LIGHT, dusk)
+	if sky3d.night_ambient_boost:
+		sky3d.night_ambient_boost = false
+	var from_sky := lerpf(1.0, sky3d.night_sky_contribution, dusk)
+	if sky3d.sky_contribution != from_sky:
+		sky3d.sky_contribution = from_sky
 
 
 ## O céu fechado no Sky3D: guarda as nuvens e o tom dele na primeira vez (de
@@ -554,3 +755,7 @@ func _apply_fog() -> void:
 
 func get_night() -> float:
 	return maxf(_night, 0.0)
+
+
+func get_windows() -> float:
+	return maxf(_windows, 0.0)

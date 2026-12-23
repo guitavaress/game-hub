@@ -8,7 +8,12 @@ extends SceneTree
 ##     janela não vê nenhum;
 ##   - as camadas trocam ao entrar e ao sair de casa; o sol do mundo não acende
 ##     o corpo em casa, e as luzes da casa acendem;
-##   - o corpo anda (e corre) quando o jogador anda, e para quando ele para;
+##   - o corpo anda quando o jogador anda, e para quando ele para; os dois corpos
+##     estão sempre na mesma fase do passo, nas duas visões (24.6);
+##   - parado, olhar em volta não arrasta os corpos (24.6), e num giro de 180° o corpo
+##     sem cabeça não entra na frente da câmera, parado nem andando;
+##   - o teleporte e o provador chegam já na pose de parado, sem o fim do passo;
+##   - o V no meio do pulo não põe o corpo em pé no ar, e parado não mexe os pés;
 ##   - na viagem e na abertura, o de primeira pessoa some e volta;
 ##   - o provador põe o inteiro no lugar, visto pela câmera, e o devolve;
 ##   - a terceira pessoa (o jogador manda no set_view, 20.4) mostra o inteiro;
@@ -19,6 +24,10 @@ const INSIDE := 1 << 15    # AvatarBody.INDOOR_VIEW_LAYER (16)
 const OUTSIDE := 1 << 16   # AvatarBody.VIEW_LAYER (17)
 const REFLECTION := 1 << 18
 const INTERIOR := 1 << 19
+
+## O que não pode aparecer na câmera da primeira pessoa num giro rápido.
+const IN_THE_WAY: Array[StringName] = [AvatarClips.HIPS, AvatarClips.CHEST, AvatarClips.UPPER_CHEST, AvatarClips.NECK,
+		AvatarClips.LEFT_SHOULDER, AvatarClips.RIGHT_SHOULDER, AvatarClips.LEFT_UPPER_ARM, AvatarClips.RIGHT_UPPER_ARM]
 
 var failures := 0
 
@@ -49,6 +58,8 @@ func _run() -> void:
 	var avatar = player.get_avatar()
 	var first = avatar.get_first_person_body()
 	var full = avatar.get_full_body()
+
+	var plaza: Transform3D = player.global_transform
 
 	print("== os dois corpos ==")
 	_check("o jogador tem o corpo (filho dele)", avatar != null and avatar.get_parent() == player)
@@ -82,18 +93,130 @@ func _run() -> void:
 	_check("a janela da casa não retrata nenhum corpo", window_hidden & (INSIDE | OUTSIDE | REFLECTION) == INSIDE | OUTSIDE | REFLECTION)
 
 	print("== andar ==")
-	var animation: AnimationPlayer = first.get_animation_player()
-	_check("parado: Idle", animation.current_animation == AvatarBody.IDLE_ANIMATION)
+	_check("parado: sem passo", first.get_step_phase() < 0.0 and full.get_step_phase() < 0.0)
 	Input.action_press("move_forward")
 	await create_timer(0.8).timeout
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_check("andando (%.1f m/s): o corpo anda" % speed, speed > 3.0 and animation.current_animation != AvatarBody.IDLE_ANIMATION
-			and animation.speed_scale > 1.0)
-	_check("o inteiro anda junto", full.get_animation_player().current_animation == animation.current_animation)
+	_check("andando (%.1f m/s): o corpo anda" % speed, speed > 3.0 and first.get_step_phase() >= 0.0)
+	_check("os dois na mesma fase do passo", first.get_step_phase() == full.get_step_phase())
 	Input.action_release("move_forward")
 	await create_timer(1.0).timeout
-	_check("parou: Idle de novo", animation.current_animation == AvatarBody.IDLE_ANIMATION
-			and is_equal_approx(animation.speed_scale, 1.0))
+	_check("parou: sem passo de novo", first.get_step_phase() < 0.0 and full.get_step_phase() < 0.0)
+	# Olhar 40° para o lado: o quadril espera, e os corpos ficam atrás dele.
+	var stood: Vector3 = first.global_position
+	player.rotation.y += deg_to_rad(40.0)
+	await _settle()
+	_check("virando 40° parado, o quadril fica (%.0f°)" % rad_to_deg(first.get_hips_turn()),
+			absf(rad_to_deg(first.get_hips_turn()) + 40.0) < 6.0 and first.get_hips_turn() == full.get_hips_turn())
+	_check("e os corpos não são arrastados (%.1f cm)" % (first.global_position.distance_to(stood) * 100.0),
+			first.global_position.distance_to(stood) < 0.02 and full.global_position.is_equal_approx(first.global_position))
+
+	# Na corrida rápida o tronco vai à frente: o pescoço não pode chegar à câmera.
+	var lead := [-1.0]
+	var skeleton: Skeleton3D = first.get_skeleton()
+	var measure := func() -> void:
+		var neck := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.NECK))
+		lead[0] = maxf(lead[0], -(player.global_transform.affine_inverse() * neck.origin).z)
+	skeleton.skeleton_updated.connect(measure)
+	player.teleport_to(player.global_transform)
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await create_timer(0.7).timeout
+	var fastest := Vector2(player.velocity.x, player.velocity.z).length()
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	skeleton.skeleton_updated.disconnect(measure)
+	_check("correndo a %.1f m/s, o pescoço fica atrás da câmera (%.0f cm)" % [fastest, -lead[0] * 100.0], fastest > 6.0 and lead[0] < -0.05)
+	await create_timer(0.6).timeout
+
+	print("== o giro rápido, na primeira pessoa ==")
+	# Com poucos quadros por segundo também: ali o olhar anda muito de um quadro para o outro.
+	for turn: Array in [[false, 1.0, 0], [false, -1.0, 0], [true, 1.0, 0], [true, -1.0, 0],
+			[true, 1.0, 60], [true, -1.0, 60], [true, 1.0, 25], [true, -1.0, 25]]:
+		var walking: bool = turn[0]
+		Engine.max_fps = turn[2]
+		player.teleport_to(plaza)
+		if walking:
+			Input.action_press("move_forward")
+		await create_timer(0.5).timeout
+		var seen: Dictionary[StringName, bool] = {}
+		var frames := [0]
+		var look := func() -> void:
+			frames[0] += 1
+			for bone in IN_THE_WAY:
+				var spot: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+				if camera.is_position_in_frustum(spot):
+					seen[bone] = true
+		skeleton.skeleton_updated.connect(look)
+		player.get_node("Head").rotation.x = deg_to_rad(-20.0)
+		var from: float = player.rotation.y
+		var t := 0.0
+		while t < 1.0:
+			t += root.get_process_delta_time()
+			player.rotation.y = from + PI * turn[1] * minf(t / 0.25, 1.0)
+			await process_frame
+		skeleton.skeleton_updated.disconnect(look)
+		Input.action_release("move_forward")
+		_check("180° em 0,25 s para a %s, %s, %s: nenhuma junta do tronco ou do ombro na tela %s" % [
+				"esquerda" if turn[1] > 0.0 else "direita", "andando" if walking else "parado",
+				"a %d quadros/s" % turn[2] if turn[2] > 0 else "sem limite de quadros", seen.keys()], seen.is_empty() and frames[0] > 15)
+	Engine.max_fps = 0
+
+	print("== chegar a um lugar novo ==")
+	player.teleport_to(plaza)
+	await create_timer(0.5).timeout
+	Input.action_press("move_forward")
+	await create_timer(0.5).timeout
+	Input.action_release("move_forward")
+	player.teleport_to(plaza)
+	var gap := await _arrival_gap(full)
+	_check("o teleporte no meio do passo chega já parado (%.1f cm até a pose de parado)" % (gap * 100.0), gap < 0.03)
+	Input.action_press("move_forward")
+	await create_timer(0.5).timeout
+	Input.action_release("move_forward")
+	var stand := Transform3D(plaza.basis.rotated(Vector3.UP, PI), plaza.origin)
+	avatar.hold_pose(stand)
+	gap = await _arrival_gap(full)
+	_check("o provador no meio do passo também (%.1f cm)" % (gap * 100.0), gap < 0.03)
+	# Saindo dele: o inteiro volta de onde estava, virado 25° em relação ao jogador.
+	avatar.hold_pose(Transform3D(first.global_basis.rotated(Vector3.UP, deg_to_rad(25.0)), first.global_position))
+	await create_timer(0.3).timeout
+	avatar.release_pose()
+	await _settle()
+	_check("e na saída os dois corpos olham para o mesmo lado (%.0f° e %.0f°)" % [rad_to_deg(first.get_hips_turn()),
+			rad_to_deg(full.get_hips_turn())], absf(first.get_hips_turn() - full.get_hips_turn()) < 0.01)
+
+	print("== o V no meio do pulo, e parado ==")
+	player.teleport_to(plaza)
+	await create_timer(0.5).timeout
+	var highest := [0.0]
+	var full_skeleton: Skeleton3D = full.get_skeleton()
+	var feet := func() -> void:
+		highest[0] = 0.0
+		for bone: StringName in [AvatarClips.LEFT_FOOT, AvatarClips.RIGHT_FOOT]:
+			highest[0] = maxf(highest[0], full.to_local(full_skeleton.global_transform
+					* full_skeleton.get_bone_global_pose(full_skeleton.find_bone(bone)).origin).y)
+	full_skeleton.skeleton_updated.connect(feet)
+	Input.action_press("jump")
+	await create_timer(0.3).timeout
+	Input.action_release("jump")
+	var before: float = highest[0]
+	player.toggle_view()
+	await _settle()
+	_check("no ar, o pé segue encolhido (%.0f cm antes, %.0f depois)" % [before * 100.0, highest[0] * 100.0],
+			not player.is_on_floor() and before > 0.15 and highest[0] > before - 0.05)
+	await create_timer(1.5).timeout
+	# A altura de antes, e não uma fixa: na praça, o pé está em cima da placa (24.8).
+	var standing: float = highest[0]
+	player.toggle_view()
+	var moved := 0.0
+	var until := Time.get_ticks_msec() + 900
+	while Time.get_ticks_msec() < until:
+		await process_frame
+		moved = maxf(moved, absf(highest[0] - standing))
+	_check("parado, a troca de visão não mexe os pés (o tornozelo, a %.1f cm, muda até %.1f cm em toda a transição)" % [
+			standing * 100.0, moved * 100.0], standing > 0.03 and moved < 0.01)
+	full_skeleton.skeleton_updated.disconnect(feet)
 
 	print("== em casa ==")
 	player.teleport_to(home.get_spawn_transform())
@@ -178,8 +301,7 @@ func _run() -> void:
 	_check("terceira pessoa + provador (escondido): o inteiro posado, visto e com sombra",
 			avatar.is_hidden() and avatar.is_posed() and _layers(full) & camera.cull_mask != 0
 			and _all_cast(full.get_meshes(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
-	_check("no provador, o inteiro está parado (Idle)",
-			full.get_animation_player().current_animation == AvatarBody.IDLE_ANIMATION)
+	_check("no provador, o inteiro está parado", full.get_step_phase() < 0.0)
 	player.leave_focus(true)
 	await _settle()
 	_check("saindo do provador na terceira pessoa, o inteiro segue visto", not avatar.is_posed()
@@ -192,15 +314,33 @@ func _run() -> void:
 	_check("de volta à primeira pessoa", first.visible and _layers(full) & camera.cull_mask == 0
 			and full.get_shadow_twin_layers() == INSIDE)
 
-	print("== andar de ré (20.4) ==")
-	avatar.animate(5.0, true, true)
-	_check("de ré, o passo dos dois toca ao contrário", full.get_animation_player().speed_scale < 0.0
-			and first.get_animation_player().speed_scale < 0.0)
-	avatar.animate(5.0, true, false)
-	_check("para a frente, normal", full.get_animation_player().speed_scale > 0.0)
-	avatar.animate(0.0, true, true)
-	_check("parado, de ré não muda nada (Idle a 1,0)", is_equal_approx(full.get_animation_player().speed_scale, 1.0))
-	await _frames(2)
+	print("== de lado, de ré e a troca de visão andando (24.6) ==")
+	player.teleport_to(plaza)  # em casa, ele encostava num móvel logo no começo
+	await _settle()
+	Input.action_press("move_right")
+	var turned := 0.0
+	var together := true
+	for i in 40:
+		await physics_frame
+		turned = minf(turned, rad_to_deg(full.get_hips_turn()))
+		together = together and first.get_hips_turn() == full.get_hips_turn()
+	_check("de lado, o quadril acompanha em parte (%.0f°), nos dois corpos" % turned, turned < -30.0 and turned > -60.0 and together)
+	Input.action_release("move_right")
+	Input.action_press("move_back")
+	await create_timer(0.4).timeout
+	_check("de ré, o corpo não se vira (%.0f°)" % rad_to_deg(full.get_hips_turn()),
+			absf(rad_to_deg(full.get_hips_turn())) < 25.0 and full.get_step_phase() >= 0.0)
+	Input.action_release("move_back")
+	player.teleport_to(home.get_spawn_transform())
+	Input.action_press("move_forward")
+	player.toggle_view()
+	await create_timer(0.5).timeout
+	_check("na terceira pessoa, o corpo escondido segue na mesma fase", not first.visible
+			and first.get_step_phase() >= 0.0 and first.get_step_phase() == full.get_step_phase())
+	player.toggle_view()
+	Input.action_release("move_forward")
+	await create_timer(0.6).timeout
+	_check("e na volta também", first.visible and first.get_step_phase() == full.get_step_phase())
 
 	print("== cores ==")
 	var data: Dictionary = app.get_avatar().duplicate(true)
@@ -246,6 +386,26 @@ func _stand_in_front(player: Node3D, home: Node3D, mirror: Node3D, meters: float
 	feet.y = home.global_position.y + 0.1
 	player.teleport_to(Transform3D(Basis.looking_at(-normal), feet))
 	player.get_node("Head").rotation.x = 0.0
+
+
+## O quanto (m) a pose dos primeiros quadros depois de chegar está longe da de 1 s
+## depois, nos pés e no quadril, em relação ao corpo.
+func _arrival_gap(body: AvatarBody) -> float:
+	var skeleton := body.get_skeleton()
+	var now: Array[Vector3] = []
+	var read := func() -> void:
+		now.clear()
+		for bone: StringName in [AvatarClips.HIPS, AvatarClips.LEFT_FOOT, AvatarClips.RIGHT_FOOT]:
+			now.append(body.to_local(skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin))
+	skeleton.skeleton_updated.connect(read)
+	await _settle()
+	var early := now.duplicate()
+	await create_timer(1.0).timeout
+	skeleton.skeleton_updated.disconnect(read)
+	var gap := 0.0
+	for i in early.size():
+		gap = maxf(gap, now[i].distance_to(early[i]))
+	return gap if early.size() == 3 else INF
 
 
 ## Espera o _process do jogador rodar (sem janela, vários quadros de física
