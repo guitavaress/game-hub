@@ -33,20 +33,22 @@ const RAY_REACH: float = 0.55
 ## Um tampo do mundo (um banco, um canteiro) mais alto que isto (m) não é chão: o jogador
 ## não sobe nele, e o pé não pode subir sozinho.
 const LEDGE: float = 0.25
+## Um tampo é plano: a trilha (até 8,5°) sobe mais que isso à frente de quem corre, e é chão.
+const FLAT: float = 0.999
 ## Mais inclinado que isto (o Y da normal), é parede: o pé fica reto.
 const STEEP: float = 0.7
 
-## O passinho: quanto dura (s), quanto sobe (m) e o desvio que o começa.
+## O passinho: quanto dura (s), quanto sobe (m) e o desvio que o começa. O desvio é maior
+## que o do pouso (SHIFTS): senão, parado num degrau, o pé daria passinhos sem fim.
 const STEP_SECONDS: float = 0.24
 const STEP_HEIGHT: float = 0.07
-const STEP_DISTANCE: float = 0.09
+const STEP_DISTANCE: float = 0.14
 const STEP_TURN: float = deg_to_rad(28.0)
 ## Um pé mais longe que isto (m) do lugar dele, parado, não é um passo: volta já.
 const LOST_DISTANCE: float = 0.9
-## A trava solta com este desvio (m e rad), num passinho rápido (s).
+## A trava solta com este desvio (m e rad): o pé dá o passo antes da hora.
 const RELEASE_DISTANCE: float = 0.45
 const RELEASE_TURN: float = 1.0
-const RELEASE_SECONDS: float = 0.16
 ## O quanto (rad) o calcanhar sobe, a mais que no clipe, para a perna chegar.
 const RAISE_MAX: float = deg_to_rad(50.0)
 ## E a que velocidade (rad/s) ele volta.
@@ -57,9 +59,8 @@ const SHORT_MAX: float = 0.03
 const CLEARANCE: float = 0.025
 ## A parte do passo em que o lugar do pouso fica decidido.
 const DECIDE: float = 0.8
-## Num degrau, o pé procura lugar (m para a frente ou para trás), e decide mais cedo.
+## Num degrau, o pé procura lugar (m para a frente ou para trás).
 const SHIFTS: Array[float] = [0.0, -0.04, 0.04, -0.08, 0.08, -0.12, 0.12]
-const DECIDE_ON_STEPS: float = 0.5
 ## Duas alturas com menos que isto (m) de diferença são o mesmo chão.
 const SAME_FLOOR: float = 0.04
 ## A folga (m) entre a ponta do pé e o degrau de cima.
@@ -83,8 +84,10 @@ const SHARE: float = 0.008
 const NEAR: float = 13.0
 const FAR: float = 15.0
 const MAX_BODIES: int = 4
-## Quem já está ligado conta como mais perto (para dois corpos não trocarem de vez).
+## Quem já está ligado conta como mais perto (para dois corpos não trocarem de vez), e quem
+## está atrás da câmera, a mais disto (m), fica para depois de todos os outros.
 const KEEP: float = 0.85
+const BEHIND: float = 3.0
 ## Quanto (s) leva para ligar ou desligar; no ar, é mais rápido.
 const FADE_SECONDS: float = 0.25
 const AIR_FADE_SECONDS: float = 0.06
@@ -109,9 +112,8 @@ class Foot:
 	## A altura do chão debaixo do pé.
 	var level: float
 	# --- O passo ---
-	## Quanto já foi (0 a 1), e quanto dura (s) quando não é a fase que manda.
+	## Quanto já foi (0 a 1), e se é a fase que manda (ou o tempo do passinho).
 	var progress: float = 0.0
-	var seconds: float = STEP_SECONDS
 	var by_phase: bool = false
 	## Quanto da volta faltava para pisar, no último quadro.
 	var to_go: float = 0.0
@@ -275,8 +277,9 @@ func aim(homes: Array[Transform3D], toes: Array[Transform3D], hips: Array[Vector
 	return targets
 
 
-## Quanto (0 a 1) este pé precisa que a perna chegue nele: inteiro no chão, nada no meio
-## do passo. É o que faz o quadril descer aos poucos para o pouso.
+## Quanto (0 a 1) o quadril desce por este pé: tudo no chão, e aos poucos para o pouso. O
+## que acabou de sair não conta: no ar é o pé que segue a perna. Arrancando, o quadril caía
+## 11 cm num quadro atrás dele.
 func grip(i: int) -> float:
 	return 1.0 if feet[i].down else smoothstep(0.5, 1.0, feet[i].progress)
 
@@ -354,7 +357,7 @@ func _choose(i: int, delta: float) -> void:
 			_leave(i, true)
 		elif swing < 0.0 and (off > RELEASE_DISTANCE or crooked > RELEASE_TURN):
 			releases += 1
-			_leave(i, false, RELEASE_SECONDS)
+			_leave(i, true)
 		return
 	if off > LOST_DISTANCE:
 		_fresh = true
@@ -366,16 +369,15 @@ func _choose(i: int, delta: float) -> void:
 	var others := _flat_distance(other.spot, other.home) / STEP_DISTANCE \
 			+ absf(wrapf(other.heading - other.home_heading, -PI, PI)) / STEP_TURN
 	if i == 1 or off / STEP_DISTANCE + crooked / STEP_TURN >= others:
-		_leave(i, false, STEP_SECONDS)
+		_leave(i, false)
 
 
-func _leave(i: int, by_phase: bool, seconds: float = STEP_SECONDS) -> void:
+func _leave(i: int, by_phase: bool) -> void:
 	var foot := feet[i]
 	foot.to_go = motion.turns_to_land(i)
 	foot.down = false
 	foot.decided = false
 	foot.by_phase = by_phase
-	foot.seconds = seconds
 	foot.progress = 0.0
 	foot.from_spot = foot.spot
 	foot.from_heading = foot.heading
@@ -398,7 +400,7 @@ func _advance(i: int, delta: float) -> void:
 		return
 	# Parou no meio do passo (ou é um passinho): acaba no tempo próprio.
 	foot.by_phase = false
-	foot.progress = minf(foot.progress + delta / foot.seconds, 1.0)
+	foot.progress = minf(foot.progress + delta / STEP_SECONDS, 1.0)
 
 
 # --- O pé no chão e o pé no passo -----------------------------------------------------------
@@ -467,8 +469,8 @@ func _step(i: int, place: Transform3D, delta: float) -> Transform3D:
 	var u := foot.progress
 	foot.raise = foot.from_raise * (1.0 - smoothstep(0.0, 0.4, u))
 	if not foot.decided:
-		var shifted := _predict(i, place)
-		foot.decided = u >= (DECIDE_ON_STEPS if shifted else DECIDE)
+		_predict(i, place)
+		foot.decided = u >= DECIDE
 	# Sai de onde estava, segue o clipe e acaba no pouso.
 	var ends := _ends(foot, i)
 	var leaving := smoothstep(0.0, ends, u)
@@ -502,16 +504,15 @@ func _step(i: int, place: Transform3D, delta: float) -> Transform3D:
 
 ## Onde este pé vai pisar: no voo do passo, à frente de onde o corpo vai estar na hora;
 ## num passinho, no lugar dele no clipe. Num degrau, um pouco antes ou depois, onde o pé
-## couber. Devolve se precisou mudar de lugar.
-func _predict(i: int, place: Transform3D) -> bool:
+## couber.
+func _predict(i: int, place: Transform3D) -> void:
 	var foot := feet[i]
 	var spot := foot.home
 	if foot.by_phase:
-		var going := motion.travel()
-		var way := going.normalized()
+		var way := motion.travel().normalized()
 		var side := foot.home - place.origin
 		side -= way * side.dot(way)
-		spot = place.origin + going * motion.time_to_land(i) + side + way * motion.step_ahead(i)
+		spot = place.origin + side + way * motion.way_to_step(i)
 	foot.landing_heading = foot.home_heading
 	var ahead := Basis(Vector3.UP, foot.landing_heading) * Vector3.BACK
 	var chosen := 0.0
@@ -523,7 +524,6 @@ func _predict(i: int, place: Transform3D) -> bool:
 	var ground := _under(foot, foot.landing, foot.landing_heading, place.origin.y)
 	foot.landing_normal = Vector3(ground.x, ground.y, ground.z)
 	foot.landing_level = ground.w
-	return chosen != 0.0
 
 
 ## O pé cabe aqui? A base dos dedos é o apoio: nem a ponta entra no degrau de cima, nem o
@@ -565,27 +565,30 @@ func _stand(foot: Foot, spot: Vector3, heading: float, floor_y: float) -> void:
 
 
 var _ground_normal: Vector3 = Vector3.UP
+## Um objeto de consulta só, para todos os raios.
+var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		Vector3.ZERO, Vector3.ZERO, surface_mask() | WORLD_MASK)
 
 
 ## O chão num ponto (e a normal dele em _ground_normal). Sem chão perto, o do corpo.
 func _ground(at: Vector3, floor_y: float) -> Vector3:
 	var space := body.get_world_3d().direct_space_state
-	var top := Vector3(at.x, floor_y + RAY_REACH, at.z)
-	var bottom := Vector3(at.x, floor_y - RAY_REACH, at.z)
+	_query.from = Vector3(at.x, floor_y + RAY_REACH, at.z)
+	_query.to = Vector3(at.x, floor_y - RAY_REACH, at.z)
 	_ground_normal = Vector3.UP
-	var query := PhysicsRayQueryParameters3D.create(top, bottom, surface_mask() | WORLD_MASK)
 	rays += 1
-	var hit := space.intersect_ray(query)
+	var hit := space.intersect_ray(_query)
 	if not hit.is_empty() and (hit["collider"] as Object).has_meta(HIDDEN_META):
-		query.exclude = [hit["rid"]]
+		_query.exclude = [hit["rid"]]
 		rays += 1
-		hit = space.intersect_ray(query)
+		hit = space.intersect_ray(_query)
+		_query.exclude = []
 	if hit.is_empty():
 		return Vector3(at.x, floor_y, at.z)
 	var spot: Vector3 = hit["position"]
 	var normal: Vector3 = hit["normal"]
 	var other := hit["collider"] as CollisionObject3D
-	if normal.y > 0.95 and spot.y > floor_y + LEDGE and (other == null or other.collision_layer & WORLD_MASK):
+	if normal.y > FLAT and spot.y > floor_y + LEDGE and (other == null or other.collision_layer & WORLD_MASK):
 		return Vector3(at.x, floor_y, at.z)
 	if normal.y > STEEP:
 		_ground_normal = normal
@@ -627,10 +630,17 @@ static func _rank() -> void:
 		var camera := other.get_viewport().get_camera_3d()
 		var away := camera.global_position.distance_to(other.global_position) if camera != null else 0.0
 		if away < (FAR if its._near else NEAR):
-			rows.append([away * (KEEP if its._near else 1.0), its])
+			var last := FAR if away > BEHIND and camera.is_position_behind(other.global_position) else 0.0
+			rows.append([away * (KEEP if its._near else 1.0) + last, its])
 		else:
 			its._near = false
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for i in rows.size():
-		(rows[i][1] as AvatarFeet)._near = i < MAX_BODIES
+	# Os dois corpos do jogador, na primeira pessoa, estão no mesmo lugar: uma vaga só.
+	var places: Array[Vector3] = []
+	for row in rows:
+		var its: AvatarFeet = row[1]
+		var spot := its.body.global_position
+		if not places.any(func(taken: Vector3) -> bool: return taken.distance_to(spot) < 0.01):
+			places.append(spot)
+		its._near = places.size() <= MAX_BODIES
 	_asking.clear()

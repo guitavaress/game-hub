@@ -28,6 +28,8 @@ const CONFIG: String = "user://config.cfg"
 ## Folga do assentamento (m) e o quanto o chão da sala fica acima da neve.
 const SETTLE_TOLERANCE: float = 0.02
 const FLOOR_LIFT: float = 0.51
+## De quantos pontos ele desce e sobe a escada, para ver onde os pés pisam.
+const STAIR_STARTS: int = 6
 ## A distância mínima da parede da janela até a linha da mureta (m).
 const WINDOW_TO_BORDER: float = 6.0
 ## A folga mínima de pinheiros, rochas e lampiões até a pegada da cabana e até o caminho.
@@ -415,24 +417,36 @@ func _check_feet(city: Node3D) -> void:
 				absf(steps_on + 0.17 * i) < 0.005 and stands > steps_on + 0.02)
 	var sidewalk := Vector3(0.0, 0.0, 8.0)
 	_check("na praça, o pé pisa na placa (%.3f m)" % feet._ground(sidewalk, 0.0).y, absf(feet._ground(sidewalk, 0.0).y - 0.045) < 0.002)
-	# Descendo e subindo de verdade: algum pé fica em cada degrau, e a trava nunca solta.
-	var porch: Vector3 = home.to_global(Vector3(3.8, 0.0, 5.0))
-	var snow := home.to_global(Vector3(3.8, -FLOOR_LIFT, 7.6))
-	player.teleport_to(Transform3D(home.global_basis, porch + Vector3.UP * 0.05))
-	await _physics(20)
-	for way: Array in [["descendo", snow], ["subindo", porch]]:
+	# Descendo e subindo de verdade. O passo da rua (1,3 m) pode pular os dois degraus, que
+	# somam 56 cm: são STAIR_STARTS pontos de partida, espalhados por um passo inteiro. Somados,
+	# os dois degraus são usados; em todos, o pé que pisa ali está na altura de um degrau, e
+	# não na da rampa, e a trava não solta.
+	for down: bool in [true, false]:
 		var used: Dictionary[int, bool] = {}
 		var before: int = feet.releases
+		var off := [0.0]
 		var watch := func() -> void:
 			for foot: RefCounted in feet.feet:
 				var local := home.to_local(foot.spot)
-				if foot.down and local.z > 5.9 and local.z < 6.46:
-					used[roundi(-(foot.level - home.global_position.y) / 0.17)] = true
-		process_frame.connect(watch)
-		var reached := await _walk_to(player, terrain, way[1])
-		process_frame.disconnect(watch)
-		_check("%s a escada, os pés usam os degraus (%s) e a trava não solta (%d)" % [way[0], used.keys(), feet.releases - before],
-				reached and (used.has(1) or used.has(2)) and feet.releases == before)
+				# Subindo, o tornozelo fica atrás do degrau (que acaba em 6,46), com a ponta nele.
+				if foot.down and local.z > 5.9 and local.z < 6.66:
+					var height: float = (home.global_position.y - foot.level) / 0.17
+					used[roundi(height)] = true
+					if local.z < 6.46:
+						off[0] = maxf(off[0], absf(height - roundf(height)) * 0.17)
+		var reached := 0
+		for i in STAIR_STARTS:
+			var shift := 1.3 * i / STAIR_STARTS
+			var from := home.to_global(Vector3(3.8, 0.05, 4.55 + shift) if down else Vector3(3.8, 0.1 - FLOOR_LIFT, 8.6 - shift))
+			var to := home.to_global(Vector3(3.8, -FLOOR_LIFT, 7.6) if down else Vector3(3.8, 0.0, 5.0))
+			player.teleport_to(Transform3D(home.global_basis, from))
+			await _physics(20)
+			process_frame.connect(watch)
+			reached += 1 if await _walk_to(player, terrain, to) else 0
+			process_frame.disconnect(watch)
+		_check("%s a escada %d vezes, os pés usam os dois degraus (%s), a até %.1f cm da altura deles, e a trava não solta (%d)" % [
+				"descendo" if down else "subindo", reached, used.keys(), off[0] * 100.0, feet.releases - before],
+				reached == STAIR_STARTS and used.has(1) and used.has(2) and off[0] < 0.01 and feet.releases == before)
 	# O elevador é um teleporte de uma cabine para a outra: os pés vão junto.
 	var from := Node3D.new()
 	var to := Node3D.new()

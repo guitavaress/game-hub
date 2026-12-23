@@ -131,19 +131,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	for i in 2:
 		targets[i] = homes[i].interpolate_with(targets[i], weight)
 	var need := 0.0
-	var must := 0.0
 	for i in 2:
 		var joint := hips * _legs[i].joint
 		var away := targets[i].origin - joint
 		var most := (_thigh + _shin) * REACH
 		var flat := minf(Vector2(away.x, away.z).length(), most)
-		var short := minf(0.0, targets[i].origin.y + sqrt(most * most - flat * flat) - joint.y)
-		need = minf(need, short)
-		must = minf(must, short * feet.grip(i))
+		need = minf(need, (targets[i].origin.y + sqrt(most * most - flat * flat) - joint.y) * feet.grip(i))
 	need = maxf(need, -MAX_DROP) * (1.0 - motion.air)
 	_drop = lerpf(_drop, need, AvatarMotion.follow(delta, DROP_TIME if need < _drop else RISE_TIME))
-	# O pé que está no chão não espera: com o quadril atrasado, a perna o arrastaria.
-	_drop = minf(_drop, maxf(must, -MAX_DROP) * (1.0 - motion.air) * feet.weight)
 	hips.origin.y += _drop * weight
 	_write(skeleton, _hips, hips)
 	for i in 2:

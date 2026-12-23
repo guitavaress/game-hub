@@ -180,15 +180,17 @@ func turns_to_land(foot: int) -> float:
 	return fposmod(contacts[foot] - _phase, 1.0)
 
 
-## O mesmo, em segundos.
-func time_to_land(foot: int) -> float:
-	return turns_to_land(foot) / cadence if cadence > 0.0 else 0.0
-
-
-## Quanto (m) à frente do quadril este pé pisa: o que o corpo anda até passar por cima dele.
-func step_ahead(foot: int) -> float:
-	var ahead := fposmod(0.5 * foot - contacts[foot], 1.0)
-	return ahead * travel().length() / cadence if cadence > 0.0 else 0.0
+## Quanto (m) o corpo ainda anda até passar por cima deste pé, que vai pisar: é lá que ele
+## pisa. Freando, o corpo para antes, e o passo encurta.
+func way_to_step(foot: int) -> float:
+	if cadence <= 0.0:
+		return 0.0
+	var seconds := (turns_to_land(foot) + fposmod(0.5 * foot - contacts[foot], 1.0)) / cadence
+	var speed := travel().length()
+	var brake := maxf(-_acceleration.dot(Vector2(_velocity.x, _velocity.z).normalized()), 0.0)
+	if brake > 0.0:
+		seconds = minf(seconds, speed / brake)
+	return (speed - brake * seconds * 0.5) * seconds
 
 
 ## A velocidade no plano, no mundo.
