@@ -227,7 +227,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **O `BoneMap` errado não avisa:** a Godot importa sem converter nada. Quem acusa é o `check_animacoes`.
     - **Fica para a 24.6:** o clipe `Jump` inteiro, `WALK_STRIDE` e `RUN_STRIDE` só existem por causa do `animate()` e saem com ele.
     - **Para a 24.6 e a 24.9 olharem:** como o corpo agora aponta para a frente, na 1ª pessoa, olhando para baixo ao correr, o braço chega perto do centro da tela.
-- [ ] **24.6 O corpo anda com peso** (tamanho: grande, a base da fase · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
+- [x] **24.6 O corpo anda com peso** — `5420091`, 2026-12-22 (tamanho: grande, a base da fase · quem: Opus, worker novo · esforço: high · trilha A · revisão de risco: segundo Opus, só leitura)
   - Faz: o `move()` no lugar do `animate()`, com a mistura sincronizada, a cadência pela velocidade real, a inclinação, a freada, o andar de lado e de ré, o giro parado, o pulo em três partes e o pouso que afunda. O `take_step()` passa para o corpo. Os três que usam o corpo (o jogador, a visita e a cama) mudam juntos.
   - Arquivos: `components/avatar/avatar_motion.gd` (novo), `components/avatar/avatar_body.gd`, `player/player_avatar.gd`, `player/player.gd` (só o giro do corpo e a chamada), `components/remote_avatar/remote_avatar.gd`, `tests/check_passo.gd` (novo), `tests/check_avatar.gd`, `tests/check_player_avatar.gd`, `tests/check_remote_avatar.gd`, `tests/check_third_person.gd`.
   - Teste:
@@ -236,6 +236,14 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_cama`, `check_mirror`, `check_home_visit`, `check_footsteps` e a bateria completa.
   - Vídeo: andar, parar, virar parado, curva, ré e lado, na 3ª pessoa e no espelho.
   - Commit: `Fase 24.6: o corpo anda com peso`
+  - **Resultado (2026-12-22):** o corpo do jogador e o da visita andam pelo `AvatarBody.move(velocidade, no chão)`. Os consertos da revisão estão em `30e5b72`.
+    - **Na tela:** o corpo se inclina 5° ao arrancar e ao frear, afunda 6 cm ao pousar, anda de lado com o rosto para a frente, e parado gira primeiro a cabeça e depois os pés, em passinhos.
+    - **As peças:** `avatar_motion.gd` faz as contas, `avatar_legs.gd` põe nos ossos, e a ordem dos modificadores mora no `AvatarBody.MODIFIER_ORDER`, com o lugar dos pés (24.8), da cabeça (24.9) e da mão (24.10).
+    - **O escorregão, ainda sem a trava:** 2 a 5 cm em passo firme (8 na curva), 17 a 31 no arranque e na freada, 40 de lado. De ré o pé patina mesmo (41 cm pela régua). A 24.8 baixa tudo isso para 3.
+    - **A revisão achou dois defeitos, consertados:** um giro de 180° em 0,25 s punha o próprio corpo na frente da câmera na 1ª pessoa, e o `check_passo` lia a conta em vez do osso (o peso podia sumir da tela com o teste verde).
+    - **Para a 24.7:** a física a 60 Hz sozinha faz o pé escorregar 8,2 cm por contato a 144 quadros, contra 2,6 a 60.
+    - **Para a 24.9:** olhando para baixo ao correr ou de lado, a mão chega perto do meio da tela.
+    - **O custo:** 0,11 ms por corpo à vista e 0,46 ms por quatro, numa cena vazia com janela.
 - [ ] **24.7 O jogador com peso** (tamanho: grande, a sensação do controle · quem: Opus, o mesmo worker da 24.6 · esforço: high · trilha A)
   - Faz: as velocidades de casa e da rua, a aceleração e a freada escolhidas no portão, o analógico proporcional e o som do passo sempre pelo contato do pé (nas duas visões; saem o `WALK_STRIDE`, o `SPRINT_STRIDE` e a conta por distância). A passagem de casa para a rua muda a velocidade aos poucos.
   - Arquivos: `player/player_motion.gd` (novo, a função pura), `player/player.gd`, `tests/check_jogador_peso.gd` (novo), `tests/check_footsteps.gd`, e os testes que andam por tempo ou esperam 5 e 9 m/s.
