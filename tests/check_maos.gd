@@ -70,6 +70,8 @@ class Passage:
 	var open_at_release: float = 0.0
 	## A folga (m) entre os olhos e a borda da folha, na linha dela.
 	var clear: float = INF
+	## O menor braço (m) da câmera de trás.
+	var arm: float = INF
 	var releases: int = 0
 	## Quanto o cotovelo fica acima do ombro (m; negativo = abaixo).
 	var elbow: float = -INF
@@ -151,26 +153,33 @@ func _check_door() -> void:
 			# Por fora, o jogador anda mais rápido: também já no passo, e não arrancando de perto.
 			if not case[0]:
 				await _check_passage(false, 0.0, "por fora, vindo de longe, %sª pessoa, a %d quadros" % ["1" if case[1] == "first" else "3", rate], 4.5)
+				# E como no patamar da torre: sai do elevador e arranca a 1,35 m da folha.
+				await _check_passage(false, 0.0, "por fora, do patamar, %sª pessoa, a %d quadros" % ["1" if case[1] == "first" else "3", rate], 1.35, true)
 	app.set_view("first")
 	player._view = "first"
 	await _set_rate(60)
 	await _seconds(0.6)
 
 
-func _check_passage(inside: bool, shift: float, label: String, away: float = 2.45) -> void:
+## "rushed" = não há tempo para a mão chegar: ela vai, mas a folha não a espera.
+func _check_passage(inside: bool, shift: float, label: String, away: float = 2.45, rushed: bool = false) -> void:
 	var free := await _pass(inside, shift, true, "", away)
 	var seen := await _pass(inside, shift, false, "", away)
 	print("   %s: palma a %.1f cm, pedida em %.2f, folha em %.2f, aberta em %.2f, solta em %.2f (%.0f%%), passou em %.2f (livre %.2f), folga %.2f m, perdeu %.1f cm, cotovelo %.2f, travas %d/%d" % [
 			label, seen.nearest * 100.0, seen.asked, seen.opened, seen.full, seen.let_go, seen.open_at_release * 100.0, seen.crossed, free.crossed,
 			seen.clear, seen.lost * 100.0, seen.elbow, seen.releases, free.releases])
+	_check("%s: quem passa não perde tempo (%.2f s; livre, %.2f)" % [label, seen.crossed, free.crossed],
+			seen.crossed > 0.0 and seen.crossed - free.crossed < 0.03)
+	_check("%s: a folha não passa pelos olhos (%.2f m), nem encolhe o braço da câmera (%.2f m; livre, %.2f)" % [label, seen.clear, seen.arm, free.arm],
+			seen.clear > 0.05 and seen.arm > free.arm - 0.03)
+	if rushed:
+		_check("%s: a mão vai (%.1f cm), solta, e a folha acaba aberta" % [label, seen.nearest * 100.0], seen.asked >= 0.0 and seen.let_go > 0.0 and seen.full > 0.0)
+		return
 	_check("%s: a palma chega ao puxador (%.1f cm), com a mão mais perto" % [label, seen.nearest * 100.0],
 			seen.nearest <= TOUCH and seen.hand == (&"LeftHand" if inside else &"RightHand"))
 	_check("%s: a folha sai no toque ou no prazo (%.2f s)" % [label, seen.opened - seen.asked],
 			seen.asked >= 0.0 and seen.opened - seen.asked > 0.15 and seen.opened - seen.asked <= home.DOOR_HAND_SECONDS + 0.06)
 	_check("%s: corre com a mão (%.1f cm) e acaba aberta" % [label, seen.lost * 100.0], seen.lost <= TOUCH and seen.full > 0.0)
-	_check("%s: quem passa não perde tempo (%.2f s; livre, %.2f)" % [label, seen.crossed, free.crossed],
-			seen.crossed > 0.0 and seen.crossed - free.crossed < 0.03)
-	_check("%s: a folha não passa pelos olhos (%.2f m)" % [label, seen.clear], seen.clear > 0.05)
 
 
 ## Anda até passar pela porta. "free" = a folha já aberta, sem a mão: o caminho livre.
@@ -212,6 +221,7 @@ func _pass(inside: bool, shift: float, free: bool, speed_action: String = "", aw
 			seen.opened = now
 		if home.get_door_amount() >= 1.0 and seen.full < 0.0:
 			seen.full = now
+		seen.arm = minf(seen.arm, player._arm_now)
 		var eye := home.to_local(head.global_position)
 		var ahead := side * (eye.z - line)
 		if absf(ahead) < 0.12:

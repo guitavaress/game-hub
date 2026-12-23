@@ -137,6 +137,10 @@ const DOOR_HAND_RELEASE: float = 0.36
 ## A PASSAGEM NUNCA ESPERA: abrindo, a folha deixa o jogador passar se já vai estar a esta
 ## distância (m) dos olhos dele quando ele chegar nela. Sem isto, o ombro bateria nela.
 const DOOR_PASS_GAP: float = 0.1
+## E, se ele vai chegar antes disso (quem arranca de perto, no patamar), ela corre mais: já
+## fez esta parte do caminho quando ele chega, mas nunca o caminho todo em menos de (s).
+const DOOR_CLEAR: float = 0.62
+const DOOR_RUSH_SECONDS: float = 0.3
 ## O som é o de uma porta de madeira (23.10.2): o trinco quando ela começa a
 ## abrir, e a batida quando ela acaba de fechar. A batida vem DOOR_SLAM_LEAD
 ## segundos depois do começo do arquivo, então ele começa esse tanto antes do fim.
@@ -305,7 +309,7 @@ var _door_player: AudioStreamPlayer3D
 var _door_seconds: float = DOOR_SLIDE_SECONDS
 var _hand_wait: float = -1.0
 var _hand_player: Node3D
-var _passing: PhysicsBody3D
+var _passing: Node3D
 ## A placa da porta da rua (Fase 18.3): o que está acontecendo lá fora. Ela
 ## junta duas linhas: a da visita (set_visit_status, em cima) e a do mundo
 ## (set_door_status); uma não apaga a outra.
@@ -1418,7 +1422,7 @@ func _physics_process(delta: float) -> void:
 			_play_door(DOOR_OPEN_SOUND)
 	if _door_open != _door_target:
 		var before := _door_open
-		_door_open = move_toward(_door_open, _door_target, delta / _door_seconds)
+		_door_open = move_toward(_door_open, _door_target, delta * _door_speed(_seconds_to_leaf(player) if target > 0.0 else INF))
 		_apply_door_leaf()
 		var slam_at := DOOR_SLAM_LEAD / DOOR_SLIDE_SECONDS
 		if _door_target == 0.0 and before > slam_at and _door_open <= slam_at:
@@ -1446,6 +1450,7 @@ func _waits_for_hand(player: Node3D, delta: float) -> bool:
 	if not player.reach_for(grip):
 		return false
 	_hand_player = player
+	_door_seconds = DOOR_HAND_SLIDE_SECONDS
 	_hand_wait = 0.0
 	return true
 
@@ -1470,25 +1475,34 @@ func _approach(player: Node3D) -> float:
 	return maxf((global_basis.inverse() * body.velocity).z * -signf(_from_leaf(player)), 0.0)
 
 
+## Em quanto tempo (s) ele chega na folha, neste passo.
+func _seconds_to_leaf(player: Node3D) -> float:
+	return absf(_from_leaf(player)) / maxf(_approach(player), 1.0)
+
+
+## A velocidade (caminhos por segundo) da folha, para quem chega nela em "seconds".
+func _door_speed(seconds: float) -> float:
+	return maxf(1.0 / _door_seconds, minf((DOOR_CLEAR - _door_open) / maxf(seconds, 0.001), 1.0 / DOOR_RUSH_SECONDS))
+
+
 ## Abrindo, a folha deixa passar quem só vai chegar nela depois de ela sair da frente dos
 ## olhos dele. Quem chega antes disso bate nela, como numa porta de verdade.
 func _update_passage(player: Node3D) -> void:
-	var body := player as PhysicsBody3D
 	var opening := _door_target > 0.0 or _hand_player != null
-	if _passing != null and (not opening or _passing != body):
+	if _passing != null and (not opening or _passing != player):
 		if is_instance_valid(_passing):
-			_passing.remove_collision_exception_with(_door_leaf)
+			_passing.pass_through(_door_leaf, false)
 		_passing = null
-	if _passing != null or not opening or body == null:
+	if _passing != null or not opening or not player.has_method("pass_through"):
 		return
-	var seconds := absf(_from_leaf(body)) / maxf(_approach(body), 1.0)
+	var seconds := _seconds_to_leaf(player)
 	if _door_target == 0.0:
 		# A folha sai no prazo da mão, ou antes, pelo DOOR_LEAD.
 		seconds = maxf(seconds - DOOR_HAND_SECONDS + _hand_wait, minf(seconds, DOOR_LEAD))
-	var open := smoothstep(0.0, 1.0, _door_open + maxf(seconds, 0.0) / (DOOR_HAND_SLIDE_SECONDS if _door_target == 0.0 else _door_seconds))
-	if DOOR_X + DOOR_LEAF_SIZE.x / 2.0 - DOOR_SLIDE * open < to_local(body.global_position).x - DOOR_PASS_GAP:
-		body.add_collision_exception_with(_door_leaf)
-		_passing = body
+	var open := smoothstep(0.0, 1.0, _door_open + seconds * _door_speed(seconds))
+	if DOOR_X + DOOR_LEAF_SIZE.x / 2.0 - DOOR_SLIDE * open < to_local(player.global_position).x - DOOR_PASS_GAP:
+		player.pass_through(_door_leaf, true)
+		_passing = player
 
 
 func _play_door(sound: AudioStream) -> void:

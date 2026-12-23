@@ -734,6 +734,17 @@ func release_hand() -> void:
 	_avatar.release_hand()
 
 
+## Uma folha que se abre na frente dele o deixa passar ("on"): nem o corpo bate nela, nem
+## ela encolhe o braço da câmera de trás. Quem abre a porta decide quando.
+func pass_through(leaf: PhysicsBody3D, on: bool) -> void:
+	if on:
+		add_collision_exception_with(leaf)
+		_arm.add_excluded_object(leaf.get_rid())
+	else:
+		remove_collision_exception_with(leaf)
+		_arm.remove_excluded_object(leaf.get_rid())
+
+
 ## O ÚNICO lugar que diz se a mão pode ir, e continuar indo (pergunta ao estado, e não ao
 ## caminho que levou a ele). Os gestos (24.11) entram aqui.
 func _is_hand_free() -> bool:
