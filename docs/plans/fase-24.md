@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 14 subetapas estão prontas na branch `fase-24`. Antes do Release entram três coisas: três defeitos da luz (24.15) e o fim de tarde com cor (24.16), os dois prontos, e o dia que passa (24.17), que você pediu depois. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** ver o vídeo da tarde à noite (24.17) quando ficar pronto, e pedir o merge na `main` com o Release 0.24.0.
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 17 subetapas estão prontas na branch `fase-24`. As três últimas são da luz: três defeitos (24.15), o fim de tarde com cor (24.16) e o dia que passa (24.17). O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** nenhuma. Em 2026-12-23 você pediu o merge na `main` e o Release 0.24.0 ("pode juntar e publicar").
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -395,7 +395,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **As janelas têm uma curva só delas** (`DayNight.windows_amount`), das 16h45 às 18h30. Adiantar o `night_amount` levaria junto o sol do céu de fotos, os postes e a luz da casa; por isso ele não mudou, e a manhã e a noite das janelas também não.
     - **O preço:** no Sky3D, às 18h, o quase preto vai de 5% para 10% na praça. No céu de fotos, o reflexo do sol no asfalto fica mais forte.
     - **O céu do lado oposto ao sol** continua cinza-lilás no céu de fotos: fica para outra fase.
-- [ ] **24.17 O dia que passa** (tamanho: grande, dado salvo e o relógio da cidade · quem: Opus, o mesmo worker da 24.16 · esforço: high · worktree `tres-defeitos`, depois da 24.16)
+- [x] **24.17 O dia que passa** — `17a957b`, 2026-12-23 (tamanho: grande, dado salvo e o relógio da cidade · quem: Opus, o mesmo worker da 24.16 · esforço: high · worktree `tres-defeitos`, depois da 24.16)
   - O porquê: o dono sentiu falta da tarde e de uma passagem fluida para a noite. Com a "Hora" em "Dia", a cidade fica parada às 14h; com o "Relógio", o fim de tarde passa uma vez por dia, em uma hora.
   - Faz:
     - **Hora: Ciclo**, uma opção nova: o dia inteiro passa em 1 hora, a partir da hora que está na tela. O sol e as sombras andam sem tranco;
@@ -409,6 +409,12 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - **Medida:** o Ciclo não pode custar mais de 0,3 ms por quadro que a hora parada (Alta, rua, 13h e 18h, nos dois céus).
   - **Marco do dono:** um vídeo curto da passagem da tarde à noite na praça e numa rua, no Sky3D.
   - Commit: `Fase 24.17: o dia que passa`
+  - **Resultado (2026-12-23):** a "Hora" tem cinco opções (Relógio, Ciclo, Dia, Tarde e Noite), e a passagem da tarde à noite ficou contínua. O vídeo é o `ABRA_PRIMEIRO.mp4`, em `C:\Projetos\game-hub-referencias\fase-24\24.17\`. A bateria completa, a `--matriz` e a prova da troca de casa deram TUDO OK.
+    - **No Sky3D, o céu passa do laranja ao rosa, ao azul e à noite.** Antes, as nuvens ficavam laranja até as 20h, com a noite já fechada. A noite fechada chega às 19h45, com a hora azul às 19h; o `night_amount` não mudou.
+    - **O custo do Ciclo:** até 0,12 ms por quadro. O aviso da noite chegava a uns 570 nós no mesmo quadro, uma vez por segundo, e atrasava esse quadro em cerca de 4 ms; no Ciclo, a cidade agora entrega o aviso a 24 nós por quadro.
+    - **O relógio anda com o menu aberto,** para a luz mudar atrás dele. O F8 continua só com o menu fechado, e com o hub dormindo nada anda.
+    - **No céu de fotos,** o sol apaga no poente e a lua acende no lugar dela, sem a sombra girar; o reflexo do sol baixo no asfalto é menor.
+    - **Fica anotado:** em junho, no Sky3D, o sol se põe às 17h15, e às 17h30 (a hora do botão "Tarde") a praça fica escura. Em dezembro, o chão da praça às 18h continua como na 24.16.
 
 ## Riscos
 - **O editor da Godot regrava o `project.godot`** (a ordem das seções e o formato), e o merge da 24.3 e da 24.11 para com ele sujo. Em 2026-12-22 o dono deixou desfazer, com o editor fechado. Se acontecer de novo: leia o diff, confira que só o formato mudou e use `git restore project.godot`.
@@ -461,6 +467,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 - 2026-12-23: **o dono disse sim aos vídeos da 24.14.**
 - 2026-12-23: **a 24.15 e a 24.16 entram antes do Release 0.24.0** (ok do dono). Vieram da revisão geral do hub. O resto do relatório (a rua dos jogos, a praça, os monitores, os amigos de dia, o som) fica para outra fase.
 - 2026-12-23: **o dono disse sim às fotos da 24.16 e à 24.17, O dia que passa,** antes do Release. Ele perguntou por um céu mais dinâmico: o Sky3D já é isso e já está ligado no PC dele; o que faltava era o tempo andar, porque a "Hora" estava fixa em "Dia". O Ciclo fica em 1 hora por dia.
+- 2026-12-23: **o dono pediu o merge na `main` e o Release 0.24.0** ("pode juntar e publicar"), depois do vídeo da 24.17.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub com o loft, saia até a praça e troque a casa para a cabana e de volta. O hub continua aberto.
