@@ -141,19 +141,19 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_avatar_face.gd` (novo): pisca e abre de novo; sem formas, não faz nada e não avisa erro. `check_gestos` e `check_avatar` continuam passando.
   - Manual: no espelho, o avatar pisca, e a mão parada parece mão.
   - Commit: `Fase 25.5: As mãos e o piscar`
-- [ ] **25.6 A boca com a voz** (pequena · Opus, worker · medium · trilha B)
+- [ ] **25.6 A boca com a voz** (pequena · Sonnet, worker · medium · trilha B)
   - Faz: a boca segue a força da voz de cada visita e a sua (no espelho, só com o microfone aberto). O astronauta acende o capacete no lugar. Nada muda na rede.
   - Arquivos: `autoload/voice/voice_speaker.gd` e `autoload/voice.gd` (a força, de 0 a 1), `components/avatar/avatar_face.gd`, `components/remote_avatar/remote_avatar.gd`, `player/player_avatar.gd`.
   - Teste: `check_voice` (silêncio dá 0, fala dá mais que 0, sair zera) e `check_remote_avatar`.
   - Manual: um encontro com duas janelas; falar numa e ver a boca na outra.
   - Commit: `Fase 25.6: A boca com a voz`
-- [ ] **25.7 A plaquinha** (pequena · Opus, worker · medium · trilha A)
+- [ ] **25.7 A plaquinha** (pequena · Sonnet, worker · medium · trilha A)
   - Faz: a foto ao lado do nome, na metade do tamanho de hoje; a opção "Foto e nome acima dos amigos" em Configurações › Amigos, ligada de fábrica. Desligada, some tudo acima da cabeça, e olhar para o amigo ainda mostra o cartão de baixo. Quando uma plaquinha cobre a outra, a mais longe esmaece.
   - Arquivos: `components/name_plate/name_plate.gd` (novo), `components/friend_npc/friend_npc.gd`, `autoload/app_config.gd`, `ui/settings_view.gd`.
   - Teste: `tests/check_name_plate.gd` (novo), `check_holograms`, `check_theme`. Os valores de partida são os do protótipo.
   - Manual: na praça, ligar e desligar a opção.
   - Commit: `Fase 25.7: A plaquinha`
-- [ ] **25.8 Os hologramas variados** (pequena · Opus, worker · medium · trilha A)
+- [ ] **25.8 Os hologramas variados** (pequena · Sonnet, worker · medium · trilha A)
   - Faz: cada amigo vira um personagem da galeria, sorteado pelo `steam_id`, na praça e na porta dos jogos. A foto sai do rosto e fica só na plaquinha.
   - Arquivos: `components/friend_npc/friend_npc.gd`, `components/friend_npc/hologram.gdshader`, `autoload/avatars.gd`.
   - Teste: `check_holograms`: o mesmo amigo tem sempre o mesmo personagem, e 30 amigos falsos usam pelo menos 10 personagens diferentes. O custo da praça com 10 amigos, antes e depois.
@@ -205,7 +205,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_avatar_panel` e `check_theme`.
   - Manual: montar uma pessoa parecida com você.
   - Commit: `Fase 25.15: A aba Montar`
-- [ ] **25.16 Meus avatares** (pequena · Opus, worker · medium · trilha A)
+- [ ] **25.16 Meus avatares** (pequena · Sonnet, worker · medium · trilha A)
   - Faz: a fila com 6 lugares no Provador, com retrato, para guardar, usar e apagar (apagar pede confirmação).
   - Arquivos: `autoload/avatars.gd`, `ui/avatar_closet.gd` (novo), `ui/avatar_panel.gd`.
   - Teste: `check_avatars` e `check_avatar_panel`: cheio, vazio e com o arquivo estragado.
@@ -217,7 +217,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `components/avatar/vrm_reader.gd` (novo), `components/avatar/avatar_model.gd`.
   - Teste: `tests/check_vrm.gd` (novo), com arquivos pequenos gerados pelo próprio teste: cortado no meio, com endereço externo, com números absurdos, sem os ossos e acima de cada limite. Fora da bateria, os 15 VRM da amostra e um VRM 1.0.
   - Commit: `Fase 25.17: Ler um VRM`
-- [ ] **25.18 A aba Trazer** (pequena · Opus, worker · medium · trilha A)
+- [ ] **25.18 A aba Trazer** (pequena · Sonnet, worker · medium · trilha A)
   - Faz: o botão que abre a janela de arquivos, a cópia em `user://avatars/`, o nome e a licença do arquivo na tela, a recusa explicada e o lugar na fila. Um aviso diz que o amigo vê o seu último avatar do hub.
   - Arquivos: `ui/avatar_tab_import.gd` (novo), `autoload/avatars.gd`.
   - Teste: `check_avatar_panel` e `check_avatars`: a receita da rede nunca cita o arquivo; apagar da fila apaga a cópia.
@@ -286,7 +286,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - os limites do arquivo trazido.
 - 2026-12-23: **o brilho em alguns personagens é um problema (o dono).** O diagnóstico achou as três causas acima. A 25.2 e o teto da pintura da 25.3 consertam.
 - 2026-12-23: **o encontro troca um carimbo, e não o SteamID aberto.** O combinado era trocar o SteamID; o resultado é o mesmo, sem mostrar o número de um visitante aos outros.
-- 2026-12-23: **o dono pediu a fase inteira** ("concluir a fase 25"), com os workers no Orca e o Opus 5.6 no lugar do que estivesse no 5.5. As subetapas pequenas, que eram do Sonnet, passam ao Opus 5.6 com esforço medium.
+- 2026-12-23: **o dono pediu a fase inteira** ("concluir a fase 25"), com os workers no Orca: o Opus 5.6 nas grandes e o Sonnet 5.6 nas pequenas, no lugar do 5.5.
 - 2026-12-23: **o godot-vrm sai do plano,** porque a Godot já abre o VRM sozinha.
 
 ## Checklist de teste manual (fim da fase)

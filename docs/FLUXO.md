@@ -8,7 +8,7 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 | Nome | Modelo | Papel |
 |---|---|---|
 | **Opus** | Claude Opus 5.6 (`claude-opus-5-6`) | coordenar a fase, planejar, fazer as subetapas grandes (integração, geometria, shader), a revisão visual e a revisão de risco |
-| **Sonnet** | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | as subetapas pequenas, de escopo fechado |
+| **Sonnet** | Claude Sonnet 5.6 (`claude-sonnet-5-6`) | as subetapas pequenas, de escopo fechado |
 | **Haiku** | Claude Haiku 5.5 (`claude-haiku-5-5`) | o mecânico e a leitura: explorar arquivos, rodar a bateria e relatar, texto de README e ROADMAP, licenças e créditos |
 
 | Momento | Quem | Esforço | Onde |
@@ -42,7 +42,7 @@ Com o Orca aberto (`orca status` confere), escreva o prompt num arquivo fora do 
 ```bash
 # worker num worktree novo, sempre a partir da branch da fase
 orca worktree create --repo path:C:/Projetos/game-hub --name <nome> --branch worktree/<nome> \
-  --base-branch fase-N --agent claude --model claude-sonnet-5-5 --effort medium \
+  --base-branch fase-N --agent claude --model claude-sonnet-5-6 --effort medium \
   --prompt "$(cat <arquivo>)" --json
 # worker no checkout principal (trilha A)
 orca agent launch --agent claude --worktree path:C:/Projetos/game-hub \
