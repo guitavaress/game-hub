@@ -4,7 +4,7 @@ extends Node3D
 ## CC0 da Quaternius) translúcido, na cor do status, parado e "respirando"
 ## (animação Idle), flutuando 4 cm sobre um pequeno projetor. O avatar da Steam
 ## vira o rosto; quem não tem avatar próprio fica com a cabeça lisa. Em cima,
-## o nome e o status numa plaquinha escura (legível de dia; some de longe).
+## a plaquinha (NamePlate) com a foto, o nome e o status (some de longe).
 ## O projetor faz um zumbido baixinho, que só se ouve de perto.
 ##
 ## Uso:  var npc := FriendNpc.new();  npc.friend = ficha;  add_child(npc)
@@ -24,14 +24,8 @@ const COLLISION_RADIUS: float = 0.35
 const AVATAR_SIZE: float = 0.22   # metros
 ## O avatar fica um pouco à frente do centro da cabeça.
 const AVATAR_FORWARD: float = 0.12
-## Largura máxima do texto de status (quebra em linhas se passar disso).
-const STATUS_MAX_WIDTH: float = 2.2   # metros
-## Nome e plaquinha somem a partir desta distância (m).
-const LABEL_MAX_DISTANCE: float = 5.0
-## Nos últimos metros antes de sumir, nome e plaquinha vão ficando transparentes (m).
-const LABEL_FADE_DISTANCE: float = 1.0
-const PLATE_COLOR: Color = Color(9.0 / 255.0, 10.0 / 255.0, 13.0 / 255.0, 0.72)
-const PLATE_PADDING: Vector2 = Vector2(0.12, 0.06)
+## Quanto a plaquinha fica acima do topo da cabeça (m).
+const PLATE_HEIGHT: float = 0.2
 const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
 const STATUS_COLOR_AWAY: Color = Color("8a96a8")
@@ -73,6 +67,7 @@ var show_game_name: bool = true
 var avatar: AvatarSpec
 
 var _avatar: Sprite3D  # a FOTO da Steam no lugar do rosto (não é o "avatar" acima)
+var _plate: NamePlate
 var _figure: Node3D
 var _body: AvatarBody
 var _skeleton: Skeleton3D
@@ -105,7 +100,7 @@ func _ready() -> void:
 	_build_collision()
 	_build_projector()
 	_build_figure()
-	_build_labels()
+	_build_plate()
 	_build_hum()
 
 
@@ -310,47 +305,16 @@ func _build_figure() -> void:
 		FriendsService.avatar_ready.connect(_on_avatar_ready)
 
 
-## Nome e status sobre uma plaquinha escura, sempre virados para quem olha.
-## Sem contorno (o fundo já dá a leitura), somem suavemente perto dos 5 m.
-func _build_labels() -> void:
+## A foto, o nome e o estado acima da cabeça (NamePlate).
+func _build_plate() -> void:
 	var status := friend.status_text()
 	if friend.is_playing() and not show_game_name:
 		status = "Jogando agora"
-	var status_label := _make_label(status, HubFonts.LIGHT, 40, 0.0045, _status_color())
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.width = STATUS_MAX_WIDTH / status_label.pixel_size
-	status_label.position = Vector3(0.0, TOTAL_HEIGHT + 0.25, 0.0)
-	add_child(status_label)
-
-	# O nome fica logo acima do status (que pode ter mais de uma linha).
-	var status_size := HubFonts.LIGHT.get_multiline_string_size(status, HORIZONTAL_ALIGNMENT_CENTER,
-			status_label.width, 40) * status_label.pixel_size
-	var name_label := _make_label(friend.name, HubFonts.TEXT, 56, 0.005, Color(0.95, 0.96, 0.98))
-	name_label.position = status_label.position + Vector3(0.0, status_size.y + 0.02, 0.0)
-	add_child(name_label)
-	var name_size := HubFonts.TEXT.get_string_size(friend.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 56) \
-			* name_label.pixel_size
-
-	# Plaquinha atrás dos dois textos.
-	var plate_size := Vector2(maxf(name_size.x, status_size.x), name_size.y + status_size.y + 0.02) \
-			+ PLATE_PADDING * 2.0
-	var plate := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = plate_size
-	plate.mesh = quad
-	var material := StandardMaterial3D.new()
-	material.albedo_color = PLATE_COLOR
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.render_priority = -1  # desenhada antes dos textos
-	plate.material_override = material
-	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plate.visibility_range_end = LABEL_MAX_DISTANCE
-	plate.visibility_range_end_margin = LABEL_FADE_DISTANCE
-	plate.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	plate.position = status_label.position + Vector3(0.0, plate_size.y / 2.0 - PLATE_PADDING.y, 0.0)
-	add_child(plate)
+	_plate = NamePlate.new()
+	_plate.set_text(friend.name, status, _status_color())
+	_plate.set_photo(_avatar.texture)  # null enquanto a foto não chega
+	_plate.position = Vector3(0.0, TOTAL_HEIGHT + PLATE_HEIGHT, 0.0)
+	add_child(_plate)
 
 
 ## Zumbido do projetor: bem baixo (-24 dB) e só de perto (até 4 m).
@@ -371,6 +335,8 @@ func _show_avatar(texture: Texture2D) -> void:
 	_avatar.texture = texture
 	_avatar.pixel_size = AVATAR_SIZE / float(texture.get_width())
 	_avatar.visible = true
+	if _plate != null:
+		_plate.set_photo(texture)
 
 
 func _on_avatar_ready(steam_id: String, texture: Texture2D) -> void:
@@ -385,21 +351,3 @@ func _status_color() -> Color:
 	if friend.status in [SteamFriend.Status.AWAY, SteamFriend.Status.SNOOZE]:
 		return STATUS_COLOR_AWAY
 	return STATUS_COLOR_ONLINE
-
-
-## Texto flutuante, sempre virado para quem olha, com a base na altura dada.
-func _make_label(text: String, font: Font, font_size: int, pixel_size: float, color: Color) -> Label3D:
-	var label := Label3D.new()
-	label.text = text
-	label.font = font
-	label.font_size = font_size
-	label.pixel_size = pixel_size
-	label.outline_size = 0
-	label.modulate = color
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	label.render_priority = 1
-	label.visibility_range_end = LABEL_MAX_DISTANCE
-	label.visibility_range_end_margin = LABEL_FADE_DISTANCE
-	label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	return label

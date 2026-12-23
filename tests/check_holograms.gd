@@ -54,14 +54,14 @@ func _run() -> void:
 		var right: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM))).origin
 		var forward: Vector3 = (left - right).cross(Vector3.UP).normalized()
 		_check("%s de frente para o +Z do projetor" % npc.friend.name, forward.dot(npc.global_basis.z.normalized()) > 0.95)
-		var labels := npc.find_children("*", "Label3D", true, false)
-		_check("%s: nome e status sem contorno, com fade perto dos 5 m" % npc.friend.name,
-			labels.size() == 2 and labels.all(func(l: Label3D) -> bool:
-				return l.outline_size == 0 and _has_label_fade(l)))
-		var plates: Array[Node] = npc.get_children().filter(func(n: Node) -> bool:
-			return n is MeshInstance3D and n.mesh is QuadMesh)
-		_check("%s: placa acompanha o fade dos textos" % npc.friend.name,
-			plates.size() == 1 and _has_label_fade(plates[0]))
+		var plate = npc._plate  # sem tipo: a classe usa autoloads
+		var labels: Array[Node] = npc.find_children("*", "Label3D", true, false)
+		_check("%s: uma plaquinha só, com o nome e o estado" % npc.friend.name, plate != null and labels.size() == 2
+			and labels.all(func(l: Label3D) -> bool: return l.get_parent() == plate and l.outline_size == 0))
+		_check("%s: a placa e os textos esmaecem perto dos 5 m" % npc.friend.name,
+			plate.get_children().all(_has_label_fade))
+		_check("%s: a plaquinha fica acima da cabeça" % npc.friend.name,
+			plate.position.y > _npc_script.TOTAL_HEIGHT)
 		_check("%s: a mira continua mostrando nome e estado" % npc.friend.name,
 			npc.get_look_label() == "%s — %s" % [npc.friend.name, npc.friend.status_text()])
 	var ana = npcs.filter(func(n) -> bool: return n.friend.name == "Ana")[0]
