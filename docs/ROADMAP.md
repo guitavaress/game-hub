@@ -237,6 +237,8 @@ A Leve fica igual, e a casa mantém a luz dela.
 - **As mãos** vão à maçaneta da casa e ao botão do elevador; nos portais dos jogos só se entra.
 - **Os hologramas** ganham vida já: olham, acenam uma vez e variam a pose. Andar pela cidade continua no item 6.
 
+**Andamento (2026-12-23):** as 14 subetapas estão prontas na branch `fase-24`. Falta o seu sim aos vídeos da rodada final; depois vêm o merge na `main` e o Release 0.24.0, quando você pedir.
+
 **O que segue é o texto de antes do plano; onde os dois diferem, vale o plano.**
 
 **Objetivo:** o seu corpo, o das visitas e o dos hologramas se movem como gente: com peso, sem deslizar e sem atravessar o chão. O balanço da câmera passa a vir do passo. É a tese da abertura do trailer do Home: o avatar anda como você.

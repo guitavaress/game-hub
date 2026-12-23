@@ -9,8 +9,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **O que muda:** o seu corpo, o das visitas e o dos hologramas andam com peso, pisam em cada degrau e giram com os pés. A mão vai à maçaneta e ao botão do elevador, e a tecla G abre uma roda com seis gestos.
   - **Antes dela, os seus dois consertos:** o hub não fecha mais ao trocar a casa estando na praça (24.1), e a janela vira uma só, com o vão seco (24.2). Estão no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1), na `main`.
   - **Depois, o protótipo (24.4):** uma pista para você jogar em três pesos e escolher. O resto anda depois do seu "segue".
-  - **Agora:** o protótipo foi aprovado: peso médio, as danças Body Roll e Reach Hip, a barra comprida na porta e a câmera que segue a cabeça. O esqueleto e as animações (24.5) estão prontos e juntados: o corpo parado fica em pé e relaxado. O corpo já anda com peso (24.6): inclina, freia, pousa e gira com os pés. O jogador já arranca, freia e anda nas velocidades novas (24.7), e cada pé fica onde pisou, no degrau e na guia (24.8). A câmera segue a cabeça, e o corpo olha para onde você olha (24.9). A mão pega a barra da porta e aperta o botão do elevador (24.10). A tecla G abre a roda com os seis gestos (24.11). O amigo vê o seu gesto no encontro (24.12), e os amigos da praça se viram, olham e acenam (24.13). Falta só a rodada final (24.14): a medida e os vídeos para você ver.
-  - **Espera você:** nada.
+  - **Agora:** o protótipo foi aprovado: peso médio, as danças Body Roll e Reach Hip, a barra comprida na porta e a câmera que segue a cabeça. O esqueleto e as animações (24.5) estão prontos e juntados: o corpo parado fica em pé e relaxado. O corpo já anda com peso (24.6): inclina, freia, pousa e gira com os pés. O jogador já arranca, freia e anda nas velocidades novas (24.7), e cada pé fica onde pisou, no degrau e na guia (24.8). A câmera segue a cabeça, e o corpo olha para onde você olha (24.9). A mão pega a barra da porta e aperta o botão do elevador (24.10). A tecla G abre a roda com os seis gestos (24.11). O amigo vê o seu gesto no encontro (24.12), e os amigos da praça se viram, olham e acenam (24.13). A rodada final (24.14) está feita: os vídeos, a medida e todos os testes.
+  - **Espera você:** ver `C:\Projetos\game-hub-referencias\fase-24\24.14\ABRA_PRIMEIRO.mp4` e dizer sim (ou o que mudar); depois, pedir o merge na `main` e o Release 0.24.0. O teste manual está no fim do [plano](plans/fase-24.md).
 - **Feita (2026-12-22):** [Fase 23, A janela de verdade](plans/fase-23.md), com as folhas finais aprovadas sem ajuste e o merge na `main` pelo PR #14. É o [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0). Tem o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
   - **O que ficou pronto:**
@@ -164,8 +164,11 @@ gantt
     section Casa na cidade
     Fase 23 A janela de verdade      :done, f23, 2026-12-20, 2026-12-22
 
+    section Corpo
+    Fase 24 O corpo com peso         :active, f24, 2026-12-22, 3d
+
     section Próximas, sem data
-    O corpo com peso                 :u11, after f23, 7d
+    Avatares sem limite              :u12, after f24, 7d
 ```
 Ao fechar uma fase, troque `active` por `done` e acerte a data do fim. A fase que começar ganha uma linha com a data de início e sai de "Próximas".
 

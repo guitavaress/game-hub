@@ -253,7 +253,9 @@ func _lote_cabana() -> void:
 	await _wait(1.0)
 	side = Vector3(2.8, 1.2, -0.4)
 	await _scene("3p_escada_descer", Transform3D(Basis.looking_at(way), porch), func(t: float) -> void: _keys(["move_forward"] if t > 0.3 and t < 2.2 else []), 3.4)
+	side.x = -side.x  # subindo, a parede da cabana fica à direita
 	await _scene("3p_escada_subir", Transform3D(Basis.looking_at(-way), snow + way * 1.0), func(t: float) -> void: _keys(["move_forward"] if t > 0.3 and t < 2.4 else []), 3.8)
+	side.x = -side.x
 	await _scene("3p_escada_descer_correndo", Transform3D(Basis.looking_at(way), porch), func(t: float) -> void: _keys(["move_forward", "sprint"] if t > 0.3 and t < 1.6 else []), 3.0)
 	_first()
 	await _wait(0.6)
@@ -283,20 +285,26 @@ func _lote_cabana() -> void:
 	if path.size() < 3:
 		print("PULEI trilha: poucos pontos")
 		return
-	var first_leg: Vector3 = path[1] - path[0]
+	# Começa onde ela já sobe: junto do portão o chão é plano.
+	var foot: int = 0
+	while foot < path.size() - 3 and path[foot].y < path[0].y + 1.0:
+		foot += 1
+	var first_leg: Vector3 = path[foot + 1] - path[foot]
 	first_leg.y = 0.0
-	var begin := Transform3D(Basis.looking_at(first_leg.normalized()), path[0] + Vector3.UP * 0.1)
+	var begin := Transform3D(Basis.looking_at(first_leg.normalized()), path[foot] + Vector3.UP * 0.1)
+	var next: Array[int] = [foot + 1]
 	var steer := func(t: float) -> void:
 		_keys(["move_forward"])
-		var idx: int = 1
-		while idx < path.size() - 1 and Vector2(player.global_position.x - path[idx].x, player.global_position.z - path[idx].z).length() < 1.2:
-			idx += 1
-		var aim: Vector3 = path[idx] - player.global_position
+		if t <= 0.0:
+			next[0] = foot + 1
+		while next[0] < path.size() - 1 and Vector2(player.global_position.x - path[next[0]].x, player.global_position.z - path[next[0]].z).length() < 1.2:
+			next[0] += 1
+		var aim: Vector3 = path[next[0]] - player.global_position
 		var want: float = atan2(-aim.x, -aim.z)
 		player.rotation.y = lerp_angle(player.rotation.y, want, 0.12)
 	_third()
 	await _wait(0.6)
-	side = Vector3(0.8, 2.1, 3.2)
+	side = Vector3(2.4, 1.3, 0.8)
 	await _scene("3p_trilha_subir", begin, steer, 8.0)
 	_first()
 	await _wait(0.6)

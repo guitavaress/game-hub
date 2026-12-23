@@ -439,7 +439,10 @@ func _check_feet(city: Node3D) -> void:
 			var shift := 1.3 * i / STAIR_STARTS
 			var from := home.to_global(Vector3(3.8, 0.05, 4.55 + shift) if down else Vector3(3.8, 0.1 - FLOOR_LIFT, 8.6 - shift))
 			var to := home.to_global(Vector3(3.8, -FLOOR_LIFT, 7.6) if down else Vector3(3.8, 0.0, 5.0))
-			player.teleport_to(Transform3D(home.global_basis, from))
+			# Já virado para onde vai: meia-volta num quadro só solta o pé (na 3ª pessoa), e aqui
+			# só interessa o que a escada faz com a trava.
+			var facing: Basis = home.global_basis * Basis(Vector3.UP, PI if down else 0.0)
+			player.teleport_to(Transform3D(facing, from))
 			await _physics(20)
 			process_frame.connect(watch)
 			reached += 1 if await _walk_to(player, terrain, to) else 0

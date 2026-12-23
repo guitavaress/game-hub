@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e a 24.5 (o esqueleto e as animações) está sendo feita. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** nenhuma por enquanto.
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 14 subetapas estão prontas na branch `fase-24`. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** dizer sim (ou o que mudar) aos vídeos da 24.14, e pedir o merge na `main` com o Release 0.24.0.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -353,6 +353,20 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Faz: `tools/filmar_corpo.gd` grava os vídeos (Movie Maker, com janela, no ambiente da bateria); a medida em rodadas alternadas, `main` e fase; o ajuste fino; a bateria completa, a `--matriz` e a prova com janela; o README, a ROADMAP e o Início.
   - **Marco do dono:** os vídeos de cada situação, ao lado da abertura do trailer.
   - Commit: `Fase 24.14: o corpo com peso, pronto`
+  - **Resultado (2026-12-23):** o corpo com peso está pronto na branch `fase-24`. **Falta o sim do dono aos vídeos**; o merge na `main` e o Release 0.24.0 esperam ele pedir.
+    - **Os vídeos:** `ABRA_PRIMEIRO.mp4` junta as cenas principais com legenda. Os 76 separados estão em `videos\`, com o `VIDEOS.md` ao lado; os `COMPARA_*` mostram a 0.23.1 à esquerda e a fase à direita. Tudo em `C:\Projetos\game-hub-referencias\fase-24\24.14\`, gravado por `tools/filmar_corpo.gd` com amigos falsos.
+    - **A medida** (desktop, Alta, 200 jogos, 1600 × 900, sem vsync, três rodadas alternadas; mediana do FPS médio):
+
+      | trecho | 13h antes → depois | 22h antes → depois |
+      |---|---|---|
+      | rua | 287 → 261 | 280 → 246 |
+      | casa | 336 → 287 | 313 → 267 |
+      | espelho | 354 → 304 | 330 → 294 |
+      | montanha | 333 → 330 | 306 → 302 |
+
+      São 0,3 a 0,6 ms a mais por quadro na rua e em casa: o preço de um corpo, que o protótipo já previa. O pior quadro quase não mudou. Num encontro com 3 visitas, o quadro vai de 3,1 para 4,1 ms (cerca de 240 FPS). A tela da Fase 23 tinha outro tamanho, por isso os números dela não se comparam com estes.
+    - **Os testes:** a bateria completa e a prova da troca de casa (4 trocas, 0 avisos) deram TUDO OK. A `--matriz` achou uma falha só, na 3ª pessoa, e era do teste: o `check_cabana_trilha` dava meia-volta num quadro antes de descer a escada, e a trava do pé soltava ali, ainda na varanda. Ele agora começa virado para a escada e passa nas 8 combinações.
+    - **Ninguém testou ainda:** o controle de verdade, o encontro entre dois computadores e o Linux.
 
 ## Riscos
 - **O editor da Godot regrava o `project.godot`** (a ordem das seções e o formato), e o merge da 24.3 e da 24.11 para com ele sujo. Em 2026-12-22 o dono deixou desfazer, com o editor fechado. Se acontecer de novo: leia o diff, confira que só o formato mudou e use `git restore project.godot`.
@@ -409,7 +423,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 3. Ande pela sala e vá até a porta: a mão alcança o puxador, e a porta corre com ela. No elevador, a mão aperta o botão.
 4. Na rua, na 3ª pessoa (V), ande, pare, corra com Shift e freie. Vire a câmera parado: os pés dão o passo do giro.
 5. Com o controle, incline pouco o analógico: o passo é lento.
-6. Suba a escada da cabana e uma guia, olhando os pés: cada pé pisa no degrau.
+6. Suba e desça a escada da cabana, olhando os pés: cada pé pisa no degrau.
 7. Na 1ª pessoa, ande olhando para um letreiro: ele fica firme. Desligue o "Balanço da câmera": a câmera não balança.
 8. Segure G, escolha um gesto e solte. Faça os seis na 3ª pessoa. Ande no meio de uma dança: ela para.
 9. Chegue perto dos amigos na praça: eles olham e acenam uma vez.
