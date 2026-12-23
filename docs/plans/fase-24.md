@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 14 subetapas estão prontas na branch `fase-24`. O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** dizer sim (ou o que mudar) aos vídeos da 24.14, e pedir o merge na `main` com o Release 0.24.0.
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 14 subetapas estão prontas na branch `fase-24`. Antes do Release entram dois consertos da revisão geral: três defeitos da luz (24.15) e o fim de tarde com cor (24.16). O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** ver as fotos do fim de tarde (24.16) quando ficarem prontas, e pedir o merge na `main` com o Release 0.24.0.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
@@ -353,7 +353,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Faz: `tools/filmar_corpo.gd` grava os vídeos (Movie Maker, com janela, no ambiente da bateria); a medida em rodadas alternadas, `main` e fase; o ajuste fino; a bateria completa, a `--matriz` e a prova com janela; o README, a ROADMAP e o Início.
   - **Marco do dono:** os vídeos de cada situação, ao lado da abertura do trailer.
   - Commit: `Fase 24.14: o corpo com peso, pronto`
-  - **Resultado (2026-12-23):** o corpo com peso está pronto na branch `fase-24`. **Falta o sim do dono aos vídeos**; o merge na `main` e o Release 0.24.0 esperam ele pedir.
+  - **Resultado (2026-12-23):** o corpo com peso está pronto na branch `fase-24`. O dono disse sim aos vídeos no mesmo dia; o merge na `main` e o Release 0.24.0 esperam ele pedir.
     - **Os vídeos:** `ABRA_PRIMEIRO.mp4` junta as cenas principais com legenda. Os 76 separados estão em `videos\`, com o `VIDEOS.md` ao lado; os `COMPARA_*` mostram a 0.23.1 à esquerda e a fase à direita. Tudo em `C:\Projetos\game-hub-referencias\fase-24\24.14\`, gravado por `tools/filmar_corpo.gd` com amigos falsos.
     - **A medida** (desktop, Alta, 200 jogos, 1600 × 900, sem vsync, três rodadas alternadas; mediana do FPS médio):
 
@@ -367,6 +367,23 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
       São 0,3 a 0,6 ms a mais por quadro na rua e em casa: o preço de um corpo, que o protótipo já previa. O pior quadro quase não mudou. Num encontro com 3 visitas, o quadro vai de 3,1 para 4,1 ms (cerca de 240 FPS). A tela da Fase 23 tinha outro tamanho, por isso os números dela não se comparam com estes.
     - **Os testes:** a bateria completa e a prova da troca de casa (4 trocas, 0 avisos) deram TUDO OK. A `--matriz` achou uma falha só, na 3ª pessoa, e era do teste: o `check_cabana_trilha` dava meia-volta num quadro antes de descer a escada, e a trava do pé soltava ali, ainda na varanda. Ele agora começa virado para a escada e passa nas 8 combinações.
     - **Ninguém testou ainda:** o controle de verdade, o encontro entre dois computadores e o Linux.
+
+**Os consertos antes do Release** (achados da revisão geral do hub de 2026-12-23; o relatório e as provas estão em `C:\Projetos\game-hub-referencias\fase-24\revisao-geral\`)
+- [ ] **24.15 Três defeitos da luz** (tamanho: grande, mexe em shader · quem: Opus, worker novo · esforço: high · worktree `tres-defeitos`)
+  - Faz:
+    - **a vitrine com chuvisco:** à noite, parte das lojas acesas parece TV sem sinal. O sorteio da luz usa a direção da parede sem arredondar, e ela varia de pixel para pixel. Arredondar a direção resolve;
+    - **o meio-dia que vira noite:** de frente para o sol, a cena escurece. O disco do sol na foto do céu vale 72.559, contra 0,34 do céu comum, e o olho automático da câmera fecha por causa dele. O céu que se vê ganha um teto de 16; a luz ambiente e os reflexos continuam vindo da foto inteira;
+    - **a névoa dentro da cabana:** a névoa de altura da montanha não depende da distância e cobre a sala com um véu cinza. Dentro de casa ela vai a zero aos poucos, e a névoa de distância continua na vista da janela.
+  - Arquivos: `worlds/city/building_facade.gdshader`, `worlds/city/sky_blend.gdshader`, `worlds/city/biome/biome_atmosphere.gd`, `tests/check_biome_atmosphere.gd`.
+  - Teste: `check_biome_atmosphere`: dentro de casa a névoa de altura chega a zero sem degrau, e na rua volta ao valor do bioma. Os dois shaders se provam por captura, porque a bateria roda sem janela.
+  - Capturas, antes e depois: vitrines às 22h; a praça de frente para o sol às 13h e às 17h30; a saída da porta de casa às 13h (a adaptação do olho foi escolha da Fase 23); a cabana e o loft às 13h e às 22h, na Alta e na Leve, com a vista da janela.
+  - Commit: `Fase 24.15: a vitrine sem chuvisco, o meio-dia claro e a cabana sem névoa`
+- [ ] **24.16 O fim de tarde com cor** (tamanho: pequena, dados do dia · quem: Sonnet, worker · esforço: medium · worktree `fim-de-tarde`, depois da 24.15)
+  - Faz: às 17h30, as ruas longe do sol deixam de ficar cinza-amarronzadas. O momento "por-do-sol" ganha mais cor, um sol mais laranja, menos luz ambiente e menos névoa, e as luzes da cidade começam a acender às 16h45. O céu do lado oposto ao sol continua cinza-lilás: isso é no shader do céu e fica para outra fase.
+  - Arquivos: `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, `worlds/city/day_night.gd`, `tests/check_day_cycle.gd`, `tests/check_daynight.gd`.
+  - Teste: `check_day_cycle`, `check_daynight`, `check_variants`, `check_sky3d`, `check_weather_director`.
+  - **Marco do dono:** as folhas das ruas às 16h15, 16h45, 17h30, 18h e 18h30, antes e depois.
+  - Commit: `Fase 24.16: o fim de tarde com cor`
 
 ## Riscos
 - **O editor da Godot regrava o `project.godot`** (a ordem das seções e o formato), e o merge da 24.3 e da 24.11 para com ele sujo. Em 2026-12-22 o dono deixou desfazer, com o editor fechado. Se acontecer de novo: leia o diff, confira que só o formato mudou e use `git restore project.godot`.
@@ -416,6 +433,8 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 - 2026-12-22: **o dono pediu a Fase 24 inteira,** com os workers no Orca e os modelos e esforços deste plano (o Opus no 5.6, o Sonnet no 5.5). Vale como o "pode disparar" do lote.
 - 2026-12-22: **o protótipo (24.4) começa junto com os consertos,** porque não depende deles. A versão 0.23.1 continua saindo antes do resto.
 - 2026-12-22: **o `project.godot` do editor foi comparado:** as mesmas 65 chaves com os mesmos valores; só o formato mudou.
+- 2026-12-23: **o dono disse sim aos vídeos da 24.14.**
+- 2026-12-23: **a 24.15 e a 24.16 entram antes do Release 0.24.0** (ok do dono). Vieram da revisão geral do hub. O resto do relatório (a rua dos jogos, a praça, os monitores, os amigos de dia, o som) fica para outra fase.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub com o loft, saia até a praça e troque a casa para a cabana e de volta. O hub continua aberto.
@@ -428,4 +447,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 8. Segure G, escolha um gesto e solte. Faça os seis na 3ª pessoa. Ande no meio de uma dança: ela para.
 9. Chegue perto dos amigos na praça: eles olham e acenam uma vez.
 10. Abra uma visita com duas janelas: dance numa, veja na outra e escolha a mesma dança ao lado.
-11. Deite na cama: o corpo senta e deita como antes, e o hub fecha.
+11. Na cabana, de dia: a sala não tem véu cinza, e a montanha na janela continua com névoa.
+12. Às 22h, passe pelas lojas: a vitrine acesa mostra prateleiras, sem chuvisco. Às 13h, na praça, olhe para o sol: a cena continua clara.
+13. Às 17h30, ande por uma rua longe do sol: ela tem cor, e as primeiras janelas estão acesas.
+14. Deite na cama: o corpo senta e deita como antes, e o hub fecha.

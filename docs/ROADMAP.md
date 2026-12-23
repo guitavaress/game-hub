@@ -237,7 +237,7 @@ A Leve fica igual, e a casa mantém a luz dela.
 - **As mãos** vão à maçaneta da casa e ao botão do elevador; nos portais dos jogos só se entra.
 - **Os hologramas** ganham vida já: olham, acenam uma vez e variam a pose. Andar pela cidade continua no item 6.
 
-**Andamento (2026-12-23):** as 14 subetapas estão prontas na branch `fase-24`. Falta o seu sim aos vídeos da rodada final; depois vêm o merge na `main` e o Release 0.24.0, quando você pedir.
+**Andamento (2026-12-23):** as 14 subetapas estão prontas na branch `fase-24`, com o seu sim aos vídeos. Antes do Release entram dois consertos da revisão geral: três defeitos da luz (24.15) e o fim de tarde com cor (24.16). Depois vêm o merge na `main` e o Release 0.24.0, quando você pedir.
 
 **O que segue é o texto de antes do plano; onde os dois diferem, vale o plano.**
 
