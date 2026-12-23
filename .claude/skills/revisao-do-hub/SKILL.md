@@ -35,6 +35,8 @@ Pegue só as que o pedido toca. Para cada lente, carregue a skill ligada a ela e
 | Som e mixagem | `audio-design` | `components/ambient_emitter/`, `profiles/` (som do bairro) |
 | Olhar e movimento em 1ª pessoa | `camera-systems` | `player/` |
 
+Para escolher a técnica que resolve um problema visual (e saber se ela já foi reprovada), use `tecnicas-visuais`.
+
 Para detalhes de Godot (código, sinais, `.tres`, UI, shaders), use as skills `godot-*`.
 
 ## 3. Evidência
