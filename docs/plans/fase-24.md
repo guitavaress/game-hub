@@ -293,7 +293,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **O braço da 1ª pessoa balança 45%:** olhando para baixo, ele não chega mais ao meio da tela.
     - **O `check_cabeca` roda em tempo acelerado** (`--fixed-fps`, pelo `run_tests.sh`): de 148 para 9 s.
     - **Para o dono julgar:** numa meia-volta brusca olhando para baixo, o ombro aparece num canto por cerca de 0,25 s. Em casa, a câmera balança 4,2 cm ao andar, mais do que na rua. Parada, ela acompanha a respiração do corpo (até 6 mm).
-- [ ] **24.10 A mão na porta e no elevador** (tamanho: grande, contrato entre o jogador, a casa e o elevador · quem: Opus, worker novo · esforço: high · trilha B, worktree `maos`)
+- [x] **24.10 A mão na porta e no elevador** — `9dcbc48`, 2026-12-23 (tamanho: grande, contrato entre o jogador, a casa e o elevador · quem: Opus, worker novo · esforço: high · trilha B, worktree `maos`)
   - Faz: o puxador da porta da casa vira uma barra comprida, com a pega a 1,25 m, nos dois temas (a escolha do dono na 24.4); o `reach()` do corpo (o braço por `TwoBoneIK3D`, o cotovelo para baixo e para fora, a palma no puxador), o `Player.reach_for()`, a porta da casa que corre com a mão dos dois lados, e o botão do elevador apertado ao entrar na cabine. Escolhe a mão mais perto.
   - Arquivos: `components/avatar/avatar_hand.gd` (novo), `components/avatar/avatar_body.gd` (a ligação), `player/player.gd` (`reach_for`), `player/player_avatar.gd`, `worlds/home/home.gd` (a porta), `components/elevator/elevator.gd`, `components/elevator/elevator_cab.gd`, `tests/check_maos.gd` (novo), `tests/check_elevador.gd`, `tests/check_torre_casa.gd`.
   - Teste:
@@ -301,6 +301,12 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - `check_elevador`, `check_torre_casa`, `check_cabana_trilha`, `check_home_visit` e a prova com janela da 24.1.
   - Vídeo: abrir a porta por dentro e por fora, e o elevador, na 1ª e na 3ª pessoa.
   - Commit: `Fase 24.10: a mão na porta e no elevador`
+  - **Resultado (2026-12-23):** andando até a porta de casa, a mão mais perto pega a barra comprida, e a folha corre com ela; no elevador, o dedo aperta o botão, que afunda e acende. Atravessar leva o mesmo tempo que com a porta já aberta. O segundo commit é o `0a145ee`.
+    - **A peça:** `avatar_hand.gd` ("Hand"), com o mesmo IK de dois ossos das pernas, e não o `TwoBoneIK3D` do plano. O `Player._is_hand_free()` é o único lugar que diz se a mão pode ir.
+    - **A folha nunca segura ninguém:** ela sai no toque, no prazo de 0,35 s ou quando faltam 0,37 s para o jogador chegar, e corre mais se for preciso. Quem passa a atravessa quando ela já vai estar fora da frente dos olhos, e a câmera de trás também.
+    - **O que mudou:** parado de frente para a porta, entre 1,25 e 2,5 m, ela espera fechada. Antes, abria a 2,5 m.
+    - **A visita não abre a porta** e não estende a mão: nada novo na rede.
+    - **Para o dono julgar:** no patamar curto da torre, a mão para a uns 5 cm da barra; na cabana, à noite e por fora, o puxador de ferro quase some na sombra; na 1ª pessoa, a barra passa perto dos olhos por um instante.
 - [ ] **24.11 Os gestos** (tamanho: grande, tela nova e entrada · quem: Opus, worker novo · esforço: high · trilha A)
   - Faz: a tabela dos seis, o tocar e o cancelar no corpo, o apontar por código, a roda, a ação `gesture` (G e ↓), a linha na lista de teclas e no "COMO JOGAR", e o dançar junto entre dois corpos no mesmo hub.
   - Arquivos: `components/avatar/avatar_gestures.gd` (novo), `components/avatar/avatar_body.gd`, `ui/gesture_wheel.gd` (novo), `player/player.gd`, `project.godot` (só a ação), a lista de teclas do menu, `tests/check_gestos.gd` (novo), `tests/check_theme.gd`, `tests/check_gamepad.gd`, `tests/check_input_device.gd`.
