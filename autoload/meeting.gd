@@ -11,7 +11,7 @@ extends Node
 ## responde perguntas. Quem desenha os visitantes e veste a sala é a casa.
 ##
 ## A pose: {"p": Vector3 (relativa à sala), "y": float (giro), "v": float
-## (velocidade horizontal), "f": bool (no chão)}.
+## (velocidade horizontal), "f": bool (no chão), "g": int (o número do gesto, 0 = nenhum)}.
 ##
 ## Roda mesmo com o hub pausado (jogo aberto), para a visita não cair sozinha:
 ## sem poses novas, os visitantes só param.

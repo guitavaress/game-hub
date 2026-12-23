@@ -319,7 +319,7 @@ func _check_visit() -> void:
 	await _press_interact()
 	await _until(bed.State.AWAKE)
 	var pose: Dictionary = visit._player_pose()
-	_check("a pose tem só os campos de sempre", pose.size() == 4 and pose.has_all(["p", "y", "v", "f"]))
+	_check("a pose tem só os campos de sempre", pose.size() == 5 and pose.has_all(["p", "y", "v", "f", "g"]))
 	var protocol: GDScript = load("res://autoload/meeting/meeting_protocol.gd")
 	var clean: Dictionary = protocol.clean_pose(pose)
 	var start := Time.get_ticks_msec()

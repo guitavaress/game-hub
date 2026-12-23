@@ -19,20 +19,24 @@ extends RefCounted
 ##   PEER_JOINED  casa -> visitas   [4, id, avatar]
 ##   PEER_LEFT    casa -> visitas   [5, id]
 ##   ROOM         casa -> visitas   [6, sala]
-##   POSE         visita -> casa    [7, posição, giro, velocidade, no_chão]
-##   PEER_POSE    casa -> visitas   [8, id, posição, giro, velocidade, no_chão]
+##   POSE         visita -> casa    [7, posição, giro, velocidade, no_chão, gesto]
+##   PEER_POSE    casa -> visitas   [8, id, posição, giro, velocidade, no_chão, gesto]
 ##   BYE          os dois lados     [9]
 ##   VOICE        visita -> casa    [10, quadro, bytes]      (Fase 21.8)
 ##   PEER_VOICE   casa -> visitas   [11, id, quadro, bytes]  (Fase 21.8)
 ## A voz: "quadro" é o número do pedaço de 20 ms (0 a 65535, dá a volta) e
 ## "bytes" é o pacote Opus, que quem convida repassa sem abrir. Quem toca é o
 ## autoload Voice; aqui só se confere o tamanho e a faixa.
+## O gesto (Fase 24.12) é só um número, de 0 (nenhum) a MAX_GESTURE. Ele é um estado, e
+## vai em toda pose: um pacote perdido se conserta no seguinte, e quem chega depois já vê
+## a dança. Aqui só se confere a faixa; o que cada número quer dizer é do corpo.
 ## O HELLO e o REFUSE nunca mudam de forma (só ganham campos no fim): é por eles
 ## que duas versões diferentes do hub se entendem o bastante para recusar.
 
 ## Versão do protocolo. Mude quando um pacote mudar de forma.
 ## 2 (Fase 21.8): a voz (VOICE e PEER_VOICE) e o terceiro canal do ENet.
-const VERSION: int = 2
+## 3 (Fase 24.12): o gesto, no fim da pose.
+const VERSION: int = 3
 ## Quantas pessoas cabem num encontro (quem convida + 3 visitas).
 const MAX_PEOPLE: int = 4
 ## O número de quem convida. As visitas recebem 2, 3, 4... (sem repetir).
@@ -48,8 +52,8 @@ const MAX_PACKET_BYTES: int = 4096
 const MAX_ROOM_BYTES: int = 1024
 ## O maior avatar aceito (o dicionário, gravado), em bytes.
 const MAX_AVATAR_BYTES: int = 640
-## O pacote com mais campos é o PEER_POSE (6).
-const MAX_FIELDS: int = 6
+## O pacote com mais campos é o PEER_POSE (7).
+const MAX_FIELDS: int = 7
 
 ## A voz: o maior pacote Opus aceito (o normal é de 40 a 75 bytes) e o maior
 ## número de quadro (2 bytes: dá a volta em 65535).
@@ -62,6 +66,8 @@ const POSE_LIMIT: float = 64.0
 const SPEED_LIMIT: float = 30.0
 ## O maior giro aceito antes de normalizar (radianos; só para recusar lixo).
 const YAW_LIMIT: float = 1000.0
+## O maior número de gesto aceito. Há folga: o número que o corpo não conhece vale 0.
+const MAX_GESTURE: int = 15
 
 ## A sala é opaca, mas só com tipos simples: bool, int, float, texto, lista e
 ## dicionário (com chave de texto). Estes são os limites dela.
@@ -110,11 +116,11 @@ static func room(data: Dictionary) -> PackedByteArray:
 
 ## pose: já limpa por clean_pose().
 static func pose(data: Dictionary) -> PackedByteArray:
-	return _encode([Kind.POSE, data["p"], data["y"], data["v"], data["f"]])
+	return _encode([Kind.POSE, data["p"], data["y"], data["v"], data["f"], data["g"]])
 
 
 static func peer_pose(id: int, data: Dictionary) -> PackedByteArray:
-	return _encode([Kind.PEER_POSE, id, data["p"], data["y"], data["v"], data["f"]])
+	return _encode([Kind.PEER_POSE, id, data["p"], data["y"], data["v"], data["f"], data["g"]])
 
 
 static func bye() -> PackedByteArray:
@@ -180,12 +186,12 @@ static func parse(data: PackedByteArray) -> Dictionary:
 			if message.size() == 2 and is_valid_room(message[1]):
 				return {"kind": kind, "room": (message[1] as Dictionary).duplicate(true)}
 		Kind.POSE:
-			if message.size() == 5:
+			if message.size() == 6:
 				var read := _read_pose(message, 1)
 				if not read.is_empty():
 					return {"kind": kind, "pose": read}
 		Kind.PEER_POSE:
-			if message.size() == 6 and is_valid_id(message[1]):
+			if message.size() == 7 and is_valid_id(message[1]):
 				var read := _read_pose(message, 2)
 				if not read.is_empty():
 					return {"kind": kind, "id": message[1], "pose": read}
@@ -238,7 +244,7 @@ static func _parse_welcome(message: Array) -> Dictionary:
 	return {"kind": Kind.WELCOME, "your_id": message[1], "room": (message[2] as Dictionary).duplicate(true), "peers": peers}
 
 
-## Lê os 4 campos da pose a partir de start. Tipos exatos e faixas, ou {}.
+## Lê os 5 campos da pose a partir de start. Tipos exatos e faixas, ou {}.
 static func _read_pose(message: Array, start: int) -> Dictionary:
 	var position: Variant = message[start]
 	var yaw: Variant = message[start + 1]
@@ -247,14 +253,14 @@ static func _read_pose(message: Array, start: int) -> Dictionary:
 	if typeof(position) != TYPE_VECTOR3 or typeof(yaw) != TYPE_FLOAT \
 			or typeof(speed) != TYPE_FLOAT or typeof(on_floor) != TYPE_BOOL:
 		return {}
-	return clean_pose({"p": position, "y": yaw, "v": speed, "f": on_floor})
+	return clean_pose({"p": position, "y": yaw, "v": speed, "f": on_floor, "g": message[start + 4]})
 
 
 # --- Conferências (valem para o que chega e para o que sai) ------------------
 
 ## A pose no formato do contrato, conferida: {"p": Vector3, "y": float,
-## "v": float, "f": bool}. Aceita int onde vai float (do nosso lado, quem chama
-## pode escrever 0). Fora da faixa, NaN ou tipo errado: {}.
+## "v": float, "f": bool, "g": int}. Aceita int onde vai float (do nosso lado, quem
+## chama pode escrever 0). Fora da faixa, NaN, tipo errado ou campo faltando: {}.
 static func clean_pose(value: Variant) -> Dictionary:
 	if not value is Dictionary:
 		return {}
@@ -263,8 +269,11 @@ static func clean_pose(value: Variant) -> Dictionary:
 	var yaw: Variant = data.get("y")
 	var speed: Variant = data.get("v")
 	var on_floor: Variant = data.get("f")
+	var gesture: Variant = data.get("g")
 	if typeof(position) != TYPE_VECTOR3 or not _is_number(yaw) or not _is_number(speed) \
-			or typeof(on_floor) != TYPE_BOOL:
+			or typeof(on_floor) != TYPE_BOOL or typeof(gesture) != TYPE_INT:
+		return {}
+	if gesture < 0 or gesture > MAX_GESTURE:
 		return {}
 	var p: Vector3 = position
 	var y := float(yaw)
@@ -275,7 +284,7 @@ static func clean_pose(value: Variant) -> Dictionary:
 		return {}
 	if not is_finite(v) or v < 0.0 or v > SPEED_LIMIT:
 		return {}
-	return {"p": p, "y": wrapf(y, -PI, PI), "v": v, "f": bool(on_floor)}
+	return {"p": p, "y": wrapf(y, -PI, PI), "v": v, "f": bool(on_floor), "g": int(gesture)}
 
 
 ## O avatar no formato do AvatarSpec.to_dict(), conferido e copiado:

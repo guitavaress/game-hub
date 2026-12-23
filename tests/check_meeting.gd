@@ -13,6 +13,9 @@ extends SceneTree
 ##   - quem manda lixo perde o pacote e, insistindo, é desligado;
 ##   - tempo esgotado: quem não se apresenta cai; quem não acha a casa desiste;
 ##   - uma casa mal-intencionada não quebra quem visita (conta falta);
+##   - o gesto (Fase 24.12): o número de 0 a 15 vai e volta na pose e é repassado; fora da
+##     faixa, de outro tipo, a mais ou a menos, a pose não vale, venha da casa ou da visita;
+##     a versão 2 é recusada nos dois sentidos, com o aviso de sempre;
 ##   - leave() dentro de um sinal, durante a entrada e duas vezes; abrir de novo;
 ##   - o limite de poses, o maior número de visita e a tranca que dobra;
 ##   - o autoload Meeting tem a API do contrato e a porta vem do config.cfg.
@@ -47,13 +50,16 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_check_protocol()
+	_check_gesture_field()
 	await _check_two()
 	await _check_refusals()
+	await _check_version_two()
 	await _check_four()
 	await _check_garbage()
 	await _check_timeouts()
 	await _check_evil_host()
 	await _check_evil_host_crowd()
+	await _check_evil_gesture()
 	await _check_leave_in_signals()
 	await _check_reopen()
 	await _check_pose_limit()
@@ -70,7 +76,7 @@ func _run() -> void:
 
 func _check_protocol() -> void:
 	print("== protocolo ==")
-	var pose := {"p": Vector3(1, 0, -2), "y": 0.5, "v": 3.0, "f": true}
+	var pose := {"p": Vector3(1, 0, -2), "y": 0.5, "v": 3.0, "f": true, "g": 0}
 	var parsed := Protocol.parse(Protocol.pose(Protocol.clean_pose(pose)))
 	_check("a pose vai e volta igual", parsed.get("kind") == Protocol.Kind.POSE
 			and parsed["pose"]["p"] == Vector3(1, 0, -2) and is_equal_approx(parsed["pose"]["y"], 0.5)
@@ -80,11 +86,11 @@ func _check_protocol() -> void:
 	var big := Protocol.pose(Protocol.clean_pose(pose))
 	big.resize(Protocol.MAX_PACKET_BYTES + 1)
 	_check("pacote grande demais vira {} (mesmo começando certo)", Protocol.parse(big).is_empty())
-	_check("pose com NaN vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3(NAN, 0, 0), 0.0, 0.0, true])).is_empty())
-	_check("pose fora da sala vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3(500, 0, 0), 0.0, 0.0, true])).is_empty())
-	_check("pose com tipo errado vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, "0", 0.0, true])).is_empty())
-	_check("pose com campo a mais vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, 0.0, 0.0, true, 1])).is_empty())
-	_check("velocidade negativa vira {}", Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": -1.0, "f": true}).is_empty())
+	_check("pose com NaN vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3(NAN, 0, 0), 0.0, 0.0, true, 0])).is_empty())
+	_check("pose fora da sala vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3(500, 0, 0), 0.0, 0.0, true, 0])).is_empty())
+	_check("pose com tipo errado vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, "0", 0.0, true, 0])).is_empty())
+	_check("pose com campo a mais vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, 0.0, 0.0, true, 0, 1])).is_empty())
+	_check("velocidade negativa vira {}", Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": -1.0, "f": true, "g": 0}).is_empty())
 	var typed: Array[int] = [Protocol.Kind.BYE]
 	_check("lista de tipo fixo vira {}", Protocol.parse(var_to_bytes(typed)).is_empty())
 	_check("tipo desconhecido vira {}", Protocol.parse(var_to_bytes([99])).is_empty())
@@ -98,8 +104,8 @@ func _check_protocol() -> void:
 	_check("e a conferência de tipo recusa a sala com ele", Protocol.parse(as_id).is_empty())
 	_check("avatar com objeto por número vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.PEER_JOINED, 2,
 			{"version": 1, "body": "human", "colors": {"skin": RefCounted.new()}}])).is_empty())
-	_check("pose com objeto por número vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, RefCounted.new(), 0.0, 0.0, true])).is_empty())
-	_check("o giro volta normalizado", is_equal_approx(Protocol.clean_pose({"p": Vector3.ZERO, "y": TAU + 0.25, "v": 0, "f": false}).get("y", 99.0), 0.25))
+	_check("pose com objeto por número vira {}", Protocol.parse(var_to_bytes([Protocol.Kind.POSE, RefCounted.new(), 0.0, 0.0, true, 0])).is_empty())
+	_check("o giro volta normalizado", is_equal_approx(Protocol.clean_pose({"p": Vector3.ZERO, "y": TAU + 0.25, "v": 0, "f": false, "g": 0}).get("y", 99.0), 0.25))
 	_check("Array com campos demais vira {} (já no cabeçalho)", Protocol.parse(var_to_bytes([Protocol.Kind.BYE, 1, 2, 3, 4, 5, 6, 7])).is_empty())
 	var huge_count := PackedByteArray([0x1c, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f])
 	_check("Array com tamanho absurdo vira {}", Protocol.parse(huge_count).is_empty())
@@ -130,6 +136,37 @@ func _check_protocol() -> void:
 	_check("o endereço mostrado prefere a rede de casa",
 			Protocol.pick_lan_address(PackedStringArray(["127.0.0.1", "::1", "172.20.0.1", "169.254.3.4", "192.168.0.7"])) == "192.168.0.7")
 	_check("sem rede, mostra a própria máquina", Protocol.pick_lan_address(PackedStringArray(["127.0.0.1"])) == LOCAL)
+
+
+## O gesto na pose (Fase 24.12). Cada caso ruim é uma pose certa com UM defeito, nos dois
+## pacotes que levam pose; a mesma, sem o defeito, passa.
+func _check_gesture_field() -> void:
+	print("== o gesto na pose ==")
+	_check("a versão do protocolo é a 3", Protocol.VERSION == 3)
+	var good := {"p": Vector3(1, 0, -2), "y": 0.5, "v": 0.0, "f": true}
+	var alone: Array = [Protocol.Kind.POSE, Vector3(1, 0, -2), 0.5, 0.0, true]
+	var relayed: Array = [Protocol.Kind.PEER_POSE, 2, Vector3(1, 0, -2), 0.5, 0.0, true]
+	var back: Array[int] = []
+	for number in 16:
+		var clean := Protocol.clean_pose(good.merged({"g": number}))
+		if clean.get("g") == number and Protocol.parse(Protocol.pose(clean)).get("pose") == clean \
+				and Protocol.parse(Protocol.peer_pose(2, clean)).get("pose") == clean:
+			back.append(number)
+	_check("de 0 a 15, o número vai e volta nos dois pacotes", back == range(16))
+	_check("o formato é este: o gesto no fim", bytes_to_var(Protocol.pose(good.merged({"g": 3}))) == alone + [3]
+			and bytes_to_var(Protocol.peer_pose(2, good.merged({"g": 3}))) == relayed + [3])
+	var passed: Array[String] = []
+	for bad: Variant in [-1, 16, 1 << 40, 3.0, NAN, "3", &"3", true, [3], {"g": 3}, null, Vector3.ZERO,
+			PackedByteArray([3]), PackedInt32Array([3]), RefCounted.new()]:
+		if not Protocol.parse(var_to_bytes(alone + [bad])).is_empty() or not Protocol.parse(var_to_bytes(relayed + [bad])).is_empty() \
+				or not Protocol.clean_pose(good.merged({"g": bad})).is_empty():
+			passed.append(type_string(typeof(bad)) + " " + str(bad))
+	_check("negativo, acima de 15 e outro tipo: a pose não vale %s" % [passed], passed.is_empty())
+	_check("sem o gesto (a pose da versão 2), não vale", Protocol.parse(var_to_bytes(alone)).is_empty()
+			and Protocol.parse(var_to_bytes(relayed)).is_empty() and Protocol.clean_pose(good).is_empty())
+	_check("com um campo a mais, não vale", Protocol.parse(var_to_bytes(alone + [3, 0])).is_empty()
+			and Protocol.parse(var_to_bytes(relayed + [3, 0])).is_empty())
+	_check("nada além do gesto entrou na pose", Protocol.clean_pose(good.merged({"g": 3, "nome": "x"})).keys() == ["p", "y", "v", "f", "g"])
 
 
 # --- Duas sessões ------------------------------------------------------------
@@ -168,13 +205,15 @@ func _check_two() -> void:
 	_check("a sala nova chega a quem visita", guest.get_room().get("theme") == "cabana")
 	_check("sala inválida é ignorada", _set_room_ignored(host))
 
-	guest.send_pose({"p": Vector3(1, 0, 2), "y": 1.0, "v": 2.0, "f": true})
-	host.send_pose({"p": Vector3(-1, 0, 0), "y": 0.0, "v": 0.0, "f": false})
+	guest.send_pose({"p": Vector3(1, 0, 2), "y": 1.0, "v": 2.0, "f": true, "g": 3})
+	host.send_pose({"p": Vector3(-1, 0, 0), "y": 0.0, "v": 0.0, "f": false, "g": 15})
 	await _pump(func() -> bool: return not host_log["poses"].is_empty() and not guest_log["poses"].is_empty())
 	_check("a pose da visita chega em quem convida", not host_log["poses"].is_empty()
 			and host_log["poses"][0][0] == guest_id and host_log["poses"][0][1]["p"] == Vector3(1, 0, 2))
 	_check("a pose de quem convida chega na visita", not guest_log["poses"].is_empty()
 			and guest_log["poses"][0][0] == Protocol.HOST_ID and guest_log["poses"][0][1]["f"] == false)
+	_check("o gesto vai junto, nos dois sentidos", not host_log["poses"].is_empty() and not guest_log["poses"].is_empty()
+			and host_log["poses"][0][1]["g"] == 3 and guest_log["poses"][0][1]["g"] == 15)
 
 	guest.leave()
 	_check("quem sai fica desligado na hora", guest.get_state() == Session.State.OFF and guest.get_peers().is_empty())
@@ -256,6 +295,38 @@ func _check_refusals() -> void:
 	_drop(host)
 
 
+## Casa nova com visita da versão 2, e o contrário. Os pacotes do outro lado estão escritos
+## à mão, como a versão 2 os manda: [1, 2, código, avatar] e [2, 2].
+func _check_version_two() -> void:
+	print("== a versão 2 ==")
+	var host := _new_session()
+	host.host(0, AVATAR_A)
+	var old_guest := await _raw_client(host.get_port())
+	old_guest["transport"].send(1, var_to_bytes([1, 2, host.get_code(), AVATAR_B]), true)
+	await _pump(func() -> bool: return not old_guest["packets"].is_empty())
+	_check("a visita velha recebe a recusa que ela conhece", old_guest["packets"] == [var_to_bytes([2, 2])])
+	_check("não entra, nem conta como código errado", host.get_peers().is_empty() and host.get("_wrong_codes") == 0)
+	_close_raw(old_guest)
+	host.leave()
+	_drop(host)
+
+	var old_host := _raw_host()
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.join("%s:%d" % [LOCAL, old_host["port"]], "1234", 1, AVATAR_B)
+	await _pump(func() -> bool: return not old_host["packets"].is_empty())
+	# A versão 2 só lê os dois primeiros campos de quem tem outra versão.
+	var hello: Array = bytes_to_var(old_host["packets"][0]) if not old_host["packets"].is_empty() else []
+	_check("a casa velha recebe uma apresentação que ela entende", hello.size() == 4 and hello.slice(0, 2) == [1, 3])
+	if not old_host["ids"].is_empty():
+		old_host["transport"].send(old_host["ids"][0], var_to_bytes([2, 2]), true)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.OFF)
+	_check("a visita nova desiste, com o aviso de sempre", guest.get_state() == Session.State.OFF and glog["joined"].is_empty()
+			and glog["problems"] == ["Encontro: as versões do hub são diferentes\nOs dois precisam da mesma versão do Game Hub."])
+	_close_raw(old_host)
+	_drop(guest)
+
+
 # --- Quatro sessões ----------------------------------------------------------
 
 func _check_four() -> void:
@@ -285,10 +356,12 @@ func _check_four() -> void:
 
 	var first: RefCounted = guests[0]
 	var first_id: int = host.get_peers()[0]
-	first.send_pose({"p": Vector3(2, 0, 3), "y": 0.1, "v": 4.0, "f": true})
+	first.send_pose({"p": Vector3(2, 0, 3), "y": 0.1, "v": 4.0, "f": true, "g": 4})
 	await _pump(func() -> bool: return not logs[1]["poses"].is_empty() and not logs[2]["poses"].is_empty() and not host_log["poses"].is_empty())
 	_check("a pose de uma visita é repassada às outras", not logs[1]["poses"].is_empty() and not logs[2]["poses"].is_empty()
 			and logs[1]["poses"][0][0] == first_id and logs[2]["poses"][0][1]["p"] == Vector3(2, 0, 3))
+	_check("com o gesto dela", not logs[1]["poses"].is_empty() and not logs[2]["poses"].is_empty()
+			and logs[1]["poses"][0][1]["g"] == 4 and logs[2]["poses"][0][1]["g"] == 4)
 	_check("quem mandou não recebe a própria pose", logs[0]["poses"].is_empty())
 	_check("visitas não sabem o código", first.get_code() == "")
 
@@ -342,16 +415,16 @@ func _check_garbage() -> void:
 	_check("o cliente cru entrou", host.get_peers().size() == 2)
 	var raw_id: int = host.get_peers()[1] if host.get_peers().size() == 2 else -1
 	var transport: RefCounted = raw["transport"]
-	var oversized := Protocol.pose(Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": 0.0, "f": true}))
+	var oversized := Protocol.pose(Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": 0.0, "f": true, "g": 0}))
 	oversized.resize(Protocol.MAX_PACKET_BYTES + 500)
 	transport.send(1, PackedByteArray([0x1c, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f]), true)          # Array com tamanho absurdo
 	transport.send(1, oversized, true)                                                         # grande demais
-	transport.send(1, var_to_bytes([Protocol.Kind.POSE, Vector3(NAN, 0, 0), 0.0, 0.0, true]), false)  # NaN
-	transport.send(1, var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, 0, 0, true]), false)        # int onde vai float
+	transport.send(1, var_to_bytes([Protocol.Kind.POSE, Vector3(NAN, 0, 0), 0.0, 0.0, true, 0]), false)  # NaN
+	transport.send(1, var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, 0, 0, true, 0]), false)        # int onde vai float
 	await _pump(func() -> bool: return false, 400)
 	_check("4 pacotes inválidos não viram pose", host_log["poses"].is_empty() and witness_log["poses"].is_empty())
 	_check("e o cliente ainda está lá", host.get_peers().has(raw_id))
-	transport.send(1, Protocol.pose(Protocol.clean_pose({"p": Vector3(0, 1, 0), "y": 0.0, "v": 1.0, "f": true})), false)
+	transport.send(1, Protocol.pose(Protocol.clean_pose({"p": Vector3(0, 1, 0), "y": 0.0, "v": 1.0, "f": true, "g": 0})), false)
 	await _pump(func() -> bool: return not host_log["poses"].is_empty())
 	_check("uma pose certa depois do lixo vale", not host_log["poses"].is_empty() and host_log["poses"][0][0] == raw_id)
 	transport.send(1, Protocol.hello(host.get_code(), AVATAR_B), true)  # apresentar-se de novo não vale
@@ -478,6 +551,53 @@ func _check_evil_host_crowd() -> void:
 	_drop(guest)
 
 
+## O gesto torto, da casa para a visita e da visita para a casa: nada vira pose, cada um
+## conta uma falta, a pose certa ainda vale, e a quinta falta encerra.
+func _check_evil_gesture() -> void:
+	print("== gesto mal-intencionado ==")
+	var bad: Array = [[-1], [16], ["dança"], [3, "extra"]]
+	var evil := _raw_host()
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.join("%s:%d" % [LOCAL, evil["port"]], "1234", 1, AVATAR_B)
+	await _pump(func() -> bool: return not evil["messages"].is_empty())
+	var id: int = evil["ids"][0] if not evil["ids"].is_empty() else -1
+	var transport: RefCounted = evil["transport"]
+	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	for tail: Array in bad:
+		transport.send(id, var_to_bytes([Protocol.Kind.PEER_POSE, Protocol.HOST_ID, Vector3.ZERO, 0.0, 0.0, true] + tail), true)
+	transport.send(id, var_to_bytes([Protocol.Kind.PEER_POSE, Protocol.HOST_ID, Vector3.ZERO, 0.0, 0.0, true, 15]), true)
+	await _pump(func() -> bool: return not glog["poses"].is_empty())
+	_check("da casa: 4 tortos viram 4 faltas, e só a pose certa chega", _strikes(guest) == bad.size() and glog["poses"].size() == 1
+			and glog["poses"][0][1]["g"] == 15 and guest.get_state() == Session.State.VISITING)
+	transport.send(id, var_to_bytes([Protocol.Kind.PEER_POSE, Protocol.HOST_ID, Vector3.ZERO, 0.0, 0.0, true]), true)  # sem o gesto
+	await _pump(func() -> bool: return guest.get_state() == Session.State.OFF)
+	_check("a quinta falta encerra a visita", guest.get_state() == Session.State.OFF and _said(glog, "dados estranhos") and glog["poses"].size() == 1)
+	_close_raw(evil)
+	_drop(guest)
+
+	var host := _new_session()
+	var host_log := _listen(host)
+	host.host(0, AVATAR_A)
+	var witness := _new_session()
+	var witness_log := _listen(witness)
+	witness.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return witness.get_state() == Session.State.VISITING)
+	var raw := await _raw_client(host.get_port())
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_B), true)
+	for tail: Array in bad:
+		raw["transport"].send(1, var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, 0.0, 0.0, true] + tail), true)
+	raw["transport"].send(1, var_to_bytes([Protocol.Kind.POSE, Vector3.ZERO, 0.0, 0.0, true, 6]), true)
+	await _pump(func() -> bool: return not host_log["poses"].is_empty() and not witness_log["poses"].is_empty())
+	_check("da visita: nenhum torto é repassado, e a pose certa é", host_log["poses"].size() == 1 and witness_log["poses"].size() == 1
+			and witness_log["poses"][0][1]["g"] == 6)
+	_close_raw(raw)
+	witness.leave()
+	host.leave()
+	_drop(witness)
+	_drop(host)
+
+
 # --- leave() dentro de um sinal ----------------------------------------------
 
 func _check_leave_in_signals() -> void:
@@ -586,7 +706,7 @@ func _check_pose_limit() -> void:
 	var raw := await _raw_client(host.get_port())
 	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_B), true)
 	await _pump(func() -> bool: return host.get_peers().size() == 1)
-	var pose := Protocol.pose(Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": 1.0, "f": true}))
+	var pose := Protocol.pose(Protocol.clean_pose({"p": Vector3.ZERO, "y": 0.0, "v": 1.0, "f": true, "g": 0}))
 	for i in Session.MAX_POSES_PER_SECOND * 3:
 		raw["transport"].send(1, pose, true)  # com garantia: chegam todas, de uma vez
 	await _pump(func() -> bool: return false, 400)
@@ -749,10 +869,12 @@ func _set_room_ignored(host: RefCounted) -> bool:
 ## Um cliente cru (só o transporte), para mandar o que uma sessão honesta não manda.
 func _raw_client(port: int) -> Dictionary:
 	var transport: RefCounted = TransportEnet.new()
-	var raw := {"transport": transport, "messages": [], "connected": [false], "closed": [false]}
+	var raw := {"transport": transport, "messages": [], "packets": [], "connected": [false], "closed": [false]}
 	transport.peer_connected.connect(func(_id: int) -> void: raw["connected"][0] = true)
 	transport.peer_disconnected.connect(func(_id: int, _reason: int) -> void: raw["closed"][0] = true)
-	transport.packet_received.connect(func(_id: int, data: PackedByteArray) -> void: raw["messages"].append(Protocol.parse(data)))
+	transport.packet_received.connect(func(_id: int, data: PackedByteArray) -> void:
+		raw["packets"].append(data)
+		raw["messages"].append(Protocol.parse(data)))
 	transport.connect_to(LOCAL, port)
 	_pollers.append(transport)
 	await _pump(func() -> bool: return raw["connected"][0])
@@ -763,12 +885,14 @@ func _raw_client(port: int) -> Dictionary:
 ## honesta não manda. ids: as conexões que chegaram; messages: o que elas mandaram.
 func _raw_host() -> Dictionary:
 	var transport: RefCounted = TransportEnet.new()
-	var raw := {"transport": transport, "messages": [], "ids": [], "closed": [false], "reason": [-1], "port": 0}
+	var raw := {"transport": transport, "messages": [], "packets": [], "ids": [], "closed": [false], "reason": [-1], "port": 0}
 	transport.peer_connected.connect(func(id: int) -> void: raw["ids"].append(id))
 	transport.peer_disconnected.connect(func(_id: int, reason: int) -> void:
 		raw["closed"][0] = true
 		raw["reason"][0] = reason)
-	transport.packet_received.connect(func(_id: int, data: PackedByteArray) -> void: raw["messages"].append(Protocol.parse(data)))
+	transport.packet_received.connect(func(_id: int, data: PackedByteArray) -> void:
+		raw["packets"].append(data)
+		raw["messages"].append(Protocol.parse(data)))
 	transport.listen(0, 4)
 	raw["port"] = transport.get_local_port()
 	_pollers.append(transport)
