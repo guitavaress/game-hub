@@ -57,14 +57,17 @@ const JUMP_RISE: float = 1.0
 const AIR_TIME: float = 0.10
 const LAND_TIME: float = 0.22
 ## Um salto de lugar: mais longe que isto (m), mais o que a velocidade explica em
-## JUMP_SECONDS. É o elevador, a casa que muda de endereço, a visita que reaparece.
-const PLACE_JUMP: float = 0.5
+## JUMP_SECONDS. É o elevador, a casa que muda de endereço, a visita que reaparece e
+## a troca de visão (o corpo avança os 0,3 m do recuo da primeira pessoa).
+const PLACE_JUMP: float = 0.25
 const JUMP_SECONDS: float = 0.2
 ## A cabeça e o tronco voltam para onde se olha (a 24.9 põe o limite e a altura).
 const HEAD_TIME: float = 0.05
 const TRUNK_TIME: float = 0.12
 const TRUNK_SHARE: float = 0.55
-const TWIST_MAX: float = 1.35
+## O maior atraso do quadril em relação ao olhar, logo acima do TURN_LIMIT. Com 70° ou
+## mais, num giro rápido andando, o ombro aparecia na câmera da primeira pessoa.
+const TWIST_MAX: float = deg_to_rad(62.0)
 
 ## Os passos para a frente, do mais lento ao mais rápido.
 const FORWARD: Array[StringName] = [AvatarClips.WALK, AvatarClips.RUN, AvatarClips.SPRINT]
@@ -145,13 +148,13 @@ func feed(place: Transform3D, velocity: Vector3, on_floor: bool) -> Transform3D:
 ## no meio. É a chegada a um lugar novo (o teleporte, o provador).
 func settle() -> void:
 	_fresh = true
-	_stepped = false  # um passo que ninguém ouviu não soa depois
 	restarts += 1
 
 
-## Quanto (rad) o quadril está virado em relação à frente do corpo.
+## Quanto (rad) o quadril está virado em relação à frente do corpo. Com o limite do
+## advance(): quem pergunta antes dele já tem o olhar novo e ainda o quadril velho.
 func hips_turn() -> float:
-	return 0.0 if _fresh else wrapf(hips_yaw - yaw_of(_place.basis), -PI, PI)
+	return 0.0 if _fresh else clampf(wrapf(hips_yaw - yaw_of(_place.basis), -PI, PI), -TWIST_MAX, TWIST_MAX)
 
 
 ## A fase do passo (0 a 1; 0 = o pé esquerdo no chão, debaixo do quadril), ou -1 parado.
@@ -190,7 +193,7 @@ func advance(delta: float) -> void:
 	_update_heading(delta, front, flat)
 	_update_air(delta)
 	_update_weight(delta, flat)
-	var twist := clampf(wrapf(front - hips_yaw, -PI, PI), -TWIST_MAX, TWIST_MAX)
+	var twist := wrapf(front - hips_yaw, -PI, PI)
 	head_yaw = lerp_angle(head_yaw, hips_yaw + twist, follow(delta, HEAD_TIME))
 	trunk_yaw = lerp_angle(trunk_yaw, hips_yaw + twist * TRUNK_SHARE, follow(delta, TRUNK_TIME))
 
@@ -331,7 +334,9 @@ func _update_heading(delta: float, front: float, flat: Vector2) -> void:
 	if not walking:
 		turned = clampf(turned, -TURN_MAX_SPEED * delta, TURN_MAX_SPEED * delta)
 		_hips_speed = clampf(_hips_speed, -TURN_MAX_SPEED, TURN_MAX_SPEED)
-	hips_yaw = wrapf(hips_yaw + turned, -PI, PI)
+	# O tronco só torce até TWIST_MAX: num giro rápido, o quadril é arrastado. Sem isto
+	# ele ficava de costas para o olhar, na frente da câmera da primeira pessoa.
+	hips_yaw = front + clampf(wrapf(hips_yaw + turned - front, -PI, PI), -TWIST_MAX, TWIST_MAX)
 	if not walking:
 		step_yaw = lerp_angle(step_yaw, hips_yaw, follow(delta, 0.05))
 	step_yaw = hips_yaw + clampf(wrapf(step_yaw - hips_yaw, -PI, PI), -LEGS_MAX, LEGS_MAX)

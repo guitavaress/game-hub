@@ -123,7 +123,6 @@ func set_view(view: String) -> void:
 	if view != _view:
 		_view = view
 		_apply()
-		settle()  # o corpo muda de lugar (o recuo) e troca de quem se vê
 
 
 func get_view() -> String:

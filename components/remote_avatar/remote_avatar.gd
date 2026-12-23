@@ -32,8 +32,10 @@ const MAX_SAMPLES: int = 32
 const SHADOW_MIN_ALPHA: float = 0.5
 ## Andou menos que isto (m) entre duas amostras: não dá para dizer para onde.
 const MIN_PATH: float = 0.02
-## A queda (m/s) mais rápida que se tira de duas posições.
-const MAX_FALL: float = 10.0
+## A queda (m/s) mais rápida que se tira de duas posições: a de um pulo parado. Com a
+## rede ruim, duas poses chegam juntas e a conta daria uma queda enorme, e o corpo
+## afundaria demais ao pousar.
+const MAX_FALL: float = 4.8
 ## A altura da boca, acima dos pés (m): onde a voz sai (o corpo tem 1,7 m).
 const VOICE_HEIGHT: float = 1.55
 

@@ -10,7 +10,10 @@ extends SceneTree
 ##   - a mesma situação dá os mesmos passos em qualquer taxa;
 ##   - o giro parado: até 60° os pés não saem do lugar e a cabeça já olhou; depois, os
 ##     pés dão passinhos, um por vez;
-##   - o peso: a inclinação para onde se acelera, até 5°, e o quadril que afunda ao pousar;
+##   - num giro rápido, o quadril não fica para trás a ponto de mudar de lado;
+##   - o peso, medido nos ossos contra um corpo igual sem peso (Weightless): a inclinação
+##     para onde se acelera, até 5°, o quadril que afunda ao arrancar e ao pousar, e os
+##     pés encolhidos no pulo;
 ##   - um salto de lugar não inclina, não gira e não dá passo;
 ##   - o corpo escondido segue na mesma fase, e volta no lugar certo;
 ##   - a própria régua: com a cadência travada em 1, o escorregão passa do limite.
@@ -25,7 +28,9 @@ const MAX_SINK := 0.02
 ## folga. A 24.8 (a trava) troca todos por 3. O que cada um tem:
 ##   - no passo firme, 2 a 5 cm; na curva, o corpo gira em cima do pé (8);
 ##   - no arranque, a base larga do parado se fecha com os pés no chão (17 a 40);
-##   - de ré, o clipe passa a ponta do pé a menos de 1 cm do chão (41 a 44).
+##   - de ré, o pé patina mesmo: ele encosta ainda andando, e escorrega apoiado (41 a
+##     44). Quem resolve é a trava. A cadência da ré, este limite não pega: quem a
+##     confere é o check_avatar, pela tabela dos clipes.
 const SITUATIONS: Dictionary[String, Array] = {
 	"andar em casa (1,8)": [3.0, 3.5, 32.0],
 	"andar na rua (3,5)": [3.0, 5.5, 35.0],
@@ -51,6 +56,15 @@ class LockedCadence:
 		var gait := super(speed)
 		gait["stride"] = speed
 		return gait
+
+
+## O mesmo movimento sem inclinar nem afundar: a diferença para ele é o peso que
+## chegou aos ossos (os clipes também inclinam o quadril, e não contam).
+class Weightless:
+	extends AvatarMotion
+
+	func _update_weight(_delta: float, _flat: Vector2) -> void:
+		pass
 
 
 ## Um corpo que segue um movimento escrito, com as medidas dele.
@@ -94,9 +108,9 @@ class Walker:
 		_find_soles()
 		skeleton.skeleton_updated.connect(_measure)
 
-	## A sabotagem: o mesmo corpo com a cadência travada em 1 volta por segundo.
-	func lock_cadence() -> void:
-		body._motion = LockedCadence.new(body._model, body.get_animation_player())
+	## Troca as contas do corpo (LockedCadence, Weightless).
+	func use_motion(kind: GDScript) -> void:
+		body._motion = kind.new(body._model, body.get_animation_player())
 		body._legs.motion = body._motion
 
 	func step(delta: float) -> void:
@@ -249,7 +263,7 @@ func _check_ruler() -> void:
 	var walkers: Array[Walker] = []
 	for label: String in ["andar na rua (3,5)", "correr e frear (6,5)"]:
 		var walker := Walker.new(root, label)
-		walker.lock_cadence()
+		walker.use_motion(LockedCadence)
 		walkers.append(walker)
 	for i in 120:
 		for walker in walkers:
@@ -329,6 +343,26 @@ func _check_turn(rate: int) -> void:
 		await _tick(all, delta)
 		waited += delta
 	_check("torto 45°, ele se ajeita depois de %.1f s" % waited, waited > 1.0 and waited < 1.6)
+	# Três voltas em 2 s: o quadril é arrastado, e não troca de lado.
+	walker.look = 0.0
+	walker.body.settle()
+	for i in rate / 2:
+		await _tick(all, delta)
+	var pose := deg_to_rad(_facing(walker.hips))  # a pose de parado já tem o quadril de lado
+	var flips := 0
+	var most := 0.0
+	var side := 0.0
+	for i in rate * 2:
+		walker.look += TAU * 1.5 * delta
+		await _tick(all, delta)
+		var turn := wrapf(deg_to_rad(_facing(walker.hips)) - pose - walker.look, -PI, PI)  # no osso
+		most = maxf(most, absf(turn))
+		if absf(turn) > deg_to_rad(20.0):
+			flips += 1 if side != 0.0 and signf(turn) != side else 0
+			side = signf(turn)
+	_check("três voltas em 2 s: o quadril (de parado a %.0f°) fica até %.0f° para trás e muda de lado %d vezes" % [
+			rad_to_deg(pose), rad_to_deg(most), flips],
+			flips == 0 and most > deg_to_rad(30.0) and most < deg_to_rad(68.0))
 	walker.body.queue_free()
 
 
@@ -342,52 +376,71 @@ func _facing(bone: Transform3D) -> float:
 func _check_weight(rate: int) -> void:
 	print("== O peso, a %d quadros por segundo ==" % rate)
 	var walker := Walker.new(root, "peso")
-	var all: Array[Walker] = [walker]
+	var plain := Walker.new(root, "sem peso")
+	plain.use_motion(Weightless)
+	var all: Array[Walker] = [walker, plain]
 	var delta := 1.0 / rate
 	for i in rate / 2:
 		await _tick(all, delta)
 	var still := walker.hips
 	var most := 0.0
+	var low := 0.0
 	for i in int(rate * 0.3):
-		walker.velocity.z = move_toward(walker.velocity.z, 6.5, 6.5 / 0.3 * delta)
-		await _tick(all, delta)
-		most = maxf(most, _lean(walker))
-	_check("arrancando, inclina para a frente (%.1f°)" % most, most > 2.5)
+		await _push(all, 6.5, 6.5 / 0.3, delta)
+		most = maxf(most, _lean(walker, plain))
+		low = minf(low, _sink(walker, plain))
+	_check("arrancando, o quadril inclina para a frente (%.1f°) e afunda (%.1f cm)" % [most, -low * 100.0],
+			most > 2.5 and most < 5.5 and low < -0.01 and low > -0.04)
 	for i in rate:
 		await _tick(all, delta)
 	most = 0.0
 	for i in int(rate * 0.25):
-		walker.velocity.z = move_toward(walker.velocity.z, 0.0, 6.5 / 0.25 * delta)
-		await _tick(all, delta)
-		most = minf(most, _lean(walker))
-	_check("freando, inclina para trás (%.1f°)" % most, most < -2.5)
+		await _push(all, 0.0, 6.5 / 0.25, delta)
+		most = minf(most, _lean(walker, plain))
+	_check("freando, inclina para trás (%.1f°)" % most, most < -2.5 and most > -5.5)
 	for i in rate:
 		await _tick(all, delta)
 	var height := walker.hips.origin.y - still.origin.y
-	_check("parado de novo, reto (%.1f°) e na mesma altura (%.1f cm)" % [_lean(walker), height * 100.0],
-			absf(_lean(walker)) < 0.3 and absf(height) < 0.02)
+	_check("parado de novo, reto (%.1f°) e na mesma altura (%.1f cm)" % [_lean(walker, plain), height * 100.0],
+			absf(_lean(walker, plain)) < 0.3 and absf(height) < 0.02)
 	# Um pulo parado: a mola do pouso não depende da taxa de quadros.
-	walker.on_floor = false
-	walker.velocity.y = 4.8
+	for each in all:
+		each.on_floor = false
+		each.velocity.y = 4.8
 	while walker.velocity.y > -4.8:
-		walker.velocity.y -= 9.8 * delta
+		for each in all:
+			each.velocity.y -= 9.8 * delta
 		await _tick(all, delta)
-	_check("no ar", walker.body.is_airborne())
-	walker.on_floor = true
-	walker.velocity.y = 0.0
-	var low := 0.0
+	var tucked := maxf(walker.foot_height(0), walker.foot_height(1))
+	_check("no ar, o pé sobe da pose de parado (%.0f cm)" % (tucked * 100.0), walker.body.is_airborne() and tucked > 0.12)
+	for each in all:
+		each.on_floor = true
+		each.velocity.y = 0.0
+	low = 0.0
 	for i in rate:
 		await _tick(all, delta)
-		low = minf(low, walker.body._motion.sink)
-	_check("no pouso, o quadril afunda %.1f cm e volta" % (-low * 100.0), absf(low + AvatarMotion.LAND_SINK) < 0.01
-			and absf(walker.body._motion.sink) < 0.005 and not walker.body.is_airborne())
-	walker.body.queue_free()
+		low = minf(low, _sink(walker, plain))
+	_check("no pouso, o quadril afunda %.1f cm e volta (%.1f)" % [-low * 100.0, -_sink(walker, plain) * 100.0],
+			absf(low + AvatarMotion.LAND_SINK) < 0.01 and absf(_sink(walker, plain)) < 0.005 and not walker.body.is_airborne())
+	for each in all:
+		each.body.queue_free()
 
 
-## Quanto (graus) o corpo se inclina para a frente dele.
-func _lean(walker: Walker) -> float:
-	var tilt := walker.body._motion.lean
-	return rad_to_deg(tilt.dot(Vector2(sin(walker.look), cos(walker.look))))
+func _push(walkers: Array[Walker], speed: float, change: float, delta: float) -> void:
+	for walker in walkers:
+		walker.velocity.z = move_toward(walker.velocity.z, speed, change * delta)
+	await _tick(walkers, delta)
+
+
+## Quanto (graus) o osso do quadril se inclina para a frente, a mais que o do corpo sem peso.
+func _lean(walker: Walker, plain: Walker) -> float:
+	var up := (walker.hips.basis.orthonormalized() * plain.hips.basis.orthonormalized().inverse()) * Vector3.UP
+	return rad_to_deg(atan2(up.dot(Vector3.BACK.rotated(Vector3.UP, walker.look)), up.y))
+
+
+## Quanto (m) o osso do quadril está acima do do corpo sem peso (negativo = afundou).
+func _sink(walker: Walker, plain: Walker) -> float:
+	return walker.hips.origin.y - plain.hips.origin.y
 
 
 # --- O salto de lugar --------------------------------------------------------------------------
@@ -432,12 +485,9 @@ func _check_jump_of_place() -> void:
 	_check("chegando andando, segue o passo (%.2f → %.2f), reto e de frente" % [phase, walker.body.get_step_phase()],
 			phase >= 0.0 and fposmod(walker.body.get_step_phase() - phase, 1.0) < 0.1
 			and walker.body._motion.lean == Vector2.ZERO and absf(walker.body.get_hips_turn()) < 0.01)
-	for i in 60:  # na primeira pessoa, ninguém pergunta pelo passo
-		walker.body.advance(delta)
 	walker.velocity = Vector3.ZERO
 	walker.look += 2.5
 	walker.body.settle()
-	_check("um passo que ninguém ouviu não soa depois da chegada", not walker.body.take_step())
 	walker.steps = 0
 	for i in 40:
 		await _tick(all, delta)

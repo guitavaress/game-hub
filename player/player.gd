@@ -461,8 +461,9 @@ func _process(delta: float) -> void:
 	# O corpo anda junto. No foco, na viagem e na abertura ele some da câmera
 	# (ela sai do lugar); na terceira pessoa, também com o braço curto demais.
 	_update_facing(delta)
-	_avatar.move(velocity, is_on_floor())
+	# A visão antes do movimento: ela muda o lugar do corpo, e os pés vão junto.
 	_avatar.set_view(AppConfig.VIEW_THIRD if _view_progress > 0.0 else AppConfig.VIEW_FIRST)
+	_avatar.move(velocity, is_on_floor())
 	var hidden := not free or _is_camera_close()
 	if _focus_screen != null:
 		hidden = not _update_focus_body()

@@ -16,6 +16,7 @@ func _run() -> void:
 	await _check_invalid()
 	await _check_motion()
 	await _check_direction()
+	await _check_landing()
 	await _check_fade()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -128,6 +129,52 @@ func _check_direction() -> void:
 	_check("a visita que muda de lugar chega reta (%.2f°) e sem andar" % rad_to_deg(lean),
 			far.position.x > 29.9 and lean < 0.002 and not stepped and far.get_body().get_step_phase() < 0.0)
 	far.queue_free()
+
+
+## O pouso de um pulo parado afunda o mesmo com a rede boa e com a ruim (poses que
+## chegam juntas ou repetidas), medido no osso do quadril.
+## Sobram uns 2 cm, da hora em que cada pose chega; sem o limite da queda eram 5,4.
+func _check_landing() -> void:
+	print("== O pouso com a rede ruim ==")
+	var good := await _landing(false)
+	var bad := await _landing(true)
+	_check("o quadril desce %.1f cm com a rede boa e %.1f com a ruim" % [good * 100.0, bad * 100.0],
+			good > 0.03 and absf(bad - good) < 0.035)
+
+
+## Quanto (m) o quadril desce no pouso, abaixo de onde fica parado.
+func _landing(bad: bool) -> float:
+	var r := await _make()
+	r.get_body().settle()
+	r.get_body().set_process(false)
+	var skeleton := r.get_body().get_skeleton()
+	var hips := [0.0]
+	skeleton.skeleton_updated.connect(func() -> void:
+		hips[0] = skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.HIPS)).origin.y * skeleton.global_basis.get_scale().y)
+	var late: Dictionary = {}
+	var still := 0.0
+	var low := INF
+	for i in 180:
+		var t := (i - 60) / 60.0  # pula em t = 0, a 4,8 m/s
+		var height := maxf(4.8 * t - 4.9 * t * t, 0.0) if t > 0.0 else 0.0
+		var pose := {"p": Vector3(0.0, height, 0.0), "y": 0.0, "v": 0.0, "f": height <= 0.0}
+		if i % 3 == 0:
+			if not bad:
+				r.push_pose(pose)
+			elif i % 6 == 0:
+				late = pose  # atrasa, e chega um quadro antes da seguinte
+			else:
+				r.push_pose(pose)
+		if bad and i % 6 == 2:
+			r.push_pose(late)
+		_tick(r)
+		await process_frame
+		if i == 59:
+			still = hips[0]
+		if t > 1.0:
+			low = minf(low, hips[0])
+	r.queue_free()
+	return still - low
 
 
 ## Anda a 1,5 m/s, com uma pose a cada 0,05 s (como na rede), por "count" quadros a 60.
