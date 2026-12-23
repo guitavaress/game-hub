@@ -9,6 +9,7 @@ id = "human"
 display_name = "Clássico"
 model = "res://assets/quaternius/animated_human.glb"
 height = 1.797
+portrait = "res://assets/models/avatar/personagens/retratos/human.webp"
 license = "CC0 1.0, de Quaternius"
 
 [sub_resource type="Resource" id="Resource_dwoju"]
@@ -16,8 +17,259 @@ script = ExtResource("1_ji4bs")
 id = "astronauta"
 display_name = "Astronauta"
 model = "res://assets/models/avatar/personagens/astronauta.glb"
+portrait = "res://assets/models/avatar/personagens/retratos/astronauta.webp"
 license = "CC0 1.0, da Stuffin3D"
+
+[sub_resource type="Resource" id="Resource_7md3o"]
+script = ExtResource("1_ji4bs")
+id = "astronacho"
+display_name = "Astro Nacho"
+model = "res://assets/models/avatar/personagens/astronacho.glb"
+height = 1.75
+portrait = "res://assets/models/avatar/personagens/retratos/astronacho.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_stoow"]
+script = ExtResource("1_ji4bs")
+id = "cooltiger"
+display_name = "Tigre"
+model = "res://assets/models/avatar/personagens/cooltiger.glb"
+height = 1.88
+portrait = "res://assets/models/avatar/personagens/retratos/cooltiger.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_ps5oa"]
+script = ExtResource("1_ji4bs")
+id = "botbunny"
+display_name = "Coelho Robô"
+model = "res://assets/models/avatar/personagens/botbunny.glb"
+height = 1.72
+portrait = "res://assets/models/avatar/personagens/retratos/botbunny.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_y1kfo"]
+script = ExtResource("1_ji4bs")
+id = "goodknight"
+display_name = "Cavaleiro"
+model = "res://assets/models/avatar/personagens/goodknight.glb"
+height = 1.9
+portrait = "res://assets/models/avatar/personagens/retratos/goodknight.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_guyfw"]
+script = ExtResource("1_ji4bs")
+id = "urbantv"
+display_name = "Cabeça de TV"
+model = "res://assets/models/avatar/personagens/urbantv.glb"
+height = 1.85
+portrait = "res://assets/models/avatar/personagens/retratos/urbantv.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_nl1nt"]
+script = ExtResource("1_ji4bs")
+id = "mushroomfairy"
+display_name = "Fada Cogumelo"
+model = "res://assets/models/avatar/personagens/mushroomfairy.glb"
+height = 1.95
+portrait = "res://assets/models/avatar/personagens/retratos/mushroomfairy.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_jbpt6"]
+script = ExtResource("1_ji4bs")
+id = "yetidude"
+display_name = "Yeti"
+model = "res://assets/models/avatar/personagens/yetidude.glb"
+height = 1.88
+portrait = "res://assets/models/avatar/personagens/retratos/yetidude.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_4083t"]
+script = ExtResource("1_ji4bs")
+id = "meganthefox"
+display_name = "Raposa"
+model = "res://assets/models/avatar/personagens/meganthefox.glb"
+height = 1.62
+portrait = "res://assets/models/avatar/personagens/retratos/meganthefox.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_x8ori"]
+script = ExtResource("1_ji4bs")
+id = "cyberpal"
+display_name = "Cyberpunk"
+model = "res://assets/models/avatar/personagens/cyberpal.glb"
+height = 1.74
+portrait = "res://assets/models/avatar/personagens/retratos/cyberpal.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_wqn2p"]
+script = ExtResource("1_ji4bs")
+id = "sportmecha"
+display_name = "Robô Atleta"
+model = "res://assets/models/avatar/personagens/sportmecha.glb"
+height = 1.92
+portrait = "res://assets/models/avatar/personagens/retratos/sportmecha.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_b44o2"]
+script = ExtResource("1_ji4bs")
+id = "ghostpumpking"
+display_name = "Fantasma Abóbora"
+model = "res://assets/models/avatar/personagens/ghostpumpking.glb"
+height = 1.78
+portrait = "res://assets/models/avatar/personagens/retratos/ghostpumpking.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_fredj"]
+script = ExtResource("1_ji4bs")
+id = "cutesaurus"
+display_name = "Dinossauro"
+model = "res://assets/models/avatar/personagens/cutesaurus.glb"
+height = 1.55
+portrait = "res://assets/models/avatar/personagens/retratos/cutesaurus.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_620nc"]
+script = ExtResource("1_ji4bs")
+id = "chillpenguin"
+display_name = "Pinguim"
+model = "res://assets/models/avatar/personagens/chillpenguin.glb"
+height = 1.6
+portrait = "res://assets/models/avatar/personagens/retratos/chillpenguin.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_bphti"]
+script = ExtResource("1_ji4bs")
+id = "avocado"
+display_name = "Abacate"
+model = "res://assets/models/avatar/personagens/avocado.glb"
+height = 1.8
+portrait = "res://assets/models/avatar/personagens/retratos/avocado.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"blink": PackedStringArray("blink"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
+
+[sub_resource type="Resource" id="Resource_iitn6"]
+script = ExtResource("1_ji4bs")
+id = "skelly"
+display_name = "Esqueleto"
+model = "res://assets/models/avatar/personagens/skelly.glb"
+height = 1.72
+portrait = "res://assets/models/avatar/personagens/retratos/skelly.webp"
+face_shapes = Dictionary[String, PackedStringArray]({
+"a": PackedStringArray("a"),
+"e": PackedStringArray("e"),
+"i": PackedStringArray("i"),
+"o": PackedStringArray("o"),
+"u": PackedStringArray("u")
+})
+license = "CC0 1.0, da coleção 100Avatars"
 
 [resource]
 script = ExtResource("2_gx0an")
-characters = Array[ExtResource("1_ji4bs")]([SubResource("Resource_32ty4"), SubResource("Resource_dwoju")])
+characters = Array[ExtResource("1_ji4bs")]([SubResource("Resource_32ty4"), SubResource("Resource_dwoju"), SubResource("Resource_7md3o"), SubResource("Resource_stoow"), SubResource("Resource_ps5oa"), SubResource("Resource_y1kfo"), SubResource("Resource_guyfw"), SubResource("Resource_nl1nt"), SubResource("Resource_jbpt6"), SubResource("Resource_4083t"), SubResource("Resource_x8ori"), SubResource("Resource_wqn2p"), SubResource("Resource_b44o2"), SubResource("Resource_fredj"), SubResource("Resource_620nc"), SubResource("Resource_bphti"), SubResource("Resource_iitn6")])

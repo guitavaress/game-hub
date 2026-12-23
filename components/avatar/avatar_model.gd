@@ -12,6 +12,8 @@ extends RefCounted
 ## Clássico.
 
 const CLASSIC_SCENE: PackedScene = preload("res://assets/quaternius/animated_human.glb")
+## O nó do .glb com a malha sem a cabeça (tools/blender/avatar_vrm.py).
+const HEADLESS_NODE: String = "SemCabeca"
 
 ## A chave pedida.
 var key: String
@@ -21,6 +23,10 @@ var root: Node3D
 var height: float
 ## O modelo é pintado pelas cores da receita (o Clássico), e não pelos materiais dele?
 var uses_palette: bool
+## A malha inteira e a sem cabeça (Fase 25.3), que não fica na árvore: o AvatarBody troca uma
+## pela outra. As duas são null no Clássico, que só encolhe o osso.
+var whole: Mesh
+var headless: Mesh
 
 ## Enquanto um corpo a segura, o próximo igual não espera.
 var _scene: PackedScene
@@ -87,4 +93,10 @@ static func _build(wanted: String, scene: PackedScene, palette: bool) -> AvatarM
 	model.height = AvatarBody.DEFAULT_HEIGHT if palette \
 			else clampf(AvatarGallery.shared().find(wanted).height, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT)
 	model._scene = scene
+	var cut := model.root.find_child(HEADLESS_NODE) as MeshInstance3D
+	if cut != null:
+		model.headless = cut.mesh
+		cut.get_parent().remove_child(cut)
+		cut.free()
+		model.whole = (model.root.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).mesh
 	return model

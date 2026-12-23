@@ -219,6 +219,8 @@ func _wear(model: AvatarModel) -> void:
 	_meshes = []
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
 		_meshes.append(node as MeshInstance3D)
+	_shadow_twins = []
+	_cut_head()
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for mesh in _meshes:
 		if override_material != null:
@@ -231,7 +233,6 @@ func _wear(model: AvatarModel) -> void:
 			_swap(mesh, old_mesh.layers)
 	_paint()
 	_apply_shadow_mode()
-	_shadow_twins = []
 	if old_twin != null:
 		set_shadow_twin_layers(old_twin.layers)
 		for twin in _shadow_twins:
@@ -598,10 +599,23 @@ func _add_modifier(modifier_name: StringName, modifier: SkeletonModifier3D) -> v
 ## encolhe é um SkeletonModifier3D, que roda depois da animação (HeadHider, no
 ## fim do arquivo). O efeito vale só para o desenho do quadro (a pose guardada
 ## do osso não muda); desligar volta ao normal no quadro seguinte.
+## Fase 25.3: num personagem de cabeça grande, o osso encolhido estica a malha da gola até o
+## pescoço, e o cone tapa as pernas. Por isso o personagem também troca de malha (_cut_head).
 func set_head_hidden(on: bool) -> void:
 	_head_hidden = on
 	if _head_modifier != null:
 		_head_modifier.active = on
+	if _shown != null:
+		_cut_head()
+
+
+## Põe a malha inteira ou a sem cabeça. A cópia da sombra vai junto: ela é deste corpo, e a
+## sombra e o reflexo com cabeça são do corpo inteiro do jogador (PlayerAvatar).
+func _cut_head() -> void:
+	if _shown.headless == null:
+		return
+	for mesh: MeshInstance3D in _meshes + _shadow_twins:
+		mesh.mesh = _shown.headless if _head_hidden else _shown.whole
 
 
 func is_head_hidden() -> bool:
