@@ -288,8 +288,10 @@ func _remove_visitor(id: int) -> void:
 # --- A pose do jogador -----------------------------------------------------------
 
 ## A pose do jogador, relativa à sala, enquanto ele está dentro dela ({} fora).
-## Vale o corpo inteiro (o que o espelho mostra e a terceira pessoa gira): a
-## posição dos pés, para onde ele olha (+Z do corpo) e o gesto de agora (só o número).
+## O lugar é o do jogador, e não o do corpo: na primeira pessoa, o corpo recua para trás da
+## câmera (sentado no chão, 0,66 m), e de costas para a parede ele sairia da sala. Só na cama
+## e no provador, em que o corpo está solto do jogador, vale o lugar dele. Do corpo inteiro
+## vêm para onde ele olha (+Z) e o gesto de agora (só o número).
 func _player_pose() -> Dictionary:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if home == null or player == null or not player.has_method("get_avatar"):
@@ -300,12 +302,12 @@ func _player_pose() -> Dictionary:
 	var body := avatar.call("get_full_body") as Node3D if avatar != null else null
 	if body == null:
 		return {}
-	var spot := home.to_local(body.global_position)
+	var posed := bool(avatar.call("is_posed"))
+	var spot := home.to_local(body.global_position if posed else player.global_position)
 	var room := Home.ROOM_SIZE
 	if absf(spot.x) > room.x / 2.0 or absf(spot.z) > room.z / 2.0 or spot.y < -0.5 or spot.y > room.y:
 		return {}
 	var forward := home.global_basis.inverse() * body.global_basis.z
-	var posed := bool(avatar.call("is_posed"))
 	var velocity: Vector3 = player.get("velocity")
 	var on_floor := bool(player.call("is_on_floor")) if player.has_method("is_on_floor") else true
 	return {
