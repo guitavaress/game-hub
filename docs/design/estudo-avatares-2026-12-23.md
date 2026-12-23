@@ -20,7 +20,7 @@ Pedido do dono no começo da Fase 25, o [item 12 da ROADMAP](../ROADMAP.md#12-av
 | Estilo | Melhor fonte | Licença | Serve para | Observação |
 |---|---|---|---|---|
 | Gente semi-realista | [MPFB / MakeHuman](https://static.makehumancommunity.org/assets/assetpacks.html) | CC0 (só os pacotes marcados) | montar | rosto e corpo com controles; roupa comum; a qualidade varia de peça para peça |
-| Gente estilizada | [Quaternius, bases](https://quaternius.itch.io/universal-base-characters) | CC0 | montar | 6 corpos, 20 cabelos, ~13 mil triângulos em média |
+| Gente estilizada | [Quaternius, bases](https://quaternius.itch.io/universal-base-characters) | CC0 | montar | 2 corpos, 5 cabelos e 1 barba na versão grátis (conferido na amostra, seção 9) |
 | Fantasia (cavaleiro, mago, nobre) | [Quaternius, roupas](https://quaternius.itch.io/modular-character-outfits-fantasy) | CC0 | montar | 12 roupas em 62 peças, 3 cores cada, com controle de músculo |
 | Bicho, robô, comida, monstro, objeto | [100Avatars](https://github.com/ToxSam/open-source-avatars) | CC0 | escolher | 300 personagens; a 3ª série é a mais bonita |
 | Voxel | [100Avatars, versão voxel](https://github.com/PolygonalMind/100Avatars/releases) | CC0 | escolher | existe para todos os 200 das séries 1 e 2; ~800 a 1.600 triângulos |
@@ -155,9 +155,13 @@ Os candidatos dos 100Avatars, medidos no cabeçalho de cada arquivo (sem baixar 
 O protótipo descartável está na branch `prototipo/fase-25`, e as fotos ficam fora do repositório, em `game-hub-referencias/fase-25/amostra/`.
 
 - **As animações de hoje servem em todos.** Os 16 personagens e os 2 corpos da Quaternius param, andam e acenam com os clipes da Fase 24, sem mudar nenhum clipe. O conversor vira o VRM 0.x para a frente do hub, dá os nomes humanoides aos ossos e cria os que faltam (o alto do peito, os dedos do pé e as pontas).
-- **O tamanho cabe.** Com as imagens a 1024 px, os 15 personagens dos 100Avatars caem de 71 para 45 MB.
+- **O tamanho cabe.** Com as imagens a 1024 px, os 15 personagens dos 100Avatars caem de 71 para 45 MB. Depois de importados pela Godot, os 16 da galeria somam 40 MB no pacote.
 - **A licença foi lida duas vezes.** Doze personagens apontam para uma segunda ficha: uso para todos, modificação permitida e crédito dispensado. Ela só pede que não se use em conteúdo discriminatório.
-- **A Quaternius grátis tem menos do que o anunciado:** 2 corpos (e não 6), 6 cabelos e 2 roupas, todas de fantasia. O rosto não pisca nem mexe a boca; as formas teriam de ser feitas por nós.
+- **A Quaternius grátis tem menos do que o anunciado:** 2 corpos (e não 6), 5 cabelos, 1 barba e 2 roupas, todas de fantasia. O rosto não pisca nem mexe a boca; as formas teriam de ser feitas por nós.
 - **O MakeHuman barra robôs de IA**, por excesso de tráfego. Os pacotes dele são baixados pelo dono, no navegador.
+- **O MakeHuman entrega a gente comum.** O homem e a mulher da amostra usam roupa do dia a dia, piscam, abrem a boca e andam com os clipes de hoje. Cada um tem de 30 a 41 mil triângulos e pesa de 6 a 7 MB no pacote. Falta capricho: a sobrancelha sai preta e fina, a borda do cabelo é serrilhada, a boca aberta no máximo exagera e não há dentes.
+- **A roupa acompanha o corpo.** O mesmo corpo em quatro formas (magro, médio, forte e pesado) mantém o número de pontos no corpo e nas roupas, e por isso a forma pode virar um controle. O esqueleto muda junto: a cabeça sobe ou desce até 13 cm, quase tudo por causa da altura.
+- **Peça solta atravessa a outra.** A blusa e a calça de pacotes diferentes se cruzam na cintura, e a pele aparece pela blusa. Os conjuntos inteiros não mostraram isso.
+- **A licença do MakeHuman é por peça, e não por pacote.** No pacote de calçados marcado como CC0, a `culturalibre_heroine_boots_4` é CC-BY e fica fora. Toda peça que entrar no hub tem a ficha lida antes.
 - **O que o plano tem de tratar:** a pose dos dedos (os clipes só mexem o polegar e o indicador), a câmera do provador (o astronauta tapa o espelho), o branco que estoura dentro de casa, e o corpo do yeti, que fica 0,3 m para trás do centro.
 - **A plaquinha dos amigos:** foto da Steam ao lado do nome, com **metade do tamanho** do texto de antes da Fase 25 (pedido do dono ao ver a primeira foto).

@@ -110,6 +110,10 @@ _Evite_: importado, VRM (é o formato do arquivo)
 O material que cobre o **Avatar** inteiro e serve em qualquer um: neon, ouro, argila ou contorno de desenho.
 _Evite_: filtro, efeito, shader
 
+**Plaquinha**:
+A foto, o nome e o estado de um amigo, acima da cabeça dele.
+_Evite_: bubble, balão, etiqueta
+
 **Provador**:
 O espelho da **Casa** em uso para trocar de **Avatar**.
 _Evite_: guarda-roupa, editor, vestiário
