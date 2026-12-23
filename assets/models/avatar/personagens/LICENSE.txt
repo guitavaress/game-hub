@@ -21,6 +21,10 @@ A. DA STUFFIN3D
 
 B. DA COLEÇÃO 100AVATARS (https://github.com/ToxSam/open-source-avatars)
 
+Os 15 são das séries R1, R2 e R3 da 100Avatars, criadas pela Polygonal Mind. Em 2026-12-23, a
+lista da coleção (data/projects.json) dizia CC0 para as três. Nenhum é da VIPE Heroes Genesis,
+da mesma lista, que é CC-BY; "VIPEDeployer" é só um nome escrito dentro de quatro arquivos.
+
 A ficha dentro de cada arquivo diz: licença CC0, uso permitido a todos, uso comercial permitido.
 Doze deles apontam também para uma segunda ficha (o endereço está na linha "segunda ficha"),
 lida em 2026-12-23: uso para todos, modificação permitida, crédito dispensado; ela só pede que o

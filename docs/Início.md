@@ -7,8 +7,9 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 ## Agora
 - **Em andamento (desde 2026-12-23):** [Fase 25, Avatares sem limite](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
   - **O que muda:** o espelho vira um Provador com Personagens (16 prontos), Montar e Trazer. Os hologramas dos amigos viram personagens, com uma plaquinha pequena acima da cabeça.
-  - **O brilho exagerado:** à noite o espelho já fica limpo, sem a névoa da barra de luz, e o rosto aparece (25.2). O branco dos personagens claros se resolve na 25.3.
-  - **Agora:** a base dos avatares está pronta (25.1): quem abre o hub pela primeira vez já é o astronauta. Vêm os 16 personagens (25.3), a plaquinha (25.7) e a prova do Montar (25.12), que espera o seu "segue".
+  - **O brilho exagerado:** à noite o espelho já fica limpo, sem a névoa da barra de luz, e o rosto aparece (25.2). Os personagens brancos também não estouram mais (25.3).
+  - **Agora:** a base (25.1), os 16 personagens (25.3) e a plaquinha pequena (25.7) estão prontos. Vêm a tela de escolha no espelho (25.4), as mãos e o piscar (25.5) e os amigos como personagens (25.8).
+  - **Espera você:** a prova do Montar (25.12) está pronta para ver em `ABRIR_AMOSTRA.bat`; o resto dele anda depois do seu "segue".
 - **Feita (2026-12-23):** [Fase 24, O corpo com peso](plans/fase-24.md), na `main` pelo PR #17, com o [Release 0.24.0](https://github.com/guitavaress/game-hub/releases/tag/v0.24.0). Tem o [spec](plans/fase-24-spec.md) e as palavras novas no [glossário](GLOSSARIO.md). As decisões são as das suas duas rodadas de respostas.
   - **O que muda:** o seu corpo, o das visitas e o dos hologramas andam com peso, pisam em cada degrau e giram com os pés. A mão vai à maçaneta e ao botão do elevador, e a tecla G abre uma roda com seis gestos.
   - **Antes dela, os seus dois consertos:** o hub não fecha mais ao trocar a casa estando na praça (24.1), e a janela vira uma só, com o vão seco (24.2). Estão no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1), na `main`.

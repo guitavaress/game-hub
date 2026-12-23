@@ -122,7 +122,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_mirror` confere o filme e a luz. Uma medida com janela compara antes e depois às 16h e às 22h, com o Clássico, o astronauta e o esqueleto (os números do "Pronto quando").
   - Manual: à noite, olhar o espelho: a imagem fica limpa, sem véu.
   - Commit: `Fase 25.2: A luz do espelho`
-- [ ] **25.3 Os 16 personagens** (grande: modelos 3D · Opus, worker · high · trilha B)
+- [x] **25.3 Os 16 personagens** — `4df0bb9`, 2026-12-23 (grande: modelos 3D · Opus, worker · high · trilha B)
   - Faz: os conversores refazíveis (o do VRM e o do astronauta), os 16 `.glb`, os retratos da grade e as linhas do catálogo.
     - A lista: Astronauta branco, AstroNacho, CoolTiger, BotBunny, GoodKnight, UrbanTV, MushroomFairy (se a ponta do pé ficar feia, entra o Teddy), YetiDude, MeganTheFox, Cyberpal, SportMecha, GhostPumpking, CuteSaurus, ChillPenguin, Avocado e Skelly.
     - O teto da pintura, o yeti no centro do corpo e os `mipmaps` ligados nas imagens.
@@ -149,7 +149,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_voice` (silêncio dá 0, fala dá mais que 0, sair zera) e `check_remote_avatar`.
   - Manual: um encontro com duas janelas; falar numa e ver a boca na outra.
   - Commit: `Fase 25.6: A boca com a voz`
-- [ ] **25.7 A plaquinha** (pequena · Sonnet, worker · medium · trilha A)
+- [x] **25.7 A plaquinha** — `18a926f`, 2026-12-23 (pequena · Sonnet, worker · medium · trilha A)
   - Faz: a foto ao lado do nome, na metade do tamanho de hoje; a opção "Foto e nome acima dos amigos" em Configurações › Amigos, ligada de fábrica. Desligada, some tudo acima da cabeça, e olhar para o amigo ainda mostra o cartão de baixo. Quando uma plaquinha cobre a outra, a mais longe esmaece.
   - Arquivos: `components/name_plate/name_plate.gd` (novo), `components/friend_npc/friend_npc.gd`, `autoload/app_config.gd`, `ui/settings_view.gd`.
   - Teste: `tests/check_name_plate.gd` (novo), `check_holograms`, `check_theme`. Os valores de partida são os do protótipo.
@@ -181,7 +181,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 25.11: A medida da galeria`
 
 **Parte 2: o Montar**
-- [ ] **25.12 A prova do Montar** (grande: protótipo e portão · Opus, worker · high · trilha B)
+- [x] **25.12 A prova do Montar** — `e1220c9`, 2026-12-23 (grande: protótipo e portão · Opus, worker · high · trilha B)
   - Faz: um homem e uma mulher do MakeHuman com o rosto caprichado, no protótipo. Nada vai para a `fase-25`. Ela responde:
     1. **O rosto:** a sobrancelha, a borda do cabelo, a pele, os dentes e o tanto que a boca abre.
     2. **As quatro formas** com o esqueleto acompanhando, andando e sentando, sem rasgar a roupa.
@@ -292,6 +292,13 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-23: **o godot-vrm sai do plano,** porque a Godot já abre o VRM sozinha.
 - 2026-12-23: **a revisão da 25.1** achou o cone do capacete na 1ª pessoa. O conserto é a malha sem cabeça, na 25.3, para os 16. Os dois acertos pequenos entraram na 25.1.1; o `friend_npc` ouvir `model_changed` fica para a 25.8.
 - 2026-12-23: **a luz do espelho (25.2) custa 0,017 ms na tela escondida, e o provador da cabana fica em 41 de 255 às 22h** (antes: 150). A meta era 35; aceito, porque sem barra nenhuma ela já dá 33.
+- 2026-12-23: **olhando reto para baixo (25.3),** a malha sem cabeça ganhou um remendo da cor da roupa na gola de sete personagens. O Abacate mostra só os braços e as pernas.
+- 2026-12-23: **a licença dos 15 da galeria** foi conferida na lista da coleção: são das séries R1, R2 e R3 da 100Avatars (Polygonal Mind), CC0.
+- 2026-12-23: **a prova do Montar (25.12) deu certo,** e espera o seu "segue". O que ela muda no plano:
+  - a roupa é vestida na hora de montar, e a forma mora só no corpo (no lugar das formas de mistura em cada peça);
+  - o teto da pasta das peças passa de 18 para 25 MB, para as pinturas ficarem no formato que a placa lê direto;
+  - ficam fora um cabelo que tapa o rosto, dois calçados em que a meia fura e as peças que não são CC0;
+  - os chapéus são o fedora e dois feitos por nós, se ficarem bons.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub: o seu avatar é o de sempre, com as suas cores.
