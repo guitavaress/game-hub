@@ -39,9 +39,12 @@ enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
 ## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
 ## parte da pose que o anterior deixou). Quem entra depois só acha o lugar dele na
-## lista: "Feet" (24.8: o raio e a trava do pé), "Look" (24.9: o tronco e a cabeça) e
-## "Hand" (24.10). Deitado ou sentado, os do meio desligam.
-const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Feet", &"Look", &"Hand", &"HeadHider"]
+## lista: "Look" (24.9: o tronco e a cabeça) e "Hand" (24.10). Os pés no chão (24.8) são
+## parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
+## Deitado ou sentado, os do meio desligam.
+const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"HeadHider"]
+## O DETALHE dos pés no chão (24.8): pela distância da câmera (o normal), sempre ou nunca.
+enum Detail { AUTO, FULL, SIMPLE }
 ## Quanto o osso da cabeça encolhe ao esconder (não é zero, que quebra a matriz).
 const HIDDEN_HEAD_SCALE: float = 0.001
 ## O osso encolhido ao esconder a cabeça (Fase 20.3): o pescoço, que leva a
@@ -88,6 +91,7 @@ var _palette: ShaderMaterial
 ## O movimento (criado no primeiro move() ou settle()).
 var _motion: AvatarMotion
 var _legs: AvatarLegs
+var _detail: Detail = Detail.AUTO
 
 
 ## A máscara de "layers" que deixa o corpo só no reflexo.
@@ -214,7 +218,7 @@ func move(velocity: Vector3, on_floor: bool) -> void:
 	_make_motion()
 	var jumped := _motion.feed(global_transform.orthonormalized(), velocity, on_floor)
 	if jumped != Transform3D.IDENTITY:
-		_legs.carry(jumped)
+		_legs.feet.carry(jumped)
 
 
 ## Recomeça a pose já, de frente e sem transição: chegou a um lugar novo.
@@ -242,6 +246,21 @@ func is_airborne() -> bool:
 ## a câmera; de lado, ele só acompanha em parte.
 func get_hips_turn() -> float:
 	return _motion.hips_turn() if _motion != null else 0.0
+
+
+## Os pés acham o chão e ficam onde pisaram (AvatarFeet)? No normal, só nos corpos perto
+## da câmera; o teste e a captura escolhem.
+func set_detail(level: Detail) -> void:
+	_detail = level
+
+
+func get_detail() -> Detail:
+	return _detail
+
+
+## Os pés deste corpo (null em quem nunca andou), para os testes e a medida.
+func get_feet() -> AvatarFeet:
+	return _legs.feet if _legs != null else null
 
 
 ## Anda o tempo do corpo (o _process chama; o teste também, para escolher a taxa de

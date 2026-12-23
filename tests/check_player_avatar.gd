@@ -206,13 +206,16 @@ func _run() -> void:
 	_check("no ar, o pé segue encolhido (%.0f cm antes, %.0f depois)" % [before * 100.0, highest[0] * 100.0],
 			not player.is_on_floor() and before > 0.15 and highest[0] > before - 0.05)
 	await create_timer(1.5).timeout
+	# A altura de antes, e não uma fixa: na praça, o pé está em cima da placa (24.8).
+	var standing: float = highest[0]
 	player.toggle_view()
-	var lifted := 0.0
+	var moved := 0.0
 	var until := Time.get_ticks_msec() + 900
 	while Time.get_ticks_msec() < until:
 		await process_frame
-		lifted = maxf(lifted, highest[0])
-	_check("parado, a troca de visão não mexe os pés (tornozelo até %.1f cm)" % (lifted * 100.0), lifted < 0.09)
+		moved = maxf(moved, absf(highest[0] - standing))
+	_check("parado, a troca de visão não mexe os pés (o tornozelo, a %.1f cm, muda até %.1f cm em toda a transição)" % [
+			standing * 100.0, moved * 100.0], standing > 0.03 and moved < 0.01)
 	full_skeleton.skeleton_updated.disconnect(feet)
 
 	print("== em casa ==")

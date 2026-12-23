@@ -18,6 +18,8 @@ extends Node3D
 ##   - as COLISÕES, em caixas (o modelo não tem nenhuma): as paredes de toras,
 ##     a soleira da porta, a varanda, uma rampa invisível nos degraus (o jogador
 ##     não sobe degrau sozinho), os guarda-corpos, a chaminé, a lenha e o cepo;
+##   - a SUPERFÍCIE DOS PÉS (24.8): os degraus de verdade, numa camada que só os
+##     pés do corpo enxergam (AvatarFeet). O jogador continua na rampa;
 ##   - o TELHADO DA CHUVA: caixas de colisão das partículas nas duas águas do
 ##     telhado e na varanda (a neve e a chuva param no telhado e não entram na
 ##     varanda); a caixa da própria sala desce até embaixo do telhado
@@ -66,6 +68,11 @@ const POST_Z: float = 5.8
 const RAIL_HEIGHT: float = 0.9
 ## A rampa invisível da escada: do bico da varanda até este z, na neve (~27°).
 const STAIR_RAMP_END: float = 6.9
+## Os dois degraus de pedra do modelo (tools/blender/gerar_cabana_fora.py): a altura e
+## o piso de cada um, e o quanto cada um entra debaixo do de cima.
+const STEP_RISE: float = 0.17
+const STEP_TREAD: float = 0.28
+const STEP_TUCK: float = 0.02
 const CHIMNEY_X: Vector2 = Vector2(-3.55, -1.85)
 const CHIMNEY_Z: Vector2 = Vector2(-4.95, -3.93)
 const CHIMNEY_TOP: float = 2.4
@@ -262,7 +269,10 @@ func _build_bodies() -> void:
 	_box(wood, Vector3(PORCH_X.y - 0.16, 0.0, PORCH_Z.x), Vector3(PORCH_X.y, rail_top, POST_Z + 0.06))
 	# A escada: uma rampa invisível do bico da varanda até a neve (o jogador
 	# não sobe degrau sozinho) e os corrimãos dos dois lados dela.
-	_ramp(stone, STAIR_X, PORCH_Z.y, STAIR_RAMP_END, 0.0, snow)
+	var ramp := _body("CabinRamp", "")
+	AvatarFeet.hide_from_feet(ramp)
+	_ramp(ramp, STAIR_X, PORCH_Z.y, STAIR_RAMP_END, 0.0, snow)
+	_build_steps()
 	for x: float in [STAIR_X.x - 0.04, PORCH_X.y - 0.1]:
 		_box(stone, Vector3(x - 0.07, snow, POST_Z), Vector3(x + 0.07, rail_top, 6.6))
 	# A chaminé (a base e o degrau), a lenha e o cepo.
@@ -270,6 +280,16 @@ func _build_bodies() -> void:
 	_box(wood, Vector3(WOODPILE_X.x, snow, room.y), Vector3(WOODPILE_X.y, WOODPILE_TOP, WOODPILE_Z.y))
 	_box(stone, Vector3(STUMP.x - STUMP_RADIUS, snow, STUMP.y - STUMP_RADIUS),
 			Vector3(STUMP.x + STUMP_RADIUS, -0.09, STUMP.y + STUMP_RADIUS))
+
+
+## Onde os pés pisam na escada: os dois degraus (depois deles, a neve). Eles passam pela
+## rampa invisível, e o jogador passa pelos degraus.
+func _build_steps() -> void:
+	var steps := AvatarFeet.make_surface("CabinSteps")
+	add_child(steps)
+	for i: int in [1, 2]:
+		var to := PORCH_Z.y + STEP_TREAD * i
+		_box(steps, Vector3(STAIR_X.x, -FLOOR_LIFT - 0.2, to - STEP_TREAD - STEP_TUCK), Vector3(STAIR_X.y, -STEP_RISE * i, to))
 
 
 func _body(body_name: String, footstep: String) -> StaticBody3D:
