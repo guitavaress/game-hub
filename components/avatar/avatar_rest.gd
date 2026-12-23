@@ -92,6 +92,11 @@ var _thigh: float = 0.4
 var _shin: float = 0.4
 
 
+## O corpo trocou de modelo (25.1): o descanso é lido de novo na próxima pose.
+func forget_skeleton() -> void:
+	_rest.clear()
+
+
 ## Os ângulos (graus) de cada parte do corpo para um "amount", no plano do
 ## corpo: 0 = em pé; 90 = deitado (o tronco cai para trás, a perna sobe para a
 ## frente). Mais "hips", a altura do quadril (m).

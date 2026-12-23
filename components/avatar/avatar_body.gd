@@ -28,20 +28,26 @@ extends Node3D
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
+## Fase 25.1: o corpo TROCA DE MODELO com o hub rodando. Quem o usa só entrega outra receita
+## (apply_spec), a qualquer hora. O modelo novo carrega em segundo plano (AvatarModel), o de
+## antes fica até ele chegar, e só o último pedido vale. As peças deste arquivo mudam para o
+## esqueleto novo com o que sabem: o gesto, a fase do passo, a cama e a cabeça escondida
+## seguem de onde estavam.
+##
 ## Uso (antes do add_child):
 ##   var body := AvatarBody.new()
 ##   body.spec = AvatarSpec.from_dict(dados)   # null = cores padrão
 ##   add_child(body)                            # ajusta e pinta aqui
 ##   body.play_idle()
 
-## Um modelo por corpo do AvatarSpec.BODIES.
-const BODY_SCENES: Dictionary[String, PackedScene] = {
-	"human": preload("res://assets/quaternius/animated_human.glb"),
-}
+## O esqueleto e as malhas são outros (o corpo trocou de modelo): quem os guardou pergunta
+## de novo. O AnimationPlayer é sempre o mesmo.
+signal model_changed
+
 const PALETTE_SHADER: Shader = preload("res://components/avatar/avatar_palette.gdshader")
 const IDLE_ANIMATION: String = AvatarClips.IDLE
-## A altura (m) do topo da cabeça até a sola. O corpo sempre teve este tamanho na
-## tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
+## A altura (m) do Clássico, do topo da cabeça até a sola. O corpo sempre teve este tamanho
+## na tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
 const DEFAULT_HEIGHT: float = 1.797
 ## Como o corpo faz sombra: normal, nenhuma, ou só a sombra (o corpo some e a
 ## sombra fica; é como a sombra com cabeça aparece mesmo na primeira pessoa).
@@ -73,9 +79,9 @@ const REFLECTION_LAYER: int = 19
 const VIEW_LAYER: int = 17
 const INDOOR_VIEW_LAYER: int = 16
 
-## As cores (null = as padrão do AvatarSpec).
+## A receita (null = o Clássico, com as cores padrão). Depois do add_child, só o apply_spec a muda.
 var spec: AvatarSpec
-## Altura do topo da cabeça até a sola, em metros.
+## A altura do modelo de agora, do topo da cabeça até a sola, em metros.
 var height: float = DEFAULT_HEIGHT
 ## Se tiver, troca a paleta (o holograma de um amigo sem avatar).
 var override_material: Material
@@ -89,6 +95,9 @@ var _head_hidden: bool = false
 var _head_modifier: HeadHider
 ## As poses de sentar e deitar (criado na primeira vez que o corpo deita).
 var _rest_modifier: AvatarRest
+## O modelo de agora e a chave do pedido (AvatarModel); são diferentes enquanto ele carrega.
+var _shown: AvatarModel
+var _wanted: String = ""
 var _model: Node3D
 var _skeleton: Skeleton3D
 var _animation_player: AnimationPlayer
@@ -141,44 +150,127 @@ static func zone_index(v: float) -> int:
 
 
 func _ready() -> void:
-	var body_id := spec.body if spec != null else "human"
-	var scene: PackedScene = BODY_SCENES.get(body_id, BODY_SCENES["human"])
-	_model = scene.instantiate() as Node3D
-	add_child(_model)
-	for node in _model.find_children("*", "MeshInstance3D", true, false):
-		_meshes.append(node as MeshInstance3D)
-	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	# O corpo vem sem animação: os clipes são os mesmos para todos os corpos.
 	_animation_player = AnimationPlayer.new()
-	_model.add_child(_animation_player)
 	_animation_player.add_animation_library(&"", AvatarClips.library())
-
 	_palette = ShaderMaterial.new()
 	_palette.shader = PALETTE_SHADER
 	_palette.set_shader_parameter("zone_limits", Vector4(ZONE_LIMITS[0], ZONE_LIMITS[1],
 			ZONE_LIMITS[2], ZONE_LIMITS[3]))
-	apply_spec(spec)
-	for mesh in _meshes:
-		mesh.material_override = override_material if override_material != null else _palette
-		mesh.material_overlay = overlay_material
+	_head_modifier = HeadHider.new()
+	_head_modifier.active = _head_hidden
 	if not cast_shadows and _shadow_mode == ShadowMode.NORMAL:
 		_shadow_mode = ShadowMode.OFF
-	_apply_shadow_mode()
-	_head_modifier = HeadHider.new()
-	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
-	_head_modifier.active = _head_hidden
-	_add_modifier(&"HeadHider", _head_modifier)
-	_fit()
+	var model := AvatarModel.at_hand(AvatarModel.key_of(spec))
+	_wear(model if model != null else AvatarModel.at_hand(AvatarSpec.CLASSIC))
+	# O primeiro modelo ainda carrega: o Clássico só empresta o esqueleto, sem aparecer.
+	_model.visible = model != null
+	apply_spec(spec)
 	set_process(_motion != null or _look != null)
+
+
+## Voltou para a árvore com um pedido que chegou enquanto estava fora.
+func _enter_tree() -> void:
+	if _shown != null and _shown.key != _wanted:
+		apply_spec.call_deferred(spec)
 
 
 func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Troca as cores na hora (o espelho chama a cada amostra clicada).
+## Troca a RECEITA, a qualquer hora. No mesmo modelo, as cores mudam já; noutro, tudo muda
+## quando ele chega (o Clássico e o que outro corpo já usa chegam na hora).
 func apply_spec(new_spec: AvatarSpec) -> void:
 	spec = new_spec
+	if _shown == null:
+		return  # antes do add_child: o _ready a usa
+	_wanted = AvatarModel.key_of(spec)
+	if _shown.key == _wanted:
+		_model.visible = true
+		_paint()
+		return
+	var model := AvatarModel.at_hand(_wanted) if is_inside_tree() else null
+	if model != null:
+		_wear(model)
+	elif is_inside_tree():
+		AvatarModel.ask(_wanted, _on_model_ready)
+
+
+## Um modelo pedido chegou. Se já não é o último pedido, ele não interessa.
+func _on_model_ready(key: String) -> void:
+	if key == _wanted and key != _shown.key and is_inside_tree():
+		_wear(AvatarModel.at_hand(key))
+
+
+## VESTE UM MODELO: ele entra no lugar do de antes, com a mesma aparência (camadas, sombra,
+## transparência, holograma), e as peças do corpo mudam para o esqueleto dele.
+func _wear(model: AvatarModel) -> void:
+	var old_model := _model
+	var old_mesh: MeshInstance3D = _meshes[0] if not _meshes.is_empty() else null
+	var old_twin: MeshInstance3D = _shadow_twins[0] if not _shadow_twins.is_empty() else null
+	var old_modifiers: Array[SkeletonModifier3D] = [_head_modifier]
+	if old_model != null:
+		old_modifiers.assign(_skeleton.get_children().filter(func(n: Node) -> bool: return n is SkeletonModifier3D))
+	_shown = model
+	_model = model.root
+	height = model.height
+	add_child(_model)
+	_meshes = []
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		_meshes.append(node as MeshInstance3D)
+	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	for mesh in _meshes:
+		if override_material != null:
+			mesh.material_override = override_material
+		elif model.uses_palette:
+			mesh.material_override = _palette
+		mesh.material_overlay = overlay_material
+		if old_mesh != null:
+			mesh.transparency = old_mesh.transparency
+			_swap(mesh, old_mesh.layers)
+	_paint()
+	_apply_shadow_mode()
+	_shadow_twins = []
+	if old_twin != null:
+		set_shadow_twin_layers(old_twin.layers)
+		for twin in _shadow_twins:
+			twin.visible = old_twin.visible
+			twin.cast_shadow = old_twin.cast_shadow
+	_fit()
+	if old_model != null:
+		_animation_player.get_parent().remove_child(_animation_player)
+	_model.add_child(_animation_player)
+	for modifier in old_modifiers:
+		if modifier.get_parent() != null:
+			modifier.get_parent().remove_child(modifier)
+		_add_modifier(StringName(modifier.name) if old_model != null else &"HeadHider", modifier)
+	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
+	if old_model == null:
+		return
+	if _motion != null:
+		_motion.move_to(_model, _animation_player)
+		_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+		_legs.setup(self, _motion, _skeleton)
+	if _look != null:
+		_look.setup(self, _skeleton)
+	if _hand != null:
+		_hand.setup(self, _skeleton)
+	if _rest_modifier != null:
+		_rest_modifier.forget_skeleton()
+	remove_child(old_model)
+	old_model.queue_free()
+	# A pose já neste quadro: sem isto, o modelo apareceria um quadro com os braços em T.
+	if _motion != null:
+		_motion.pose_clips(0.0)
+		_skeleton.advance(0.0)
+	else:
+		_animation_player.advance(0.0)
+	model_changed.emit()
+
+
+## Põe as cores da receita na paleta (só o Clássico a usa).
+func _paint() -> void:
 	var colors := spec if spec != null else AvatarSpec.new()
 	for zone in AvatarSpec.ZONES:
 		_palette.set_shader_parameter(zone + "_color", colors.get_color(zone))
@@ -470,6 +562,7 @@ func _make_look() -> void:
 	if _look != null:
 		return
 	_look = AvatarLook.new()
+	_look.active = false
 	_look.setup(self, _skeleton)
 	_add_modifier(&"Look", _look)
 

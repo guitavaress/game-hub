@@ -132,6 +132,7 @@ const AVATAR_SECTION_TEXT: String = """
 [avatar]
 
 ; O seu avatar: o corpo e a cor de cada parte, como "#rrggbb".
+; O corpo: "human" (o Clássico) ou um personagem, como "astronauta".
 ; Vazio = a cor padrão. As partes: pele (skin: rosto, braços, mãos e pés),
 ; olhos e sobrancelhas (eyes), cabelo (hair), camiseta (shirt) e calça (pants).
 body="human"
@@ -141,6 +142,12 @@ hair=""
 shirt=""
 pants=""
 """
+## Num config.cfg novo, o avatar é o astronauta (Fase 25.1). O arquivo de antes que não tem a
+## seção é de quem já usava o hub: ganha a de cima, com o Clássico.
+const FIRST_AVATAR_LINE: String = "body=\"astronauta\""
+
+## As linhas da seção [avatar] que não são cores.
+const AVATAR_KEYS: Array[String] = ["body", "finish", "walk", "parts"]
 
 ## Seção dos apps (Fase 14.2), acrescentada do mesmo jeito.
 const APPS_SECTION_TEXT: String = """
@@ -508,28 +515,44 @@ func set_home_neon_color(html: String) -> void:
 
 
 ## O avatar (seção [avatar], Fase 13.6), no formato do AvatarSpec.to_dict():
-##   {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "", ...}}
-## O AppConfig guarda só os textos e não sabe quais são as partes: "colors"
-## traz cada linha da seção que não seja "body" ("" = a cor padrão). Quem
-## entende as cores é o AvatarSpec.from_dict.
+##   {"version": 2, "body": "human", "colors": {"skin": "#c68e64", ...},
+##    "finish": 0, "walk": 0, "parts": "0a1b"}
+## Só o autoload Avatars usa esta função e a de baixo. O AppConfig não sabe quais são as cores:
+## "colors" traz cada linha escrita da seção que não seja uma das outras chaves (vazia = a cor
+## padrão, e fica de fora). As peças moram em hexadecimal. Quem confere é o AvatarSpec.from_dict.
 func get_avatar() -> Dictionary:
 	var colors := {}
 	if _config.has_section("avatar"):
 		for key in _config.get_section_keys("avatar"):
-			if key != "body":
-				colors[key] = str(_config.get_value("avatar", key, "")).strip_edges()
+			var color := str(_config.get_value("avatar", key, "")).strip_edges()
+			if not key in AVATAR_KEYS and not color.is_empty():
+				colors[key] = color
 	var body := str(_config.get_value("avatar", "body", "human")).strip_edges().to_lower()
-	return {"version": 1, "body": body, "colors": colors}
+	return {"version": 2, "body": body, "colors": colors, "finish": _config.get_value("avatar", "finish", 0),
+			"walk": _config.get_value("avatar", "walk", 0), "parts": _config.get_value("avatar", "parts", "")}
 
 
-## Grava o avatar (o mesmo formato do get_avatar), uma linha por cor, e avisa
-## uma vez só: settings_changed("avatar", "colors").
+## Grava o avatar inteiro (o formato do AvatarSpec.to_dict), uma linha por cor, e avisa
+## uma vez só: settings_changed("avatar", "colors"). A cor que não veio volta à padrão.
 func set_avatar(data: Dictionary) -> void:
-	_set_option("avatar", "body", str(data.get("body", "human")).strip_edges().to_lower(), false)
-	var colors: Variant = data.get("colors", {})
-	if colors is Dictionary:
-		for key: Variant in colors:
-			_set_option("avatar", str(key), str(colors[key]).strip_edges(), false)
+	var parts: Variant = data.get("parts", "")
+	var rows := {
+		"body": str(data.get("body", "human")).strip_edges().to_lower(),
+		"finish": int(data.get("finish", 0)),
+		"walk": int(data.get("walk", 0)),
+		"parts": parts.hex_encode() if parts is PackedByteArray else str(parts),
+	}
+	if _config.has_section("avatar"):
+		for key in _config.get_section_keys("avatar"):
+			if not rows.has(key):
+				rows[key] = ""
+	var colors: Dictionary = data.get("colors", {})
+	for key: String in colors:
+		rows[key] = str(colors[key]).strip_edges()
+	for key: String in rows:
+		# Cada linha regrava o arquivo: só as que mudaram.
+		if var_to_str(_config.get_value("avatar", key, "")) != var_to_str(rows[key]):
+			_set_option("avatar", key, rows[key], false)
 	settings_changed.emit("avatar", "colors")
 
 
@@ -680,7 +703,7 @@ func _write_default_file() -> void:
 	if file == null:
 		push_warning("Não consegui criar %s." % CONFIG_PATH)
 		return
-	file.store_string(DEFAULT_CONFIG_TEXT)
+	file.store_string(DEFAULT_CONFIG_TEXT + AVATAR_SECTION_TEXT.replace("body=\"human\"", FIRST_AVATAR_LINE))
 	file.close()
 
 

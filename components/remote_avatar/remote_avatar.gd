@@ -77,14 +77,10 @@ func _process(delta: float) -> void:
 	step(delta)
 
 
-## Pinta pelo dicionário do avatar (o formato do AvatarSpec.to_dict()). O
-## AvatarSpec.from_dict já trata tudo que é inválido (corpo, cor, tipo errado).
+## O avatar desta pessoa, pelo dicionário (o formato do AvatarSpec.to_dict()), antes ou depois
+## do add_child. O AvatarSpec.from_dict já trata tudo que é inválido (corpo, cor, tipo errado).
 func setup(avatar: Dictionary) -> void:
-	var spec := AvatarSpec.from_dict(avatar)
-	if _body.is_node_ready():
-		_body.apply_spec(spec)
-	else:
-		_body.spec = spec
+	_body.apply_spec(AvatarSpec.from_dict(avatar))
 
 
 ## Recebe uma pose. Campo faltando, de tipo errado ou número inválido: ignora.

@@ -8,6 +8,7 @@
 - `autoload/app_launcher.gd` — AppLauncher: abre um app comum (navegador, terminal...) e percebe quando ele
 - `autoload/app_library.gd` — AppLibrary: a lista dos programas instalados (autoload), a "estante de apps".
 - `autoload/app_sessions.gd` — AppSessions: liga "app aberto" a "janela do compositor" (autoload, Fase 14.21)
+- `autoload/avatars.gd` — Avatars: QUEM USA QUAL AVATAR (Fase 25.1, autoload). O jogador, o Provador, o encontro e
 - `autoload/desk_layout.gd` — O ARRANJO DAS JANELAS nos monitores da mesa (Fase 14.29). GDScript puro, sem
 - `autoload/desktop_app.gd` — Ficha de um programa instalado (um app comum, não um jogo da Steam).
 - `autoload/feedback_report.gd` — Resumo local: só lê os campos permitidos; nunca envia nem grava dados.
@@ -62,6 +63,7 @@
 - `components/avatar/avatar_hand.gd` — A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
 - `components/avatar/avatar_legs.gd` — O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion
 - `components/avatar/avatar_look.gd` — O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
+- `components/avatar/avatar_model.gd` — QUAL CORPO MOSTRAR (Fase 25.1): escolhe o modelo de uma receita e o carrega. Só o
 - `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
 - `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
@@ -202,7 +204,9 @@
 
 - `profiles/ambience_spec.gd` — Um som ambiente de um bairro (parte do DistrictProfile, Fase 7.2).
 - `profiles/avatar_catalog.gd` — O CATÁLOGO do provador (Fase 13.11): as cores prontas de cada parte do
-- `profiles/avatar_spec.gd` — O AVATAR como dado (Fase 13.6): qual corpo e a cor de cada parte. Vale para
+- `profiles/avatar_character.gd` — Um PERSONAGEM da galeria (Fase 25.1): a ficha de um avatar pronto. É só dado: quem monta
+- `profiles/avatar_gallery.gd` — A GALERIA (Fase 25.1): os personagens que vêm com o hub, na ordem da grade, com o Clássico
+- `profiles/avatar_spec.gd` — A RECEITA de um avatar (Fase 13.6; o formato 2 é da 25.1): qual corpo, as cores, o
 - `profiles/biome_spec.gd` — Aparência e ambiente de um bioma. O perfil só guarda dados.
 - `profiles/day_cycle_spec.gd` — O DIA como uma lista de momentos (Fase 19.4): madrugada, nascer do sol,
 - `profiles/day_moment.gd` — Um MOMENTO do dia (Fase 19.4): a hora e como a cidade fica nela (o sol, o
@@ -229,6 +233,7 @@
 - `tools/filmar_corpo.gd` — Filma o corpo do jogador em cada situação (Fase 24.14), pelo Movie Maker da Godot.
 - `tools/folha_capturas.gd` — Junta várias capturas numa folha só, em grade, para o agente ler uma imagem
 - `tools/gerar_avatar_catalogo.gd` — Gera profiles/avatar_catalog.tres (Fase 13.11) pela própria Godot, para não
+- `tools/gerar_avatar_galeria.gd` — Gera profiles/avatar_gallery.tres (Fase 25.1) pela própria Godot.
 - `tools/gerar_bioma.gd` — Gera os biomas como dado (profiles/biomes/<id>.tres), uma função por bioma.
 - `tools/gerar_cabana.gd` — Gera profiles/homes/cabana.tres (Fase 13.12) pela própria Godot, do zero,
 - `tools/gerar_ciclo_do_dia.gd` — Gera o dia em momentos (Fase 19.4): profiles/day_cycle.tres.

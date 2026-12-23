@@ -47,7 +47,10 @@ var _to_body: Transform3D
 var _scale: float = 1.0
 
 
+## Lê o esqueleto do corpo. De novo quando ele troca de modelo (25.1): os pés recomeçam.
 func setup(owner_body: AvatarBody, its_motion: AvatarMotion, skeleton: Skeleton3D) -> void:
+	forget()
+	_legs.clear()
 	body = owner_body
 	motion = its_motion
 	_to_body = body.global_transform.affine_inverse() * skeleton.global_transform
