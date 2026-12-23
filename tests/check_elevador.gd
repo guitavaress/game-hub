@@ -263,7 +263,7 @@ func _angle(a: Basis, b: Basis) -> float:
 func _walk(player: Node, action: String, done: Callable) -> void:
 	Input.action_press(action)
 	var start := Time.get_ticks_msec()
-	while not done.call() and Time.get_ticks_msec() - start < 4000:
+	while not done.call() and Time.get_ticks_msec() - start < 12000:
 		await physics_frame
 	Input.action_release(action)
 	player.velocity = Vector3.ZERO

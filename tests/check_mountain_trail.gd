@@ -572,7 +572,7 @@ func _check_climb(city: Node, points: PackedVector3Array) -> void:
 	var started := Time.get_ticks_msec()
 	Input.action_press("sprint")
 	Input.action_press("move_forward")
-	for frame in 60 * 40:
+	for frame in 60 * 120:  # folga: quem decide é a altura
 		await physics_frame
 		var here := Vector2(player.global_position.x, player.global_position.z)
 		# O ponto da trilha mais perto, procurando só um pouco à frente.

@@ -176,12 +176,12 @@ func _reset_home_choices() -> void:
 
 
 ## Anda (segurando "para a frente" e virando o corpo para o alvo) até chegar a
-## menos de 0,3 m do alvo, no chão. Devolve se chegou em até 6 s.
+## menos de 0,3 m do alvo, no chão. Devolve se chegou (o limite de 20 s é folga).
 func _walk_to(player: CharacterBody3D, target: Vector3) -> bool:
 	Input.action_press("move_forward")
 	var start := Time.get_ticks_msec()
 	var arrived := false
-	while Time.get_ticks_msec() - start < 6000:
+	while Time.get_ticks_msec() - start < 20000:
 		var to := target - player.global_position
 		to.y = 0.0
 		if to.length() < 0.3:

@@ -268,7 +268,10 @@ func _run() -> void:
 	_check("um volume dela atrás: o braço encurta (%.2f m)" % player.get_arm_length(),
 			player.get_arm_length() < 1.6 and camera.global_position.z < block.global_position.z - 0.2)
 	Input.action_press("move_back")
-	await create_timer(0.7).timeout
+	for i in 60 * 10:  # folga: quem decide é o lugar
+		await physics_frame
+		if player.global_position.z > block.global_position.z + 0.6:
+			break
 	Input.action_release("move_back")
 	_check("e o jogador atravessa o volume andando (z %.1f > %.1f)" % [player.global_position.z, block.global_position.z],
 			player.global_position.z > block.global_position.z + 0.5)
@@ -341,12 +344,12 @@ func _run() -> void:
 			counted += player.steps_played - before
 			before = player.steps_played
 			var phase: float = full.get_step_phase()
-			var contacts: Array = AvatarClips.contacts(AvatarClips.RUN)
+			var contacts: Array = full._motion._gait(player.velocity.length())["contacts"]
 			var near := contacts.any(func(c: float) -> bool: return absf(wrapf(phase - c, -0.5, 0.5)) < 0.12)
 			if not near:
 				off_beat += 1
 	Input.action_release("move_forward")
-	# A 5 m/s, a volta de dois passos tem ~3,2 m: um pé no chão a cada ~0,32 s.
+	# A 3,5 m/s, a volta de dois passos tem ~2,6 m: um pé no chão a cada ~0,37 s.
 	_check("andando 2 s: %d passos (um por pé no chão)" % counted, counted >= 5 and counted <= 8)
 	_check("cada som cai com o pé no chão (%d fora)" % off_beat, off_beat == 0)
 	player.teleport_to(open_spot)

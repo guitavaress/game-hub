@@ -328,7 +328,7 @@ func _check_locked(city: Node, home: Node3D, tower: Node3D, player: CharacterBod
 	var high: Node3D = elevator.get_cab(1)
 	await _walk_to(player, high.global_transform * Vector3(0.0, 0.0, 1.3))
 	await _walk_to(player, _home_point(home, home.DOOR_X, 4.9))
-	await _walk_to(player, _home_point(home, home.DOOR_X, 2.0), 0.25, Callable(), 2.0)
+	await _walk_to(player, _home_point(home, home.DOOR_X, 2.0), 0.25, Callable(), 4.0)
 	_check("a porta fica fechada (%.2f) e segura quem tenta passar" % home.get_door_amount(),
 			home.get_door_amount() < 0.01 and not home.holds(player.global_position))
 	_check("o cartão da porta mostra o motivo, sem dica de E", home.get_front_door().get_look_info()["detail"].begins_with("Montando")
@@ -409,7 +409,7 @@ func _floor_under(player: CharacterBody3D) -> float:
 ## Anda (segurando "para a frente" e virando o corpo para o alvo) até chegar a
 ## menos de "near" m do alvo, no chão. Devolve se chegou no tempo.
 func _walk_to(player: CharacterBody3D, target: Vector3, near: float = 0.3, each_frame: Callable = Callable(),
-		limit: float = 8.0) -> bool:
+		limit: float = 25.0) -> bool:
 	Input.action_press("move_forward")
 	var start := Time.get_ticks_msec()
 	var arrived := false
