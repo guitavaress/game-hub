@@ -249,7 +249,7 @@ func _check_smooth() -> void:
 		Input.action_press("move_forward")
 		await _seconds(0.8)
 		ruler.touched.fill(Vector3.INF)
-		ruler.slip = [0.0, 0.0]
+		ruler.slip = 0.0
 		ruler.skeleton.skeleton_updated.connect(ruler._measure)
 		var eye := Reader.new(camera)
 		root.add_child(eye)
@@ -259,7 +259,7 @@ func _check_smooth() -> void:
 		ruler.skeleton.skeleton_updated.disconnect(ruler._measure)
 		Input.action_release("move_forward")
 		Input.action_release("sprint")
-		var slip := maxf(ruler.slip[0], ruler.slip[1]) * 100.0
+		var slip := ruler.slip * 100.0
 		# Em cada quadro, a câmera anda o que a velocidade manda no tempo dele.
 		eye.steps.remove_at(0)
 		var off := 0
@@ -271,7 +271,7 @@ func _check_smooth() -> void:
 		_check("%.1f m/s: a câmera anda por igual (%d de %d quadros fora, o pior por %.1f cm)" % [speed, off,
 				eye.steps.size(), worst * 100.0], eye.steps.size() > 60 and off * 50 < eye.steps.size())
 		eye.queue_free()
-		_check("e o pé escorrega até %.1f cm" % slip, ruler.poses > 60 and slip < 5.5)
+		_check("e o pé escorrega até %.1f cm" % slip, ruler.poses > 60 and slip < 3.0)
 		await _seconds(0.4)
 	ruler.body.queue_free()
 	Engine.max_fps = 0
