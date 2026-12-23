@@ -17,6 +17,9 @@ extends Node3D
 ##      subindo ou descendo no painel; na chegada, o "plim" e as portas abrem.
 ## O botão do painel (o E) fecha as portas na hora, sem esperar o segundo.
 ##
+## A MÃO (Fase 24.10): quem entra andando aperta o botão do painel sem ninguém pedir, e ele
+## acende. É só o gesto: os tempos são os mesmos com e sem a mão (correndo, trancado...).
+##
 ## Uso (a torre da casa, por exemplo):
 ##   var elevator := Elevator.new()
 ##   add_child(elevator)
@@ -35,6 +38,9 @@ signal arrived(to_index: int)
 const DOOR_DELAY: float = 1.0
 ## Quanto tempo (s) dura a viagem, com as portas fechadas.
 const TRAVEL_SECONDS: float = 4.0
+## A mão desiste do botão neste tempo (s), e fica nele este tanto depois de tocar.
+const PRESS_SECONDS: float = 0.7
+const PRESS_HOLD: float = 0.1
 
 enum State { IDLE, CLOSING, TRAVELING, OPENING }
 
@@ -62,6 +68,11 @@ var _wait: float = 0.0
 var _from: int = -1
 var _to: int = -1
 var _travel_time: float = 0.0
+## Quem está com a mão indo ao botão, de que cabine, há quanto tempo (s), e há quanto ela o toca.
+var _presser: Node3D
+var _press_cab: ElevatorCab
+var _press_time: float = 0.0
+var _press_held: float = 0.0
 
 
 ## Cria as duas cabines (no espaço deste nó) e dá o nome dos andares. O número
@@ -83,6 +94,7 @@ func setup(first_cab: Transform3D, second_cab: Transform3D, first_label: String 
 	_state = State.IDLE
 	_inside = -1
 	_armed = -1
+	_presser = null
 	_refresh_displays()
 
 
@@ -147,6 +159,7 @@ func _physics_process(delta: float) -> void:
 		_armed = inside
 		_wait = 0.0
 		_inside = inside
+	_update_press(player, delta)
 	match _state:
 		State.IDLE:
 			if _armed >= 0 and not is_locked():
@@ -170,6 +183,29 @@ func _physics_process(delta: float) -> void:
 			if _cabs.all(func(cab: ElevatorCab) -> bool: return cab.are_doors_open()):
 				_state = State.IDLE
 				_refresh_displays()
+
+
+## A mão de quem entra vai ao botão da cabine, toca e solta.
+func _update_press(player: Node3D, delta: float) -> void:
+	if _presser != null:
+		_press_time += delta
+		if is_instance_valid(_presser) and _presser.is_hand_touching():
+			_press_held += delta
+			_press_cab.push_button()
+		if not is_instance_valid(_presser) or not _presser.is_hand_reaching() or is_locked() \
+				or _press_held >= PRESS_HOLD or _press_time >= PRESS_SECONDS:
+			if is_instance_valid(_presser):
+				_presser.release_hand()
+			_presser = null
+		return
+	if player == null or _state != State.IDLE or _inside >= 0 or is_locked() or not player.has_method("reach_for"):
+		return
+	for cab in _cabs:
+		if cab.is_entering(player as CharacterBody3D) and player.reach_for(cab.get_press_point()):
+			_presser = player
+			_press_cab = cab
+			_press_time = 0.0
+			_press_held = 0.0
 
 
 func _start_closing(index: int) -> void:

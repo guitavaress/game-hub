@@ -1,0 +1,244 @@
+class_name AvatarHand
+extends SkeletonModifier3D
+## A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
+## da porta, o botão do elevador) e a devolve ao balanço do passo. É a peça "Hand" da ordem
+## dos modificadores: vem depois do tronco e da cabeça, e parte da pose que eles deixaram.
+## O AvatarBody cria (reach, is_touching, release_hand); quem usa o corpo não a conhece.
+##
+## O PONTO é um Node3D: o -Z dele entra na superfície, e o +Y é para cima. Num puxador, a
+## palma encosta na barra, com o polegar para cima; num botão (press_with_finger), é a ponta
+## do indicador. O ponto pode andar (a folha da porta): a mão vai junto.
+##
+## Solta, a mão parte de onde estava EM RELAÇÃO AO CORPO, e não ao mundo: quem segue
+## andando não fica com o braço para trás, e o salto de lugar (o elevador, a casa que muda
+## de endereço) não a estica.
+
+## Quanto (s) a mão leva para chegar e para voltar.
+const REACH_SECONDS: float = 0.35
+const RELEASE_SECONDS: float = 0.30
+## A mão está no ponto a menos disto (m).
+const TOUCH: float = 0.03
+## Até onde (m, no plano) um ponto à altura da mão fica do eixo do corpo e ainda se alcança.
+const FAR: float = 0.78
+## O ombro que avança: o giro do peito e a inclinação para o ponto; o pescoço os desfaz.
+const TWIST: float = deg_to_rad(22.0)
+const LEAN: float = deg_to_rad(8.0)
+## Ele só avança o que falta: tudo com o ponto a mais de y (m, no plano) do eixo do corpo, e
+## nada a menos de x (quem anda até a porta chega perto, e o braço precisa caber ali).
+const ADVANCE: Vector2 = Vector2(0.35, 0.65)
+## O braço quase esticado ainda dobra (reto de todo, o cotovelo treme).
+const STRETCH: float = 0.998
+## O cotovelo: para fora, para baixo e um pouco para trás (o X é o lado do braço).
+const ELBOW: Vector3 = Vector3(0.55, -1.0, -0.25)
+## Do pulso ao meio da palma (m): na direção dos dedos e para dentro da mão.
+const PALM: Vector2 = Vector2(0.085, 0.02)
+## No puxador, os dedos entram um pouco para o lado de dentro do corpo.
+const FINGERS_IN: float = 0.35
+## A parte da torção do pulso que o antebraço leva (sem isto, o pulso quebra).
+const FOREARM_SHARE: float = 0.6
+## Quanto (rad) cada junta do dedo fecha em volta da barra.
+const CURL: float = 0.55
+const FINGERS: Array[String] = ["Index", "Middle", "Ring", "Little"]
+const JOINTS: Array[String] = ["Proximal", "Intermediate", "Distal"]
+const PRESS_META: StringName = &"press_with_finger"
+
+var body: AvatarBody
+
+var _target: Node3D
+## 1 = a mão esquerda (o +X do corpo); -1 = a direita.
+var _side: float = 1.0
+var _press: bool = false
+## Quanto (0 a 1) a mão já foi.
+var _weight: float = 0.0
+## O ponto, no espaço do corpo (o último, depois de soltar), e a distância (m) da mão a ele.
+var _place: Transform3D = Transform3D.IDENTITY
+var _gap: float = INF
+var _to_body: Transform3D
+
+
+## Marca um ponto que se aperta com o dedo, e não com a palma.
+static func press_with_finger(point: Node3D) -> void:
+	point.set_meta(PRESS_META, true)
+
+
+func setup(owner_body: AvatarBody, skeleton: Skeleton3D) -> void:
+	body = owner_body
+	_to_body = body.global_transform.affine_inverse() * skeleton.global_transform
+
+
+## Leva a mão mais perto até "target", até o release().
+func reach(target: Node3D) -> void:
+	_target = target
+	_press = target.has_meta(PRESS_META)
+	_gap = INF
+	_read_place()
+	if _weight <= 0.0:
+		_side = 1.0 if _place.origin.x > 0.0 else -1.0
+
+
+func release() -> void:
+	_target = null
+	_gap = INF
+
+
+## Larga já, sem voltar aos poucos: chegou a um lugar novo, ou é da cama.
+func forget() -> void:
+	release()
+	_weight = 0.0
+
+
+func is_reaching() -> bool:
+	return _target != null
+
+
+## A mão está no ponto (na última pose)?
+func is_touching() -> bool:
+	return _target != null and _gap <= TOUCH
+
+
+## A distância (m) da mão ao ponto na última pose (INF = solta), para os testes.
+func get_gap() -> float:
+	return _gap
+
+
+## A mão que alcança agora (o nome do osso), para os testes.
+func get_hand_bone() -> StringName:
+	return AvatarClips.LEFT_HAND if _side > 0.0 else AvatarClips.RIGHT_HAND
+
+
+## O ponto que encosta (a palma ou a ponta do dedo), a partir do osso da mão.
+func get_contact() -> Vector3:
+	var skeleton := get_skeleton()
+	var hand := _rest(skeleton, get_hand_bone())
+	if _press:
+		return hand.affine_inverse() * _finger_tip(skeleton)
+	return hand.basis.inverse() * (Vector3(_side * PALM.x, -PALM.y, 0.0))
+
+
+func advance(delta: float) -> void:
+	if _target != null and not is_instance_valid(_target):
+		release()
+	var goal := 1.0 if _target != null else 0.0
+	_weight = move_toward(_weight, goal, delta / (REACH_SECONDS if goal > 0.0 else RELEASE_SECONDS))
+	if _target != null:
+		_read_place()
+
+
+func _read_place() -> void:
+	_place = body.global_transform.orthonormalized().affine_inverse() * _target.global_transform.orthonormalized()
+
+
+func _process_modification_with_delta(_delta: float) -> void:
+	var skeleton := get_skeleton()
+	if skeleton == null or _weight <= 0.0:
+		return
+	var weight := smoothstep(0.0, 1.0, _weight)
+	_advance_shoulder(skeleton, weight)
+	_solve_arm(skeleton, weight)
+
+
+## O peito gira até o ombro apontar para o ponto (no máximo TWIST) e se inclina para ele,
+## conforme o ADVANCE.
+func _advance_shoulder(skeleton: Skeleton3D, weight: float) -> void:
+	var way := Vector3(_place.origin.x, 0.0, _place.origin.z)
+	weight *= smoothstep(ADVANCE.x, ADVANCE.y, way.length())
+	way = way.normalized()
+	var ahead := atan2(way.x, way.z) - _side * PI / 2.0
+	var turn := Basis(Vector3.UP.cross(way), LEAN * weight) * Basis(Vector3.UP, clampf(wrapf(ahead, -PI, PI), -TWIST, TWIST) * weight)
+	_turn(skeleton, AvatarClips.CHEST, turn)
+	_turn(skeleton, AvatarClips.NECK, turn.inverse())
+
+
+## O braço por IK de dois ossos, da pose de agora até o ponto.
+func _solve_arm(skeleton: Skeleton3D, weight: float) -> void:
+	var names: Array[StringName] = [AvatarClips.LEFT_UPPER_ARM, AvatarClips.LEFT_LOWER_ARM, AvatarClips.LEFT_HAND]
+	if _side < 0.0:
+		names = [AvatarClips.RIGHT_UPPER_ARM, AvatarClips.RIGHT_LOWER_ARM, AvatarClips.RIGHT_HAND]
+	var upper := _pose(skeleton, names[0])
+	var lower := _pose(skeleton, names[1])
+	var hand := _pose(skeleton, names[2])
+	var goal := _hand_basis() * _rest(skeleton, names[2]).basis
+	var wrist := hand.origin.lerp(_place.origin - goal * get_contact(), weight)
+	var above := upper.origin.distance_to(lower.origin)
+	var below := lower.origin.distance_to(hand.origin)
+	var line := (wrist - upper.origin).normalized()
+	var length := clampf(wrist.distance_to(upper.origin), 0.12, (above + below) * STRETCH)
+	wrist = upper.origin + line * length
+	# O cotovelo sai de onde estava e vai para baixo e para fora.
+	var now := lower.origin - upper.origin
+	var bent := (now - line * now.dot(line)).normalized()
+	var out := ELBOW * Vector3(_side, 1.0, 1.0)
+	out = bent.lerp((out - line * out.dot(line)).normalized(), weight).normalized()
+	out = (out - line * out.dot(line)).normalized()
+	var angle := acos(clampf((above * above + length * length - below * below) / (2.0 * above * length), -1.0, 1.0))
+	var elbow := upper.origin + (line * cos(angle) + out * sin(angle)) * above
+	_turn(skeleton, names[0], Basis(Quaternion(now.normalized(), (elbow - upper.origin).normalized())))
+	lower = _pose(skeleton, names[1])
+	var axis := (wrist - elbow).normalized()
+	lower.basis = Basis(Quaternion((_pose(skeleton, names[2]).origin - lower.origin).normalized(), axis)) * lower.basis
+	# O antebraço leva parte da torção da mão.
+	var straight := lower.basis * _rest(skeleton, names[1]).basis.inverse() * _rest(skeleton, names[2]).basis
+	var off := (goal * straight.inverse()).get_rotation_quaternion()
+	var twist := wrapf(2.0 * atan2(Vector3(off.x, off.y, off.z).dot(axis), off.w), -PI, PI)
+	lower.basis = Basis(axis, twist * FOREARM_SHARE * weight) * lower.basis
+	_write(skeleton, names[1], lower)
+	var end := Transform3D(hand.basis.slerp(goal, weight), _pose(skeleton, names[2]).origin)
+	_write(skeleton, names[2], end)
+	_gap = (end * get_contact()).distance_to(_place.origin) if _target != null else INF
+	_close_fingers(skeleton, end.basis * _rest(skeleton, names[2]).basis.inverse(), weight)
+
+
+## Como a mão gira do descanso em T (os dedos para o lado, o polegar para a frente, a palma
+## para baixo) até o ponto: os dedos para a superfície e o polegar para cima; apertando, a
+## palma fica para baixo.
+func _hand_basis() -> Basis:
+	var into := -_place.basis.z
+	var from := Basis(Vector3(_side, 0.0, 0.0), Vector3.BACK, Vector3(0.0, -_side, 0.0))
+	if _press:
+		return Basis(into, _place.basis.y.cross(into) * -_side, _place.basis.y * -_side) * from.transposed()
+	var fingers := (into + Vector3(-_side * FINGERS_IN, 0.0, 0.0)).normalized()
+	var thumb := (_place.basis.y - fingers * _place.basis.y.dot(fingers)).normalized()
+	return Basis(fingers, thumb, fingers.cross(thumb)) * from.transposed()
+
+
+## Fecha os dedos em volta da barra; apertando, o indicador fica esticado. "turned" é o giro
+## da mão desde o descanso, em que os dedos fecham em volta da frente do corpo.
+func _close_fingers(skeleton: Skeleton3D, turned: Basis, weight: float) -> void:
+	var curl := Basis((turned * Vector3.BACK).normalized(), -_side * CURL * weight)
+	for finger in FINGERS:
+		if _press and finger == "Index":
+			continue
+		for joint in JOINTS:
+			var bone := ("Left" if _side > 0.0 else "Right") + finger + joint
+			if skeleton.find_bone(bone) >= 0:
+				_turn(skeleton, bone, curl)
+
+
+## A ponta do indicador no descanso, no espaço do corpo.
+func _finger_tip(skeleton: Skeleton3D) -> Vector3:
+	var bone := skeleton.find_bone(("Left" if _side > 0.0 else "Right") + "IndexDistal")
+	var ends := skeleton.get_bone_children(bone)
+	return (_to_body * skeleton.get_bone_global_rest(ends[0] if not ends.is_empty() else bone)).origin
+
+
+# --- Os ossos, no espaço do corpo e em metros ---------------------------------------------
+
+func _rest(skeleton: Skeleton3D, bone: StringName) -> Transform3D:
+	var rest := _to_body * skeleton.get_bone_global_rest(skeleton.find_bone(bone))
+	return Transform3D(rest.basis.orthonormalized(), rest.origin)
+
+
+func _pose(skeleton: Skeleton3D, bone: StringName) -> Transform3D:
+	var pose := _to_body * skeleton.get_bone_global_pose(skeleton.find_bone(bone))
+	return Transform3D(pose.basis.orthonormalized(), pose.origin)
+
+
+func _write(skeleton: Skeleton3D, bone: StringName, pose: Transform3D) -> void:
+	var local := _to_body.affine_inverse() * pose
+	skeleton.set_bone_global_pose(skeleton.find_bone(bone), Transform3D(local.basis.orthonormalized(), local.origin))
+
+
+## Gira o osso sem tirá-lo do lugar (o que sai dele vai junto).
+func _turn(skeleton: Skeleton3D, bone: StringName, turn: Basis) -> void:
+	var pose := _pose(skeleton, bone)
+	_write(skeleton, bone, Transform3D(turn * pose.basis, pose.origin))

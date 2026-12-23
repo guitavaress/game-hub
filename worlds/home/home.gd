@@ -113,6 +113,30 @@ const DOOR_LEAF_SIZE: Vector3 = Vector3(DOOR_CLEAR_WIDTH + 0.04, DOOR_CLEAR_HEIG
 const DOOR_SLIDE: float = DOOR_CLEAR_WIDTH + 0.06
 const DOOR_SLIDE_SECONDS: float = 0.45
 const DOOR_NEAR: Vector2 = Vector2(1.4, 2.5)
+## O PUXADOR (Fase 24.10): uma barra comprida em pé, dos dois lados, com a pega a 1,25 m do
+## chão: na primeira pessoa, a mão aparece nela. O comprimento, a grossura, o quanto a barra
+## fica longe da folha e da borda que abre (a placa da porta passa ao lado dela).
+const HANDLE_HEIGHT: float = 1.25
+const HANDLE_LENGTH: float = 1.0
+const HANDLE_THICKNESS: float = 0.03
+const HANDLE_GAP: float = 0.05
+const HANDLE_FROM_EDGE: float = 0.07
+const HANDLE_GROUP: StringName = &"door_handle"
+## A MÃO NA PORTA (24.10): se o jogador pode levar a mão (Player.could_reach_for), a porta
+## espera ele chegar a DOOR_HAND_NEAR (m) da folha, ou a DOOR_HAND_AHEAD segundos dela para
+## quem vem mais rápido, e pede a mão. A folha começa quando a mão toca, em
+## DOOR_HAND_SECONDS, ou quando faltam DOOR_LEAD segundos para o jogador chegar nela (quem
+## arranca de perto), e corre em DOOR_HAND_SLIDE_SECONDS; a mão solta nesta parte do caminho.
+## Sem a mão (correndo, de costas, parado), ela abre como sempre abriu.
+const DOOR_HAND_NEAR: float = 1.25
+const DOOR_HAND_AHEAD: float = 0.7
+const DOOR_HAND_SECONDS: float = 0.35
+const DOOR_LEAD: float = 0.37
+const DOOR_HAND_SLIDE_SECONDS: float = 0.55
+const DOOR_HAND_RELEASE: float = 0.36
+## A PASSAGEM NUNCA ESPERA: abrindo, a folha deixa o jogador passar se já vai estar a esta
+## distância (m) dos olhos dele quando ele chegar nela. Sem isto, o ombro bateria nela.
+const DOOR_PASS_GAP: float = 0.1
 ## O som é o de uma porta de madeira (23.10.2): o trinco quando ela começa a
 ## abrir, e a batida quando ela acaba de fechar. A batida vem DOOR_SLAM_LEAD
 ## segundos depois do começo do arquivo, então ele começa esse tanto antes do fim.
@@ -276,6 +300,12 @@ var _door_leaf: AnimatableBody3D
 var _door_open: float = 0.0
 var _door_target: float = 0.0
 var _door_player: AudioStreamPlayer3D
+## Quanto (s) a folha leva desta vez, há quanto tempo (s) a porta espera a mão (-1 = não
+## espera), quem a deu, e quem a folha está deixando passar.
+var _door_seconds: float = DOOR_SLIDE_SECONDS
+var _hand_wait: float = -1.0
+var _hand_player: Node3D
+var _passing: PhysicsBody3D
 ## A placa da porta da rua (Fase 18.3): o que está acontecendo lá fora. Ela
 ## junta duas linhas: a da visita (set_visit_status, em cima) e a do mundo
 ## (set_door_status); uma não apaga a outra.
@@ -1300,8 +1330,8 @@ func _build_front_door() -> void:
 
 ## A FOLHA DE CORRER da porta da rua (Fase 23.4): um corpo que se move
 ## (AnimatableBody3D), no meio da espessura da parede sul. Fechada, ela tapa o
-## vão (e segura quem anda); aberta, ela some dentro da parede, para o oeste. As
-## puxadores ficam dos dois lados, à altura da mão.
+## vão (e segura quem anda); aberta, ela some dentro da parede, para o oeste. Os
+## puxadores ficam dos dois lados, e cada um tem o ponto que a mão pega (24.10).
 func _build_door_leaf() -> void:
 	_door_leaf = AnimatableBody3D.new()
 	_door_leaf.name = "DoorLeaf"
@@ -1321,16 +1351,20 @@ func _build_door_leaf() -> void:
 	panel_mesh.size = DOOR_LEAF_SIZE
 	panel.mesh = panel_mesh
 	_door_leaf.add_child(panel)
-	# O puxador: uma barra em pé perto da borda que abre (a leste), a 1 m do chão.
-	var edge := -(DOOR_LEAF_SIZE.x / 2.0 - 0.12)
+	# O puxador: a barra em pé perto da borda que abre (a leste), em dois pés.
+	var edge := -(DOOR_LEAF_SIZE.x / 2.0 - HANDLE_FROM_EDGE)
 	for side: float in [1.0, -1.0]:
-		var handle := MeshInstance3D.new()
-		handle.name = "DoorHandleIn" if side > 0.0 else "DoorHandleOut"
-		var handle_mesh := BoxMesh.new()
-		handle_mesh.size = Vector3(0.03, 0.32, 0.03)
-		handle.mesh = handle_mesh
-		handle.position = Vector3(edge, 1.0 - DOOR_LEAF_SIZE.y / 2.0, side * (DOOR_LEAF_SIZE.z / 2.0 + 0.02))
-		_door_leaf.add_child(handle)
+		var suffix := "In" if side > 0.0 else "Out"
+		var center := Vector3(edge, HANDLE_HEIGHT - DOOR_LEAF_SIZE.y / 2.0, side * (DOOR_LEAF_SIZE.z / 2.0 + HANDLE_GAP))
+		var bar := _handle_part("DoorHandle" + suffix, Vector3(HANDLE_THICKNESS, HANDLE_LENGTH, HANDLE_THICKNESS), center)
+		for end: float in [1.0, -1.0]:
+			_handle_part("DoorHandleFoot%s%s" % [suffix, "Top" if end > 0.0 else "Bottom"], Vector3(HANDLE_THICKNESS * 0.8, HANDLE_THICKNESS * 0.8, HANDLE_GAP),
+					center + Vector3(0.0, end * (HANDLE_LENGTH / 2.0 - 0.1), -side * HANDLE_GAP / 2.0))
+		var grip := Node3D.new()
+		grip.name = "Grip"
+		# O -Z do ponto entra na folha (AvatarHand).
+		grip.rotation.y = 0.0 if side > 0.0 else PI
+		bar.add_child(grip)
 	_door_player = AudioStreamPlayer3D.new()
 	_door_player.name = "DoorSound"
 	_door_player.stream = DOOR_OPEN_SOUND
@@ -1342,6 +1376,23 @@ func _build_door_leaf() -> void:
 	_apply_door_leaf()
 
 
+func _handle_part(part_name: String, size: Vector3, center: Vector3) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var box := BoxMesh.new()
+	box.size = size
+	part.mesh = box
+	part.position = center
+	part.add_to_group(HANDLE_GROUP)
+	_door_leaf.add_child(part)
+	return part
+
+
+## O ponto do puxador que a mão pega: o de dentro ou o de fora.
+func get_handle_grip(inside: bool) -> Node3D:
+	return _door_leaf.get_node("DoorHandle%s/Grip" % ("In" if inside else "Out"))
+
+
 ## Põe a folha no lugar (0 = fechada; 1 = dentro da parede), com um andar suave.
 func _apply_door_leaf() -> void:
 	var eased := smoothstep(0.0, 1.0, _door_open)
@@ -1350,23 +1401,94 @@ func _apply_door_leaf() -> void:
 
 
 ## A porta abre sozinha: o jogador perto do vão (de dentro ou de fora) e a
-## porta destrancada. Longe, ou trancada, ela fecha. Pronto para VR: não há
-## nada a apertar, e nada mexe na câmera.
+## porta destrancada. Longe, ou trancada, ela fecha. De quem vem andando ela pede a
+## mão (24.10). Pronto para VR: não há nada a apertar, e nada mexe na câmera.
 func _physics_process(delta: float) -> void:
-	var target := 1.0 if _player_near_door() and _front_door.locked_reason.is_empty() else 0.0
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var wanted := _player_near_door(player) and _front_door.locked_reason.is_empty()
+	if not wanted:
+		_let_hand_go()
+	var target := 1.0 if wanted and not _waits_for_hand(player, delta) else 0.0
 	if target != _door_target:
 		_door_target = target
+		_door_seconds = DOOR_HAND_SLIDE_SECONDS if target > 0.0 and _hand_player != null else DOOR_SLIDE_SECONDS
 		# O trinco só soa com a porta fechada: quem volta no meio do caminho
 		# pega a folha ainda solta.
 		if target > 0.0 and _door_open == 0.0:
 			_play_door(DOOR_OPEN_SOUND)
 	if _door_open != _door_target:
 		var before := _door_open
-		_door_open = move_toward(_door_open, _door_target, delta / DOOR_SLIDE_SECONDS)
+		_door_open = move_toward(_door_open, _door_target, delta / _door_seconds)
 		_apply_door_leaf()
 		var slam_at := DOOR_SLAM_LEAD / DOOR_SLIDE_SECONDS
 		if _door_target == 0.0 and before > slam_at and _door_open <= slam_at:
 			_play_door(DOOR_CLOSE_SOUND)
+	if smoothstep(0.0, 1.0, _door_open) > DOOR_HAND_RELEASE:
+		_let_hand_go()
+	_update_passage(player)
+
+
+## A porta fechada espera a mão? De longe, enquanto o jogador vem e pode dá-la; de perto,
+## só até a mão tocar, até o prazo, ou até ele desistir (correr, abrir um painel...).
+func _waits_for_hand(player: Node3D, delta: float) -> bool:
+	if _door_target > 0.0 or _door_open > 0.0 or not player.has_method("reach_for"):
+		return false
+	if _hand_player != null:
+		_hand_wait += delta
+		if not player.is_hand_reaching():
+			_let_hand_go()
+			return false
+		return _hand_wait < DOOR_HAND_SECONDS and not player.is_hand_touching() \
+				and absf(_from_leaf(player)) > _approach(player) * DOOR_LEAD
+	var grip := get_handle_grip(_from_leaf(player) < 0.0)
+	if absf(_from_leaf(player)) > maxf(DOOR_HAND_NEAR, _approach(player) * DOOR_HAND_AHEAD):
+		return player.could_reach_for(grip)
+	if not player.reach_for(grip):
+		return false
+	_hand_player = player
+	_hand_wait = 0.0
+	return true
+
+
+func _let_hand_go() -> void:
+	if is_instance_valid(_hand_player):
+		_hand_player.release_hand()
+	_hand_player = null
+	_hand_wait = -1.0
+
+
+## Quanto (m) o jogador está da folha (negativo = na sala).
+func _from_leaf(player: Node3D) -> float:
+	return to_local(player.global_position).z - ROOM_SIZE.z / 2.0 - WALL_THICKNESS / 2.0
+
+
+## A que velocidade (m/s) o jogador vem para a folha.
+func _approach(player: Node3D) -> float:
+	var body := player as CharacterBody3D
+	if body == null:
+		return 0.0
+	return maxf((global_basis.inverse() * body.velocity).z * -signf(_from_leaf(player)), 0.0)
+
+
+## Abrindo, a folha deixa passar quem só vai chegar nela depois de ela sair da frente dos
+## olhos dele. Quem chega antes disso bate nela, como numa porta de verdade.
+func _update_passage(player: Node3D) -> void:
+	var body := player as PhysicsBody3D
+	var opening := _door_target > 0.0 or _hand_player != null
+	if _passing != null and (not opening or _passing != body):
+		if is_instance_valid(_passing):
+			_passing.remove_collision_exception_with(_door_leaf)
+		_passing = null
+	if _passing != null or not opening or body == null:
+		return
+	var seconds := absf(_from_leaf(body)) / maxf(_approach(body), 1.0)
+	if _door_target == 0.0:
+		# A folha sai no prazo da mão, ou antes, pelo DOOR_LEAD.
+		seconds = maxf(seconds - DOOR_HAND_SECONDS + _hand_wait, minf(seconds, DOOR_LEAD))
+	var open := smoothstep(0.0, 1.0, _door_open + maxf(seconds, 0.0) / (DOOR_HAND_SLIDE_SECONDS if _door_target == 0.0 else _door_seconds))
+	if DOOR_X + DOOR_LEAF_SIZE.x / 2.0 - DOOR_SLIDE * open < to_local(body.global_position).x - DOOR_PASS_GAP:
+		body.add_collision_exception_with(_door_leaf)
+		_passing = body
 
 
 func _play_door(sound: AudioStream) -> void:
@@ -1374,8 +1496,7 @@ func _play_door(sound: AudioStream) -> void:
 	_door_player.play()
 
 
-func _player_near_door() -> bool:
-	var player := get_tree().get_first_node_in_group("player") as Node3D
+func _player_near_door(player: Node3D) -> bool:
 	if player == null:
 		return false
 	var spot := to_local(player.global_position)
@@ -1400,8 +1521,9 @@ func _build_door_look() -> void:
 	_add_box("DoorHead", Vector3(DOOR_WIDTH, 0.1, 0.1), Vector3(x, 2.3, z - 0.05), frame, false)
 	# A folha (de correr) fica de tema em tema; aqui ela só troca de roupa.
 	(_door_leaf.get_node("DoorPanel") as MeshInstance3D).material_override = _material_of(_profile.door)
-	for handle_name in ["DoorHandleIn", "DoorHandleOut"]:
-		(_door_leaf.get_node(handle_name) as MeshInstance3D).material_override = _material_of(_profile.door_handle)
+	for part in _door_leaf.get_children():
+		if part.is_in_group(HANDLE_GROUP):
+			(part as MeshInstance3D).material_override = _material_of(_profile.door_handle)
 	_add_box("DoorSconce", Vector3(0.36, 0.08, 0.1), Vector3(x, 2.55, z - 0.05), HomeMaterials.glow(_profile.lamp_color, 4.0), false)
 	var sconce := OmniLight3D.new()
 	sconce.name = "DoorLight"
