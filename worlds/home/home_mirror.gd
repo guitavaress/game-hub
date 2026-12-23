@@ -12,6 +12,8 @@ extends Node3D
 ##     pequeno. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
 ##     moldura, e o plano de corte fica no vidro: nada atrás da parede aparece;
 ##   - o vidro mostra essa imagem espelhada na horizontal;
+##   - Fase 25.2: o reflexo tem a luz ambiente da sala e uma luz só dele (a do
+##     rosto); as luminárias ele não vê, e assim fica barato;
 ##   - Fase 23.5: o espelho não vê a cidade. Onde fica a janela, ele vê o
 ##     retrato que a casa põe atrás do vidro (na camada do reflexo), com o
 ##     vidro de verdade (as gotas, o véu) na frente;
@@ -43,6 +45,24 @@ const FRAME_WOOD: Color = Color(0.22, 0.14, 0.08)
 ## cantos escuros, e o espelho precisa de luz para quem se olha nele.
 const SCONCE_COLOR: Color = Color(1.0, 0.78, 0.55)
 const SCONCE_ENERGY: float = 1.1
+## O brilho da barra (Fase 25.2), de dia; à noite a casa o baixa sozinha
+## (Home.GLOW_NIGHT_SCALE). Parece acesa e fica abaixo do que o glow espalha (só
+## por volta das 18h30 passa um pouco): acima disso, o halo vira um véu por cima
+## do vidro (a medida: tools/medir_brilho_espelho.gd).
+const SCONCE_GLOW: float = 0.9
+## Na Leve não há olho automático que abra à noite nem glow largo: com o brilho de
+## cima, a barra pareceria apagada.
+const SCONCE_GLOW_LIGHT: float = 2.6
+## A luz do rosto (Fase 25.2): só o espelho a vê. Fica ATRÁS do vidro e um pouco
+## de lado, para chegar quase igual a quem está perto (o provador) e longe.
+const FACE_LIGHT_SPOT: Vector3 = Vector3(0.6, 1.8, -1.0)
+const FACE_LIGHT_ENERGY: float = 6.0
+const FACE_LIGHT_RANGE: float = 5.0
+## O filme do reflexo (Fase 25.2): uma curva suave, em vez de cortar no branco. Até
+## FILM_WHITE vezes o branco ainda há detalhe; a exposição devolve aos tons médios o
+## que a curva tira (o corpo no vidro tem o brilho dele visto sem o espelho).
+const FILM_WHITE: float = 3.0
+const FILM_EXPOSURE: float = 1.35
 ## Até onde (m, do jogador ao vidro, medido no chão) o espelho desenha.
 const ACTIVE_DISTANCE: float = 4.5
 ## Até onde (m) a câmera do espelho enxerga além do vidro.
@@ -62,6 +82,7 @@ var _viewport: SubViewport
 var _camera: Camera3D
 var _environment: Environment
 var _glass: MeshInstance3D
+var _sconce_material: StandardMaterial3D
 var _active: bool = false
 var _every_other_frame: bool = false
 var _frame: int = 0
@@ -272,11 +293,18 @@ func _on_settings_changed(section: String, key: String) -> void:
 		_apply_quality()
 
 
-## Resolução do reflexo e o "um quadro sim, um não" vêm da qualidade.
+## A resolução do reflexo, o "um quadro sim, um não" e o brilho da barra vêm da qualidade.
 func _apply_quality() -> void:
 	var level := AppConfig.get_quality()
 	_viewport.size = GraphicsQuality.mirror_resolution(level)
 	_every_other_frame = GraphicsQuality.mirror_every_other_frame(level)
+	# A casa guarda o brilho de dia da barra na marca dela e o acerta com a hora.
+	var glow := SCONCE_GLOW if GraphicsQuality.cinema_light(level) else SCONCE_GLOW_LIGHT
+	_sconce_material.set_meta(Home.GLOW_ENERGY_META, glow)
+	_sconce_material.emission_energy_multiplier = glow
+	var home := get_parent() as Home
+	if home != null and home.is_node_ready():
+		home.set_night(home.get_night())
 
 
 # --- Montagem -------------------------------------------------------------------
@@ -301,9 +329,21 @@ func _build_frame() -> void:
 
 ## A arandela: uma barra acesa logo acima da moldura e a luz quente que ela faz,
 ## na frente do vidro (sem sombra).
+## Fase 25.2: a cor de base da barra é PRETA. A luz fica a um palmo dela, e uma
+## base clara, acesa por essa luz, passava do limiar do glow com qualquer brilho.
+## A LUZ DO ROSTO (25.2): uma câmera só enxerga as luzes das camadas ("layers") do
+## cull_mask dela, e a do espelho não vê a camada 1, a de fábrica. Nenhuma luz da
+## sala chegava ao reflexo: o corpo só tinha a luz ambiente, chapado e azulado.
+## Esta fica só na camada do reflexo: acende o que se vê no vidro, e a sala não
+## clareia. A light_cull_mask fica a de fábrica (longe do defeito da 24.1).
 func _build_sconce(top: float) -> void:
+	_sconce_material = StandardMaterial3D.new()
+	_sconce_material.albedo_color = Color.BLACK
+	_sconce_material.metallic_specular = 0.0
+	_sconce_material.emission_enabled = true
+	_sconce_material.emission = SCONCE_COLOR  # a força: _apply_quality
 	HomeDecor.make_box(self, "MirrorSconce", Vector3(GLASS_SIZE.x * 0.7, 0.04, 0.08),
-			Vector3(0.0, top + 0.08, 0.06), HomeMaterials.glow(SCONCE_COLOR, 3.0), false)
+			Vector3(0.0, top + 0.08, 0.06), _sconce_material, false)
 	var light := OmniLight3D.new()
 	light.name = "MirrorLight"
 	light.light_color = SCONCE_COLOR
@@ -311,6 +351,15 @@ func _build_sconce(top: float) -> void:
 	light.omni_range = 3.2
 	light.position = Vector3(0.0, top, 0.45)
 	add_child(light)
+	var face := OmniLight3D.new()
+	face.name = "FaceLight"
+	face.light_color = SCONCE_COLOR
+	face.light_energy = FACE_LIGHT_ENERGY
+	face.light_specular = 0.0  # sem um ponto de brilho de uma luz que ninguém vê
+	face.omni_range = FACE_LIGHT_RANGE
+	face.position = FACE_LIGHT_SPOT
+	face.layers = AvatarBody.reflection_layers()
+	add_child(face)
 
 
 ## A "tela escondida" do reflexo e a câmera dela. Sem sombras, sem MSAA e com
@@ -327,9 +376,12 @@ func _build_viewport() -> void:
 	_environment.background_mode = Environment.BG_COLOR
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	# Filme neutro: a imagem do vidro passa de novo pelo "filme de cor" da tela
-	# (AgX). Com o AgX aqui também, o reflexo sairia escuro demais.
-	_environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# Só uma curva para os claros: a imagem do vidro passa de novo pelo "filme de
+	# cor" da tela (AgX). Com o AgX aqui também, o reflexo sairia escuro demais. Com
+	# o filme neutro (até a 25.2), todo claro virava um branco chapado.
+	_environment.tonemap_mode = Environment.TONE_MAPPER_REINHARDT
+	_environment.tonemap_white = FILM_WHITE
+	_environment.tonemap_exposure = FILM_EXPOSURE
 	_camera = Camera3D.new()
 	_camera.name = "MirrorCamera"
 	_camera.projection = Camera3D.PROJECTION_FRUSTUM

@@ -246,6 +246,7 @@
 - `tools/linux/testar_compositor.gd` — Teste manual do compositor (Fase 14): um quadro 3D com um app dentro.
 - `tools/make_tree_impostor.gd` — Gera o ATLAS das árvores impostoras: fotografa uma árvore realista (modelo
 - `tools/medir_arvores.gd` — A MEDIDA das árvores (Fase 19.2; 19.3: o jogo como está, com o TreeModel
+- `tools/medir_brilho_espelho.gd` — MEDE O BRILHO DO ESPELHO da casa (Fase 25.2): quanto do corpo estoura em branco no
 - `tools/medir_desempenho.gd` — Mede o desempenho da cidade andando (Fase 8). Rode COM JANELA, à mão:
 - `tools/medir_encontro_casa.gd` — MEDIDA DO ENCONTRO NA CASA (Fase 21.10): a casa com 3 visitantes custa
 - `tools/medir_sonda.gd` — MEDE quanto a luz ambiente da sonda da sala muda a imagem (Fase 23.5.2), para
