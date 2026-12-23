@@ -47,9 +47,9 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 
 ## Próximas fases
 
-Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 25), com o plano aprovado em `plans/fase-N.md`.
+Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 26), com o plano aprovado em `plans/fase-N.md`.
 
-**A ordem de agora** (2026-12-23; o item 5 ficou pronto na Fase 23 e o [item 11](#11-o-corpo-com-peso) na [Fase 24](plans/fase-24.md)): o [item 12](#12-avatares-sem-limite) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
+**A ordem de agora** (2026-12-23; o item 5 ficou pronto na Fase 23 e o [item 11](#11-o-corpo-com-peso) na [Fase 24](plans/fase-24.md)): o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md) → o [item 13](#13-o-mundo-novo) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -257,6 +257,8 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** você aprova um vídeo curto de cada situação, comparado com a abertura do trailer, e a bateria confere que o pé não escorrega mais que poucos centímetros nem afunda no degrau. Os vídeos saem do Movie Maker da Godot (determinístico e sem janela): sair andando, parar, virar parado, subir e descer escada, rampa, correr e frear, olhar em volta, abrir a porta e um gesto.
 
 ### 12. Avatares sem limite
+**Em planejamento (2026-12-23):** é a [Fase 25](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md). O plano espera a aprovação do dono, e as decisões dele valem mais do que a lista abaixo, que é a do pedido original. O que mudou: a galeria de personagens vem primeiro, só entra CC0, o godot-vrm saiu (a Godot já abre o VRM), e o corpo padrão não vira VRM.
+
 **Vem depois do [item 11](#11-o-corpo-com-peso)** (escolha do dono em 2026-12-19).
 
 **Objetivo:** uma personalização no nível do VRChat, por dois caminhos: um editor grande dentro do hub (corpo, rosto, cabelo, roupas e acessórios) e a porta aberta para trazer o seu próprio avatar. A fase aprofunda a V2 (o mundo pessoal).
@@ -274,6 +276,15 @@ O que a fase tem de resolver (o plano decide):
 - **o custo:** a casa com 4 visitas de corpo semi-realista fica dentro da meta do desktop.
 
 **Pronto quando:** você monta no editor um avatar bem diferente do padrão e o amigo o vê igual no encontro; e você importa um VRM do VRoid e anda com ele na primeira e na terceira pessoa, com o cabelo balançando.
+
+### 13. O mundo novo
+**Vem logo depois do [item 12](#12-avatares-sem-limite),** à frente dos itens 6, 7 e 9 (escolha do dono em 2026-12-23).
+
+**Objetivo:** cada bairro com a sua arquitetura, e os biomas como lugares de verdade, sem a grade de ruas e sem os arcos. A vila do RPG na neve é o piloto, e a cidade vem depois.
+
+**Pedida pelo dono em 2026-12-23,** depois de um mock de antes e depois. As decisões dele, as medidas do mock e as dúvidas estão na [ideia](ideias/mundo-novo.md). A fase reabre a decisão dos arcos (Fases 15, 16 e 19) e adianta o visual dos canteiros de obra do [item 7](#7-instalar-jogos-pelo-hub).
+
+O plano ainda não existe: a fase começa pela entrevista com o dono.
 
 ## Dia de conferência
 

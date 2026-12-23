@@ -7,6 +7,8 @@ data: "2026-11-05"
 
 <!-- status: crua | madura | virou-fase | descartada · versao: V1 a V6 · custo: P | M | G -->
 
+> Em 2026-12-23 esta ideia entrou no [mundo novo](mundo-novo.md), com os kits CC0 da Quaternius na forma e os materiais do hub por cima.
+
 ## O que é
 Os prédios da cidade feitos com um **kit de peças modelado no Blender**: janela com moldura, sacada, toldo, porta, cornija e letreiro. O código continua decidindo onde fica cada prédio e qual jogo ele mostra, e monta a fachada com essas peças, como a 17.8 montou o deque e o abrigo do mirante. Junto com as texturas PBR que já temos (ambientCG, Wood049) e a luz da Alta (o SSR do chão molhado, a névoa volumétrica nos postes), a ideia é chegar perto da cena Bistro, sem fork da Godot e sem asset de terceiros.
 
