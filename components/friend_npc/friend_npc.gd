@@ -36,6 +36,25 @@ const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
 const STATUS_COLOR_AWAY: Color = Color("8a96a8")
 
+## As poses paradas (todas em loop); cada amigo fica com uma, sorteada pelo id dele.
+const IDLES: Array[StringName] = [AvatarClips.IDLE, AvatarClips.IDLE_SUBTLE,
+		AvatarClips.IDLE_FOLD_ARMS, AvatarClips.IDLE_LISTENING]
+## A cabeça olha para o jogador a até esta distância (m, no chão). Com folga: só desliga
+## além de LOOK_OFF, para o olhar não piscar na fronteira.
+const LOOK_ON: float = 4.0
+const LOOK_OFF: float = 4.6
+## Só olha (e acena) quem está na frente do amigo: até este ângulo (graus) da frente para
+## ligar, e o maior para desligar. Quem passa por trás não faz a cabeça ir de um limite ao outro.
+const CONE_ON: float = 100.0
+const CONE_OFF: float = 120.0
+## Quão depressa o ponto de olhar anda até o alvo (1/s): é isto que faz a cabeça voltar devagar.
+const GAZE_SPEED: float = 3.0
+## O ponto de olhar parado, à frente do amigo (m), e a altura dele.
+const GAZE_AHEAD: float = 2.0
+const GAZE_HEIGHT: float = FIGURE_BASE + 1.65
+## Mais perto que isto (m) do "à frente", o olhar já voltou e desliga de verdade.
+const GAZE_HOME: float = 0.03
+
 var friend: SteamFriend
 ## Mostrar o nome do jogo no rótulo? Na porta do próprio jogo é redundante
 ## (o letreiro do prédio já diz), então lá o rótulo fica só "Jogando agora".
@@ -49,7 +68,17 @@ var _figure: Node3D
 var _body: AvatarBody
 var _skeleton: Skeleton3D
 var _head_bone: int = -1
+## A frente do corpo (+Z), vista pelo osso da cabeça no descanso: gira com ele.
+var _head_front: Vector3 = Vector3.BACK
 var _phase: float = 0.0
+## O jogador está perto e na frente (o amigo olha e já acenou)?
+var _watching: bool = false
+## Já acenou nesta aproximação? Só volta a acenar depois de o jogador se afastar.
+var _waved: bool = false
+## O ponto para onde a cabeça olha, no espaço do amigo; anda aos poucos até o alvo.
+var _gaze: Vector3 = Vector3(0.0, GAZE_HEIGHT, GAZE_AHEAD)
+## O olhar do corpo está ligado? (Desliga de verdade quando a cabeça volta à frente.)
+var _gazing: bool = false
 
 
 func _ready() -> void:
@@ -61,14 +90,71 @@ func _ready() -> void:
 	_build_hum()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Flutua bem pouquinho (cada amigo num ritmo diferente); a respiração vem
 	# da animação.
 	_figure.position.y = FIGURE_BASE + 0.015 * sin(Time.get_ticks_msec() / 1000.0 * 1.2 + _phase)
-	# O rosto (avatar) acompanha a cabeça, que mexe com a respiração.
-	if _head_bone != -1 and _avatar.visible:
-		var head := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
-		_avatar.global_position = head.origin + global_basis.z * AVATAR_FORWARD
+	_update_attention(delta)
+
+
+## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id).
+static func idle_for(steam_id: String) -> StringName:
+	return IDLES[posmod(hash(steam_id) >> 5, IDLES.size())]
+
+
+## O jogador chegou perto? A cabeça olha para ele, e o amigo acena uma vez. Longe, só a
+## conta da distância roda (o mesmo custo de antes).
+func _update_attention(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var way := camera.global_position - global_position
+	var flat := Vector2(way.x, way.z)
+	var away := flat.length()
+	if away > LOOK_OFF:
+		_waved = false  # afastou-se: a próxima aproximação acena de novo
+	var angle := 180.0
+	if away > 0.05:
+		angle = rad_to_deg(Vector2(global_basis.z.x, global_basis.z.z).normalized().angle_to(flat))
+		angle = absf(angle)
+	if _watching:
+		_watching = away <= LOOK_OFF and angle <= CONE_OFF
+	else:
+		_watching = away <= LOOK_ON and angle <= CONE_ON
+	if _watching and not _waved:
+		_waved = true
+		_body.play_gesture(AvatarGestures.WAVE)
+	if not _watching and not _gazing:
+		return
+	var ahead := Vector3(0.0, GAZE_HEIGHT, GAZE_AHEAD)
+	var goal := to_local(camera.global_position) if _watching else ahead
+	_gaze = _gaze.lerp(goal, 1.0 - exp(-GAZE_SPEED * delta))
+	if _watching or _gaze.distance_to(ahead) > GAZE_HOME:
+		_gazing = true
+		_body.look_at_point(to_global(_gaze))
+	else:
+		_gazing = false  # a cabeça já voltou: o olhar desliga de verdade
+		_gaze = ahead
+		_body.look_ahead()
+
+
+## O rosto (a foto) acompanha a cabeça, DEPOIS dos modificadores (o olhar vira a cabeça): o
+## sinal é o skeleton_updated, que sai ao fim de todos eles.
+## Fica à frente da cabeça, na direção em que ela aponta no chão.
+func _follow_head() -> void:
+	if not _avatar.visible:
+		return
+	var head := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
+	_avatar.global_position = head.origin + head_forward() * AVATAR_FORWARD
+
+
+## Para onde a cabeça aponta agora, no chão (já com o olhar). O osso não tem o +Z para a
+## frente, então a frente dele é medida uma vez, no descanso (_head_front).
+func head_forward() -> Vector3:
+	var pose := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
+	var forward := pose.basis * _head_front
+	forward.y = 0.0
+	return forward.normalized() if forward.length() > 0.1 else global_basis.z
 
 
 ## Texto do HUD ao olhar para o amigo.
@@ -142,9 +228,15 @@ func _build_figure() -> void:
 	_figure.add_child(_body)
 	_skeleton = _body.get_skeleton()
 	_head_bone = _skeleton.find_bone(AvatarClips.HEAD)
+	var rest := _skeleton.global_transform * _skeleton.get_bone_global_rest(_head_bone)
+	_head_front = rest.basis.orthonormalized().inverse() * _body.global_basis.orthonormalized() * Vector3.BACK
 
-	# Respirando: a animação Idle, em loop, cada amigo começando num ponto.
-	_body.play_idle(_phase / TAU)
+	# Parado, respirando: cada amigo tem a sua pose (pelo id), começando num ponto.
+	# O corpo volta a ela sozinho depois do aceno.
+	var player := _body.get_animation_player()
+	player.play(idle_for(friend.steam_id))
+	player.seek(_phase / TAU * player.current_animation_length, true)
+	_skeleton.skeleton_updated.connect(_follow_head)
 
 	# Avatar da Steam no lugar do rosto, sempre virado para quem olha.
 	_avatar = Sprite3D.new()
