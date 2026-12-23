@@ -378,7 +378,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Teste: `check_biome_atmosphere`: dentro de casa a névoa de altura chega a zero sem degrau, e na rua volta ao valor do bioma. Os dois shaders se provam por captura, porque a bateria roda sem janela.
   - Capturas, antes e depois: vitrines às 22h; a praça de frente para o sol às 13h e às 17h30; a saída da porta de casa às 13h (a adaptação do olho foi escolha da Fase 23); a cabana e o loft às 13h e às 22h, na Alta e na Leve, com a vista da janela.
   - Commit: `Fase 24.15: a vitrine sem chuvisco, o meio-dia claro e a cabana sem névoa`
-- [ ] **24.16 O fim de tarde com cor** (tamanho: pequena, dados do dia · quem: Sonnet, worker · esforço: medium · worktree `fim-de-tarde`, depois da 24.15)
+- [ ] **24.16 O fim de tarde com cor** (tamanho: grande, muda a hora em que as luzes da cidade acendem, um número que umas 25 peças leem · quem: Opus, o mesmo worker da 24.15 · esforço: high · worktree `tres-defeitos`, depois da 24.15)
   - Faz: às 17h30, as ruas longe do sol deixam de ficar cinza-amarronzadas. O momento "por-do-sol" ganha mais cor, um sol mais laranja, menos luz ambiente e menos névoa, e as luzes da cidade começam a acender às 16h45. O céu do lado oposto ao sol continua cinza-lilás: isso é no shader do céu e fica para outra fase.
   - Arquivos: `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, `worlds/city/day_night.gd`, `tests/check_day_cycle.gd`, `tests/check_daynight.gd`.
   - Teste: `check_day_cycle`, `check_daynight`, `check_variants`, `check_sky3d`, `check_weather_director`.
