@@ -49,7 +49,7 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 25), com o plano aprovado em `plans/fase-N.md`.
 
-**A ordem de agora** (2026-12-19; o item 5 ficou pronto na Fase 23): o [item 11](#11-o-corpo-com-peso), que é a [Fase 24](plans/fase-24.md) → o [item 12](#12-avatares-sem-limite) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
+**A ordem de agora** (2026-12-23; o item 5 ficou pronto na Fase 23 e o [item 11](#11-o-corpo-com-peso) na [Fase 24](plans/fase-24.md)): o [item 12](#12-avatares-sem-limite) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -237,7 +237,7 @@ A Leve fica igual, e a casa mantém a luz dela.
 - **As mãos** vão à maçaneta da casa e ao botão do elevador; nos portais dos jogos só se entra.
 - **Os hologramas** ganham vida já: olham, acenam uma vez e variam a pose. Andar pela cidade continua no item 6.
 
-**Andamento (2026-12-23):** as 17 subetapas estão prontas na branch `fase-24`, com o seu sim aos vídeos do corpo e às fotos do fim de tarde. As três últimas são da luz: três defeitos (24.15), o fim de tarde com cor (24.16) e o dia que passa (24.17: a Hora em Ciclo e em Tarde). Faltam o merge na `main` e o Release 0.24.0, quando você pedir.
+**Feita (2026-12-23):** as 17 subetapas estão na `main` (PR #17), no [Release 0.24.0](https://github.com/guitavaress/game-hub/releases/tag/v0.24.0), com o seu sim aos vídeos do corpo e às fotos do fim de tarde. As três últimas são da luz: três defeitos (24.15), o fim de tarde com cor (24.16) e o dia que passa (24.17: a Hora em Ciclo e em Tarde). O próximo é o [item 12](#12-avatares-sem-limite).
 
 **O que segue é o texto de antes do plano; onde os dois diferem, vale o plano.**
 
