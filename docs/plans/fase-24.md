@@ -369,7 +369,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
     - **Ninguém testou ainda:** o controle de verdade, o encontro entre dois computadores e o Linux.
 
 **Os consertos antes do Release** (achados da revisão geral do hub de 2026-12-23; o relatório e as provas estão em `C:\Projetos\game-hub-referencias\fase-24\revisao-geral\`)
-- [ ] **24.15 Três defeitos da luz** (tamanho: grande, mexe em shader · quem: Opus, worker novo · esforço: high · worktree `tres-defeitos`)
+- [x] **24.15 Três defeitos da luz** — `8911f6d`, 2026-12-23 (tamanho: grande, mexe em shader · quem: Opus, worker novo · esforço: high · worktree `tres-defeitos`)
   - Faz:
     - **a vitrine com chuvisco:** à noite, parte das lojas acesas parece TV sem sinal. O sorteio da luz usa a direção da parede sem arredondar, e ela varia de pixel para pixel. Arredondar a direção resolve;
     - **o meio-dia que vira noite:** de frente para o sol, a cena escurece. O disco do sol na foto do céu vale 72.559, contra 0,34 do céu comum, e o olho automático da câmera fecha por causa dele. O céu que se vê ganha um teto de 16; a luz ambiente e os reflexos continuam vindo da foto inteira;
@@ -378,6 +378,12 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
   - Teste: `check_biome_atmosphere`: dentro de casa a névoa de altura chega a zero sem degrau, e na rua volta ao valor do bioma. Os dois shaders se provam por captura, porque a bateria roda sem janela.
   - Capturas, antes e depois: vitrines às 22h; a praça de frente para o sol às 13h e às 17h30; a saída da porta de casa às 13h (a adaptação do olho foi escolha da Fase 23); a cabana e o loft às 13h e às 22h, na Alta e na Leve, com a vista da janela.
   - Commit: `Fase 24.15: a vitrine sem chuvisco, o meio-dia claro e a cabana sem névoa`
+  - **Resultado (2026-12-23):** os três defeitos saíram, com fotos antes e depois em `C:\Projetos\game-hub-referencias\fase-24\24.15\`. A bateria completa deu TUDO OK.
+    - **As vitrines:** nas 196 lojas da frente, vistas de lado, eram 3 com chuvisco e agora nenhuma. Algumas trocaram de acesa para apagada; o total aceso continua em 60%.
+    - **O sol:** de frente para ele, o brilho médio foi de 43 para 81 às 13h e de 53 para 94 às 17h30. As vistas sem o sol não mudaram, e a saída da porta às 13h também não. O céu "sky3d" não tinha o defeito.
+    - **A cabana às 13h:** a cor (saturação) foi de 42% para 74%, e a sala ficou um pouco mais escura e mais quente. O loft não mudou. Ao sair, a névoa leva 1 s para voltar.
+    - **O caminho mudou:** em vez de marcar os materiais da casa, a névoa de altura vai a zero com o jogador dentro. Marcar só os móveis deixaria o véu no corpo e nas telas. Na abertura e nas viagens de tela preta, vale na hora.
+    - **Não medido:** quem está na varanda da cabana e é levado para dentro pela troca de tema vê o véu sumir em 1 s. Na Leve, a janela é um retrato e pode guardar a névoa de quando foi tirado.
 - [ ] **24.16 O fim de tarde com cor** (tamanho: grande, muda a hora em que as luzes da cidade acendem, um número que umas 25 peças leem · quem: Opus, o mesmo worker da 24.15 · esforço: high · worktree `tres-defeitos`, depois da 24.15)
   - Faz: às 17h30, as ruas longe do sol deixam de ficar cinza-amarronzadas. O momento "por-do-sol" ganha mais cor, um sol mais laranja, menos luz ambiente e menos névoa, e as luzes da cidade começam a acender às 16h45. O céu do lado oposto ao sol continua cinza-lilás: isso é no shader do céu e fica para outra fase.
   - Arquivos: `tools/gerar_ciclo_do_dia.gd`, `profiles/day_cycle.tres`, `worlds/city/day_night.gd`, `tests/check_day_cycle.gd`, `tests/check_daynight.gd`.
