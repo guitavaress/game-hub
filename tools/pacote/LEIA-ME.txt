@@ -57,6 +57,8 @@ Teclado e mouse:
                      de luz no chão leva até a porta
   M ................ mapa da cidade
   V ................ primeira ou terceira pessoa
+  G (segure) ....... gestos: acenar, apontar, duas danças, comemorar e
+                     sentar no chão. Escolha com o mouse e solte
   T ................ abre e fecha o microfone, numa visita
   Esc .............. menu (casa, encontro e configurações: som, vídeo,
                      qualidade, controles, amigos)
@@ -71,7 +73,15 @@ Para fechar o hub: Esc > Sair do hub, ou vá dormir. Olhe para a cama da casa e
 aperte E. Os olhos fecham devagar e o hub fecha; para desistir, é só se mexer.
 
 Controle de Xbox também funciona: analógico esquerdo anda, o direito olha,
-A pula, X usa, Y busca, View abre o mapa e Menu abre a pausa.
+A pula, X usa, Y busca, View abre o mapa e Menu abre a pausa. O direcional
+para baixo (segure) abre os gestos.
+
+A cidade segue a hora do seu computador. Em Configurações > Som e vídeo >
+Hora, escolha "Ciclo" para o dia inteiro passar em 1 hora, ou deixe parado em
+Dia, Tarde ou Noite.
+
+A câmera balança com o passo. Se der enjoo, desligue "Balanço da câmera" em
+Configurações > Controles.
 
 Ficou pesado? Aperte Esc, vá em Configurações > Som e vídeo > Qualidade e
 escolha "Leve". Na Leve, a janela da casa mostra uma foto da cidade, em vez da
@@ -84,6 +94,7 @@ tirar, desligue "Efeito de câmera", logo abaixo da Qualidade.
 VISITAR UM AMIGO
 ----------------
 Por enquanto, só na mesma rede (a mesma casa ou o mesmo Wi-Fi), até 4 pessoas.
+Todos precisam da mesma versão do Game Hub.
 1. Quem convida: Esc > Encontro > "Abrir a casa para visita". Aparecem um
    endereço e um código de 4 números: passe os dois para o amigo.
 2. Quem visita: Esc > Encontro > Visitar, escreva o endereço e o código e

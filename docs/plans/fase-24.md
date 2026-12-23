@@ -1,6 +1,6 @@
 # Fase 24: O corpo com peso
 
-**Status:** em andamento. As decisões foram aprovadas pelo dono no grilling de 2026-12-22 (duas rodadas), e no mesmo dia ele pediu a fase inteira.
+**Status:** **feita em 2026-12-23,** com o merge na `main` (PR #17) e o [Release 0.24.0](https://github.com/guitavaress/game-hub/releases/tag/v0.24.0). As decisões foram aprovadas pelo dono no grilling de 2026-12-22 (duas rodadas), e no mesmo dia ele pediu a fase inteira.
 **Branch:** `fase-24`, criada da `main` em `a82f06b` (depois do Release 0.23.0).
 
 ## Para o dono (até 10 linhas)
@@ -9,8 +9,8 @@
 - **Os gestos:** segurar **G** (↓ no controle) abre uma roda com seis: acenar, apontar, duas danças, comemorar e sentar no chão. O amigo vê o seu gesto e entra na mesma dança no compasso.
 - **Os amigos na praça:** olham para você de perto, acenam uma vez e variam a pose.
 - **A ordem:** consertos → versão 0.23.1 → protótipo jogável em três pesos. O resto só anda depois do seu "segue".
-- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 17 subetapas estão prontas na branch `fase-24`. As três últimas são da luz: três defeitos (24.15), o fim de tarde com cor (24.16) e o dia que passa (24.17). O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
-- **Decisões que esperam você:** nenhuma. Em 2026-12-23 você pediu o merge na `main` e o Release 0.24.0 ("pode juntar e publicar").
+- **Agora:** os dois consertos saíram no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1). O protótipo (24.4) foi aprovado, com o peso médio, e as 17 subetapas estão na `main`, no [Release 0.24.0](https://github.com/guitavaress/game-hub/releases/tag/v0.24.0). As três últimas são da luz: três defeitos (24.15), o fim de tarde com cor (24.16) e o dia que passa (24.17). O [spec](fase-24-spec.md) conta o resultado do ponto de vista de quem joga.
+- **Decisões que esperam você:** nenhuma. Falta o seu teste manual, no fim deste arquivo.
 
 ## Contexto
 É o [item 11 da ROADMAP](../ROADMAP.md#11-o-corpo-com-peso), pedido pelo dono em 2026-12-19 com o trailer "Welcome Home!" como referência ([registro](../design/referencia-ps-home-2026-12-19.md)). Hoje o corpo tem 4 animações, anda a 5 m/s e corre a 9 m/s (velocidade de atleta), desliza no chão, atravessa os degraus e vira de uma vez. O analógico do controle só tem "parado" e "tudo". O balanço da câmera é uma onda que não sabe onde o pé está.
