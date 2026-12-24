@@ -91,9 +91,11 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **Teste do modelo grátis (OpenCode):** o `free-coding` reprovou na 19.11 (ela passa ao Sonnet). O `free-reasoning` foi aprovado para pesquisa e texto com revisão: escreveu a ideia do [fork da NVIDIA](ideias/godot-fork-nvidia.md).
 - **Esperando os amigos:** [Fase 18, Mostrar para amigos](plans/fase-18.md). O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12 (PR #4 na `main`, tag `v0.18.0`, zip de 74 MB com o `.exe`, o `LEIA-ME.txt` e as 22 licenças).
   - **Falta:** 2 ou 3 amigos usarem e mandarem o resumo do botão "Contar o que achei". Cole o resumo (sem o nome) para um agente registrar no plano; aí a fase fecha.
-- **Depois da Fase 25 (a ordem é a de 2026-12-23):**
-  - o item 13, [o mundo novo](ROADMAP.md#13-o-mundo-novo): a arquitetura de cada bairro e os biomas como lugares ([ideia](ideias/mundo-novo.md));
-  - depois, os itens 6, 7 e 9: os amigos andando pela cidade, instalar jogos pelo hub e visitar amigos pela internet.
+- **Depois da Fase 25 (a ordem é a de 2026-12-24):**
+  - **Você, por sete dias:** abrir jogo só pelo hub. Cada vez que for direto à Steam, anote o motivo em uma linha.
+  - **A primeira visita fora de casa:** o notebook no 4G e o desktop em casa, pelo [roteiro](design/roteiro-visita-fora-de-casa-2026-12-24.md). Pede o seu ok para instalar a Tailscale.
+  - **Fase 26, a vila do RPG** ([item 13](ROADMAP.md#13-o-mundo-novo), [ideia](ideias/mundo-novo.md)): 24 casas com os jogos da sua conta. A porta apagada é um jogo fora do disco, e uma equipe de robozinhos instala a luz enquanto ele baixa. Começa pela entrevista.
+  - **Em seguida:** visitar amigos pela internet (item 9), e depois os amigos andando (item 6) e o segundo bairro.
   - **A referência:** o trailer "Welcome Home!" do PlayStation Home ([registro](design/referencia-ps-home-2026-12-19.md)). O código novo segue o [Pronto para VR](ROADMAP.md#pronto-para-vr).
 - **Para fazer num dia só:** [Dia de conferência no desktop](plans/conferencia-desktop.md).
 - **Última fase feita:** [Fase 17, O momento uau](plans/fase-17.md), já na `main` (PR #3). As capturas de antes e depois ficam em `C:\Projetos\game-hub-referencias\uau\` (fora do repositório).
@@ -176,7 +178,9 @@ gantt
     Fase 25 Avatares sem limite      :active, f25, 2026-12-23, 7d
 
     section Próximas, sem data
-    O mundo novo                     :u13, after f25, 7d
+    A vila do RPG, com a sua conta   :u13, after f25, 7d
+    Visitar amigos pela internet     :u9, after u13, 7d
+    Amigos andando e o segundo bairro :u6, after u9, 7d
 ```
 Ao fechar uma fase, troque `active` por `done` e acerte a data do fim. A fase que começar ganha uma linha com a data de início e sai de "Próximas".
 
