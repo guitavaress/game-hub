@@ -91,6 +91,9 @@ var hips_yaw: float = 0.0
 var step_yaw: float = 0.0
 ## O tamanho do passo, em relação ao do clipe.
 var stride: float = 1.0
+## Quanto do chão do clipe uma volta anda neste corpo: 1 na perna do Clássico, menos na mais
+## curta, que dá mais passos na mesma velocidade. O AvatarLegs mede (step_scale_of).
+var step_scale: float = 1.0
 ## Para onde (X e Z do mundo) e quanto (rad) o corpo se inclina.
 var lean: Vector2 = Vector2.ZERO
 var sink: float = 0.0
@@ -370,7 +373,7 @@ func _gait(speed: float) -> Dictionary:
 		stays.append(lerpf(lerpf(_hold(slow, foot), _hold(fast, foot), weight), _hold(AvatarClips.WALK_BACK, foot), _back))
 	return {
 		"stride": lerpf(lerpf(AvatarClips.stride(slow), AvatarClips.stride(fast), weight),
-				AvatarClips.stride(AvatarClips.WALK_BACK), _back),
+				AvatarClips.stride(AvatarClips.WALK_BACK), _back) * step_scale,
 		"contacts": lands,
 		"holds": stays,
 	}

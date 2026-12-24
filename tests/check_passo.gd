@@ -29,6 +29,8 @@ extends SceneTree
 ##     no Clássico e em personagens de pernas e braços bem diferentes; os mesmos passos do normal,
 ##     com o pé no mesmo lugar; o tronco e os braços mudam andando e somem na corrida; trocar no
 ##     meio do passo não estala;
+##   - o passo pelo tamanho da perna (25.20.1): os personagens de perna curta cumprem os mesmos
+##     limites, e trocar de modelo no meio do passo não pula a fase nem repete um passo;
 ##   - a própria régua: sem a trava, o escorregão passa do limite; com a cadência travada
 ##     em 1, a perna estica demais.
 
@@ -80,22 +82,9 @@ const TUGS: Dictionary[String, Array] = {
 	"arrancar (6,5), 1ª": [8.0, 18.0],
 }
 ## O jeito de andar (25.20), em personagens de proporções bem diferentes, e onde eles andam.
-const CHARACTERS: Array[String] = ["astronauta", "cooltiger", "avocado", "chillpenguin", "skelly"]
+## As pernas vão de 28 cm (o Dinossauro) a 72 (o Tigre).
+const CHARACTERS: Array[String] = ["cutesaurus", "astronauta", "ghostpumpking", "chillpenguin", "avocado", "skelly", "cooltiger"]
 const CHARACTER_PLACES: Array[String] = ["andar em casa (1,8)", "andar na rua (3,5)", "rampa de 20° (1,8)", "escada, descer (1,8)"]
-## O DEFEITO DA 25.20.1, que é do normal também: quem tem a perna curta escorrega na rampa e na
-## escada, e a sola entra no degrau por um instante. Aqui, o personagem, o lugar e o teto (cm, um
-## pouco acima do medido) do escorregão e do afundamento. A 25.20.1 conserta e apaga esta tabela.
-const SHORT_LEGS: Dictionary[String, Vector2] = {
-	"astronauta, rampa de 20° (1,8)": Vector2(9.0, 4.5),
-	"astronauta, escada, descer (1,8)": Vector2(11.5, 6.5),
-	"cooltiger, escada, descer (1,8)": Vector2(MAX_SLIP, 9.0),
-	"avocado, escada, descer (1,8)": Vector2(MAX_SLIP, 12.0),
-	"chillpenguin, escada, descer (1,8)": Vector2(MAX_SLIP, 14.0),
-	"skelly, escada, descer (1,8)": Vector2(MAX_SLIP, 13.0),
-}
-## Nesses lugares, quanto (cm) o pior de um jeito, nas três taxas, pode passar do pior do normal: é
-## o sobe e desce do feliz. Taxa por taxa não dá: no próprio normal, o defeito vai de 4 a 10 cm.
-const SHORT_LEGS_SLACK := 0.6
 ## Quanto (cm) o sobe e desce do jeito soma à queda do quadril num quadro de 1/60 s.
 const BOUNCE_FALL := 0.5
 ## Onde se para, em vários pontos (m, do começo da pista): a escada, a guia e a placa.
@@ -127,13 +116,13 @@ const STAIR_TOP := 1.7
 const STAIR_RAMP := 1.0
 const STAIR_FALL := 0.51
 const STEP := Vector2(0.28, 0.17)
+## Até isto (m) para dentro da face de um degrau ou da guia, a sola só encosta nela.
+const EDGE := 0.005
 ## Depois de quanto tempo (s) na mesma velocidade o passo é firme.
 const STEADY_SECONDS := 0.4
 
 
 var failures := 0
-## Por lugar de SHORT_LEGS e por jeito: o maior escorregão e o maior afundamento (cm).
-var _short_worst: Dictionary[String, Dictionary] = {}
 ## O recuo do corpo na primeira pessoa, e o que a corrida soma (do PlayerAvatar, lido só
 ## depois dos autoloads que ele usa).
 var _back: Vector2
@@ -303,6 +292,13 @@ class Walker:
 				return STAIR_FALL * (1.0 - clampf(_down_stairs(ahead) / STAIR_RAMP, 0.0, 1.0))
 		return 0.0
 
+	## Quanto (m) um ponto dentro da guia ou da escada está para dentro da face dela.
+	func _into_step(ahead: float) -> float:
+		if track == "guia":
+			return minf(ahead - CURB.x, CURB.y - ahead)
+		var past := _down_stairs(ahead)
+		return -past if past < 0.0 else STEP.x - fposmod(past, STEP.x)
+
 	## Quanto (m) depois do bico da varanda, no sentido de quem desce.
 	func _down_stairs(ahead: float) -> float:
 		return STAIR_TOP + STAIR_RAMP - ahead if "subir" in label else ahead - STAIR_TOP
@@ -327,6 +323,9 @@ class Walker:
 		head = bone(AvatarClips.HEAD)
 		for i in 4:
 			var above := _above(points[i])
+			if above < 0.0 and track in ["guia", "escada"]:
+				# Encostar na quina não é afundar. Mais para dentro que isso, vale a altura toda.
+				above = 0.0 if _into_step(points[i].z - start.z) < EDGE else above
 			if above < lowest:
 				lowest = above
 				lowest_at = time
@@ -498,9 +497,9 @@ func _check_manners(steps: Dictionary[String, Array]) -> void:
 		await _check_manner_places(CHARACTERS, range(AvatarClips.WALKS.size()), rate, CHARACTER_PLACES, {})
 	for keeper in keepers:
 		keeper.queue_free()
-	_check_short_legs()
 	await _check_manner_pose()
 	await _check_manner_change()
+	await _check_leg_change()
 
 
 ## Um corpo por avatar, jeito e lugar, todos juntos (é mais rápido, e um não enxerga o outro). Os
@@ -533,15 +532,8 @@ func _judge_manner(title: String, walkers: Array, rate: int, expected: Dictionar
 	var deep: Walker = walkers[0]
 	var bad: Array[String] = []
 	for walker: Walker in walkers:
-		var place := "%s, %s" % [title.get_slice(", ", 0), walker.label]
-		if SHORT_LEGS.has(place):
-			var worst: Dictionary = _short_worst.get_or_add(place, {})
-			var manner := title.get_slice(", ", 1)
-			var its := Vector2(walker.slip, maxf(-walker.lowest, 0.0)) * 100.0
-			worst[manner] = its.max(worst.get(manner, Vector2.ZERO) as Vector2)
-		else:
-			slip = walker if walker.slip > slip.slip else slip
-			deep = walker if walker.lowest < deep.lowest else deep
+		slip = walker if walker.slip > slip.slip else slip
+		deep = walker if walker.lowest < deep.lowest else deep
 		if walker.poses < 30 or walker.knee < -15.0:
 			bad.append("%s: %d poses, joelho %.0f°" % [walker.label, walker.poses, walker.knee])
 		if expected.is_empty():
@@ -554,17 +546,6 @@ func _judge_manner(title: String, walkers: Array, rate: int, expected: Dictionar
 	_check("%s, a %d quadros: escorrega até %.1f cm (%s) e afunda até %.1f (%s)" % [title, rate, slip.slip * 100.0, slip.label,
 			maxf(-deep.lowest, 0.0) * 100.0, deep.label], slip.slip * 100.0 <= MAX_SLIP and deep.lowest * 100.0 > -MAX_SINK)
 	_check("  o corpo e as pernas dentro dos limites %s" % str(bad), bad.is_empty())
-
-
-## Os lugares do defeito da 25.20.1: nenhum jeito é pior que o normal, e o defeito não cresce.
-func _check_short_legs() -> void:
-	for place in SHORT_LEGS:
-		var normal: Vector2 = _short_worst[place][AvatarClips.WALKS[0]["name"]]
-		var most := (normal + Vector2.ONE * SHORT_LEGS_SLACK).max(Vector2(MAX_SLIP, MAX_SINK)).min(SHORT_LEGS[place])
-		for manner: String in _short_worst[place]:
-			var its: Vector2 = _short_worst[place][manner]
-			_check("%s, %s (o defeito da 25.20.1): escorrega até %.1f cm (limite %.1f) e afunda até %.1f (limite %.1f)" % [
-					place, manner, its.x, most.x, its.y, most.y], its.x <= most.x and its.y <= most.y)
 
 
 ## Contra o normal, lado a lado: o pé no mesmo lugar, e o tronco e os braços diferentes, andando em
@@ -647,6 +628,60 @@ func _check_manner_change() -> void:
 				and walker.body.get_step_phase() == plain.body.get_step_phase() and gap < (0.1 if speed > 0.0 else 6.0))
 		for each in both:
 			each.body.queue_free()
+
+
+## O passo pela perna (25.20.1): a curta dá mais passos na mesma velocidade, a longa fica com os do
+## Clássico, e trocar de modelo no meio do passo não pula a fase nem dá um passo a mais.
+func _check_leg_change() -> void:
+	print("== O passo pelo tamanho da perna ==")
+	var scales: Dictionary[String, float] = {}
+	for who: String in ["human", "astronacho", "cooltiger", "astronauta", "cutesaurus"]:
+		var body := AvatarBody.new()
+		body.spec = AvatarSpec.new()
+		body.spec.body = who
+		root.add_child(body)
+		while body.is_loading():
+			await process_frame
+		body.settle()
+		scales[who] = body._motion.step_scale
+		body.queue_free()
+	_check("o Clássico e quem tem a perna maior (Astro Nacho) têm o passo do clipe", scales["human"] == 1.0 and scales["astronacho"] == 1.0)
+	_check("a perna mais curta encurta mais o passo (Tigre %.2f, Astronauta %.2f, Dinossauro %.2f)" % [scales["cooltiger"], scales["astronauta"], scales["cutesaurus"]],
+			scales["cooltiger"] < 1.0 and scales["astronauta"] < scales["cooltiger"] and scales["cutesaurus"] < scales["astronauta"])
+	_check("uma perna de 5 cm não vira hélice (%.2f, o de 25 cm)" % AvatarLegs.step_scale_of(0.05),
+			AvatarLegs.step_scale_of(0.05) == AvatarLegs.step_scale_of(0.25) and AvatarLegs.step_scale_of(0.05) > 0.5)
+	var keeper := AvatarBody.new()  # segura o modelo: a troca é na hora
+	keeper.spec = AvatarSpec.new()
+	keeper.spec.body = "astronauta"
+	root.add_child(keeper)
+	while keeper.is_loading():
+		await process_frame
+	var delta := 1.0 / 60.0
+	for at: int in [90, 97, 104, 111, 118]:  # em vários pontos da volta
+		var walker := Walker.new(root, "troca de perna", Vector3(-90.0, 0.0, -60.0))
+		walker.skeleton.skeleton_updated.disconnect(walker._measure)  # a troca joga fora este esqueleto
+		var most := 0.0
+		var closest := 999
+		var last := -1
+		for i in 240:
+			walker.velocity.z = move_toward(walker.velocity.z, 1.8, 6.0 * delta)
+			if i in [at, at + 40]:
+				var spec := AvatarSpec.new()
+				spec.body = "astronauta" if i == at else AvatarSpec.CLASSIC
+				walker.body.apply_spec(spec)
+			var before := walker.body.get_step_phase()
+			var steps := walker.steps
+			walker.step(delta)
+			if before >= 0.0:
+				most = maxf(most, fposmod(walker.body.get_step_phase() - before, 1.0) / (walker.body._motion.cadence * delta))
+			if walker.steps > steps:
+				closest = mini(closest, i - last) if last >= 0 else closest
+				last = i
+			await process_frame
+		_check("trocar no quadro %d: a fase anda no ritmo (%.2f do esperado) e nenhum passo se repete (o menor intervalo, %d quadros)" % [at, most, closest],
+				most < 1.01 and closest >= 17)
+		walker.body.queue_free()
+	keeper.queue_free()
 
 
 ## A régua pega um passo errado? Sem a trava, o pé patina; com a cadência travada em 1, a

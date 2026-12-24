@@ -16,6 +16,12 @@ extends SkeletonModifier3D
 const DROP_TIME: float = 0.035
 const RISE_TIME: float = 0.09
 const MAX_DROP: float = 0.40
+## A perna (m) para a qual os clipes e o passo foram feitos, a do Clássico. A mais curta que ela
+## nem sempre chega onde o pé devia estar.
+const FULL_LEG: float = 0.80
+## A menor perna (m) que ainda encurta o passo. A menor da galeria tem 28 cm. Sem este piso, um
+## modelo trazido com a perna de 5 cm daria 13 passos por segundo correndo; com ele, dá 6.
+const SHORTEST_LEG: float = 0.25
 ## A parte da perna esticada que ainda dobra (reta de todo, o joelho treme).
 const REACH: float = 0.997
 
@@ -69,7 +75,15 @@ func setup(owner_body: AvatarBody, its_motion: AvatarMotion, skeleton: Skeleton3
 		_thigh = upper.origin.distance_to(_rest(skeleton, leg.lower).origin)
 		_shin = _rest(skeleton, leg.lower).origin.distance_to(_rest(skeleton, leg.end).origin)
 		_legs.append(leg)
+	motion.step_scale = step_scale_of(_thigh + _shin)
 	setup_feet(skeleton)
+
+
+## O tamanho do passo de uma perna (m), em relação ao do Clássico: a raiz, como nos bichos de
+## tamanhos diferentes. Direto na proporção, a perna curta correria para andar. A perna mais
+## longa fica com o passo do clipe.
+static func step_scale_of(leg: float) -> float:
+	return sqrt(clampf(leg, SHORTEST_LEG, FULL_LEG) / FULL_LEG)
 
 
 ## Dá à peça dos pés os ossos e o descanso deste corpo.
@@ -147,6 +161,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	hips.origin.y += _drop * weight
 	_write(skeleton, _hips, hips)
 	for i in 2:
+		if _thigh + _shin < FULL_LEG and feet.weight > 0.0 and loose <= 0.0:
+			targets[i] = _within_reach(i, hips * _legs[i].joint, targets[i], place, delta)
 		_solve_leg(skeleton, _legs[i], legs[i], along, hips * _legs[i].joint, targets[i])
 		if feet.weight > 0.0:
 			# Os dedos saem do pé como ele ficou, mas virados como estão no chão.
@@ -155,6 +171,16 @@ func _process_modification_with_delta(delta: float) -> void:
 
 
 # --- As pernas ---------------------------------------------------------------------------
+
+## A perna curta que não chega puxa o pé na direção da coxa: descendo um degrau, para trás, para
+## dentro do de cima. Aí ele sobe até sair (AvatarFeet.keep_out). Chegando, nada muda.
+func _within_reach(i: int, joint: Vector3, target: Transform3D, place: Transform3D, delta: float) -> Transform3D:
+	var away := target.origin - joint
+	var most := (_thigh + _shin) * REACH
+	var pulled := Transform3D(target.basis, joint + away.limit_length(most))
+	var lift := feet.keep_out(i, pulled, away.length() > most, place, delta)
+	return target if lift <= 0.0 else pulled.translated(Vector3.UP * lift)
+
 
 ## O pé do clipe com o passo deste corpo: do tamanho certo e para onde se anda.
 func _stride(clip: Transform3D, along: Basis) -> Transform3D:
