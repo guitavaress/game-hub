@@ -1,15 +1,14 @@
 class_name FriendNpc
 extends Node3D
-## Um amigo da Steam "em pessoa", como HOLOGRAMA: um corpo de gente (modelo
-## CC0 da Quaternius) translúcido, na cor do status, parado e "respirando"
-## (animação Idle), flutuando 4 cm sobre um pequeno projetor. O avatar da Steam
-## vira o rosto; quem não tem avatar próprio fica com a cabeça lisa. Em cima,
-## a plaquinha (NamePlate) com a foto, o nome e o status (some de longe).
+## Um amigo da Steam "em pessoa", como HOLOGRAMA: o personagem dele (25.8), com as
+## cores à mostra e o brilho do holograma na cor do status por cima, parado e
+## "respirando" (animação Idle), flutuando 4 cm sobre um pequeno projetor. Em
+## cima, a plaquinha (NamePlate) com a foto, o nome e o status (some de longe).
 ## O projetor faz um zumbido baixinho, que só se ouve de perto.
 ##
 ## Uso:  var npc := FriendNpc.new();  npc.friend = ficha;  add_child(npc)
-## O corpo é um AvatarBody (Fase 13.6). Com "avatar" (opcional), ele ganha as
-## cores escolhidas pelo amigo, com o holograma por cima.
+## Qual personagem é o dele, quem sabe é o Avatars. O modelo carrega em segundo
+## plano: até chegar, só o projetor e a plaquinha aparecem.
 ## A origem deste nó fica no chão, no centro do projetor; o amigo olha para +Z.
 ##
 ## Olhar para ele (raio da câmera) mostra "Nome — status" no HUD, pelo mesmo
@@ -19,13 +18,15 @@ const HOLOGRAM_SHADER: Shader = preload("res://components/friend_npc/hologram.gd
 const HUM_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/forceField_000.ogg")
 ## Quanto o corpo flutua acima do projetor (m).
 const FIGURE_BASE: float = 0.105  # topo do projetor (0,065) + 4 cm
-const TOTAL_HEIGHT: float = 1.8
 const COLLISION_RADIUS: float = 0.35
-const AVATAR_SIZE: float = 0.22   # metros
-## O avatar fica um pouco à frente do centro da cabeça.
-const AVATAR_FORWARD: float = 0.12
 ## Quanto a plaquinha fica acima do topo da cabeça (m).
-const PLATE_HEIGHT: float = 0.2
+const PLATE_GAP: float = 0.1
+## Onde ficam os olhos, em fração da altura do personagem.
+const EYES_AT: float = 0.92
+## Além desta distância da câmera (m), a figura para de se mexer: não se vê, e custa.
+const STILL_BEYOND: float = 35.0
+## Quadros entre um personagem e outro, quando precisam vir do disco.
+const TURN_GAP: int = 3
 const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
 const STATUS_COLOR_AWAY: Color = Color("8a96a8")
@@ -48,8 +49,7 @@ const TURN_ACCEL: float = deg_to_rad(600.0)
 const WAVE_ANGLE: float = deg_to_rad(60.0)
 ## Quão depressa a cabeça vai ao jogador (1/s): ela chega antes do corpo, e volta devagar.
 const GAZE_SPEED: float = 3.0
-## A altura da cabeça (m, no espaço do amigo) e a distância do ponto de olhar à frente dela.
-const GAZE_HEIGHT: float = FIGURE_BASE + 1.65
+## A distância do ponto de olhar à frente da cabeça (m).
 const GAZE_REACH: float = 2.0
 ## Mais perto que isto (rad) da frente do corpo, a cabeça já voltou.
 const GAZE_HOME: float = deg_to_rad(1.5)
@@ -58,22 +58,20 @@ const PLAYER_RETRY: float = 1.0
 ## A altura dos olhos (m) se o jogador não tiver o nó "Head".
 const EYE_HEIGHT: float = 1.6
 
+## O quadro da vez do próximo personagem, para todos os amigos.
+static var _next_turn: int = 0
+
 var friend: SteamFriend
 ## Mostrar o nome do jogo no rótulo? Na porta do próprio jogo é redundante
 ## (o letreiro do prédio já diz), então lá o rótulo fica só "Jogando agora".
 var show_game_name: bool = true
-## As cores do avatar que o amigo escolheu (V4). null = o holograma de sempre,
-## de uma cor só (a do status).
-var avatar: AvatarSpec
 
-var _avatar: Sprite3D  # a FOTO da Steam no lugar do rosto (não é o "avatar" acima)
 var _plate: NamePlate
 var _figure: Node3D
 var _body: AvatarBody
-var _skeleton: Skeleton3D
-var _head_bone: int = -1
-## A frente do corpo (+Z), vista pelo osso da cabeça no descanso: gira com ele.
-var _head_front: Vector3 = Vector3.BACK
+var _collision: CollisionShape3D
+## A altura dos olhos deste personagem (m, no espaço do amigo).
+var _gaze_height: float = 0.0
 var _phase: float = 0.0
 ## O jogador está perto (o amigo se vira, olha e já acenou)?
 var _watching: bool = false
@@ -102,13 +100,28 @@ func _ready() -> void:
 	_build_figure()
 	_build_plate()
 	_build_hum()
+	_fit_height()
+	Avatars.friend_changed.connect(_on_friend_changed)
 
 
 func _process(delta: float) -> void:
+	_update_attention(delta)
+	if _rest_when_far():
+		return
 	# Flutua bem pouquinho (cada amigo num ritmo diferente); a respiração vem
 	# da animação.
 	_figure.position.y = FIGURE_BASE + 0.015 * sin(Time.get_ticks_msec() / 1000.0 * 1.2 + _phase)
-	_update_attention(delta)
+
+
+## O CORPO LONGE GASTA POUCO: sem a animação, o esqueleto não muda e a Godot não recalcula a
+## malha. Quem está olhando, girando ou acenando termina antes de parar.
+func _rest_when_far() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	var still := camera != null and not _gazing and _turn == 0.0 \
+			and _body.get_gestures().shown == AvatarGestures.NONE \
+			and camera.global_position.distance_squared_to(global_position) > STILL_BEYOND * STILL_BEYOND
+	_body.get_animation_player().active = not still
+	return still
 
 
 ## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id).
@@ -153,12 +166,12 @@ func _update_attention(delta: float) -> void:
 	_turn_around(bearing if _watching else 0.0, delta)
 	# A cabeça: vai ao jogador, ou volta para a frente do corpo.
 	var step := 1.0 - exp(-GAZE_SPEED * delta)
-	var pitch := atan2(way.y - GAZE_HEIGHT, maxf(away, 0.1)) if _watching else 0.0
+	var pitch := atan2(way.y - _gaze_height, maxf(away, 0.1)) if _watching else 0.0
 	_gaze_yaw += wrapf((bearing if _watching else _turn) - _gaze_yaw, -PI, PI) * step
 	_gaze_pitch = lerpf(_gaze_pitch, pitch, step)
 	if _watching or absf(wrapf(_gaze_yaw - _turn, -PI, PI)) > GAZE_HOME or _turn != 0.0:
 		_gazing = true
-		_body.look_at_point(to_global(Vector3(0.0, GAZE_HEIGHT, 0.0) + GAZE_REACH * Vector3(
+		_body.look_at_point(to_global(Vector3(0.0, _gaze_height, 0.0) + GAZE_REACH * Vector3(
 				sin(_gaze_yaw) * cos(_gaze_pitch), sin(_gaze_pitch), cos(_gaze_yaw) * cos(_gaze_pitch))))
 	else:
 		_gazing = false  # tudo voltou à frente: o olhar desliga de verdade
@@ -190,25 +203,6 @@ func _turn_around(goal: float, delta: float) -> void:
 	_figure.rotation.y = _turn
 
 
-## O rosto (a foto) acompanha a cabeça, DEPOIS dos modificadores (o olhar vira a cabeça): o
-## sinal é o skeleton_updated, que sai ao fim de todos eles.
-## Fica à frente da cabeça, na direção em que ela aponta no chão.
-func _follow_head() -> void:
-	if not _avatar.visible:
-		return
-	var head := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
-	_avatar.global_position = head.origin + head_forward() * AVATAR_FORWARD
-
-
-## Para onde a cabeça aponta agora, no chão (já com o olhar). O osso não tem o +Z para a
-## frente, então a frente dele é medida uma vez, no descanso (_head_front).
-func head_forward() -> Vector3:
-	var pose := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
-	var forward := pose.basis * _head_front
-	forward.y = 0.0
-	return forward.normalized() if forward.length() > 0.1 else global_basis.z
-
-
 ## Texto do HUD ao olhar para o amigo.
 func get_look_label() -> String:
 	return "%s — %s" % [friend.name, friend.status_text()]
@@ -220,13 +214,11 @@ func _build_collision() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
-	var shape := CollisionShape3D.new()
+	_collision = CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = COLLISION_RADIUS
-	capsule.height = TOTAL_HEIGHT
-	shape.shape = capsule
-	shape.position = Vector3(0.0, TOTAL_HEIGHT / 2.0, 0.0)
-	body.add_child(shape)
+	_collision.shape = capsule  # a altura vem do personagem (_fit_height)
+	body.add_child(_collision)
 	add_child(body)
 
 
@@ -261,7 +253,7 @@ func _build_projector() -> void:
 	add_child(ring)
 
 
-## O corpo do holograma (modelo com animação) e o avatar no lugar do rosto.
+## O corpo do holograma: o personagem do amigo, com o holograma por cima.
 func _build_figure() -> void:
 	_figure = Node3D.new()
 	_figure.position.y = FIGURE_BASE
@@ -272,49 +264,80 @@ func _build_figure() -> void:
 	hologram.set_shader_parameter("color", _status_color())
 	_body = AvatarBody.new()
 	_body.cast_shadows = false
-	_body.spec = avatar
-	if avatar == null:
-		_body.override_material = hologram  # só o holograma, como sempre
-	else:
-		_body.overlay_material = hologram  # as cores do amigo, com o holograma por cima
+	var recipe := Avatars.recipe_for_friend(friend.steam_id)
+	var character := AvatarGallery.shared().find(recipe.body)
+	var in_memory := recipe.body == AvatarSpec.CLASSIC or character == null or ResourceLoader.has_cached(character.model)
+	if in_memory:
+		_body.spec = recipe
+	_body.overlay_material = hologram
+	_body.model_changed.connect(_on_model_changed)
 	_figure.add_child(_body)
-	_skeleton = _body.get_skeleton()
-	_head_bone = _skeleton.find_bone(AvatarClips.HEAD)
-	var rest := _skeleton.global_transform * _skeleton.get_bone_global_rest(_head_bone)
-	_head_front = rest.basis.orthonormalized().inverse() * _body.global_basis.orthonormalized() * Vector3.BACK
 
 	# Parado, respirando: cada amigo tem a sua pose (pelo id), começando num ponto.
 	# O corpo volta a ela sozinho depois do aceno.
 	var player := _body.get_animation_player()
 	player.play(idle_for(friend.steam_id))
 	player.seek(_phase / TAU * player.current_animation_length, true)
-	_skeleton.skeleton_updated.connect(_follow_head)
-
-	# Avatar da Steam no lugar do rosto, sempre virado para quem olha.
-	_avatar = Sprite3D.new()
-	_avatar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_avatar.modulate = Color(1.0, 1.0, 1.0, 0.9)
-	_avatar.visible = false
-	add_child(_avatar)
-	if not friend.has_custom_avatar():
-		return  # sem avatar próprio: a cabeça fica lisa (nada de "?")
-	var texture := FriendsService.get_avatar(friend)
-	if texture != null:
-		_show_avatar(texture)
-	else:
-		FriendsService.avatar_ready.connect(_on_avatar_ready)
+	if not in_memory:
+		_dress_in_turn()
 
 
-## A foto, o nome e o estado acima da cabeça (NamePlate).
+## UM POR VEZ: dez personagens novos no mesmo quadro travavam a tela (~60 ms) quando a lista de
+## amigos chegava. Cada um espera a sua vez, com a figura escondida.
+func _dress_in_turn() -> void:
+	_figure.visible = false
+	var turn := maxi(Engine.get_process_frames() + 1, _next_turn)
+	_next_turn = turn + TURN_GAP
+	while Engine.get_process_frames() < turn:
+		await get_tree().process_frame
+	# A escolha do amigo pode ter mudado na espera: pergunta agora.
+	_body.apply_spec(Avatars.recipe_for_friend(friend.steam_id))
+	if AvatarModel.key_of(_body.spec) == AvatarSpec.CLASSIC:
+		_figure.visible = true  # o Clássico já estava aqui: não há modelo para esperar
+
+
+## A colisão, a plaquinha e o olhar acompanham a altura do personagem.
+func _fit_height() -> void:
+	var top := FIGURE_BASE + _body.height
+	(_collision.shape as CapsuleShape3D).height = top
+	_collision.position.y = top / 2.0
+	_plate.position.y = top + PLATE_GAP
+	_gaze_height = FIGURE_BASE + _body.height * EYES_AT
+
+
+## O personagem chegou (ou trocou). O corpo leva a pose, o olhar e o holograma para o esqueleto
+## novo; aqui sobra a altura. A figura parada de longe precisa ser posta na pose uma vez, senão
+## fica de braços abertos.
+func _on_model_changed() -> void:
+	var player := _body.get_animation_player()
+	player.active = true
+	player.advance(0.0)
+	_figure.visible = true
+	_fit_height()
+
+
+## O hub ficou sabendo (num encontro) qual avatar o amigo escolheu.
+func _on_friend_changed(steam_id: String) -> void:
+	if steam_id == friend.steam_id:
+		_body.apply_spec(Avatars.recipe_for_friend(steam_id))
+
+
+## A foto, o nome e o estado acima da cabeça (NamePlate). Quem não tem avatar
+## próprio na Steam fica sem foto (nada de "?").
 func _build_plate() -> void:
 	var status := friend.status_text()
 	if friend.is_playing() and not show_game_name:
 		status = "Jogando agora"
 	_plate = NamePlate.new()
 	_plate.set_text(friend.name, status, _status_color())
-	_plate.set_photo(_avatar.texture)  # null enquanto a foto não chega
-	_plate.position = Vector3(0.0, TOTAL_HEIGHT + PLATE_HEIGHT, 0.0)
 	add_child(_plate)
+	if not friend.has_custom_avatar():
+		return
+	var texture := FriendsService.get_avatar(friend)
+	if texture != null:
+		_plate.set_photo(texture)
+	else:
+		FriendsService.avatar_ready.connect(_on_avatar_ready)
 
 
 ## Zumbido do projetor: bem baixo (-24 dB) e só de perto (até 4 m).
@@ -331,17 +354,9 @@ func _build_hum() -> void:
 	add_child(hum)
 
 
-func _show_avatar(texture: Texture2D) -> void:
-	_avatar.texture = texture
-	_avatar.pixel_size = AVATAR_SIZE / float(texture.get_width())
-	_avatar.visible = true
-	if _plate != null:
-		_plate.set_photo(texture)
-
-
 func _on_avatar_ready(steam_id: String, texture: Texture2D) -> void:
 	if steam_id == friend.steam_id:
-		_show_avatar(texture)
+		_plate.set_photo(texture)
 		FriendsService.avatar_ready.disconnect(_on_avatar_ready)
 
 

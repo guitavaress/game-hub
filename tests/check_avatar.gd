@@ -411,31 +411,31 @@ func _share(count: Dictionary, words: Array) -> float:
 func _check_friend_npc() -> void:
 	print("== FriendNpc ==")
 	var npc_script = load("res://components/friend_npc/friend_npc.gd")
-	var plain = npc_script.new()
-	plain.friend = _fake_friend("76561190000000003", "Bia")
-	root.add_child(plain)
+	# Um amigo que escolheu o Clássico, com as cores dele (o que um encontro guardaria).
+	var chosen := _sample_spec()
+	chosen.body = AvatarSpec.CLASSIC
+	root.get_node("FriendsService")._friend_ids = PackedStringArray(["76561190000000004"])
+	root.get_node("Avatars").remember_friend("76561190000000004", chosen.to_dict())
 	var colored = npc_script.new()
 	colored.friend = _fake_friend("76561190000000004", "Davi")
-	colored.avatar = _sample_spec()
-	colored.position = Vector3(3.0, 0.0, 0.0)
 	root.add_child(colored)
 	await process_frame
 
-	var plain_mesh: MeshInstance3D = plain._body.find_children("*", "MeshInstance3D", true, false)[0]
-	_check("sem avatar: só o holograma, sem sombra",
-			(plain_mesh.material_override as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER
-			and plain_mesh.material_overlay == null
-			and plain_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var colored_mesh: MeshInstance3D = colored._body.find_children("*", "MeshInstance3D", true, false)[0]
-	_check("com avatar: as cores com o holograma por cima",
+	_check("com o Clássico: as cores com o holograma por cima, sem sombra",
 			colored_mesh.material_override == colored._body.get_palette()
-			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER)
-	_check("com avatar: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
+			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER
+			and colored_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_check("com o Clássico: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
 			.is_equal_approx(Color("d4a017")))
-	var top: Vector3 = _bone(plain._skeleton, AvatarClips.HEAD_TOP)
-	_check("o holograma continua com ~1,8 m", absf(top.y - plain._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
-	plain.queue_free()
+	var top: Vector3 = _bone(colored._body.get_skeleton(), AvatarClips.HEAD_TOP)
+	_check("o holograma continua com ~1,8 m", absf(top.y - colored._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
 	colored.queue_free()
+	root.get_node("FriendsService")._friend_ids = PackedStringArray()
+	# A escolha guardada no user:// da bateria passaria para os outros testes.
+	var avatars := root.get_node("Avatars")
+	avatars._friends.clear()
+	DirAccess.remove_absolute(avatars.folder.path_join(avatars.FRIENDS_FILE))
 	await process_frame
 
 

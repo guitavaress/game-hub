@@ -36,6 +36,7 @@ func _run() -> void:
 	_check_network()
 	_check_config()
 	_check_files()
+	_check_lottery()
 	_check_gallery()
 	await _check_first_model()
 	await _check_swap_walking()
@@ -214,7 +215,7 @@ func _check_files() -> void:
 	avatars.remember_friend(STRANGER, _full_recipe())
 	avatars.remember_friend("", _full_recipe())
 	_check("avisa uma vez, e só do amigo", heard == [FRIEND])
-	_check("quem não é amigo não é guardado", avatars.recipe_for_friend(STRANGER) == null)
+	_check("quem não é amigo não é guardado", not avatars._friends.has(STRANGER))
 	avatars.free()
 
 	avatars = _open_avatars()
@@ -233,12 +234,12 @@ func _check_files() -> void:
 	var good := FileAccess.get_file_as_string(friends_file)
 	DirAccess.rename_absolute(friends_file, friends_file + ".novo")
 	avatars = _open_avatars()
-	_check("caiu no meio da troca: vale o arquivo novo", avatars.recipe_for_friend(FRIEND) != null)
+	_check("caiu no meio da troca: vale o arquivo novo", avatars._friends.has(FRIEND))
 	avatars.free()
 	_store(friends_file, good)
 	_store(friends_file + ".novo", good.left(40))
 	avatars = _open_avatars()
-	_check("caiu no meio da gravação: vale o de antes", avatars.recipe_for_friend(FRIEND) != null)
+	_check("caiu no meio da gravação: vale o de antes", avatars._friends.has(FRIEND))
 	avatars.free()
 	DirAccess.remove_absolute(friends_file + ".novo")
 
@@ -248,8 +249,8 @@ func _check_files() -> void:
 		_store(friends_file, text)
 		_store(FOLDER.path_join("meus.json"), text)
 		avatars = _open_avatars()
-		_check("arquivo estranho (%s) não derruba nada" % text.strip_edges().left(24), avatars.recipe_for_friend(FRIEND) == null
-				and avatars.get_saved(5) == null and avatars.recipe_for_friend("abc") == null)
+		_check("arquivo estranho (%s) não derruba nada" % text.strip_edges().left(24), not avatars._friends.has(FRIEND)
+				and avatars.get_saved(5) == null and not avatars._friends.has("abc"))
 		avatars.save_to(5, full)
 		_check("  e ainda dá para guardar", avatars.get_saved(5) != null)
 		avatars.free()
@@ -265,11 +266,58 @@ func _check_files() -> void:
 		avatars.remember_friend(id, _full_recipe())
 	avatars.free()
 	avatars = _open_avatars()
-	_check("guarda os 300 amigos mais recentes", avatars.recipe_for_friend(friends[0]) == null
-			and avatars.recipe_for_friend(friends[1]) != null and avatars.recipe_for_friend(friends[300]) != null)
+	_check("guarda os 300 amigos mais recentes", not avatars._friends.has(friends[0])
+			and avatars._friends.has(friends[1]) and avatars._friends.has(friends[300]))
 	service._friend_ids = PackedStringArray()
 	avatars.remember_friend(friends[1], _full_recipe("man"))
 	_check("sem a lista de amigos, ninguém é guardado", avatars.recipe_for_friend(friends[1]).body == "woman")
+	avatars.free()
+	_clean_folder()
+
+
+## O SORTEIO do holograma (25.8): sem encontro, o amigo é um personagem da galeria.
+func _check_lottery() -> void:
+	print("== o sorteio ==")
+	_clean_folder()
+	var ids: Array[String] = []
+	for i in 30:
+		ids.append(str(76561190000002000 + i * 7))
+	var avatars := _open_avatars()
+	var first := ids.map(func(id: String) -> String: return avatars.recipe_for_friend(id).body)
+	avatars.free()
+	avatars = _open_avatars()
+	var again := ids.map(func(id: String) -> String: return avatars.recipe_for_friend(id).body)
+	_check("o mesmo amigo tem o mesmo personagem, também reaberto", first == again)
+	_check("e não muda de uma versão do hub para outra", avatars.recipe_for_friend("76561190000000001").body == "meganthefox")
+	var used := {}
+	for body: String in first:
+		used[body] = true
+	print("   30 amigos usam %d personagens" % used.size())
+	_check("30 amigos usam pelo menos 10 personagens", used.size() >= 10)
+	_check("o Clássico não entra no sorteio", not used.has(AvatarSpec.CLASSIC)
+			and used.keys().all(func(id: String) -> bool: return AvatarGallery.shared().find(id) != null))
+
+	# Personagem novo na galeria: cada amigo fica como estava ou passa a ser o novo.
+	var newcomer := AvatarCharacter.new()
+	newcomer.id = "novato"
+	AvatarGallery.shared().characters.append(newcomer)
+	var moved := 0
+	var strayed := 0
+	for i in ids.size():
+		var now: String = avatars.recipe_for_friend(ids[i]).body
+		if now != first[i]:
+			moved += 1
+			if now != "novato":
+				strayed += 1
+	AvatarGallery.shared().characters.erase(newcomer)
+	print("   com um personagem novo, %d de 30 mudam" % moved)
+	_check("personagem novo só muda quem passa a ser ele", strayed == 0 and moved < 8)
+
+	var service := root.get_node("FriendsService")
+	service._friend_ids = PackedStringArray([FRIEND])
+	avatars.remember_friend(FRIEND, _full_recipe(AvatarSpec.CLASSIC))
+	_check("a escolha do amigo vale mais que o sorteio", avatars.recipe_for_friend(FRIEND).body == AvatarSpec.CLASSIC)
+	service._friend_ids = PackedStringArray()
 	avatars.free()
 	_clean_folder()
 
