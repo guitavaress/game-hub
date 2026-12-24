@@ -4,7 +4,8 @@ extends CanvasLayer
 ## quando o jogador foca no espelho. Ela tem o título, as abas, a página da aba de agora e a
 ## linha das teclas. O que se escolhe mora em cada aba, num arquivo próprio:
 ##   - Personagens (AvatarTabCharacters): a galeria, com o Clássico e as cores dele;
-##   - Montar (25.15) e Trazer (25.18) entram com um add_tab() no _build.
+##   - Trazer (AvatarTabImport, 25.18): um VRM do seu computador;
+##   - Montar (25.15) entra com um add_tab() no _build.
 ## Uma aba só aparece quando existe, e com uma só a fileira de abas nem se mostra.
 ##
 ## A página de uma aba é um Control com estas funções:
@@ -13,6 +14,7 @@ extends CanvasLayer
 ##   first_focus()   a peça que recebe o foco quando a aba abre;
 ##   set_loading(on) o modelo do avatar escolhido ainda está carregando?
 ##   shows(spec)     esta é a aba deste tipo de avatar? O provador abre na aba do vestido.
+## Se tiver close(), ela é chamada quando o provador fecha.
 ##
 ## Embaixo da página fica o que é comum a todas as abas, porque vale para qualquer avatar, e
 ## trocar de avatar não o tira: o ACABAMENTO (25.10), o JEITO DE ANDAR (25.20) e a fila MEUS
@@ -59,6 +61,17 @@ func _ready() -> void:
 	Avatars.mine_changed.connect(_refresh)
 
 
+## Um avatar trazido que se perdeu é avisado uma vez, quando já há um jogador com HUD.
+func _process(_delta: float) -> void:
+	if not Avatars.lost_pending:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("get_hud") and player.get_hud() != null:
+		Avatars.lost_pending = false
+		player.get_hud().show_message("O seu avatar trazido não abriu",
+				"Voltou o último avatar do hub.", Toast.Kind.ERROR, 8.0)
+
+
 ## Mostra ou esconde o painel (o espelho chama ao focar e ao sair).
 func show_panel(on: bool) -> void:
 	visible = on
@@ -68,6 +81,9 @@ func show_panel(on: bool) -> void:
 	if on:
 		_show_page(_page_of(Avatars.get_mine()))
 	else:
+		for page in _pages:
+			if page.has_method("close"):
+				page.call(&"close")
 		var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 		if focused != null and _panel.is_ancestor_of(focused):
 			focused.release_focus()
@@ -115,6 +131,13 @@ func get_finish_buttons() -> Array[Button]:
 
 func get_walk_buttons() -> Array[Button]:
 	return _walk_buttons
+
+
+func get_import_tab() -> AvatarTabImport:
+	for page in _pages:
+		if page is AvatarTabImport:
+			return page
+	return null
 
 
 func get_closet() -> AvatarCloset:
@@ -244,10 +267,15 @@ func _build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
-	box.add_child(HubTheme.label("PROVADOR", &"HubTitle"))
+	# As abas dividem a linha com o título: uma linha a mais espremeria a grade.
+	var head := HBoxContainer.new()
+	var title := HubTheme.label("PROVADOR", &"HubTitle")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
 	_tabs_row = HBoxContainer.new()
-	_tabs_row.add_theme_constant_override("separation", 22)
-	box.add_child(_tabs_row)
+	_tabs_row.add_theme_constant_override("separation", 14)
+	head.add_child(_tabs_row)
+	box.add_child(head)
 	_pages_holder = VBoxContainer.new()
 	_pages_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_pages_holder)
@@ -258,6 +286,10 @@ func _build() -> void:
 	_closet.worn.connect(func() -> void: _show_page(_page_of(Avatars.get_mine())))
 	box.add_child(_closet)
 	add_tab("Personagens", AvatarTabCharacters.new())
+	var import := AvatarTabImport.new()
+	import.closet = _closet
+	import.changed.connect(_link_focus)
+	add_tab("Trazer", import)
 	box.add_child(_build_hints())
 
 

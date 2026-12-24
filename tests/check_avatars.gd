@@ -18,6 +18,8 @@ const MIDDLE := "teste_do_meio"
 const MISSING := "teste_sem_arquivo"
 ## O astronauta de novo, com outro nome: um segundo personagem que abre.
 const OTHER := "teste_outro"
+## O "arquivo da pessoa" do teste: o nome dele não pode aparecer em nada que o hub grava.
+const SOURCE := "user://arquivo_de_fulano.vrm"
 const FRIEND := "76561190000000001"
 const STRANGER := "76561190000000009"
 const Protocol := preload("res://autoload/meeting/meeting_protocol.gd")
@@ -48,6 +50,7 @@ func _run() -> void:
 	await _check_last_wins()
 	await _check_ask_inside()
 	await _check_player()
+	await _check_import()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -175,6 +178,141 @@ func _check_config() -> void:
 	app.set_avatar(original)
 	_store(CONFIG, backup)
 	_check("o config.cfg voltou", FileAccess.get_file_as_string(CONFIG) == backup and app.get_avatar() == original)
+
+
+## O avatar trazido (25.18), no Avatars de verdade, com a pasta do teste.
+func _check_import() -> void:
+	print("== o avatar trazido ==")
+	_clean_folder()
+	var app := root.get_node("AppConfig")
+	var avatars := root.get_node("Avatars")
+	var backup := FileAccess.get_file_as_string(CONFIG)
+	var original: Dictionary = app.get_avatar()
+	avatars.folder = FOLDER
+	avatars._saved.fill({})
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	_make_vrm(SOURCE)
+	var hub := AvatarSpec.new()
+	hub.body = ASTRONAUT
+	avatars.set_mine(hub)
+
+	var id: String = await avatars.import_file(SOURCE)
+	_check("a cópia tem nome gerado e mora na pasta", AvatarModel.is_imported(id) and FileAccess.file_exists(FOLDER.path_join(id + ".vrm")))
+	_check("e é igual ao arquivo", FileAccess.get_file_as_bytes(FOLDER.path_join(id + ".vrm")) == FileAccess.get_file_as_bytes(SOURCE))
+	var worn: AvatarSpec = avatars.get_mine()
+	worn.body = id
+	worn.walk = 2
+	var heard: Array[int] = [0]
+	var count := func() -> void: heard[0] += 1
+	avatars.mine_changed.connect(count)
+	avatars.save_to(0, worn)
+	avatars.set_mine(worn)
+	avatars.mine_changed.disconnect(count)
+	_check("usar o trazido avisa uma vez", heard[0] == 1 and avatars.get_mine().body == id and avatars.get_mine().walk == 2)
+	_check("e ele é o do lugar da fila", avatars.get_saved(0).body == id and avatars.is_mine(0))
+
+	# A REDE: com o trazido em uso, o amigo recebe o último avatar do hub.
+	var sent: Dictionary = avatars.network_recipe()
+	_check("a receita da rede é a do último avatar do hub (com o jeito de andar)", sent["body"] == ASTRONAUT and sent["walk"] == 2)
+	_check("e não cita o arquivo", not AvatarModel.IMPORT_PREFIX in str(sent) and not "fulano" in str(sent))
+	var raw := var_to_bytes(sent)
+	_check("nem nos bytes", not AvatarModel.IMPORT_PREFIX.to_utf8_buffer().hex_encode() in raw.hex_encode())
+	_check("o config.cfg guarda o do hub", _read_config().body == ASTRONAUT and not AvatarModel.IMPORT_PREFIX in FileAccess.get_file_as_string(CONFIG))
+	var written := ""
+	for file_name in DirAccess.get_files_at(FOLDER):
+		if file_name.get_extension() == "json":
+			written += FileAccess.get_file_as_string(FOLDER.path_join(file_name))
+	_check("o nome e o caminho do arquivo não são gravados", written != "" and not "fulano" in written + FileAccess.get_file_as_string(CONFIG))
+	_check("uma chave de trazido vinda de fora não vale", AvatarSpec.from_dict({"version": 2, "body": id}).body == "human")
+	for bad: String in ["trazido_", "trazido_../../../../xx", "trazido_0123456789abcdeF", id + "0"]:
+		_check("  nem \"%s\" vira caminho" % bad, not AvatarModel.is_imported(bad) and avatars.imported_path(bad) == "")
+
+	var body := await _new_body(avatars.get_mine())
+	_check("o corpo veste o arquivo (%.2f m), com o piscar" % body.height, absf(body.height - 1.75) < 0.01
+			and body.get_face() != null and body._shown.character != null and body._shown.character.face_shapes.has("blink"))
+	body.free()
+
+	var reopened := _open_avatars()
+	_check("reaberto, continua o trazido, e a rede continua a do hub", reopened.get_mine().body == id
+			and reopened.network_recipe()["body"] == ASTRONAUT and reopened.get_saved(0).body == id)
+	reopened.free()
+
+	# Apagar o que está em uso.
+	heard[0] = 0
+	avatars.mine_changed.connect(count)
+	avatars.erase_saved(0)
+	avatars.mine_changed.disconnect(count)
+	_check("apagar da fila apaga a cópia", not FileAccess.file_exists(FOLDER.path_join(id + ".vrm")))
+	_check("e, em uso, volta o último avatar do hub", heard[0] == 1 and avatars.get_mine().body == ASTRONAUT)
+
+	# A cópia que falha no meio.
+	avatars.max_copy_bytes = 100
+	var failed: String = await avatars.import_file(SOURCE)
+	avatars.max_copy_bytes = VrmReader.MAX_BYTES
+	_check("uma cópia que falha no meio não deixa nada", failed == "" and _copies().is_empty())
+	_store(SOURCE, "isto nao e um avatar")
+	_check("nem a de um arquivo que estragou depois de visto", await avatars.import_file(SOURCE) == "" and _copies().is_empty())
+	_make_vrm(SOURCE)
+	_store(FOLDER.path_join("trazido_0000000000000000.vrm.novo"), "resto")
+	_open_avatars().free()
+	_check("o que sobrou de uma cópia interrompida some na abertura", _copies().is_empty())
+
+	# Sumiu ou estragou entre uma abertura e outra.
+	var lost: Array[int] = [0]
+	var on_lost := func() -> void: lost[0] += 1
+	avatars.import_lost.connect(on_lost)
+	for damage: String in ["sumiu", "estragou"]:
+		lost[0] = 0
+		var copy: String = await avatars.import_file(SOURCE)
+		var spec: AvatarSpec = avatars.get_mine()
+		spec.body = copy
+		avatars.save_to(0, spec)
+		avatars.set_mine(spec)
+		if damage == "sumiu":
+			DirAccess.remove_absolute(FOLDER.path_join(copy + ".vrm"))
+		else:
+			_store(FOLDER.path_join(copy + ".vrm"), "glTF estragado")
+		body = await _new_body(avatars.get_mine())
+		_check("o arquivo %s: volta o do hub" % damage, avatars.get_mine().body == ASTRONAUT and lost[0] == 1 and avatars.lost_pending)
+		body.free()
+		avatars.set_mine(avatars.get_saved(0))
+		_check("  e vestir o da fila de novo só avisa, sem trocar", avatars.get_mine().body == ASTRONAUT and lost[0] == 2)
+		avatars.lost_pending = false
+		avatars.erase_saved(0)
+	avatars.import_lost.disconnect(on_lost)
+
+	avatars._saved.fill({})
+	avatars.folder = "user://avatars"
+	app.set_avatar(original)
+	_store(CONFIG, backup)
+	DirAccess.remove_absolute(SOURCE)
+	_clean_folder()
+
+
+func _new_body(spec: AvatarSpec) -> AvatarBody:
+	var body := AvatarBody.new()
+	body.spec = spec
+	root.add_child(body)
+	var until := Time.get_ticks_msec() + 10000
+	while body.is_loading() and Time.get_ticks_msec() < until:
+		await process_frame
+	await process_frame
+	return body
+
+
+## O boneco de caixas do check_vrm, gravado em "path".
+func _make_vrm(path: String) -> void:
+	var maker: Object = load("res://tests/check_vrm.gd").new()
+	var bytes: PackedByteArray = maker._doll().glb()
+	maker.free()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
+## As cópias (e restos de cópia) na pasta do teste.
+func _copies() -> Array:
+	return Array(DirAccess.get_files_at(FOLDER)).filter(func(n: String) -> bool: return ".vrm" in n)
 
 
 ## O avatar que um hub recém-aberto leria do arquivo.

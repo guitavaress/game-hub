@@ -5,6 +5,8 @@ extends VBoxContainer
 ## de andar).
 ##   - lugar vazio: escolher GUARDA o avatar em uso;
 ##   - lugar cheio: mostra o retrato; escolher VESTE aquele avatar;
+##   - pick_slot(): a fila está cheia e há um avatar novo; o lugar escolhido é confirmado e
+##     devolvido pelo sinal placed (25.18);
 ##   - "Trocar" e "Apagar" mudam o que escolher um lugar faz: o lugar escolhido pede
 ##     confirmação antes de receber o avatar em uso ou de se esvaziar.
 ## Tudo funciona com o mouse, o teclado e o controle; Esc (ou B) desiste da pergunta antes de
@@ -17,17 +19,21 @@ extends VBoxContainer
 signal changed
 ## Um avatar guardado foi vestido: o painel abre a aba dele.
 signal worn
+## O lugar escolhido no pick_slot() (-1 = desistiu). Quem pediu é que grava.
+signal placed(slot: int)
 
 ## O que escolher um lugar cheio faz agora.
-enum Mode { WEAR, REPLACE, ERASE }
+enum Mode { WEAR, REPLACE, ERASE, PLACE }
 
 const SLOT_HEIGHT: float = 54.0
 ## A folga (px) entre o retrato e a borda do lugar.
 const PORTRAIT_MARGIN: float = 2.0
-const HEADINGS: Array[String] = ["MEUS AVATARES", "ESCOLHA O LUGAR PARA TROCAR", "ESCOLHA QUAL APAGAR"]
+const HEADINGS: Array[String] = ["MEUS AVATARES", "ESCOLHA O LUGAR PARA TROCAR", "ESCOLHA QUAL APAGAR",
+		"ESCOLHA O LUGAR DO NOVO"]
 const QUESTIONS: Dictionary[int, String] = {
 	Mode.REPLACE: "Trocar este pelo avatar em uso?",
 	Mode.ERASE: "Apagar este avatar?",
+	Mode.PLACE: "Trocar este pelo novo?",
 }
 const MAX_PORTRAIT_BYTES: int = 2 * 1024 * 1024
 
@@ -72,9 +78,20 @@ func _ready() -> void:
 ## O provador abriu ou fechou. Os retratos que faltam só são tirados com ele aberto.
 func set_open(on: bool) -> void:
 	_open = on
+	var placing := _mode == Mode.PLACE
 	_mode = Mode.WEAR
 	_asking = -1
 	_refresh()
+	if placing:
+		placed.emit(-1)
+
+
+## Pede um lugar para um avatar novo (a resposta vem no sinal placed).
+func pick_slot() -> void:
+	_mode = Mode.PLACE
+	_asking = -1
+	_refresh()
+	_slots[0].grab_focus()
 
 
 func focus_rows() -> Array[Array]:
@@ -134,15 +151,15 @@ func _refresh() -> void:
 		var empty := path.is_empty()
 		full += 0 if empty else 1
 		_pictures[i].texture = null if empty else _portrait(path)
-		button.text = "+" if empty else ("…" if _pictures[i].texture == null else "")
+		button.text = "+" if empty else ("" if _pictures[i].texture != null else ("?" if _is_lost(i) else "…"))
 		button.tooltip_text = "Guardar o avatar em uso" if empty else "Avatar %d" % (i + 1)
 		# Vazio só serve para guardar.
 		button.disabled = empty and _mode != Mode.WEAR
 		button.set_pressed_no_signal(not empty and Avatars.is_mine(i))
 	if full == 0:
 		_mode = Mode.WEAR
-	_replace.disabled = full == 0
-	_erase.disabled = full == 0
+	_replace.disabled = full == 0 or _mode == Mode.PLACE
+	_erase.disabled = full == 0 or _mode == Mode.PLACE
 	_replace.set_pressed_no_signal(_mode == Mode.REPLACE)
 	_erase.set_pressed_no_signal(_mode == Mode.ERASE)
 	_heading.text = HEADINGS[_mode]
@@ -188,14 +205,17 @@ func _answer_yes() -> void:
 	_mode = Mode.WEAR
 	if mode == Mode.REPLACE:
 		Avatars.save_to(slot, Avatars.get_mine())
-	else:
+	elif mode == Mode.ERASE:
 		Avatars.erase_saved(slot)
 	_refresh()
 	_slots[slot].grab_focus()
+	if mode == Mode.PLACE:
+		placed.emit(slot)
 
 
 func _cancel() -> void:
 	var slot := _asking
+	var placing := _mode == Mode.PLACE
 	_asking = -1
 	_mode = Mode.WEAR
 	_refresh()
@@ -203,11 +223,19 @@ func _cancel() -> void:
 		_slots[slot].grab_focus()
 	elif not _has_focus():
 		_slots[0].grab_focus()
+	if placing:
+		placed.emit(-1)
 
 
 func _has_focus() -> bool:
 	var focused := get_viewport().gui_get_focus_owner()
 	return focused != null and is_ancestor_of(focused)
+
+
+## O lugar tem um avatar trazido que já não abre?
+func _is_lost(slot: int) -> bool:
+	var body := Avatars.get_saved(slot).body
+	return AvatarModel.is_imported(body) and not Avatars.has_import(body)
 
 
 ## A imagem do retrato, ou null se o arquivo não existe (ou não abre).

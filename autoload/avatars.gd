@@ -8,6 +8,15 @@ extends Node
 ##     encontro, o amigo é um personagem da galeria, sorteado pelo steam_id (25.8);
 ##   - a fila "Meus avatares", com SLOTS lugares: get_saved(), save_to(), erase_saved(),
 ##     is_mine() e o sinal saved_changed. O retrato de cada um mora em portrait_path().
+##   - o avatar TRAZIDO (Fase 25.18): import_file() copia o VRM para a pasta, com um nome
+##     gerado, e devolve a chave "trazido_..."; usá-lo é um set_mine() com ela no "body".
+##
+## O AVATAR TRAZIDO NUNCA VAI PARA A REDE. O config.cfg guarda sempre o último avatar DO HUB (é
+## ele que o network_recipe() manda), e qual arquivo está em uso fica à parte, no trazido.json.
+## Uma chave de trazido que chegue de fora (rede, config.cfg editado) não passa no
+## AvatarSpec.from_dict: ela só vale vinda daqui. O caminho do arquivo do usuário não é
+## guardado nem escrito em log.
+##
 ## Toda receita sai daqui como uma cópia: mexer nela não muda nada até o set ou o save.
 ##
 ## A fila e os amigos moram em user://avatars/, em JSON. O arquivo é dado de fora: só se lê até
@@ -18,6 +27,8 @@ extends Node
 signal mine_changed
 signal friend_changed(steam_id: String)
 signal saved_changed
+## O avatar trazido em uso (ou o escolhido) sumiu ou estragou: voltou o último do hub.
+signal import_lost
 
 const SAVED_FILE: String = "meus.json"
 const FRIENDS_FILE: String = "amigos.json"
@@ -28,9 +39,17 @@ const SLOTS: int = 6
 ## Quantos amigos se lembra; além disso, sai o que mudou há mais tempo.
 const MAX_FRIENDS: int = 300
 const PORTRAIT_PREFIX: String = "retrato_"
+const IMPORT_FILE: String = "trazido.json"
+const COPY_CHUNK: int = 64 * 1024
 
 ## Onde os arquivos moram. Só o teste a troca, antes do add_child.
 var folder: String = "user://avatars"
+## O maior arquivo que se copia. Só o teste o baixa, para a cópia falhar no meio.
+var max_copy_bytes: int = VrmReader.MAX_BYTES
+## Há um aviso de avatar perdido que a tela ainda não mostrou.
+var lost_pending: bool = false
+## A chave do avatar trazido em uso ("" = nenhum: vale o do config.cfg).
+var _in_use: String = ""
 ## As receitas como vão para o arquivo (_to_row). Um lugar vazio da fila é {}.
 var _saved: Array[Dictionary] = []
 var _friends: Dictionary[String, Dictionary] = {}
@@ -42,22 +61,138 @@ func _ready() -> void:
 			mine_changed.emit())
 	_read_saved()
 	_read_friends()
+	_read_in_use()
+	_drop_partial_copies()
 
 
 # --- O seu ---------------------------------------------------------------------------------
 
 func get_mine() -> AvatarSpec:
-	return AvatarSpec.from_dict(AppConfig.get_avatar())
+	var spec := _hub_spec()
+	if not _in_use.is_empty():
+		spec.body = _in_use
+	return spec
 
 
-## Troca o seu avatar, grava e avisa (mine_changed).
+## Troca o seu avatar, grava e avisa (mine_changed). Com um avatar trazido, o config.cfg fica
+## com o do hub: dele só mudam o acabamento e o jeito de andar.
 func set_mine(spec: AvatarSpec) -> void:
-	AppConfig.set_avatar(spec.to_dict())
+	if not AvatarModel.is_imported(spec.body):
+		_use("")
+		AppConfig.set_avatar(spec.to_dict())
+		return
+	if not has_import(spec.body):
+		_report_lost()
+		return
+	var hub := _hub_spec()
+	hub.finish = spec.finish
+	hub.walk = spec.walk
+	_use(spec.body)
+	AppConfig.set_avatar(hub.to_dict())
 
 
 ## A receita que o amigo recebe num encontro.
 func network_recipe() -> Dictionary:
-	return get_mine().to_dict()
+	return _hub_spec().to_dict()
+
+
+## O último avatar do hub: o que está no config.cfg.
+func _hub_spec() -> AvatarSpec:
+	return AvatarSpec.from_dict(AppConfig.get_avatar())
+
+
+# --- O trazido -----------------------------------------------------------------------------
+
+## O arquivo da cópia de um avatar trazido, ou "" se a chave não é de um.
+func imported_path(id: String) -> String:
+	return folder.path_join(id + ".vrm") if AvatarModel.is_imported(id) else ""
+
+
+## Dá para vestir este avatar trazido?
+func has_import(id: String) -> bool:
+	var path := imported_path(id)
+	return not path.is_empty() and FileAccess.file_exists(path) and not AvatarModel.is_broken(id)
+
+
+## COPIA um VRM para a pasta, em outra thread, com um nome gerado. Devolve a chave dele, ou ""
+## se a cópia não deu certo (e nada fica para trás). Não veste nem guarda: isso é de quem chama.
+func import_file(source: String) -> String:
+	if AppConfig.is_read_only():
+		return ""
+	var id := AvatarModel.IMPORT_PREFIX + Crypto.new().generate_random_bytes(8).hex_encode()
+	DirAccess.make_dir_recursive_absolute(folder)
+	var done: Array[bool] = [false]
+	var target := imported_path(id)
+	var most := max_copy_bytes
+	var task := WorkerThreadPool.add_task(func() -> void: done[0] = _copy(source, target, most))
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return id if done[0] else ""
+
+
+## Joga fora uma cópia que ninguém vai usar (a pessoa desistiu no meio).
+func discard_import(id: String) -> void:
+	var used := _saved.any(func(row: Dictionary) -> bool: return row.get("body") == id)
+	if not used and id != _in_use and not imported_path(id).is_empty() and not AppConfig.is_read_only():
+		DirAccess.remove_absolute(imported_path(id))
+
+
+## O modelo do avatar trazido não abriu (quem avisa é o AvatarModel).
+func imported_failed(id: String) -> void:
+	if id != _in_use:
+		return
+	_use("")
+	_report_lost()
+	mine_changed.emit()
+
+
+## Copia aos pedaços para um arquivo ao lado, confere a cópia e só então lhe dá o nome.
+static func _copy(source: String, target: String, most: int) -> bool:
+	var partial := target + ".novo"
+	var from := FileAccess.open(source, FileAccess.READ)
+	var to := FileAccess.open(partial, FileAccess.WRITE) if from != null else null
+	var ok := to != null
+	var written := 0
+	while ok and from.get_position() < from.get_length():
+		var chunk := from.get_buffer(mini(COPY_CHUNK, from.get_length() - from.get_position()))
+		written += chunk.size()
+		ok = not chunk.is_empty() and written <= most and to.store_buffer(chunk)
+	if to != null:
+		to.close()
+	# O arquivo pode ter mudado desde que a pessoa o viu: vale o que foi copiado.
+	ok = ok and bool(VrmReader.inspect(partial)["ok"]) and DirAccess.rename_absolute(partial, target) == OK
+	if not ok:
+		DirAccess.remove_absolute(partial)
+	return ok
+
+
+func _report_lost() -> void:
+	lost_pending = true
+	import_lost.emit()
+
+
+func _use(id: String) -> void:
+	if _in_use == id:
+		return
+	_in_use = id
+	_write(IMPORT_FILE, {"version": FILE_VERSION, "in_use": id})
+
+
+func _read_in_use() -> void:
+	var id := str(_read(IMPORT_FILE).get("in_use", ""))
+	if AvatarModel.is_imported(id):
+		_in_use = id
+
+
+## As cópias que o hub não terminou (ele fechou no meio).
+func _drop_partial_copies() -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null or AppConfig.is_read_only():
+		return
+	for file_name in dir.get_files():
+		if file_name.begins_with(AvatarModel.IMPORT_PREFIX) and file_name.ends_with(".vrm.novo"):
+			dir.remove(file_name)
 
 
 # --- Os amigos -----------------------------------------------------------------------------
@@ -109,12 +244,19 @@ func remember_friend(steam_id: String, recipe: Dictionary) -> void:
 func get_saved(slot: int) -> AvatarSpec:
 	if slot < 0 or slot >= SLOTS or _saved[slot].is_empty():
 		return null
-	return AvatarSpec.from_dict(_saved[slot])
+	return _spec_from(_saved[slot])
 
 
 ## O avatar deste lugar é o que você está usando?
 func is_mine(slot: int) -> bool:
-	return get_saved(slot) != null and _to_row(get_mine()) == _saved[slot]
+	var saved := get_saved(slot)
+	if saved == null:
+		return false
+	var mine := get_mine()
+	# No trazido, as cores não são dele: contam o arquivo, o acabamento e o jeito de andar.
+	if AvatarModel.is_imported(saved.body):
+		return saved.body == mine.body and saved.finish == mine.finish and saved.walk == mine.walk
+	return _to_row(mine) == _saved[slot]
 
 
 ## O arquivo do retrato deste lugar ("" se está vazio). O nome sai da receita: trocar o avatar
@@ -144,7 +286,22 @@ func _set_slot(slot: int, row: Dictionary) -> void:
 	_saved[slot] = row
 	_write(SAVED_FILE, {"version": FILE_VERSION, "slots": _saved})
 	_drop_portrait(old)
+	_drop_import(old)
 	saved_changed.emit()
+
+
+## O avatar trazido saiu da fila: se nenhum outro lugar o tem, a cópia é apagada, e quem o
+## estava usando volta ao último avatar do hub.
+func _drop_import(row: Dictionary) -> void:
+	var id := str(row.get("body", ""))
+	if not AvatarModel.is_imported(id) or _saved.any(func(other: Dictionary) -> bool: return other.get("body") == id):
+		return
+	var worn := id == _in_use
+	if worn:
+		_use("")
+	discard_import(id)
+	if worn:
+		mine_changed.emit()
 
 
 ## Apaga o retrato de uma receita que saiu da fila, se nenhum outro lugar o usa.
@@ -166,7 +323,7 @@ func _read_saved() -> void:
 	if slots is Array:
 		for i in mini(SLOTS, slots.size()):
 			if slots[i] is Dictionary and not slots[i].is_empty():
-				_saved[i] = _to_row(AvatarSpec.from_dict(slots[i]))
+				_saved[i] = _to_row(_spec_from(slots[i]))
 
 
 func _read_friends() -> void:
@@ -178,6 +335,15 @@ func _read_friends() -> void:
 			return
 		if steam_id.length() == 17 and steam_id.is_valid_int() and friends[steam_id] is Dictionary:
 			_friends[steam_id] = _to_row(AvatarSpec.from_dict(friends[steam_id]))
+
+
+## Uma receita da fila: como a de fora, mas aqui o avatar trazido vale.
+func _spec_from(row: Dictionary) -> AvatarSpec:
+	var spec := AvatarSpec.from_dict(row)
+	var body := str(row.get("body", ""))
+	if AvatarModel.is_imported(body):
+		spec.body = body
+	return spec
 
 
 ## A receita para o JSON, que não tem bytes: as peças vão em hexadecimal.

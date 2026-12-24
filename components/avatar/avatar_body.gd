@@ -699,7 +699,7 @@ func _cut_head() -> void:
 ## O rosto acha as formas da malha de agora (a sem cabeça não tem nenhuma). A cópia da sombra
 ## fica de fora: a sombra de um olho fechado é a mesma.
 func _setup_face() -> void:
-	_face.setup(_meshes, AvatarGallery.shared().find(_shown.key))
+	_face.setup(_meshes, _shown.character if _shown.character != null else AvatarGallery.shared().find(_shown.key))
 
 
 ## A FORÇA DA VOZ (0 a 1) de quem fala, a cada quadro: a boca acompanha. Zero a fecha.

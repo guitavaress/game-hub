@@ -44,7 +44,7 @@ func _init() -> void:
 
 ## Esta é a aba do avatar vestido? (O painel abre nela.)
 func shows(spec: AvatarSpec) -> bool:
-	return not spec.body in AvatarSpec.BUILT_BODIES
+	return not spec.body in AvatarSpec.BUILT_BODIES and not AvatarModel.is_imported(spec.body)
 
 
 ## Marca o que está valendo agora.

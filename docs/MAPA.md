@@ -103,6 +103,7 @@
 - `ui/avatar_closet.gd` — A FILA "MEUS AVATARES" (Fase 25.16): a linha do Provador, comum a todas as abas, com os
 - `ui/avatar_panel.gd` — O PROVADOR NA TELA (Fase 13.11; em abas desde a 25.4): a moldura que aparece à direita
 - `ui/avatar_tab_characters.gd` — A ABA PERSONAGENS do Provador (Fase 25.4): a grade com o retrato e o nome de cada avatar da
+- `ui/avatar_tab_import.gd` — A ABA TRAZER do Provador (Fase 25.18): usar um avatar VRM do seu computador.
 - `ui/compass.gd` — BÚSSOLA (Fase 8): uma faixa no topo da tela com os pontos cardeais (N, L,
 - `ui/controls_hint.gd` — Cartão de controles da PRIMEIRA VEZ (Fase 10.7): uma faixa no pé da tela
 - `ui/district_title.gd` — Título ao entrar num BAIRRO (Fase 11.11): o nome grande, na cor néon, e
