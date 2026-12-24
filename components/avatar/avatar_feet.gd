@@ -40,6 +40,8 @@ const STEEP: float = 0.7
 
 ## O passinho: quanto dura (s), quanto sobe (m) e o desvio que o começa. O desvio é maior
 ## que o do pouso (SHIFTS): senão, parado num degrau, o pé daria passinhos sem fim.
+## Este desvio e o RELEASE_DISTANCE são os da perna do Clássico: na curta, encolhem com o
+## passo dela (AvatarMotion.step_scale), ou o pé ficaria preso onde ela já não alcança.
 const STEP_SECONDS: float = 0.24
 const STEP_HEIGHT: float = 0.07
 const STEP_DISTANCE: float = 0.14
@@ -152,6 +154,8 @@ class Foot:
 	var reach: float
 	## Os dedos, no espaço do corpo: eles ficam no chão quando o calcanhar sobe.
 	var toes_pose: Transform3D
+	## Quanto (m) este pé está mais alto, para não entrar no chão (keep_out).
+	var lifted: float = 0.0
 	## O pé e os dedos do clipe, sem a sola entrar no chão: é o que vale na dança.
 	var plain: Transform3D
 	var plain_toes: Transform3D
@@ -308,6 +312,22 @@ func grip(i: int) -> float:
 	return 1.0 if feet[i].down else smoothstep(0.5, 1.0, feet[i].progress)
 
 
+## Quanto (m) subir o pé que ficou em "pose" (no espaço do corpo) para a sola não entrar no
+## chão de lá. Só mede no pé que vem do ar e que a perna puxou ("pulled"): no lugar dele, ele já
+## está livre. Sobe na hora, e desce no máximo a FALL_SPEED, como quem passa de uma quina.
+func keep_out(i: int, pose: Transform3D, pulled: bool, place: Transform3D, delta: float) -> float:
+	var foot := feet[i]
+	var inside := 0.0
+	if pulled and (not foot.down or foot.lifted > 0.0):
+		var toes := Transform3D(foot.toes_pose.basis, (pose * foot.toes_in_foot).origin)
+		for spot: Vector3 in [pose * foot.heel, toes * foot.ball]:
+			var at := place * spot
+			inside = maxf(inside, _ground(at, place.origin.y).y - at.y)
+	# Com a folga do pé no ar: rente ao degrau, ele rasparia.
+	foot.lifted = maxf(inside + minf(inside, CLEARANCE), foot.lifted - FALL_SPEED * delta)
+	return foot.lifted
+
+
 ## O maior desvio (m) entre um pé no chão e o lugar dele no clipe (para o teste).
 func strain() -> float:
 	var most := 0.0
@@ -359,6 +379,7 @@ func _start(place: Transform3D) -> void:
 		foot.heading = foot.home_heading
 		_stand(foot, foot.home, foot.home_heading, place.origin.y)
 		foot.raise = 0.0
+		foot.lifted = 0.0
 		foot.down = motion.swing(i) < 0.0
 		if not foot.down:
 			_leave(i, true)
@@ -379,7 +400,7 @@ func _choose(i: int, delta: float) -> void:
 		var alone := not feet[1 - i].down and motion.holds[i] > 0.5
 		if (swing >= 0.0 and swing < LATE) or (swing > -0.5 and swing < 0.0 and not alone and _short(i) > SHORT_MAX):
 			_leave(i, true)
-		elif swing < 0.0 and (off > RELEASE_DISTANCE or crooked > RELEASE_TURN):
+		elif swing < 0.0 and (off > RELEASE_DISTANCE * motion.step_scale or crooked > RELEASE_TURN):
 			releases += 1
 			_leave(i, true)
 		return
@@ -388,11 +409,12 @@ func _choose(i: int, delta: float) -> void:
 		return
 	# Parado: um pé por vez, e primeiro o que está mais torto.
 	var other := feet[1 - i]
-	if not other.down or (off < STEP_DISTANCE and crooked < STEP_TURN):
+	var most := STEP_DISTANCE * motion.step_scale
+	if not other.down or (off < most and crooked < STEP_TURN):
 		return
-	var others := _flat_distance(other.spot, other.home) / STEP_DISTANCE \
+	var others := _flat_distance(other.spot, other.home) / most \
 			+ absf(wrapf(other.heading - other.home_heading, -PI, PI)) / STEP_TURN
-	if i == 1 or off / STEP_DISTANCE + crooked / STEP_TURN >= others:
+	if i == 1 or off / most + crooked / STEP_TURN >= others:
 		_leave(i, false)
 
 
