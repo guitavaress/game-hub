@@ -170,7 +170,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - três visitas com a maior receita cabem no pacote de boas-vindas.
   - Manual: encontro entre o desktop e o notebook; depois, o holograma do amigo na praça.
   - Commit: `Fase 25.9: O encontro reconhece o amigo`
-- [ ] **25.10 Os acabamentos** (grande: shader · Opus, worker · high · trilha A)
+- [x] **25.10 Os acabamentos** — `5e46104`, 2026-12-23 (grande: shader · Opus, worker · high · trilha A)
   - Faz: neon, ouro, argila e contorno de desenho, em qualquer avatar, escolhidos numa linha comum às abas. O amigo vê o seu acabamento. O recorte do cabelo e da roupa continua valendo, e o neon brilha sem velar a tela.
   - Arquivos: `components/avatar/avatar_finish.gd` e `.gdshader` (novos), `components/avatar/avatar_model.gd`, `ui/avatar_panel.gd`.
   - Teste: `tests/check_avatar_finish.gd` (novo): os cinco números, a troca que volta ao original, e a cabeça escondida na 1ª pessoa. Captura de quatro personagens nos quatro acabamentos, às 13h e às 22h.

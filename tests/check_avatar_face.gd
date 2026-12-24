@@ -254,7 +254,7 @@ func _check_everyone() -> void:
 	friend.friend = SteamFriend.new()
 	friend.friend.steam_id = "76561190000000003"
 	friend.friend.name = "Bia"
-	friend.avatar = _spec(WITH_FACE)
+	root.get_node("Avatars")._friends[friend.friend.steam_id] = _spec(WITH_FACE).to_dict()
 	root.add_child(friend)
 	await process_frame
 	_check("jogador: pisca o corpo inteiro, e não o sem cabeça", not full.get_face().is_stopped() and first.get_face().is_stopped())
