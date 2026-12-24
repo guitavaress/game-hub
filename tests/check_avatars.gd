@@ -453,7 +453,7 @@ func _check_swap_walking() -> void:
 	for i in 40:
 		body.move(Vector3(0.0, 0.0, 1.6), true)
 		body.advance(1.0 / 60.0)
-	for id: String in [ASTRONAUT, "human"]:
+	for id: String in [ASTRONAUT, "cooltiger", "human"]:  # o Tigre tem o rabo que balança (25.19)
 		var phase := body.get_step_phase()
 		var head := body._look._head
 		var old := body.get_skeleton()
@@ -466,7 +466,8 @@ func _check_swap_walking() -> void:
 		body.model_changed.disconnect(read)
 		_check("%s: outro esqueleto, e o aviso saiu uma vez" % id, body.get_skeleton() != old and arms.size() == 1)
 		_check("  já na pose, sem os braços em T (a mão %.2f m abaixo do ombro)" % arms[0], arms[0] > 0.2)
-		_check("  os modificadores na ordem fixa %s" % str(_modifiers(body)), _modifiers(body) == AvatarBody.MODIFIER_ORDER)
+		var order := AvatarBody.MODIFIER_ORDER.filter(func(piece: StringName) -> bool: return piece != &"Sway" or id == "cooltiger")
+		_check("  os modificadores na ordem fixa %s" % str(_modifiers(body)), _modifiers(body) == order)
 		_check("  a fase do passo e o olhar seguem", phase >= 0.0 and body.get_step_phase() == phase and body._look._head == head
 				and body._look.active)
 		_check("  a mão segue indo ao ponto", body.is_reaching())

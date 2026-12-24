@@ -33,6 +33,8 @@ extends Node3D
 ## Fase 25.20: o corpo tem um JEITO DE ANDAR, o "walk" da receita (AvatarClips.WALKS). Quem
 ## nunca anda mostra o seu na pose parada (set_still_pose).
 ##
+## Fase 25.19: o cabelo, o rabo e a capa BALANÇAM (AvatarSway), no modelo que tem esses ossos.
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -63,9 +65,9 @@ enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
 ## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
 ## parte da pose que o anterior deixou). O "Look" é o tronco e a cabeça (24.9), e o "Hand",
-## a mão que alcança (24.10). Os pés no chão (24.8) são parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
+## a mão que alcança (24.10). O "Sway" é o cabelo que balança (25.19): depois de tudo que o arrasta. Os pés no chão (24.8) são parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
 ## Deitado ou sentado, os do meio desligam.
-const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"HeadHider"]
+const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"Sway", &"HeadHider"]
 ## O DETALHE dos pés no chão (24.8): pela distância da câmera (o normal), sempre ou nunca.
 enum Detail { AUTO, FULL, SIMPLE }
 ## Quanto o osso da cabeça encolhe ao esconder (não é zero, que quebra a matriz).
@@ -126,6 +128,8 @@ var _look: AvatarLook
 var _hand: AvatarHand
 ## Quanto (0 a 1) as mãos estão abertas (25.5): só sentado no chão, com a palma no piso.
 var _open_hands: float = 0.0
+## O balanço (25.19): null no modelo que não tem o que balançar.
+var _sway: AvatarSway
 ## O rosto (25.5): um filho interno, que não aparece entre os filhos do corpo.
 var _face: AvatarFace
 ## O gesto de agora (24.11), e a pose a que volta o corpo que nunca anda.
@@ -184,7 +188,7 @@ func _ready() -> void:
 	# O primeiro modelo ainda carrega: o Clássico só empresta o esqueleto, sem aparecer.
 	_model.visible = model != null
 	apply_spec(spec)
-	set_process(_motion != null or _look != null)
+	set_process(_motion != null or _look != null or _sway != null)
 	AvatarFinish.warm_up()
 	_config().connect(&"settings_changed", _on_settings_changed)
 
@@ -238,7 +242,7 @@ func _wear(model: AvatarModel) -> void:
 	var old_twin: MeshInstance3D = _shadow_twins[0] if not _shadow_twins.is_empty() else null
 	var old_modifiers: Array[SkeletonModifier3D] = [_head_modifier]
 	if old_model != null:
-		old_modifiers.assign(_skeleton.get_children().filter(func(n: Node) -> bool: return n is SkeletonModifier3D))
+		old_modifiers.assign(_skeleton.get_children().filter(func(n: Node) -> bool: return n is SkeletonModifier3D and n != _sway))
 	_shown = model
 	_model = model.root
 	height = model.height
@@ -272,6 +276,7 @@ func _wear(model: AvatarModel) -> void:
 			modifier.get_parent().remove_child(modifier)
 		_add_modifier(StringName(modifier.name) if old_model != null else &"HeadHider", modifier)
 	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
+	_setup_sway()
 	if old_model == null:
 		return
 	if _motion != null:
@@ -293,6 +298,29 @@ func _wear(model: AvatarModel) -> void:
 	else:
 		_animation_player.advance(0.0)
 	model_changed.emit()
+
+
+## O balanço deste modelo. O de antes some com o esqueleto dele.
+func _setup_sway() -> void:
+	var character := AvatarGallery.shared().find(_shown.key)
+	var springs: Dictionary = _model.get_meta(AvatarSway.META, character.springs if character != null else {})
+	_sway = null
+	if springs.is_empty():
+		return
+	var sway := AvatarSway.new()
+	_add_modifier(&"Sway", sway)
+	if not sway.setup(self, _skeleton, springs):
+		sway.free()
+		return
+	_sway = sway
+	_sway.allowed = String(_config().call(&"get_quality")) == "alta"
+	if _motion == null:
+		set_process(true)  # o corpo que anda já conta o tempo dele
+
+
+## O balanço deste corpo (null sem correntes), para os testes e a medida.
+func get_sway() -> AvatarSway:
+	return _sway
 
 
 ## Põe as cores da receita na paleta (só o Clássico a usa).
@@ -325,10 +353,12 @@ func _config() -> Node:
 	return (Engine.get_main_loop() as SceneTree).root.get_node(^"AppConfig")
 
 
-## Na Leve, o acabamento é o mais simples.
+## Na Leve, o acabamento é o mais simples; o balanço é só da Alta.
 func _on_settings_changed(section: String, key: String) -> void:
 	if section == "video" and key == "quality":
 		_apply_finish()
+		if _sway != null:
+			_sway.allowed = String(_config().call(&"get_quality")) == "alta"
 
 
 ## O jeito de andar da receita.
@@ -406,6 +436,8 @@ func settle() -> void:
 	_look.forget()
 	if _hand != null:
 		_hand.forget()
+	if _sway != null:
+		_sway.restart()
 	stop_gesture()
 	_gestures.forget()
 
@@ -591,9 +623,11 @@ func advance(delta: float) -> void:
 		_look.advance(delta, _motion != null)
 	if _hand != null:
 		_hand.advance(delta)
+	if _sway != null:
+		_sway.advance(delta, is_visible_in_tree())
 	if _motion == null:
-		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar, mão nem gesto não há conta.
-		if (_look == null or not _look.active) and (_hand == null or not _hand.is_working()) \
+		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar, mão, gesto nem balanço não há conta.
+		if _sway == null and (_look == null or not _look.active) and (_hand == null or not _hand.is_working()) \
 				and _gestures.shown == AvatarGestures.NONE:
 			set_process(false)
 		return
