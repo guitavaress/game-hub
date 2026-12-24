@@ -6,8 +6,8 @@ extends Node
 ##   - o que o amigo recebe num encontro: network_recipe();
 ##   - o dos amigos: recipe_for_friend(), remember_friend() e o sinal friend_changed. Sem
 ##     encontro, o amigo é um personagem da galeria, sorteado pelo steam_id (25.8);
-##   - a fila "Meus avatares", com SLOTS lugares: get_saved(), save_to(), erase_saved() e o
-##     sinal saved_changed.
+##   - a fila "Meus avatares", com SLOTS lugares: get_saved(), save_to(), erase_saved(),
+##     is_mine() e o sinal saved_changed. O retrato de cada um mora em portrait_path().
 ## Toda receita sai daqui como uma cópia: mexer nela não muda nada até o set ou o save.
 ##
 ## A fila e os amigos moram em user://avatars/, em JSON. O arquivo é dado de fora: só se lê até
@@ -27,6 +27,7 @@ const MAX_FILE_BYTES: int = 256 * 1024
 const SLOTS: int = 6
 ## Quantos amigos se lembra; além disso, sai o que mudou há mais tempo.
 const MAX_FRIENDS: int = 300
+const PORTRAIT_PREFIX: String = "retrato_"
 
 ## Onde os arquivos moram. Só o teste a troca, antes do add_child.
 var folder: String = "user://avatars"
@@ -111,6 +112,23 @@ func get_saved(slot: int) -> AvatarSpec:
 	return AvatarSpec.from_dict(_saved[slot])
 
 
+## O avatar deste lugar é o que você está usando?
+func is_mine(slot: int) -> bool:
+	return get_saved(slot) != null and _to_row(get_mine()) == _saved[slot]
+
+
+## O arquivo do retrato deste lugar ("" se está vazio). O nome sai da receita: trocar o avatar
+## de um lugar pede outro retrato, e a mesma receita usa o mesmo.
+func portrait_path(slot: int) -> String:
+	if get_saved(slot) == null:
+		return ""
+	return folder.path_join(_portrait_name(_saved[slot]))
+
+
+func _portrait_name(row: Dictionary) -> String:
+	return PORTRAIT_PREFIX + JSON.stringify(row).sha256_text().left(16) + ".webp"
+
+
 func save_to(slot: int, spec: AvatarSpec) -> void:
 	_set_slot(slot, _to_row(spec))
 
@@ -122,9 +140,22 @@ func erase_saved(slot: int) -> void:
 func _set_slot(slot: int, row: Dictionary) -> void:
 	if slot < 0 or slot >= SLOTS or _saved[slot] == row:
 		return
+	var old := _saved[slot]
 	_saved[slot] = row
 	_write(SAVED_FILE, {"version": FILE_VERSION, "slots": _saved})
+	_drop_portrait(old)
 	saved_changed.emit()
+
+
+## Apaga o retrato de uma receita que saiu da fila, se nenhum outro lugar o usa.
+func _drop_portrait(row: Dictionary) -> void:
+	if row.is_empty() or AppConfig.is_read_only():
+		return
+	var file_name := _portrait_name(row)
+	for other: Dictionary in _saved:
+		if not other.is_empty() and _portrait_name(other) == file_name:
+			return
+	DirAccess.remove_absolute(folder.path_join(file_name))
 
 
 # --- Os arquivos ---------------------------------------------------------------------------

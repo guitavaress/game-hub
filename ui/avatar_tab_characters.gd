@@ -42,6 +42,11 @@ func _init() -> void:
 	_build_classic()
 
 
+## Esta é a aba do avatar vestido? (O painel abre nela.)
+func shows(spec: AvatarSpec) -> bool:
+	return not spec.body in AvatarSpec.BUILT_BODIES
+
+
 ## Marca o que está valendo agora.
 func refresh() -> void:
 	var spec := Avatars.get_mine()

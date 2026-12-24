@@ -22,8 +22,9 @@ extends SceneTree
 ##     primeira pessoa some; ao sair, tudo volta.
 
 const CONFIG := "user://config.cfg"
-## A altura (px) da grade com o Clássico escolhido, antes da linha do andar (25.10).
-const GRID_HEIGHT := 273.0
+const FOLDER := "user://teste_provador"
+## A altura (px) mínima da grade com o Clássico escolhido: uma fileira inteira de cartões.
+const GRID_HEIGHT := 172.0
 
 var failures := 0
 
@@ -42,6 +43,11 @@ func _run() -> void:
 		app.call(setter, "")
 	app.set_avatar(AvatarSpec.new().to_dict())  # começa no avatar padrão
 	load("res://tests/quiet_friends.gd").install(root)
+	# A fila do teste numa pasta só dele, vazia.
+	var avatars := root.get_node("Avatars")
+	_clean_folder()
+	avatars.folder = FOLDER
+	avatars._saved.fill({})
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
 	city.play_intro = false
 	root.add_child(city)
@@ -156,10 +162,14 @@ func _run() -> void:
 	await _key(KEY_DOWN)
 	_check("depois dele, o jeito de andar", root.gui_get_focus_owner() == panel.get_walk_buttons()[3])
 	await _key(KEY_DOWN)
-	_check("e dele volta ao alto da grade, na última coluna",
+	_check("depois dele, a fila Meus avatares", root.gui_get_focus_owner() == panel.get_closet().get_slot_buttons()[3])
+	await _key(KEY_DOWN)
+	_check("e dela volta ao alto da grade, na última coluna",
 			root.gui_get_focus_owner() == tab.get_card(gallery[2].id))
 	await _check_finishes(camera, app, body, panel, tab)
 	await _check_walks(camera, app, body, panel, tab, avatar)
+
+	await _check_closet(camera, app, body, panel, tab, mirror)
 
 	print("== a grade ==")
 	var cards_ok := true
@@ -208,7 +218,9 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("e ao jeito de andar", root.gui_get_focus_owner() == panel.get_walk_buttons()[0])
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check("e dele volta ao primeiro", root.gui_get_focus_owner() == tab.get_card("human"))
+	_check("e à fila", root.gui_get_focus_owner() == panel.get_closet().get_slot_buttons()[0])
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("e dela volta ao primeiro", root.gui_get_focus_owner() == tab.get_card("human"))
 
 	print("== escolher com o controle ==")
 	tab.get_card("cooltiger").grab_focus()
@@ -355,6 +367,7 @@ func _run() -> void:
 	_check("o avatar escolhido continua", saved.body == "goodknight"
 			and absf(again.get_full_body().height - AvatarGallery.shared().find("goodknight").height) < 0.001)
 
+	_clean_folder()
 	var file := FileAccess.open(CONFIG, FileAccess.WRITE)
 	file.store_string(backup)
 	file.close()
@@ -365,6 +378,116 @@ func _run() -> void:
 	_check("config.cfg restaurado", FileAccess.get_file_as_string(CONFIG) == backup)
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## A fila Meus avatares (25.16): começa e termina vazia, com o Clássico vestido.
+func _check_closet(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: Node, mirror: Node3D) -> void:
+	print("== meus avatares ==")
+	var avatars := root.get_node("Avatars")
+	var closet: Node = panel.get_closet()
+	var slots: Array = closet.get_slot_buttons()
+	var recipe: Dictionary = app.get_avatar()
+	_check("seis lugares, todos vazios, na tela e dentro do painel", slots.size() == 6 and slots.all(func(b: Button) -> bool:
+			return b.text == "+" and panel._panel.get_global_rect().encloses(b.get_global_rect())))
+	_check("e sem retrato", range(6).all(func(i: int) -> bool: return closet.get_portrait(i) == null))
+	_check("sem nada guardado, Trocar e Apagar não valem", closet.get_replace_button().disabled and closet.get_erase_button().disabled)
+	_check("a grade ainda mostra uma fileira inteira (%.0f px)" % tab._scroll.size.y, tab._scroll.size.y >= GRID_HEIGHT)
+	await _click(camera, slots[0])
+	_check("o lugar vazio guarda o avatar em uso", avatars.get_saved(0) != null and avatars.get_saved(0).to_dict() == avatars.get_mine().to_dict())
+	await _portrait(closet, 0)
+	_check("e ganha um retrato, gravado na pasta", closet.get_portrait(0) != null and slots[0].text == "" and slots[0].button_pressed
+			and FileAccess.file_exists(avatars.portrait_path(0)))
+
+	# Um retrato que sumiu é tirado de novo na próxima abertura.
+	var portrait: String = avatars.portrait_path(0)
+	DirAccess.remove_absolute(portrait)
+	panel.show_panel(false)
+	panel.show_panel(true)
+	await _portrait(closet, 0)
+	_check("retrato que sumiu é refeito sozinho", FileAccess.file_exists(portrait))
+
+	tab.get_card("skelly").pressed.emit()
+	panel.get_finish_buttons()[2].pressed.emit()
+	panel.get_walk_buttons()[1].pressed.emit()
+	await _arrive(body)
+	var skelly: Dictionary = app.get_avatar()
+	slots[1].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check("com o controle, guarda no segundo lugar", avatars.get_saved(1) != null and avatars.get_saved(1).to_dict() == avatars.get_mine().to_dict())
+	await _click(camera, slots[0])
+	_check("escolher um cheio veste a receita inteira", app.get_avatar() == recipe and slots[0].button_pressed and not slots[1].button_pressed)
+	await _arrive(body)
+	slots[1].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check("e de volta, com o acabamento e o andar", app.get_avatar() == skelly)
+	await _arrive(body)
+
+	# Trocar: o lugar escolhido pede confirmação.
+	await _click(camera, slots[0])
+	await _arrive(body)
+	await _click(camera, closet.get_replace_button())
+	_check("escolhendo o lugar para trocar, os vazios não valem", slots[2].disabled and not slots[1].disabled)
+	await _click(camera, slots[1])
+	_check("pergunta antes, com o foco no Não", closet.is_asking() and root.gui_get_focus_owner() == closet.get_no_button()
+			and avatars.get_saved(1).body == "skelly")
+	await _pad(JOY_BUTTON_B)
+	_check("B desiste da pergunta, e o provador continua", not closet.is_asking() and mirror.is_focused() and panel.visible
+			and avatars.get_saved(1).body == "skelly" and root.gui_get_focus_owner() == slots[1])
+	await _click(camera, closet.get_replace_button())
+	await _click(camera, slots[1])
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	_check("com o Sim, o lugar recebe o avatar em uso", not closet.is_asking() and avatars.get_saved(1).to_dict() == avatars.get_mine().to_dict())
+
+	# Apagar.
+	closet.get_erase_button().grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await _key(KEY_ESCAPE)
+	_check("Esc sai da escolha, e o provador continua", mirror.is_focused() and not closet.get_erase_button().button_pressed)
+	await _click(camera, closet.get_erase_button())
+	await _click(camera, slots[0])
+	await _key(KEY_ENTER)
+	_check("Enter logo de cara é o Não: nada some", avatars.get_saved(0) != null and not closet.is_asking())
+	var worn: Dictionary = app.get_avatar()
+	for slot in [0, 1]:
+		var path: String = avatars.portrait_path(slot)
+		await _click(camera, closet.get_erase_button())
+		await _click(camera, slots[slot])
+		await _click(camera, closet.get_yes_button())
+		_check("apagado o lugar %d" % slot, avatars.get_saved(slot) == null and slots[slot].text == "+")
+		if slot == 1:
+			_check("sem nenhum lugar com ele, o retrato some", not FileAccess.file_exists(path))
+	_check("apagar o que está vestido não troca o avatar", app.get_avatar() == worn)
+
+	# Cheia.
+	for slot in 6:
+		await _click(camera, slots[slot])
+	_check("os seis se enchem", range(6).all(func(i: int) -> bool: return avatars.get_saved(i) != null))
+	for slot in 6:
+		avatars.erase_saved(slot)
+
+	# De volta ao Clássico, como a fila encontrou.
+	await _click(camera, tab.get_card("human"))
+	await _click(camera, panel.get_finish_buttons()[0])
+	await _click(camera, panel.get_walk_buttons()[0])
+	await _arrive(body)
+	await create_timer(5.0).timeout
+	_check("o Clássico volta como estava", app.get_avatar() == recipe)
+
+
+## Espera o retrato de um lugar (até 5 s).
+func _portrait(closet: Node, slot: int) -> void:
+	var until := Time.get_ticks_msec() + 5000
+	while closet.get_portrait(slot) == null and Time.get_ticks_msec() < until:
+		await process_frame
+
+
+func _clean_folder() -> void:
+	var dir := DirAccess.open(FOLDER)
+	if dir == null:
+		return
+	for file_name in dir.get_files():
+		dir.remove(file_name)
 
 
 ## A linha do acabamento, que começa em "Nenhum" e no Clássico, e termina assim.

@@ -12,9 +12,11 @@ extends CanvasLayer
 ##   focus_rows()    as linhas de peças que aceitam o foco, de cima para baixo;
 ##   first_focus()   a peça que recebe o foco quando a aba abre;
 ##   set_loading(on) o modelo do avatar escolhido ainda está carregando?
+##   shows(spec)     esta é a aba deste tipo de avatar? O provador abre na aba do vestido.
 ##
 ## Embaixo da página fica o que é comum a todas as abas, porque vale para qualquer avatar, e
-## trocar de avatar não o tira: o ACABAMENTO (25.10) e o JEITO DE ANDAR (25.20).
+## trocar de avatar não o tira: o ACABAMENTO (25.10), o JEITO DE ANDAR (25.20) e a fila MEUS
+## AVATARES (25.16, AvatarCloset).
 ##
 ## À esquerda fica o PALCO: a parte livre da tela, onde o avatar aparece. Arrastar o mouse
 ## nele gira o avatar. Aqui só se mede o arrasto (take_drag); quem gira é o espelho.
@@ -44,6 +46,7 @@ var _tab_group: ButtonGroup = ButtonGroup.new()
 var _finish_buttons: Array[Button] = []
 ## Um botão por jeito de andar, na ordem dos números (AvatarClips.WALKS).
 var _walk_buttons: Array[Button] = []
+var _closet: AvatarCloset
 ## O arrasto começou no palco, e quantos pixels andou desde a última pergunta.
 var _drag_started: bool = false
 var _drag_pixels: float = 0.0
@@ -61,8 +64,9 @@ func show_panel(on: bool) -> void:
 	visible = on
 	_drag_started = false
 	_drag_pixels = 0.0
+	_closet.set_open(on)
 	if on:
-		_show_page(_current)
+		_show_page(_page_of(Avatars.get_mine()))
 	else:
 		var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 		if focused != null and _panel.is_ancestor_of(focused):
@@ -86,6 +90,16 @@ func add_tab(tab_name: String, page: Control) -> void:
 	_tabs_row.visible = _pages.size() > 1
 
 
+## A aba do avatar "spec"; a de agora, se ela também serve ou se nenhuma serve.
+func _page_of(spec: AvatarSpec) -> int:
+	if _pages[_current].call(&"shows", spec):
+		return _current
+	for i in _pages.size():
+		if _pages[i].call(&"shows", spec):
+			return i
+	return _current
+
+
 ## A página da aba de agora.
 func get_page() -> Control:
 	return _pages[_current]
@@ -101,6 +115,10 @@ func get_finish_buttons() -> Array[Button]:
 
 func get_walk_buttons() -> Array[Button]:
 	return _walk_buttons
+
+
+func get_closet() -> AvatarCloset:
+	return _closet
 
 
 func get_stage() -> Control:
@@ -177,7 +195,7 @@ func _refresh() -> void:
 ## A ordem do foco, montada à mão: ↑/↓ andam de linha em linha, na mesma coluna, e dão a volta
 ## nas pontas; ←/→ andam dentro da linha e param nas pontas.
 func _link_focus() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or _pages.is_empty():
 		return
 	var rows: Array[Array] = []
 	if _tabs_row.visible:
@@ -185,6 +203,7 @@ func _link_focus() -> void:
 	rows.append_array(get_page().call(&"focus_rows"))
 	rows.append(_finish_buttons)
 	rows.append(_walk_buttons)
+	rows.append_array(_closet.focus_rows())
 	for i in rows.size():
 		var above: Array = rows[i - 1]  # antes da primeira vem a última
 		var below: Array = rows[(i + 1) % rows.size()]
@@ -219,8 +238,8 @@ func _build() -> void:
 	add_child(_panel)
 
 	# De cima para baixo: o título, as abas, a página e as teclas. Entre a página e as teclas
-	# entra o que é comum às abas: as linhas do acabamento e do andar e a fila Meus avatares
-	# (25.16). As peças delas vão também no fim das linhas do _link_focus. O que uma linha destas
+	# entra o que é comum às abas: as linhas do acabamento e do andar e a fila Meus avatares.
+	# As peças delas vão também no fim das linhas do _link_focus. O que uma linha destas
 	# ocupa sai da altura da grade.
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -234,6 +253,10 @@ func _build() -> void:
 	box.add_child(_pages_holder)
 	box.add_child(_build_finishes())
 	box.add_child(_build_walks())
+	_closet = AvatarCloset.new()
+	_closet.changed.connect(_link_focus)
+	_closet.worn.connect(func() -> void: _show_page(_page_of(Avatars.get_mine())))
+	box.add_child(_closet)
 	add_tab("Personagens", AvatarTabCharacters.new())
 	box.add_child(_build_hints())
 

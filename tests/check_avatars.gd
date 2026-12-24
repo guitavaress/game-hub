@@ -36,6 +36,7 @@ func _run() -> void:
 	_check_network()
 	_check_config()
 	_check_files()
+	_check_queue()
 	_check_lottery()
 	_check_gallery()
 	await _check_first_model()
@@ -197,6 +198,45 @@ func _open_avatars() -> Node:
 	avatars.folder = FOLDER
 	root.add_child(avatars)
 	return avatars
+
+
+## A fila (25.16): um lugar estragado, o retrato de cada receita e o "em uso".
+func _check_queue() -> void:
+	print("== meus avatares ==")
+	_clean_folder()
+	var app := root.get_node("AppConfig")
+	var backup := FileAccess.get_file_as_string(CONFIG)
+	var original: Dictionary = app.get_avatar()
+	var good := _full_recipe(ASTRONAUT)
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	_store(FOLDER.path_join("meus.json"), JSON.stringify({"version": 1, "slots": [
+			{"version": 2, "body": ASTRONAUT}, "estragado", {"version": 2, "body": "skelly", "walk": "x"}]}))
+	var avatars := _open_avatars()
+	_check("um lugar estragado fica vazio, e os vizinhos continuam", avatars.get_saved(0) != null and avatars.get_saved(0).body == ASTRONAUT
+			and avatars.get_saved(1) == null and avatars.get_saved(2) != null and avatars.get_saved(2).body == "skelly"
+			and avatars.get_saved(2).walk == 0)
+	_check("lugar vazio não tem retrato", avatars.portrait_path(1) == "" and not avatars.is_mine(1))
+	var first: String = avatars.portrait_path(0)
+	_check("o retrato mora na pasta dos avatares", first.get_base_dir() == FOLDER and first.get_extension() == "webp")
+	avatars.save_to(1, avatars.get_saved(0))
+	_check("a mesma receita usa o mesmo retrato", avatars.portrait_path(1) == first)
+	_store(first, "retrato")
+	avatars.save_to(0, AvatarSpec.from_dict(good))
+	_check("outra receita pede outro retrato", avatars.portrait_path(0) != first)
+	_check("o retrato que outro lugar usa fica", FileAccess.file_exists(first))
+	avatars.erase_saved(1)
+	_check("sem nenhum lugar, ele é apagado", not FileAccess.file_exists(first))
+	app.set_avatar(good)
+	_check("o avatar em uso é reconhecido na fila", avatars.is_mine(0) and not avatars.is_mine(2))
+	avatars.erase_saved(0)
+	_check("apagar o que está em uso não troca o avatar vestido", avatars.get_mine().to_dict() == AvatarSpec.from_dict(good).to_dict())
+	avatars.free()
+	avatars = _open_avatars()
+	_check("reaberto, o apagado continua apagado", avatars.get_saved(0) == null and avatars.get_saved(2) != null)
+	avatars.free()
+	app.set_avatar(original)
+	_store(CONFIG, backup)
+	_clean_folder()
 
 
 func _check_files() -> void:
