@@ -137,7 +137,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_avatar_panel` (a grade com o mouse e com o controle, o foco que não se perde, a escolha salva) e `check_theme`. Conferir a 1ª e a 3ª pessoa, o HUD escondido e o hub dormindo com o Provador aberto.
   - Manual: E no espelho, escolher o tigre, girar, sair e andar.
   - Commit: `Fase 25.4: O Provador e a galeria`
-- [ ] **25.5 As mãos e o piscar** (grande: esqueleto e movimento · Opus, worker · high · trilha B)
+- [x] **25.5 As mãos e o piscar** — `ea5ab64`, 2026-12-23 (grande: esqueleto e movimento · Opus, worker · high · trilha B)
   - Faz: os cinco dedos relaxados em qualquer corpo, com o indicador esticado só no gesto de apontar; o piscar sozinho, a cada 3 a 6 segundos, fora de compasso entre as pessoas.
   - Arquivos: `components/avatar/avatar_face.gd` (novo), `components/avatar/avatar_clips.gd`, `components/avatar/avatar_hand.gd`, `components/avatar/avatar_body.gd`.
   - Teste: `tests/check_avatar_face.gd` (novo): pisca e abre de novo; sem formas, não faz nada e não avisa erro. `check_gestos` e `check_avatar` continuam passando.
