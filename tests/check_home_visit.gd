@@ -59,6 +59,7 @@ func _run() -> void:
 	var backup := FileAccess.get_file_as_bytes(CONFIG) if had_config else PackedByteArray()
 	for setter in ["set_home_theme", "set_home_layout", "set_home_wall_color", "set_home_neon_color"]:
 		app.call(setter, "")
+	root.get_node("AppConfig").set_view("first")  # quem senta no chão só recua na 1ª pessoa
 	var config_before := FileAccess.get_file_as_bytes(CONFIG)
 
 	print("== montagem ==")

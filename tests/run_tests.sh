@@ -287,14 +287,15 @@ por_na_fila() {
 	[[ "$SOZINHOS" == *" $1 "* ]] || lancar "$1"
 }
 fechar_rodada() {
-	local item t primeira
+	local item t primeira sozinho=0
 	wait
 	[ -f "$RODADA/parar" ] && { echo "RESULTADO GERAL: user:// da bateria não preparado"; exit 1; }
-	ficar_sozinho
 	for item in "${FILA[@]}"; do
 		IFS='|' read -r t ROTULO CONFIG_BATERIA GAME_HUB_STEAM_ROOT GAME_HUB_MATRIZ_HORAS <<<"$item"
 		primeira="$RODADA/$t${ROTULO//\//-}.primeira"
 		[ -f "$primeira" ] || [[ "$SOZINHOS" == *" $t "* ]] || continue
+		[ $sozinho -eq 0 ] && ficar_sozinho
+		sozinho=1
 		T0=$SECONDS
 		usar_pista 1 || { echo "RESULTADO GERAL: user:// da bateria não preparado"; exit 1; }
 		if [ ! -f "$primeira" ]; then
@@ -307,7 +308,7 @@ fechar_rodada() {
 		[ "$status" = "FALHOU" ] && repetir "$t" "$(cat "$primeira")"
 		anotar "$t"
 	done
-	deixar_de_ficar_sozinho
+	[ $sozinho -eq 0 ] || deixar_de_ficar_sozinho
 }
 
 # Por que um teste é pulado numa combinação da matriz (vazio = roda). $1 = o
