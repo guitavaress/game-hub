@@ -230,7 +230,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `components/avatar/avatar_sway.gd` (novo), `components/avatar/vrm_reader.gd`, `components/avatar/avatar_body.gd`.
   - Teste: `check_vrm` (as correntes certas; nada na Leve) e o custo com 4 pessoas.
   - Commit: `Fase 25.19: O cabelo que balança`
-- [ ] **25.20 O jeito de andar** (grande: movimento · Opus, worker · high · trilha B · **a primeira a sair, se a fase apertar**)
+- [x] **25.20 O jeito de andar** — `fabd646`, 2026-12-24 (grande: movimento · Opus, worker · high · trilha B · **a primeira a sair, se a fase apertar**)
   - Faz: normal, relaxado, formal e feliz, em qualquer avatar, com os clipes CC0 já baixados na Fase 24. O amigo vê o seu jeito.
   - Arquivos: `tools/blender/juntar_animacoes.py`, `assets/models/avatar/movimentos.glb`, `components/avatar/avatar_clips.gd`, `components/avatar/avatar_motion.gd`, `ui/avatar_panel.gd`.
   - Teste: `check_avatar`: o escorregão do pé fica dentro dos 3 cm da Fase 24 em cada jeito.
