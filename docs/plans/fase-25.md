@@ -96,7 +96,7 @@ Nenhum personagem tem material que brilha sozinho. São três causas somadas:
 - **No Provador, o avatar vira para você** e gira com o mouse ou o analógico direito. A câmera vai para o lugar do Provador, como hoje, e não se mexe mais (Pronto para VR).
 
 ## Subetapas
-**Os portões:** a galeria anda inteira, com o pedido do dono de 2026-12-23. A 25.12 espera um "segue" próprio. Os dois Releases esperam o dono pedir.
+**Os portões:** a galeria anda inteira, com o pedido do dono de 2026-12-23. A 25.12 esperou um "segue" próprio, que veio em 2026-12-24. Na mesma madrugada, o dono autorizou o merge na `main` e o Release quando a fase inteira acabar: sai um só, o 0.25.0, com tudo.
 
 A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia a aba (`<trilha> · 25.N <assunto> (<modelo>)`). No máximo dois workers grandes ao mesmo tempo, cada um no seu worktree. As trilhas se juntam na `fase-25`, com a bateria completa a cada junção.
 
