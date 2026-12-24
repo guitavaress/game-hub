@@ -8,7 +8,7 @@ extends SkeletonModifier3D
 ## inclina, afunda e desce até os dois alcançarem, e a perna dobra (uma conta de dois ossos).
 ##
 ## A ordem dos modificadores mora no AvatarBody (MODIFIER_ORDER), e esta peça é a "Legs":
-##   Rest → Legs → Look → Hand (24.10) → HeadHider
+##   Rest → Legs → Look → Hand (24.10) → Sway (25.19) → HeadHider
 ##   - o tronco e a cabeça (24.9): no "Look" (AvatarLook), que parte do quadril daqui;
 ##   - a mão (24.10): no "Hand", depois da cabeça, para o ombro já estar no lugar.
 

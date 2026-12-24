@@ -68,6 +68,7 @@
 - `components/avatar/avatar_model.gd` — QUAL CORPO MOSTRAR (Fase 25.1): escolhe o modelo de uma receita e o carrega. Só o
 - `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
 - `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
+- `components/avatar/avatar_studio.gd` — O ESTÚDIO DOS RETRATOS (Fase 25.16): um mundo só dele, com a mesma câmera e a mesma luz
 - `components/avatar/avatar_sway.gd` — O BALANÇO DO CORPO (Fase 25.19): o cabelo, a orelha, o rabo e a capa, com o simulador de
 - `components/avatar/vrm_reader.gd` — LER UM VRM (Fase 25.17): o avatar que a pessoa traz de fora, em VRM 0.x ou 1.0, vira um corpo
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
@@ -100,8 +101,10 @@
 
 ## ui/
 
+- `ui/avatar_closet.gd` — A FILA "MEUS AVATARES" (Fase 25.16): a linha do Provador, comum a todas as abas, com os
 - `ui/avatar_panel.gd` — O PROVADOR NA TELA (Fase 13.11; em abas desde a 25.4): a moldura que aparece à direita
 - `ui/avatar_tab_characters.gd` — A ABA PERSONAGENS do Provador (Fase 25.4): a grade com o retrato e o nome de cada avatar da
+- `ui/avatar_tab_import.gd` — A ABA TRAZER do Provador (Fase 25.18): usar um avatar VRM do seu computador.
 - `ui/compass.gd` — BÚSSOLA (Fase 8): uma faixa no topo da tela com os pontos cardeais (N, L,
 - `ui/controls_hint.gd` — Cartão de controles da PRIMEIRA VEZ (Fase 10.7): uma faixa no pé da tela
 - `ui/district_title.gd` — Título ao entrar num BAIRRO (Fase 11.11): o nome grande, na cor néon, e
@@ -247,7 +250,7 @@
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
-- `tools/gerar_retratos.gd` — Tira os RETRATOS da galeria (Fase 25.3): uma foto de meio corpo por personagem, com a mesma
+- `tools/gerar_retratos.gd` — Tira os RETRATOS da galeria (Fase 25.3): uma foto de meio corpo por personagem, no estúdio
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
 - `tools/linux/testar_compositor.gd` — Teste manual do compositor (Fase 14): um quadro 3D com um app dentro.

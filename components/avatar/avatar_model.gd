@@ -8,8 +8,9 @@ extends RefCounted
 ## o carrega em segundo plano e avisa. Todos os que esperam a mesma chave são avisados no
 ## mesmo quadro: é o que faz os dois corpos do jogador trocarem juntos.
 ##
-## O avatar que a pessoa trouxe (Fase 25.17) não está na galeria: o VrmReader entrega a cena, e
-## o from_scene() a deixa no mesmo formato.
+## O avatar que a pessoa trouxe (Fase 25.17) não está na galeria: a chave dele é "trazido_..."
+## (25.18), o VrmReader entrega a cena, e o from_scene() a deixa no mesmo formato. O arquivo
+## é achado pelo Avatars, pela chave, e nunca por um caminho.
 ##
 ## O que não tem corpo (o avatar montado, por enquanto, ou um arquivo que não abriu) mostra o
 ## Clássico.
@@ -17,6 +18,9 @@ extends RefCounted
 const CLASSIC_SCENE: PackedScene = preload("res://assets/quaternius/animated_human.glb")
 ## O nó do .glb com a malha sem a cabeça (tools/blender/avatar_vrm.py).
 const HEADLESS_NODE: String = "SemCabeca"
+## A chave de um avatar trazido: o prefixo e 16 algarismos hexadecimais.
+const IMPORT_PREFIX: String = "trazido_"
+const IMPORT_DIGITS: int = 16
 
 ## A chave pedida.
 var key: String
@@ -30,6 +34,8 @@ var uses_palette: bool
 ## pela outra. As duas são null no Clássico, que só encolhe o osso.
 var whole: Mesh
 var headless: Mesh
+## A ficha (altura, rosto) do avatar trazido; null nos da galeria.
+var character: AvatarCharacter
 
 ## Enquanto um corpo a segura, o próximo igual não espera.
 var _scene: PackedScene
@@ -40,9 +46,28 @@ static var _scenes: Dictionary[String, WeakRef] = {}
 static var _waiting: Dictionary[String, Array] = {}
 ## As que não abriram: não se tenta de novo.
 static var _broken: Dictionary[String, bool] = {}
+## A ficha de cada avatar trazido já montado.
+static var _characters: Dictionary[String, AvatarCharacter] = {}
+
+
+## Esta é a chave de um avatar trazido?
+static func is_imported(id: String) -> bool:
+	if not id.begins_with(IMPORT_PREFIX) or id.length() != IMPORT_PREFIX.length() + IMPORT_DIGITS:
+		return false
+	for digit in id.substr(IMPORT_PREFIX.length()):
+		if not digit in "0123456789abcdef":
+			return false
+	return true
+
+
+## O modelo desta chave já falhou nesta execução?
+static func is_broken(id: String) -> bool:
+	return _broken.has(id)
 
 
 static func key_of(spec: AvatarSpec) -> String:
+	if spec != null and is_imported(spec.body):
+		return spec.body  # só o Avatars escreve uma chave destas numa receita
 	if spec == null or AvatarGallery.shared().find(spec.body) == null:
 		return AvatarSpec.CLASSIC
 	return spec.body
@@ -55,7 +80,12 @@ static func at_hand(wanted: String) -> AvatarModel:
 	if _waiting.has(wanted) or not _scenes.has(wanted):
 		return null
 	var scene := _scenes[wanted].get_ref() as PackedScene
-	return from_scene(wanted, scene, AvatarGallery.shared().find(wanted).height) if scene != null else null
+	if scene == null:
+		return null
+	var card: AvatarCharacter = _characters.get(wanted)
+	var model := from_scene(wanted, scene, card.height if card != null else AvatarGallery.shared().find(wanted).height)
+	model.character = card
+	return model
 
 
 ## Um modelo novo a partir de uma cena no formato dos personagens, com os materiais dela.
@@ -70,6 +100,9 @@ static func ask(wanted: String, who: Callable) -> void:
 			_waiting[wanted].append(who)
 		return
 	_waiting[wanted] = [who]
+	if is_imported(wanted):
+		_load_imported(wanted)
+		return
 	ResourceLoader.load_threaded_request(_path(wanted), "PackedScene")
 	var tree := Engine.get_main_loop() as SceneTree
 	await tree.process_frame
@@ -82,6 +115,28 @@ static func ask(wanted: String, who: Callable) -> void:
 	else:
 		_broken[wanted] = true
 		push_warning("O personagem \"%s\" não abriu; fica o Clássico." % wanted)
+	_tell(wanted)
+
+
+## Monta o avatar trazido a partir da cópia do hub. Se não der, o Avatars volta ao último do
+## hub antes de os corpos serem avisados.
+static func _load_imported(wanted: String) -> void:
+	var avatars := (Engine.get_main_loop() as SceneTree).root.get_node(^"Avatars")
+	var loaded := await VrmReader.load_model(avatars.call(&"imported_path", wanted))
+	# Esta variável segura a cena até todos os que esperam a vestirem.
+	var scene := loaded.get("scene") as PackedScene
+	if scene != null:
+		_scenes[wanted] = weakref(scene)
+		_characters[wanted] = loaded["character"]
+	else:
+		_broken[wanted] = true
+		push_warning("O avatar trazido não abriu.")
+		avatars.call(&"imported_failed", wanted)
+	_tell(wanted)
+
+
+## Avisa todos os que esperavam esta chave.
+static func _tell(wanted: String) -> void:
 	var waiting := _waiting[wanted]
 	_waiting.erase(wanted)
 	for each: Callable in waiting:

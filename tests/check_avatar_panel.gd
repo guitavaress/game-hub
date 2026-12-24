@@ -22,8 +22,10 @@ extends SceneTree
 ##     primeira pessoa some; ao sair, tudo volta.
 
 const CONFIG := "user://config.cfg"
-## A altura (px) da grade com o Clássico escolhido, antes da linha do andar (25.10).
-const GRID_HEIGHT := 273.0
+const FOLDER := "user://teste_provador"
+const SOURCE := "user://arquivo_de_fulano.vrm"
+## A altura (px) mínima da grade com o Clássico escolhido: uma fileira inteira de cartões.
+const GRID_HEIGHT := 172.0
 
 var failures := 0
 
@@ -42,6 +44,11 @@ func _run() -> void:
 		app.call(setter, "")
 	app.set_avatar(AvatarSpec.new().to_dict())  # começa no avatar padrão
 	load("res://tests/quiet_friends.gd").install(root)
+	# A fila do teste numa pasta só dele, vazia.
+	var avatars := root.get_node("Avatars")
+	_clean_folder()
+	avatars.folder = FOLDER
+	avatars._saved.fill({})
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
 	city.play_intro = false
 	root.add_child(city)
@@ -107,7 +114,8 @@ func _run() -> void:
 	_check("o corpo de primeira pessoa some", not avatar.get_first_person_body().visible)
 	var focus_owner := root.gui_get_focus_owner()
 	_check("o foco começa no cartão do escolhido (o Clássico)", focus_owner == tab.get_card("human"))
-	_check("com uma aba só, a fileira de abas não aparece", not panel.get_tabs_row().visible)
+	_check("com duas abas, a fileira aparece: Personagens e Trazer", panel.get_tabs_row().visible
+			and panel._tab_buttons.map(func(b: Button) -> String: return b.text) == ["Personagens", "Trazer"])
 
 	print("== clicar numa amostra ==")
 	var shirts: Array = tab.get_swatches("shirt")
@@ -156,10 +164,16 @@ func _run() -> void:
 	await _key(KEY_DOWN)
 	_check("depois dele, o jeito de andar", root.gui_get_focus_owner() == panel.get_walk_buttons()[3])
 	await _key(KEY_DOWN)
-	_check("e dele volta ao alto da grade, na última coluna",
-			root.gui_get_focus_owner() == tab.get_card(gallery[2].id))
+	_check("depois dele, a fila Meus avatares", root.gui_get_focus_owner() == panel.get_closet().get_slot_buttons()[3])
+	await _key(KEY_DOWN)
+	_check("dela volta às abas", root.gui_get_focus_owner() == panel._tab_buttons[1])
+	await _key(KEY_DOWN)
+	_check("e delas ao alto da grade",
+			root.gui_get_focus_owner() == tab.get_card(gallery[1].id))
 	await _check_finishes(camera, app, body, panel, tab)
 	await _check_walks(camera, app, body, panel, tab, avatar)
+
+	await _check_closet(camera, app, body, panel, tab, mirror)
 
 	print("== a grade ==")
 	var cards_ok := true
@@ -208,7 +222,11 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("e ao jeito de andar", root.gui_get_focus_owner() == panel.get_walk_buttons()[0])
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check("e dele volta ao primeiro", root.gui_get_focus_owner() == tab.get_card("human"))
+	_check("e à fila", root.gui_get_focus_owner() == panel.get_closet().get_slot_buttons()[0])
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("dela volta às abas", root.gui_get_focus_owner() == panel._tab_buttons[0])
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("e delas ao primeiro", root.gui_get_focus_owner() == tab.get_card("human"))
 
 	print("== escolher com o controle ==")
 	tab.get_card("cooltiger").grab_focus()
@@ -285,7 +303,10 @@ func _run() -> void:
 	print("== as abas ==")
 	var other = tab.get_script().new()
 	panel.add_tab("Teste", other)
-	_check("com duas abas, a fileira aparece", panel.get_tabs_row().visible and panel.get_page() == tab)
+	var import: Node = panel.get_import_tab()
+	_check("com mais uma aba, a fileira continua", panel.get_tabs_row().visible and panel.get_page() == tab)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("RB vai para a Trazer, com o foco no botão", panel.get_page() == import and root.gui_get_focus_owner() == import.get_choose_button())
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check("o acabamento continua à mostra na outra aba", panel.get_finish_buttons()[0].is_visible_in_tree())
 	_check("RB vai para a outra, com o foco nela", panel.get_page() == other and other.visible and not tab.visible
@@ -293,7 +314,10 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check("RB na última fica nela", panel.get_page() == other)
 	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
 	_check("LB volta", panel.get_page() == tab and tab.visible and tab.is_ancestor_of(root.gui_get_focus_owner()))
+
+	await _check_import(camera, app, body, panel, mirror, player)
 
 	print("== o hub dorme com o provador aberto ==")
 	var window := root.get_node("HubWindow")
@@ -355,6 +379,7 @@ func _run() -> void:
 	_check("o avatar escolhido continua", saved.body == "goodknight"
 			and absf(again.get_full_body().height - AvatarGallery.shared().find("goodknight").height) < 0.001)
 
+	_clean_folder()
 	var file := FileAccess.open(CONFIG, FileAccess.WRITE)
 	file.store_string(backup)
 	file.close()
@@ -367,6 +392,237 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
+## A aba Trazer (25.18): começa e termina com a fila vazia, no Personagens.
+func _check_import(camera: Camera3D, app: Node, body: Node3D, panel: Node, mirror: Node3D, player: Node) -> void:
+	print("== trazer um arquivo ==")
+	var avatars := root.get_node("Avatars")
+	var closet: Node = panel.get_closet()
+	var import: Node = panel.get_import_tab()
+	var slots: Array = closet.get_slot_buttons()
+	var before: Dictionary = app.get_avatar()
+	var maker: Object = load("res://tests/check_vrm.gd").new()
+	var bytes: PackedByteArray = maker._doll().glb()
+	maker.free()
+	var file := FileAccess.open(SOURCE, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+	await _click(camera, panel._tab_buttons[1])
+	_check("o aviso sobre os amigos está na tela", import.find_children("*", "Label", true, false).any(func(l: Label) -> bool:
+			return l.text == import.NOTICE and l.is_visible_in_tree()))
+
+	# A janela de arquivos: a da Godot com o controle, e B a fecha sem sair do provador.
+	_check("com o controle, nunca a janela do sistema", not import.wants_native(true))
+	import.get_choose_button().grab_focus()
+	await _pad(JOY_BUTTON_A)
+	var dialog: FileDialog = import.get_dialog()
+	_check("o botão abre a janela, só para .vrm, com o tema do hub", dialog != null and dialog.visible and dialog.filters == PackedStringArray([import.FILTER])
+			and dialog.theme == HubTheme.get_theme() and dialog.access == FileDialog.ACCESS_FILESYSTEM and not dialog.use_native_dialog)
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	_check("Esc fecha a janela, e o provador continua", import.get_dialog() == null and mirror.is_focused() and panel.visible)
+
+	import.inspect_file("res://project.godot")
+	await _until(func() -> bool: return not import._busy)
+	_check("um arquivo recusado mostra o motivo, sem código", import.get_status_text() == VrmReader.REASONS["nao_vrm"] and import.get_card_texts().is_empty())
+
+	import.inspect_file(SOURCE)
+	await _until(func() -> bool: return not import._busy)
+	_check("um bom mostra o nome, o autor e a licença %s" % str(import.get_card_texts()),
+			import.get_card_texts() == PackedStringArray(["Boneco", "Autor: Ninguém", "Licença: CC0"]))
+	_check("com o foco no Usar, e nada copiado ainda", root.gui_get_focus_owner() == import.get_use_button() and _copies().is_empty())
+	await _pad(JOY_BUTTON_A)
+	await _until(func() -> bool: return AvatarModel.is_imported(avatars.get_mine().body))
+	var id: String = avatars.get_mine().body
+	_check("Usar copia, veste e guarda no primeiro lugar", AvatarModel.is_imported(id) and _copies().size() == 1
+			and avatars.get_saved(0) != null and avatars.get_saved(0).body == id and slots[0].button_pressed)
+	await _arrive(body)
+	await _portrait(closet, 0)
+	_check("o corpo é o do arquivo (%.2f m), com retrato na fila" % body.height, absf(body.height - 1.75) < 0.01 and closet.get_portrait(0) != null)
+	await _frames(3)  # o espelho diz a cada quadro se o modelo ainda carrega
+	_check("a aba continua a Trazer, e diz que está em uso (%s)" % import.get_status_text(), panel.get_page() == import and import.get_status_text() == import.WEARING)
+	_check("a receita da rede não cita o arquivo", not AvatarModel.IMPORT_PREFIX in str(avatars.network_recipe()))
+	_check("e o config.cfg continua com o do hub", app.get_avatar()["body"] == before["body"])
+
+	panel.show_panel(false)
+	panel._show_page(0)
+	panel.show_panel(true)
+	_check("o provador reabre na aba do avatar vestido", panel.get_page() == import)
+
+	# Fila cheia: escolhe qual trocar.
+	var other := AvatarSpec.new()
+	other.body = "skelly"
+	for slot in range(1, 6):
+		avatars.save_to(slot, other)
+	import.inspect_file(SOURCE)
+	await _until(func() -> bool: return not import._busy)
+	import.get_use_button().pressed.emit()
+	await _frames(2)
+	_check("cheia, a tela explica e pede um lugar", import.get_status_text() == import.FULL and root.gui_get_focus_owner() == slots[0]
+			and closet.get_replace_button().disabled)
+	await _pad(JOY_BUTTON_B)
+	_check("B desiste, e o arquivo continua à espera", not import.get_card_texts().is_empty() and _copies().size() == 1 and mirror.is_focused())
+	import.get_use_button().pressed.emit()
+	await _frames(2)
+	await _click(camera, import.get_cancel_button())
+	_check("Cancelar também desiste do lugar, e o Usar volta a valer", import.get_status_text() != import.FULL
+			and not import.get_card_texts().is_empty() and not closet.get_replace_button().disabled
+			and root.gui_get_focus_owner() == import.get_cancel_button() and not import._busy)
+	import.get_use_button().pressed.emit()
+	await _frames(2)
+	slots[2].pressed.emit()
+	closet.get_yes_button().pressed.emit()
+	await _until(func() -> bool: return avatars.get_mine().body != id)
+	var second: String = avatars.get_mine().body
+	_check("o lugar escolhido recebe o novo", AvatarModel.is_imported(second) and avatars.get_saved(2).body == second
+			and avatars.get_saved(0).body == id and _copies().size() == 2)
+	await _arrive(body)
+
+	# Fechar no meio da cópia: nada é guardado nem sobra.
+	avatars.erase_saved(5)
+	import.inspect_file(SOURCE)
+	await _until(func() -> bool: return not import._busy)
+	import.get_use_button().pressed.emit()
+	panel.show_panel(false)
+	await create_timer(1.0).timeout
+	_check("fechar no meio descarta o que chega depois", avatars.get_saved(5) == null and avatars.get_mine().body == second and _copies().size() == 2)
+	panel.show_panel(true)
+
+	# Apagar o que está em uso, pela fila.
+	await _click(camera, closet.get_erase_button())
+	await _click(camera, slots[2])
+	await _click(camera, closet.get_yes_button())
+	_check("apagar o que está em uso volta ao último do hub, sem a cópia", AvatarSpec.from_dict(app.get_avatar()).to_dict() == avatars.get_mine().to_dict()
+			and not AvatarModel.is_imported(avatars.get_mine().body) and _copies().size() == 1)
+
+	for slot in 6:
+		avatars.erase_saved(slot)
+	_check("sem nada na fila, nenhuma cópia sobra", _copies().is_empty())
+	DirAccess.remove_absolute(SOURCE)
+	panel._show_page(0)
+	await _arrive(body)
+
+
+func _copies() -> Array:
+	return Array(DirAccess.get_files_at(FOLDER)).filter(func(n: String) -> bool: return ".vrm" in n)
+
+
+## Espera (até 10 s) a condição valer.
+func _until(done: Callable) -> void:
+	var until := Time.get_ticks_msec() + 10000
+	while not done.call() and Time.get_ticks_msec() < until:
+		await process_frame
+
+
+## A fila Meus avatares (25.16): começa e termina vazia, com o Clássico vestido.
+func _check_closet(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: Node, mirror: Node3D) -> void:
+	print("== meus avatares ==")
+	var avatars := root.get_node("Avatars")
+	var closet: Node = panel.get_closet()
+	var slots: Array = closet.get_slot_buttons()
+	var recipe: Dictionary = app.get_avatar()
+	_check("seis lugares, todos vazios, na tela e dentro do painel", slots.size() == 6 and slots.all(func(b: Button) -> bool:
+			return b.text == "+" and panel._panel.get_global_rect().encloses(b.get_global_rect())))
+	_check("e sem retrato", range(6).all(func(i: int) -> bool: return closet.get_portrait(i) == null))
+	_check("sem nada guardado, Trocar e Apagar não valem", closet.get_replace_button().disabled and closet.get_erase_button().disabled)
+	_check("a grade ainda mostra uma fileira inteira (%.0f px)" % tab._scroll.size.y, tab._scroll.size.y >= GRID_HEIGHT)
+	await _click(camera, slots[0])
+	_check("o lugar vazio guarda o avatar em uso", avatars.get_saved(0) != null and avatars.get_saved(0).to_dict() == avatars.get_mine().to_dict())
+	await _portrait(closet, 0)
+	_check("e ganha um retrato, gravado na pasta", closet.get_portrait(0) != null and slots[0].text == "" and slots[0].button_pressed
+			and FileAccess.file_exists(avatars.portrait_path(0)))
+
+	# Um retrato que sumiu é tirado de novo na próxima abertura.
+	var portrait: String = avatars.portrait_path(0)
+	DirAccess.remove_absolute(portrait)
+	panel.show_panel(false)
+	panel.show_panel(true)
+	await _portrait(closet, 0)
+	_check("retrato que sumiu é refeito sozinho", FileAccess.file_exists(portrait))
+
+	tab.get_card("skelly").pressed.emit()
+	panel.get_finish_buttons()[2].pressed.emit()
+	panel.get_walk_buttons()[1].pressed.emit()
+	await _arrive(body)
+	var skelly: Dictionary = app.get_avatar()
+	slots[1].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check("com o controle, guarda no segundo lugar", avatars.get_saved(1) != null and avatars.get_saved(1).to_dict() == avatars.get_mine().to_dict())
+	await _click(camera, slots[0])
+	_check("escolher um cheio veste a receita inteira", app.get_avatar() == recipe and slots[0].button_pressed and not slots[1].button_pressed)
+	await _arrive(body)
+	slots[1].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check("e de volta, com o acabamento e o andar", app.get_avatar() == skelly)
+	await _arrive(body)
+
+	# Trocar: o lugar escolhido pede confirmação.
+	await _click(camera, slots[0])
+	await _arrive(body)
+	await _click(camera, closet.get_replace_button())
+	_check("escolhendo o lugar para trocar, os vazios não valem", slots[2].disabled and not slots[1].disabled)
+	await _click(camera, slots[1])
+	_check("pergunta antes, com o foco no Não", closet.is_asking() and root.gui_get_focus_owner() == closet.get_no_button()
+			and avatars.get_saved(1).body == "skelly")
+	await _pad(JOY_BUTTON_B)
+	_check("B desiste da pergunta, e o provador continua", not closet.is_asking() and mirror.is_focused() and panel.visible
+			and avatars.get_saved(1).body == "skelly" and root.gui_get_focus_owner() == slots[1])
+	await _click(camera, closet.get_replace_button())
+	await _click(camera, slots[1])
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	_check("com o Sim, o lugar recebe o avatar em uso", not closet.is_asking() and avatars.get_saved(1).to_dict() == avatars.get_mine().to_dict())
+
+	# Apagar.
+	closet.get_erase_button().grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await _key(KEY_ESCAPE)
+	_check("Esc sai da escolha, e o provador continua", mirror.is_focused() and not closet.get_erase_button().button_pressed)
+	await _click(camera, closet.get_erase_button())
+	await _click(camera, slots[0])
+	await _key(KEY_ENTER)
+	_check("Enter logo de cara é o Não: nada some", avatars.get_saved(0) != null and not closet.is_asking())
+	var worn: Dictionary = app.get_avatar()
+	for slot in [0, 1]:
+		var path: String = avatars.portrait_path(slot)
+		await _click(camera, closet.get_erase_button())
+		await _click(camera, slots[slot])
+		await _click(camera, closet.get_yes_button())
+		_check("apagado o lugar %d" % slot, avatars.get_saved(slot) == null and slots[slot].text == "+")
+		if slot == 1:
+			_check("sem nenhum lugar com ele, o retrato some", not FileAccess.file_exists(path))
+	_check("apagar o que está vestido não troca o avatar", app.get_avatar() == worn)
+
+	# Cheia.
+	for slot in 6:
+		await _click(camera, slots[slot])
+	_check("os seis se enchem", range(6).all(func(i: int) -> bool: return avatars.get_saved(i) != null))
+	for slot in 6:
+		avatars.erase_saved(slot)
+
+	# De volta ao Clássico, como a fila encontrou.
+	await _click(camera, tab.get_card("human"))
+	await _click(camera, panel.get_finish_buttons()[0])
+	await _click(camera, panel.get_walk_buttons()[0])
+	await _arrive(body)
+	await create_timer(5.0).timeout
+	_check("o Clássico volta como estava", app.get_avatar() == recipe)
+
+
+## Espera o retrato de um lugar (até 5 s).
+func _portrait(closet: Node, slot: int) -> void:
+	var until := Time.get_ticks_msec() + 5000
+	while closet.get_portrait(slot) == null and Time.get_ticks_msec() < until:
+		await process_frame
+
+
+func _clean_folder() -> void:
+	var dir := DirAccess.open(FOLDER)
+	if dir == null:
+		return
+	for file_name in dir.get_files():
+		dir.remove(file_name)
+
+
 ## A linha do acabamento, que começa em "Nenhum" e no Clássico, e termina assim.
 func _check_finishes(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: Node) -> void:
 	print("== o acabamento ==")
@@ -374,6 +630,11 @@ func _check_finishes(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab
 	_check("cinco escolhas, na ordem dos números", buttons.map(func(b: Button) -> String: return b.text)
 			== ["Nenhum", "Neon", "Ouro", "Argila", "Desenho"])
 	_check("cabem na tela", buttons.all(func(b: Button) -> bool: return root.get_visible_rect().encloses(b.get_global_rect())))
+	_check("e no painel, na mesma linha do nome deles, alinhados com os do andar", buttons.all(func(b: Button) -> bool:
+			return panel._panel.get_global_rect().encloses(b.get_global_rect()))
+			and buttons[0].get_parent().get_child(0).text == "ACABAMENTO"
+			and buttons[0].global_position.x == panel.get_walk_buttons()[0].global_position.x
+			and panel._panel.size.x == panel.PANEL_WIDTH)
 	_check("começa em Nenhum", _pressed(buttons) == [0])
 	var recipe: Dictionary = app.get_avatar()
 	await _click(camera, buttons[2])
