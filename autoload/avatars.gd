@@ -4,7 +4,8 @@ extends Node
 ##   - o seu: get_mine(), set_mine() e o sinal mine_changed. Mora no config.cfg, e só o
 ##     AppConfig toca nele;
 ##   - o que o amigo recebe num encontro: network_recipe();
-##   - o dos amigos: recipe_for_friend(), remember_friend() e o sinal friend_changed;
+##   - o dos amigos: recipe_for_friend(), remember_friend() e o sinal friend_changed. Sem
+##     encontro, o amigo é um personagem da galeria, sorteado pelo steam_id (25.8);
 ##   - a fila "Meus avatares", com SLOTS lugares: get_saved(), save_to(), erase_saved() e o
 ##     sinal saved_changed.
 ## Toda receita sai daqui como uma cópia: mexer nela não muda nada até o set ou o save.
@@ -60,9 +61,29 @@ func network_recipe() -> Dictionary:
 
 # --- Os amigos -----------------------------------------------------------------------------
 
-## O avatar que este amigo usava no último encontro, ou null se não se sabe.
+## O avatar deste amigo: o do último encontro ou, sem ele, um personagem sorteado.
 func recipe_for_friend(steam_id: String) -> AvatarSpec:
-	return AvatarSpec.from_dict(_friends[steam_id]) if _friends.has(steam_id) else null
+	if _friends.has(steam_id):
+		return AvatarSpec.from_dict(_friends[steam_id])
+	var spec := AvatarSpec.new()
+	spec.body = _drawn_body(steam_id)
+	return spec
+
+
+## O SORTEIO (25.8): cada personagem tira uma nota que só depende do amigo e dele, e a maior
+## ganha. Por isso o resultado é o mesmo em toda abertura, e um personagem novo na galeria só
+## muda os amigos em que a nota dele é a maior. O Clássico fica de fora.
+func _drawn_body(steam_id: String) -> String:
+	var drawn := AvatarSpec.CLASSIC
+	var best := ""
+	for character in AvatarGallery.shared().characters:
+		if character.id == AvatarSpec.CLASSIC:
+			continue
+		var score := (steam_id + "/" + character.id).sha256_text()
+		if score > best:
+			best = score
+			drawn = character.id
+	return drawn
 
 
 ## Guarda a receita que veio de um encontro. Quem não está na sua lista de amigos da Steam
