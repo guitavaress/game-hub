@@ -15,6 +15,10 @@ público, https://creativecommons.org/publicdomain/zero/1.0/):
    texto da CC0 1.0 Universal:
    IdleSubtle, IdleFoldArms, IdleListening, WalkBack, Wave, Cheer, SitGround,
    Dance1 (dance-body-roll) e Dance2 (dance-reach-hip).
+   O tronco, a cabeça e os braços dos jeitos de andar também são dele, com ajustes nossos:
+   WalkRelaxed e IdleRelaxed (walk-relaxed), WalkFormal e IdleFormal (walk-formal),
+   WalkHappy e IdleHappy (walk-happy). As pernas e o quadril são os do Walk (fonte 1) e do
+   Idle (fonte 2).
 
 A tabela com o uso e as medidas de cada clipe está em components/avatar/avatar_clips.gd.
 ossos_do_corpo.tres (o mapa dos nomes dos ossos) é do projeto (MIT).

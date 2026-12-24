@@ -158,9 +158,36 @@ func _check_steps() -> void:
 					seen.x, seen.y, told[0], told[1]], off < 0.05 and absf(seen.y - float(told[1])) < 0.06)
 		_check("%s: a volta começa com o pé esquerdo no chão, debaixo do quadril (%.1f cm)" % [clip, measured["under"] * 100.0],
 				absf(measured["under"]) < 0.12)
-	_check("a tabela tem os quatro passos", steps == 4)
+	_check("a tabela tem os quatro passos e os três jeitos de andar", steps == 7)
+	_check_walks()
 	_check("stride e contacts leem a tabela", is_equal_approx(AvatarClips.stride(AvatarClips.WALK), 1.67 * 1.0333)
 			and AvatarClips.contacts(AvatarClips.RUN) == [0.947, 0.421] and AvatarClips.contacts(AvatarClips.IDLE).is_empty())
+
+
+## O JEITO DE ANDAR (25.20): os números não mudam nunca, e cada clipe é o normal da cintura para
+## baixo. É por isso que o pé pisa igual em todos.
+func _check_walks() -> void:
+	print("== Os jeitos de andar ==")
+	_check("0 normal, 1 relaxado, 2 formal, 3 feliz", AvatarClips.WALKS.map(func(row: Dictionary) -> String: return row["name"])
+			== ["Normal", "Relaxado", "Formal", "Feliz"] and AvatarSpec.MAX_WALK == AvatarClips.WALKS.size() - 1)
+	_check("o normal é o Walk e o Idle, sem nada a mais", AvatarClips.WALKS[0]["step"] == AvatarClips.WALK
+			and AvatarClips.WALKS[0]["stand"] == AvatarClips.IDLE and AvatarClips.WALKS[0]["bounce"] == 0.0)
+	for row in AvatarClips.WALKS.slice(1):
+		for pair: Array in [[row["step"], AvatarClips.WALK], [row["stand"], AvatarClips.IDLE]]:
+			var length := player.get_animation(pair[1]).length
+			var legs := 0.0
+			var upper := 0.0
+			for q in 16:
+				var normal := _pose(pair[1], length * q / 16.0)
+				var pose := _pose(pair[0], length * q / 16.0)
+				for bone in AvatarClips.BONES:
+					var gap := rad_to_deg(pose[bone].angle_to(normal[bone]))
+					if bone in AvatarClips.UPPER_BONES:
+						upper = maxf(upper, gap)
+					else:
+						legs = maxf(legs, gap)
+			_check("%s: as pernas são as do %s (%.2f°), o tronco e os braços não (%.0f°)" % [pair[0], pair[1], legs, upper],
+					legs < 0.1 and upper > 12.0 and is_equal_approx(player.get_animation(pair[0]).length, length))
 
 
 ## A mesma régua do juntar_animacoes.py: o pé está no chão enquanto a sola fica a

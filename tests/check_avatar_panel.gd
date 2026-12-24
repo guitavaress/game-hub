@@ -13,6 +13,8 @@ extends SceneTree
 ##   - o foco: pela grade inteira com o teclado e com o controle, e nunca se perde;
 ##   - o acabamento (25.10): com o mouse, o teclado e o controle; troca na hora, grava, segue de
 ##     um avatar para o outro, e "Nenhum" devolve o original;
+##   - o jeito de andar (25.20): com o mouse, o teclado e o controle; grava, segue de um avatar para
+##     o outro, e o avatar anda no lugar para mostrá-lo; a linha não espremeu a grade;
 ##   - uma aba só aparece quando existe; LB e RB trocam;
 ##   - o hub dormindo e um jogo que abre por fora fecham ou calam o provador;
 ##   - ao reabrir (cena nova), o corpo do jogador nasce com o avatar escolhido;
@@ -20,6 +22,8 @@ extends SceneTree
 ##     primeira pessoa some; ao sair, tudo volta.
 
 const CONFIG := "user://config.cfg"
+## A altura (px) da grade com o Clássico escolhido, antes da linha do andar (25.10).
+const GRID_HEIGHT := 273.0
 
 var failures := 0
 
@@ -150,9 +154,12 @@ func _run() -> void:
 		await _key(KEY_DOWN)
 	_check("↓ depois das cores vem o acabamento, na mesma coluna", root.gui_get_focus_owner() == panel.get_finish_buttons()[3])
 	await _key(KEY_DOWN)
+	_check("depois dele, o jeito de andar", root.gui_get_focus_owner() == panel.get_walk_buttons()[3])
+	await _key(KEY_DOWN)
 	_check("e dele volta ao alto da grade, na última coluna",
 			root.gui_get_focus_owner() == tab.get_card(gallery[2].id))
 	await _check_finishes(camera, app, body, panel, tab)
+	await _check_walks(camera, app, body, panel, tab, avatar)
 
 	print("== a grade ==")
 	var cards_ok := true
@@ -198,6 +205,8 @@ func _run() -> void:
 	_check("o direcional passa por todos os cartões (%d)" % seen.size(), seen.size() == gallery.size())
 	_check("e o cartão com o foco está sempre à vista", scrolled_ok)
 	_check("↓ da última linha vai ao acabamento (sem as cores)", root.gui_get_focus_owner() == panel.get_finish_buttons()[0])
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("e ao jeito de andar", root.gui_get_focus_owner() == panel.get_walk_buttons()[0])
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("e dele volta ao primeiro", root.gui_get_focus_owner() == tab.get_card("human"))
 
@@ -387,6 +396,53 @@ func _check_finishes(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab
 	await _click(camera, buttons[0])
 	_check("Nenhum devolve o Clássico, com a receita de antes", _finish_of(body) == 0
 			and body.get_meshes()[0].material_override == body.get_palette() and app.get_avatar() == recipe)
+
+
+## A linha do andar, que começa em "Normal" e no Clássico, e termina assim.
+func _check_walks(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: Node, avatar: Node3D) -> void:
+	print("== o jeito de andar ==")
+	var buttons: Array = panel.get_walk_buttons()
+	_check("quatro escolhas, na ordem dos números", buttons.map(func(b: Button) -> String: return b.text)
+			== ["Normal", "Relaxado", "Formal", "Feliz"])
+	_check("cabem na tela e no painel, sem sair cortadas", buttons.all(func(b: Button) -> bool:
+			return root.get_visible_rect().encloses(b.get_global_rect()) and panel._panel.get_global_rect().encloses(b.get_global_rect())))
+	_check("com o Clássico, a grade tem a altura de antes da linha (%.0f px, eram %.0f)" % [tab._scroll.size.y, GRID_HEIGHT],
+			tab._scroll.size.y >= GRID_HEIGHT)
+	_check("começa em Normal, com o avatar parado", _pressed(buttons) == [0] and body.get_step_phase() < 0.0)
+	var recipe: Dictionary = app.get_avatar()
+	var skeleton: Skeleton3D = body.get_skeleton()
+	var seat: Vector3 = body.global_position
+	await _click(camera, buttons[3])
+	_check("o clique no Feliz grava", app.get_avatar()["walk"] == 3 and AvatarSpec.from_dict(app.get_avatar()).walk == 3)
+	_check("e só ele fica marcado", _pressed(buttons) == [3])
+	await create_timer(0.8).timeout
+	_check("o avatar anda no lugar, com o jeito e o mesmo corpo", body.get_step_phase() >= 0.0 and body._motion._manner == 3
+			and body.get_skeleton() == skeleton and body.global_position.is_equal_approx(seat))
+	await create_timer(4.2).timeout
+	_check("e para sozinho", body.get_step_phase() < 0.0)
+	await _click(camera, buttons[3])
+	_check("clicar de novo no mesmo mostra outra vez", avatar.is_walking_in_place() and _pressed(buttons) == [3])
+	tab.get_card("skelly").pressed.emit()
+	panel.get_walk_buttons()[2].pressed.emit()
+	_check("trocar o jeito com o modelo a caminho", body.is_loading())
+	await _arrive(body)
+	await create_timer(0.6).timeout
+	_check("o Esqueleto chega formal", app.get_avatar()["body"] == "skelly" and app.get_avatar()["walk"] == 2 and body._motion._manner == 2)
+	buttons[2].grab_focus()
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	await _pad(JOY_BUTTON_A)
+	_check("com o controle: ← e A escolhem o Relaxado, e o foco fica", app.get_avatar()["walk"] == 1 and root.gui_get_focus_owner() == buttons[1])
+	for i in 3:
+		await _key(KEY_RIGHT)
+	await _key(KEY_ENTER)
+	_check("com o teclado: → para no último, e Enter escolhe o Feliz", app.get_avatar()["walk"] == 3 and _pressed(buttons) == [3])
+	tab._scroll.scroll_vertical = 0  # o Esqueleto fica no fim da grade: o Clássico saiu da vista
+	await _frames(2)
+	await _click(camera, tab.get_card("human"))
+	await _click(camera, buttons[0])
+	await create_timer(5.0).timeout
+	_check("Normal devolve a receita de antes, com o avatar parado", app.get_avatar() == recipe and body._motion._manner == 0
+			and body.get_step_phase() < 0.0)
 
 
 func _pressed(buttons: Array) -> Array:

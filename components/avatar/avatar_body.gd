@@ -30,6 +30,9 @@ extends Node3D
 ##
 ## Fase 25.10: o corpo tem ACABAMENTO (AvatarFinish): o "finish" da receita veste a malha.
 ##
+## Fase 25.20: o corpo tem um JEITO DE ANDAR, o "walk" da receita (AvatarClips.WALKS). Quem
+## nunca anda mostra o seu na pose parada (set_still_pose).
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -85,6 +88,9 @@ const VIEW_LAYER: int = 17
 const INDOOR_VIEW_LAYER: int = 16
 ## Quanto (s) as mãos levam para abrir no chão e voltar: menos que a saída do gesto.
 const OPEN_HANDS_SECONDS: float = 0.5
+
+## Quanto (s) leva a troca da pose parada (set_still_pose).
+const STILL_BLEND: float = 0.4
 
 ## A receita (null = o Clássico, com as cores padrão). Depois do add_child, só o apply_spec a muda.
 var spec: AvatarSpec
@@ -199,6 +205,8 @@ func apply_spec(new_spec: AvatarSpec) -> void:
 	spec = new_spec
 	if _shown == null:
 		return  # antes do add_child: o _ready a usa
+	if _motion != null:
+		_motion.manner = _manner()  # não depende do modelo: vale já, mesmo com ele a caminho
 	_wanted = AvatarModel.key_of(spec)
 	if _shown.key == _wanted:
 		_model.visible = true
@@ -323,6 +331,11 @@ func _on_settings_changed(section: String, key: String) -> void:
 		_apply_finish()
 
 
+## O jeito de andar da receita.
+func _manner() -> int:
+	return spec.walk if spec != null else 0
+
+
 ## O material das cores (para o teste conferir cada parte).
 func get_palette() -> ShaderMaterial:
 	return _palette
@@ -364,6 +377,15 @@ func set_render_layers(layers: int) -> void:
 func play_idle(start: float = 0.0) -> void:
 	_animation_player.play(IDLE_ANIMATION)
 	_animation_player.seek(start * _animation_player.current_animation_length, true)
+
+
+## Troca a pose parada do corpo que nunca anda, aos poucos. Num gesto, ela vale quando ele acabar.
+func set_still_pose(clip: StringName) -> void:
+	if _motion != null:
+		return
+	_still_clip = clip
+	if _gestures.shown == AvatarGestures.NONE and _animation_player.current_animation != clip:
+		_animation_player.play(clip, STILL_BLEND)
 
 
 ## O MOVIMENTO DE AGORA (Fase 24.6), a cada quadro: a velocidade (m/s) no espaço do
@@ -623,6 +645,7 @@ func _make_motion() -> void:
 		return
 	_animation_player.stop()
 	_motion = AvatarMotion.new(_model, _animation_player, _gestures)
+	_motion.manner = _manner()
 	_legs = AvatarLegs.new()
 	_legs.setup(self, _motion, _skeleton)
 	_add_modifier(&"Legs", _legs)
