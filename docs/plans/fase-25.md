@@ -143,7 +143,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_avatar_face.gd` (novo): pisca e abre de novo; sem formas, não faz nada e não avisa erro. `check_gestos` e `check_avatar` continuam passando.
   - Manual: no espelho, o avatar pisca, e a mão parada parece mão.
   - Commit: `Fase 25.5: As mãos e o piscar`
-- [ ] **25.6 A boca com a voz** (pequena · Sonnet, worker · medium · trilha B)
+- [x] **25.6 A boca com a voz** — `f36a88c`, 2026-12-23 (pequena · Sonnet, worker · medium · trilha B)
   - Faz: a boca segue a força da voz de cada visita e a sua (no espelho, só com o microfone aberto). O astronauta acende o capacete no lugar. Nada muda na rede.
   - Arquivos: `autoload/voice/voice_speaker.gd` e `autoload/voice.gd` (a força, de 0 a 1), `components/avatar/avatar_face.gd`, `components/remote_avatar/remote_avatar.gd`, `player/player_avatar.gd`.
   - Teste: `check_voice` (silêncio dá 0, fala dá mais que 0, sair zera) e `check_remote_avatar`.
