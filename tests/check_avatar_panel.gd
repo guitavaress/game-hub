@@ -463,6 +463,12 @@ func _check_import(camera: Camera3D, app: Node, body: Node3D, panel: Node, mirro
 	_check("B desiste, e o arquivo continua à espera", not import.get_card_texts().is_empty() and _copies().size() == 1 and mirror.is_focused())
 	import.get_use_button().pressed.emit()
 	await _frames(2)
+	await _click(camera, import.get_cancel_button())
+	_check("Cancelar também desiste do lugar, e o Usar volta a valer", import.get_status_text() != import.FULL
+			and not import.get_card_texts().is_empty() and not closet.get_replace_button().disabled
+			and root.gui_get_focus_owner() == import.get_cancel_button() and not import._busy)
+	import.get_use_button().pressed.emit()
+	await _frames(2)
 	slots[2].pressed.emit()
 	closet.get_yes_button().pressed.emit()
 	await _until(func() -> bool: return avatars.get_mine().body != id)
@@ -624,6 +630,11 @@ func _check_finishes(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab
 	_check("cinco escolhas, na ordem dos números", buttons.map(func(b: Button) -> String: return b.text)
 			== ["Nenhum", "Neon", "Ouro", "Argila", "Desenho"])
 	_check("cabem na tela", buttons.all(func(b: Button) -> bool: return root.get_visible_rect().encloses(b.get_global_rect())))
+	_check("e no painel, na mesma linha do nome deles, alinhados com os do andar", buttons.all(func(b: Button) -> bool:
+			return panel._panel.get_global_rect().encloses(b.get_global_rect()))
+			and buttons[0].get_parent().get_child(0).text == "ACABAMENTO"
+			and buttons[0].global_position.x == panel.get_walk_buttons()[0].global_position.x
+			and panel._panel.size.x == panel.PANEL_WIDTH)
 	_check("começa em Nenhum", _pressed(buttons) == [0])
 	var recipe: Dictionary = app.get_avatar()
 	await _click(camera, buttons[2])

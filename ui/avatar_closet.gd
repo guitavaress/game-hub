@@ -28,6 +28,8 @@ enum Mode { WEAR, REPLACE, ERASE, PLACE }
 const SLOT_HEIGHT: float = 54.0
 ## A folga (px) entre o retrato e a borda do lugar.
 const PORTRAIT_MARGIN: float = 2.0
+## A altura do recorte do retrato, em relação à largura dele: cabeça e ombros.
+const CROP_RATIO: float = 0.8
 const HEADINGS: Array[String] = ["MEUS AVATARES", "ESCOLHA O LUGAR PARA TROCAR", "ESCOLHA QUAL APAGAR",
 		"ESCOLHA O LUGAR DO NOVO"]
 const QUESTIONS: Dictionary[int, String] = {
@@ -132,6 +134,12 @@ func get_no_button() -> Button:
 
 func is_asking() -> bool:
 	return _asking >= 0
+
+
+## Desiste do pick_slot() (o botão "Cancelar" da aba Trazer).
+func cancel_pick() -> void:
+	if _mode == Mode.PLACE:
+		_cancel()
 
 
 ## Esc ou B com a pergunta (ou a escolha do lugar) aberta desiste dela, e não do provador.
@@ -248,8 +256,18 @@ func _portrait(path: String) -> Texture2D:
 	var image := Image.new()
 	if image.load_webp_from_buffer(file.get_buffer(file.get_length())) != OK:
 		return null
-	_portraits[path] = ImageTexture.create_from_image(image)
+	_portraits[path] = _close_up(image)
 	return _portraits[path]
+
+
+## O retrato guardado é de meio corpo; no lugar da fila, que é pequeno, vale o recorte da
+## cabeça e dos ombros: do alto do avatar para baixo, na largura dele.
+static func _close_up(photo: Image) -> Texture2D:
+	var used := photo.get_used_rect()
+	if not used.has_area():
+		return ImageTexture.create_from_image(photo)
+	var height := mini(roundi(used.size.x * CROP_RATIO), photo.get_height() - used.position.y)
+	return ImageTexture.create_from_image(photo.get_region(Rect2i(used.position, Vector2i(used.size.x, height))))
 
 
 ## Um retrato por vez, até não faltar nenhum. Um que não saiu não é tentado de novo nesta
@@ -278,7 +296,7 @@ func _shoot_missing() -> void:
 		if photo == null:
 			failed.append(path)
 			continue
-		_portraits[path] = ImageTexture.create_from_image(photo)
+		_portraits[path] = _close_up(photo)
 		# A segunda janela de teste não grava: a pasta é a mesma da primeira.
 		if not AppConfig.is_read_only():
 			DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -320,7 +338,7 @@ func _build_slots() -> void:
 		var picture := TextureRect.new()
 		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(PORTRAIT_MARGIN))
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(picture)
 		_row.add_child(button)
@@ -336,8 +354,9 @@ func _build_confirm() -> void:
 	_confirm.custom_minimum_size.y = SLOT_HEIGHT + 30.0
 	_asked = TextureRect.new()
 	_asked.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_asked.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_asked.custom_minimum_size.x = SLOT_HEIGHT
+	_asked.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_asked.custom_minimum_size = Vector2(SLOT_HEIGHT / CROP_RATIO, SLOT_HEIGHT)
+	_asked.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_confirm.add_child(_asked)
 	_question = HubTheme.label("", &"HubBody")
 	_question.size_flags_horizontal = Control.SIZE_EXPAND_FILL

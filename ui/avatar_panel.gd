@@ -29,12 +29,13 @@ extends CanvasLayer
 ## Um jeito de andar foi escolhido (de novo o mesmo, também): o espelho faz o avatar mostrá-lo.
 signal walk_chosen
 
-const PANEL_WIDTH: float = 440.0
+## O bastante para o nome "ACABAMENTO" e as cinco escolhas dele na mesma linha.
+const PANEL_WIDTH: float = 470.0
 ## A folga (px) entre o painel e o lado da tela, e em cima e embaixo dele.
 const PANEL_MARGIN: float = 24.0
 const PANEL_MARGIN_TALL: float = 14.0
-## A largura (px) do nome da linha do andar: a mesma das cores do Clássico.
-const ROW_NAME_WIDTH: float = 70.0
+## A largura (px) do nome das linhas do acabamento e do andar.
+const ROW_NAME_WIDTH: float = 84.0
 
 var _panel: PanelContainer
 var _stage: Control
@@ -294,27 +295,28 @@ func _build() -> void:
 
 
 func _build_finishes() -> Control:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 2)
-	column.add_child(HubTheme.label("ACABAMENTO", &"HubSection"))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	var row := _build_row("ACABAMENTO")
 	var group := ButtonGroup.new()
 	for finish in AvatarFinish.NAMES.size():
 		_finish_buttons.append(_add_choice(row, group, AvatarFinish.NAMES[finish], _choose_finish.bind(finish)))
-	column.add_child(row)
-	return column
+	return row
 
 
 func _build_walks() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	var row_name := HubTheme.label("ANDAR", &"HubSection")
-	row_name.custom_minimum_size.x = ROW_NAME_WIDTH
-	row.add_child(row_name)
+	var row := _build_row("ANDAR")
 	var group := ButtonGroup.new()
 	for walk in AvatarClips.WALKS.size():
 		_walk_buttons.append(_add_choice(row, group, AvatarClips.WALKS[walk]["name"], _choose_walk.bind(walk)))
+	return row
+
+
+## Uma linha com o nome à esquerda: as duas ficam alinhadas.
+func _build_row(title: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var row_name := HubTheme.label(title, &"HubSection")
+	row_name.custom_minimum_size.x = ROW_NAME_WIDTH
+	row.add_child(row_name)
 	return row
 
 

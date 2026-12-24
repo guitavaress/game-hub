@@ -244,7 +244,11 @@ func _update() -> void:
 
 
 func _give_up() -> void:
-	if not _busy:
+	if _busy:
+		closet.cancel_pick()  # escolhendo o lugar: desiste dele (copiando, não faz nada)
+		if not _busy:
+			_cancel.grab_focus()
+	else:
 		_forget("")
 		_choose.grab_focus()
 
