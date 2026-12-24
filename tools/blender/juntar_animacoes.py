@@ -58,6 +58,20 @@ CLIPES = [
     ("Dance1_loop", "m2m", "dance-body-roll", "tudo", None),
     ("Dance2_loop", "m2m", "dance-reach-hip", "tudo", None),
 ]
+# O JEITO DE ANDAR (Fase 25.20): cada um vira dois clipes, o passo ("Walk" + nome) e a pose
+# parada ("Idle" + nome). As pernas e o quadril são os do Walk e do Idle, sem mudar nada: a
+# velocidade natural, os apoios e o pé no chão continuam os mesmos. O tronco, a cabeça e os
+# braços vêm do clipe do Mesh2Motion, na mesma fase do passo. Por cima, ajustes pequenos:
+#   tronco, cabeça: graus para a frente (negativo = para trás);
+#   braço: quantas vezes o balanço do clipe;
+#   ginga: graus que o tronco pende para o lado do pé que está no chão;
+#   abre: graus que os braços se afastam do corpo (negativo = junto dele).
+# [nome, clipe do Mesh2Motion, tronco, cabeça, braço, ginga, abre]
+JEITOS = [
+    ("Relaxed", "walk-relaxed", 10.0, 5.0, 1.7, 6.0, 3.0),
+    ("Formal", "walk-formal", -7.0, -5.0, 0.4, 0.0, -9.0),
+    ("Happy", "walk-happy", -2.0, 5.0, 1.05, 3.0, -1.0),
+]
 # Os clipes de hoje foram gravados a 30 quadros por segundo e exportados a 24: o
 # arquivo termina antes de fechar a volta (a pose pulava 15° no andar e 9° no
 # correr). O tempo que falta foi medido pela velocidade dos ossos na emenda.
@@ -357,8 +371,9 @@ def ler_ual(fonte, nome):
     return {o: mundo[fonte.indice[o]] for o in MAPA.values()}, fonte.descanso(), quando
 
 
-def ler_m2m(caminho):
-    """O Blender calcula a pose (os clipes do Mesh2Motion usam ossos de controle)."""
+def ler_m2m(caminho, partes=0):
+    """O Blender calcula a pose (os clipes do Mesh2Motion usam ossos de controle). Com "partes",
+    a volta é lida em tantas partes iguais, e não de 1/30 em 1/30 s."""
     bpy.ops.wm.open_mainfile(filepath=caminho, use_scripts=False)
     cena = bpy.context.scene
     armadura = next(o for o in bpy.data.objects if o.type == "ARMATURE")
@@ -368,7 +383,8 @@ def ler_m2m(caminho):
         armadura.animation_data.action = bpy.data.actions[0]
     inicio, fim = armadura.animation_data.action.frame_range
     ritmo = cena.render.fps / cena.render.fps_base
-    quando = instantes((fim - inicio) / ritmo)
+    duracao = (fim - inicio) / ritmo
+    quando = np.linspace(0.0, duracao, partes + 1) if partes else instantes(duracao)
     nomes = {o: {"Head": "head"}.get(o, o) for o in MAPA.values()}
     pose = {o: np.zeros((len(quando), 4, 4)) for o in nomes}
     for q, segundos in enumerate(quando):
@@ -436,6 +452,101 @@ def comecar_no_apoio(corpo, giros, quadril, duracao, sentido):
     return {o: g[ordem] for o, g in giros.items()}, quadril
 
 
+# --- O jeito de andar -------------------------------------------------------------------
+
+def giro_no_x(graus):
+    """Inclinar para a frente (o corpo olha para +Z, com o Y para cima)."""
+    c, s = math.cos(math.radians(graus)), math.sin(math.radians(graus))
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+
+
+def giro_no_z(graus):
+    """Pender para a direita do corpo (-X)."""
+    c, s = math.cos(math.radians(graus)), math.sin(math.radians(graus))
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def giro_medio(giros):
+    """O giro do meio de uma volta: a média das matrizes, de volta a um giro."""
+    u, _, v = np.linalg.svd(giros.mean(0))
+    return u @ np.diag([1, 1, np.linalg.det(u @ v)]) @ v
+
+
+def ampliar(giros, vezes):
+    """O mesmo balanço em volta do meio dele, "vezes" maior."""
+    meio = giro_medio(giros)
+    saida = []
+    for m in meio.T @ giros:
+        angulo = math.acos(np.clip((np.trace(m) - 1) / 2, -1, 1))
+        if angulo < 1e-6:
+            saida.append(meio @ m)
+            continue
+        k = (m - m.T) / (2 * math.sin(angulo))
+        a = angulo * vezes
+        saida.append(meio @ (np.eye(3) + math.sin(a) * k + (1 - math.cos(a)) * k @ k))
+    return np.array(saida)
+
+
+def de_cima(osso):
+    """O tronco, a cabeça e os braços: o que o jeito de andar muda."""
+    return osso != "Hips" and not any(parte in osso for parte in ("Leg", "Foot", "Toe"))
+
+
+def abertura(corpo, giros, quadril):
+    """Quanto o pé esquerdo está à frente do direito, em cada parte da volta."""
+    lugares = corpo.lugares(giros, quadril)
+    return (lugares["LeftFoot"] - lugares["RightFoot"])[:-1, 2]
+
+
+def vestir_o_jeito(corpo, fonte, andar, parado, tronco, cabeca, braco, ginga, abre):
+    """Os giros do passo e da pose parada deste jeito. "andar" e "parado" são os do Walk e do
+    Idle. Parado, vale a postura média do passo, com a respiração do Idle."""
+    n = len(andar["Hips"]) - 1
+    pose, t, quando = ler_m2m(fonte, n)
+    giros, quadril = passar_para_o_corpo(corpo, pose, t)
+    # A mesma fase: a volta gira até as pernas do clipe abrirem junto com as do Walk.
+    nossas = abertura(corpo, andar, np.zeros((n + 1, 3)))
+    deles = abertura(corpo, giros, quadril)
+    volta = max(range(n), key=lambda k: nossas @ np.roll(deles, -k))
+    ordem = [(volta + k) % n for k in range(n)] + [volta]
+    giros = {o: g[ordem] for o, g in giros.items()}
+    parte = {"Spine": 1 / 3, "Spine1": 2 / 3, "Neck": None, "Head": None, "HeadTop_End": None}
+    passo, em_pe = dict(andar), dict(parado)
+    # A volta começa com o pé esquerdo (+X) no chão.
+    pende = [-ginga * math.cos(math.tau * q / n) for q in range(n + 1)]
+    for osso in filter(de_cima, corpo.ossos):
+        if "HandThumb" in osso or "HandIndex" in osso:  # os dedos seguem a mão
+            mao = osso[:osso.index("Hand") + 4]
+            passo[osso] = passo[mao] @ giros[mao].transpose(0, 2, 1) @ giros[osso]
+        elif "Arm" in osso or osso.endswith("Hand"):
+            lado = 1 if osso.startswith("Left") else -1
+            passo[osso] = giro_no_z(abre * lado) @ ampliar(giros[osso], braco)
+        else:
+            quanto = parte.get(osso, 1.0)
+            if quanto is None:  # a cabeça fica reta
+                passo[osso] = giro_no_x(cabeca) @ giros[osso]
+            else:
+                passo[osso] = np.array([giro_no_x(tronco * quanto) @ giro_no_z(p * quanto) for p in pende]) @ giros[osso]
+        em_pe[osso] = parado[osso] @ giro_medio(parado[osso][:-1]).T @ giro_medio(passo[osso][:n])
+    return passo, em_pe
+
+
+def por_clipe(e, corpo, no, nome, giros, quadril, quando):
+    """Escreve um clipe no arquivo."""
+    tempos = e.por(quando, "SCALAR", limites=True)
+    clipe = {"name": nome, "channels": [], "samplers": []}
+    for osso in MAPA:
+        pai = corpo.pai[osso]
+        local = giros[pai].transpose(0, 2, 1) @ giros[osso] if pai in giros else giros[osso]
+        # Giros em 16 bits: metade do tamanho, com 0,004° de erro.
+        valores = np.round(quaternio(local) * 32767).astype("<i2")
+        clipe["samplers"].append({"input": tempos, "output": e.por(valores, "VEC4", normalizado=True), "interpolation": "LINEAR"})
+        clipe["channels"].append({"sampler": len(clipe["samplers"]) - 1, "target": {"node": no[osso], "path": "rotation"}})
+    clipe["samplers"].append({"input": tempos, "output": e.por(quadril, "VEC3"), "interpolation": "LINEAR"})
+    clipe["channels"].append({"sampler": len(clipe["samplers"]) - 1, "target": {"node": no["Hips"], "path": "translation"}})
+    e.json["animations"].append(clipe)
+
+
 def principal():
     argumentos = sys.argv[sys.argv.index("--") + 1:]
     fontes, original = argumentos[0], argumentos[1]
@@ -452,7 +563,7 @@ def principal():
     e = Escritor()
     no = corpo.esqueleto(e)
     e.json["animations"] = []
-    chao = {}
+    chao, prontos = {}, {}
     for nome, fonte, deles, onde, passo in CLIPES:
         if fonte == "hoje":
             giros, quadril, quando = ler_de_hoje(corpo, deles)
@@ -473,18 +584,14 @@ def principal():
             print("PASSO %-14s %.2f m/s, ciclo %.4f s (%.2f m), esquerdo %.3f + %.3f, direito %.3f + %.3f" % (
                 nome, v, duracao, v * duracao, *apoio["Left"], *apoio["Right"]))
         print("CLIPE %-18s %.3f s, desceu %.1f cm" % (nome, duracao, chao[nome] * 100))
-        tempos = e.por(quando, "SCALAR", limites=True)
-        clipe = {"name": nome, "channels": [], "samplers": []}
-        for osso in MAPA:
-            pai = corpo.pai[osso]
-            local = giros[pai].transpose(0, 2, 1) @ giros[osso] if pai in giros else giros[osso]
-            # Giros em 16 bits: metade do tamanho, com 0,004° de erro.
-            valores = np.round(quaternio(local) * 32767).astype("<i2")
-            clipe["samplers"].append({"input": tempos, "output": e.por(valores, "VEC4", normalizado=True), "interpolation": "LINEAR"})
-            clipe["channels"].append({"sampler": len(clipe["samplers"]) - 1, "target": {"node": no[osso], "path": "rotation"}})
-        clipe["samplers"].append({"input": tempos, "output": e.por(quadril, "VEC3"), "interpolation": "LINEAR"})
-        clipe["channels"].append({"sampler": len(clipe["samplers"]) - 1, "target": {"node": no["Hips"], "path": "translation"}})
-        e.json["animations"].append(clipe)
+        por_clipe(e, corpo, no, nome, giros, quadril, quando)
+        prontos[nome] = (giros, quadril, quando)
+    andar, parado = prontos["Walk_loop"], prontos["Idle_loop"]
+    for nome, deles, *ajustes in JEITOS:
+        passo, em_pe = vestir_o_jeito(corpo, os.path.join(fontes, M2M % deles), andar[0], parado[0], *ajustes)
+        por_clipe(e, corpo, no, "Walk%s_loop" % nome, passo, *andar[1:])
+        por_clipe(e, corpo, no, "Idle%s_loop" % nome, em_pe, *parado[1:])
+        print("JEITO %s" % nome)
     e.gravar(saida_clipes)
 
 
