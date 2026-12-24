@@ -206,6 +206,17 @@ func hold_pose(spot: Transform3D) -> void:
 	_apply()
 
 
+## GIRA o corpo parado no provador (Fase 25.4), em radianos (positivo = para a direita de quem
+## o vê de frente). "stepping" = ele se vira com os pés, como gente (é a chegada); sem isso,
+## gira inteiro, como num prato (o mouse e o analógico).
+func turn_pose(angle: float, stepping: bool = false) -> void:
+	if not _posed:
+		return
+	_full.global_basis = Basis(Vector3.UP, angle) * _full.global_basis
+	if not stepping:
+		_full.settle()
+
+
 ## Fim do provador: o inteiro volta a seguir o jogador.
 func release_pose() -> void:
 	if not _posed:

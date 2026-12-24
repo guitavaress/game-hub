@@ -97,7 +97,8 @@
 
 ## ui/
 
-- `ui/avatar_panel.gd` — O PAINEL DO PROVADOR (Fase 13.11): aparece à direita da tela quando o jogador
+- `ui/avatar_panel.gd` — O PROVADOR NA TELA (Fase 13.11; em abas desde a 25.4): a moldura que aparece à direita
+- `ui/avatar_tab_characters.gd` — A ABA PERSONAGENS do Provador (Fase 25.4): a grade com o retrato e o nome de cada avatar da
 - `ui/compass.gd` — BÚSSOLA (Fase 8): uma faixa no topo da tela com os pontos cardeais (N, L,
 - `ui/controls_hint.gd` — Cartão de controles da PRIMEIRA VEZ (Fase 10.7): uma faixa no pé da tela
 - `ui/district_title.gd` — Título ao entrar num BAIRRO (Fase 11.11): o nome grande, na cor néon, e

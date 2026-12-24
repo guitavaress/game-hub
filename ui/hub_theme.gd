@@ -26,7 +26,8 @@ extends RefCounted
 ##   Button:         (padrão: botão secundário), HubButtonPrimary, HubTab,
 ##                   HubSegment (botões lado a lado: Leve | Média | Alta),
 ##                   HubListRow (a linha grande do menu de pausa), HubFootLink
-##                   (o link pequeno do pé do menu);
+##                   (o link pequeno do pé do menu), HubPortrait (o cartão com um
+##                   retrato em cima e o nome embaixo, na grade do Provador);
 ##   PanelContainer: HubPanel (HUD, avisos, cartões), HubPanelStrong (menus),
 ##                   HubSidePanel (menu de pausa, encostado na borda),
 ##                   HubCard (cartão do que se olha), HubPlate (plaquinha
@@ -274,6 +275,17 @@ static func _build_buttons(theme: Theme) -> void:
 	_set_button(theme, &"HubListRow", list_row, list_row_hover, list_row_hover, list_row_hover, focus,
 			TEXT_COLOR, TEXT_COLOR, TEXT_COLOR)
 	theme.set_font_size("font_size", &"HubListRow", SIZE_LEAD)
+
+	# O cartão com um retrato (Fase 25.4): o fundo do escolhido continua escuro, porque um
+	# retrato claro sumiria num fundo branco; quem o marca é a borda e o nome mais claro.
+	var portrait := box(FIELD_COLOR, RADIUS, FIELD_BORDER, 1, Vector4(3, 6, 3, 7))
+	var portrait_hover := portrait.duplicate() as StyleBoxFlat
+	portrait_hover.bg_color = FIELD_HOVER_COLOR
+	var portrait_chosen := box(FIELD_BORDER, RADIUS, TEXT_COLOR, 3, Vector4(3, 6, 3, 7))
+	theme.set_type_variation(&"HubPortrait", &"Button")
+	_set_button(theme, &"HubPortrait", portrait, portrait_hover, portrait_chosen, portrait_chosen, focus,
+			SECONDARY_COLOR, TEXT_COLOR, TEXT_COLOR)
+	theme.set_font_size("font_size", &"HubPortrait", SIZE_CAPTION)
 
 	# O link pequeno do pé do menu ("Contar o que achei"): só texto, apagado.
 	var foot := box(Color.TRANSPARENT, RADIUS, Color.TRANSPARENT, 0, Vector4(4, 2, 4, 2))

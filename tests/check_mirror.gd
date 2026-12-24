@@ -15,6 +15,8 @@ extends SceneTree
 ##   - Fase 25.2: o filme do reflexo é uma curva (não corta no branco); a barra não
 ##     passa do limiar do glow, em nenhum tema, hora nem depois de trocar de tema;
 ##     e a luz do rosto é vista pela câmera do espelho, e só por ela.
+##   - Fase 25.4: com o provador aberto, desenha de qualquer distância; a luz do
+##     provador não existe fora dele.
 
 const CONFIG := "user://config.cfg"
 const REFLECTION_MASK := 1 << 18
@@ -139,6 +141,14 @@ func _run() -> void:
 	_stand_in_front(player, home, mirror, 4.8, false)
 	await _frames(4)
 	_check("com o jogador a 4,8 m, desligado", not mirror.is_active())
+	player.focus_on(mirror)
+	await create_timer(1.0).timeout
+	_check("mas o provador aberto dali liga o espelho (25.4)", mirror.is_focused() and mirror.is_active())
+	player.leave_focus(true)
+	# Quadros de desenho: depois de um quadro lento, vários passos da física cabem num só.
+	for i in 3:
+		await process_frame
+	_check("e, fechado, ele desliga", not mirror.is_active())
 	player.toggle_view()
 	_stand_in_front(player, home, mirror, 1.8, false)
 	await create_timer(0.6).timeout
@@ -203,6 +213,7 @@ func _check_lights(home: Node3D, mirror: Node3D, camera: Camera3D, theme: String
 	_check("%s: a luz da arandela continua na sala" % theme, sconce.layers & camera.cull_mask != 0)
 	# Uma câmera só vê as luzes das camadas do cull_mask dela: até a 25.2 nenhuma chegava ao reflexo.
 	_check("%s: a luz do rosto é só do espelho" % theme, face.layers & mask != 0 and face.layers & camera.cull_mask == 0)
+	_check("%s: a luz do provador não existe fora dele (25.4)" % theme, not mirror.has_node("FittingLight"))
 	_check("%s: ela acende o corpo do reflexo, sem máscara restrita (24.1)" % theme, face.light_cull_mask == ALL_LAYERS)
 	var bar: StandardMaterial3D = (mirror.get_node("MirrorSconce") as MeshInstance3D).material_override
 	_check("%s: a base da barra é preta (acesa pela luz ao lado, ela viraria véu)" % theme, bar.albedo_color == Color.BLACK)

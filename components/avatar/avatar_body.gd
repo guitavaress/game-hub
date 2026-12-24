@@ -209,6 +209,11 @@ func apply_spec(new_spec: AvatarSpec) -> void:
 		AvatarModel.ask(_wanted, _on_model_ready)
 
 
+## O modelo do último pedido ainda está carregando? (O de antes continua no lugar.)
+func is_loading() -> bool:
+	return _shown != null and _shown.key != _wanted
+
+
 ## Um modelo pedido chegou. Se já não é o último pedido, ele não interessa.
 func _on_model_ready(key: String) -> void:
 	if key == _wanted and key != _shown.key and is_inside_tree():

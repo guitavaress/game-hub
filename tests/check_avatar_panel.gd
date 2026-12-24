@@ -1,14 +1,21 @@
 extends SceneTree
-## Teste do provador (Fase 13.11): escolher o avatar no espelho. Guarda o
+## Teste do provador (Fase 13.11; em abas, com a galeria, desde a 25.4). Guarda o
 ## config.cfg e devolve no fim.
 ##   - olhar o espelho mostra o cartão; E foca, a câmera chega à pose e o painel aparece;
-##   - um clique de verdade numa amostra muda a cor do corpo do espelho e o config.cfg;
-##   - um visual pronto troca as 5 cores de uma vez;
-##   - teclado: ↓ passa pelas 6 linhas, → anda pelas amostras, Enter escolhe;
-##   - Esc fecha o painel e devolve a câmera; o menu de pausa não abre durante o foco;
+##   - a câmera enquadra o corpo inteiro na parte livre da tela, do FOV 60 ao 100, e o HUD some;
+##   - o avatar chega de frente para o vidro e se vira para a câmera; o mouse e o analógico
+##     direito o giram, com inércia, e a câmera não se mexe;
+##   - a luz do provador só existe com ele aberto, sem máscara restrita (24.1);
+##   - a grade: um cartão por personagem, com retrato e nome; escolher troca o corpo, grava,
+##     e guarda as cores; as cores e os visuais prontos só aparecem no Clássico;
+##   - o cartão diz que carrega, e o corpo de antes fica; três escolhas seguidas ficam com a
+##     última; sair no meio do carregamento não perde a escolha;
+##   - o foco: pela grade inteira com o teclado e com o controle, e nunca se perde;
+##   - uma aba só aparece quando existe; LB e RB trocam;
+##   - o hub dormindo e um jogo que abre por fora fecham ou calam o provador;
 ##   - ao reabrir (cena nova), o corpo do jogador nasce com o avatar escolhido;
-##   - Fase 20.3: no provador, o inteiro do jogador fica no lugar e a câmera do
-##     jogador o vê; o de primeira pessoa some; ao sair, tudo volta.
+##   - no provador, o inteiro do jogador fica no lugar e a câmera do jogador o vê; o de
+##     primeira pessoa some; ao sair, tudo volta.
 
 const CONFIG := "user://config.cfg"
 
@@ -21,6 +28,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	# Sem janela, a tela nasce pequena e quadrada, e a grade caberia inteira, sem rolar.
+	root.size = Vector2i(1280, 720)
 	var app = root.get_node("AppConfig")
 	var backup := FileAccess.get_file_as_string(CONFIG)
 	for setter in ["set_home_theme", "set_home_layout", "set_home_wall_color", "set_home_neon_color"]:
@@ -40,9 +49,11 @@ func _run() -> void:
 	var home = city.get_home()
 	var mirror = home.get_furniture("espelho")
 	var panel = mirror.get_panel()
+	var tab = panel.get_page()
 	var catalog := load("res://profiles/avatar_catalog.tres") as AvatarCatalog
 
 	print("== o catálogo ==")
+	_check("a tela do teste é 1280 × 720", root.get_visible_rect().size == Vector2(1280.0, 720.0))
 	_check("5 visuais prontos, com nome", catalog.presets.size() == 5 and catalog.preset_names.size() == 5)
 	var palettes_ok := true
 	for zone in AvatarSpec.ZONES:
@@ -63,16 +74,24 @@ func _run() -> void:
 	_check("em casa", player.is_indoors())
 	_check("o cartão mostra o espelho com a dica do E", hud.get_look_text().begins_with("Espelho") and hud.get_look_action() != "")
 	_check("o painel está escondido", not panel.visible)
+	_check("a luz do provador não existe ainda", not mirror.has_node("FittingLight"))
 	await _press_e()
-	await create_timer(0.8).timeout
+	var body = mirror.get_body()
+	_check("o corpo chega de frente para o vidro", body.global_basis.z.normalized().dot(-normal) > 0.9)
+	await create_timer(1.6).timeout
 	_check("está com o foco no espelho", player.is_focused() and mirror.is_focused())
-	var pose: Transform3D = mirror.get_camera_pose(camera.fov, 1.78)
+	var pose: Transform3D = mirror.get_camera_pose(camera.fov, root.get_visible_rect().size.aspect())
 	_check("a câmera chegou à pose", camera.global_position.distance_to(pose.origin) < 0.01)
-	_check("a câmera olha para o espelho", (-camera.global_basis.z).dot(-mirror.get_normal()) > 0.999)
+	_check("o HUD some", not player.get_hud().visible)
 	_check("o painel apareceu", panel.visible)
-	_check("o corpo está parado na frente do vidro, de frente para ele",
-			mirror.get_body().global_position.distance_to(mirror.to_global(Vector3(0.0, 0.0, mirror.FITTING_SPOT))) < 0.01
-			and (mirror.get_body().global_basis.z).dot(-mirror.get_normal()) > 0.999)
+	_check("o corpo está no lugar dele, na frente do vidro",
+			body.global_position.distance_to(mirror.to_global(mirror.FITTING_SPOT)) < 0.01)
+	_check("e virou para a câmera (%.0f°)" % rad_to_deg(_off_camera(body, camera)), absf(_off_camera(body, camera)) < 0.03)
+	var light: SpotLight3D = mirror.get_node("FittingLight")
+	_check("a luz do provador acendeu, sem máscara restrita (24.1) e sem o espelho a ver", light.light_energy > 0.0
+			and light.light_cull_mask == 0xFFFFFFFF and light.layers & camera.cull_mask != 0
+			and light.layers & mirror.get_mirror_camera().cull_mask == 0)
+	_check_frames(mirror, panel)
 	_check("o espelho desenha", mirror.is_active())
 	var avatar = player.get_avatar()
 	_check("o corpo pediu a pose do provador", avatar.is_posed())
@@ -81,10 +100,11 @@ func _run() -> void:
 			and mirror.get_body().get_meshes()[0].layers & mirror.get_mirror_camera().cull_mask != 0)
 	_check("o corpo de primeira pessoa some", not avatar.get_first_person_body().visible)
 	var focus_owner := root.gui_get_focus_owner()
-	_check("o foco do teclado começa no primeiro visual", focus_owner == panel.get_preset_buttons()[0])
+	_check("o foco começa no cartão do escolhido (o Clássico)", focus_owner == tab.get_card("human"))
+	_check("com uma aba só, a fileira de abas não aparece", not panel.get_tabs_row().visible)
 
 	print("== clicar numa amostra ==")
-	var shirts: Array = panel.get_swatches("shirt")
+	var shirts: Array = tab.get_swatches("shirt")
 	var green: Button = null
 	for swatch: Button in shirts:
 		if swatch.tooltip_text == "#4aa860":
@@ -98,7 +118,7 @@ func _run() -> void:
 	_check("a calça não mudou", (mirror.get_body().get_palette().get_shader_parameter("pants_color") as Color).to_html(false) == "2f3b52")
 
 	print("== um visual pronto ==")
-	await _click(camera, panel.get_preset_buttons()[3])  # "Solar"
+	await _click(camera, tab.get_preset_buttons()[3])  # "Solar"
 	var solar: AvatarSpec = catalog.presets[3]
 	var all_zones := true
 	for zone in AvatarSpec.ZONES:
@@ -106,19 +126,17 @@ func _run() -> void:
 		all_zones = all_zones and painted.to_html(false) == solar.get_color(zone).to_html(false)
 	_check("as 5 cores trocaram de uma vez", all_zones)
 	_check("o config.cfg tem o visual", AvatarSpec.from_dict(app.get_avatar()).to_dict() == solar.to_dict())
-	_check("o botão do visual ficou marcado", panel.get_preset_buttons()[3].button_pressed and not panel.get_preset_buttons()[0].button_pressed)
+	_check("o botão do visual ficou marcado", tab.get_preset_buttons()[3].button_pressed and not tab.get_preset_buttons()[0].button_pressed)
 
-	print("== teclado ==")
-	panel.get_preset_buttons()[0].grab_focus()
-	var rows := {}
-	for i in 6:
+	print("== o teclado, no Clássico ==")
+	var gallery: Array = AvatarGallery.shared().characters
+	var grid_rows: int = ceili(gallery.size() / 3.0)
+	tab.get_card("human").grab_focus()
+	for i in grid_rows:
 		await _key(KEY_DOWN)
-		var owner := root.gui_get_focus_owner()
-		if owner != null:
-			rows[owner.get_parent()] = true
-	_check("↓ passa pelas 6 linhas e volta ao primeiro visual", root.gui_get_focus_owner() == panel.get_preset_buttons()[0])
-	await _key(KEY_DOWN)  # primeira peça da linha da pele
-	var skin: Array = panel.get_swatches("skin")
+	_check("↓ desce a grade e chega aos visuais", root.gui_get_focus_owner() == tab.get_preset_buttons()[0])
+	await _key(KEY_DOWN)
+	var skin: Array = tab.get_swatches("skin")
 	_check("↓ chega na primeira amostra da pele", root.gui_get_focus_owner() == skin[0])
 	for i in 3:
 		await _key(KEY_RIGHT)
@@ -126,13 +144,178 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	_check("Enter escolhe a amostra (e é diferente do visual anterior)", app.get_avatar()["colors"]["skin"] == "#" + catalog.palette_of("skin")[3].to_html(false)
 			and catalog.palette_of("skin")[3].to_html(false) != solar.get_color("skin").to_html(false))
+	for i in 5:
+		await _key(KEY_DOWN)
+	_check("↓ da última linha volta ao alto da grade, na última coluna",
+			root.gui_get_focus_owner() == tab.get_card(gallery[2].id))
 
+	print("== a grade ==")
+	var cards_ok := true
+	for character in gallery:
+		var card: Button = tab.get_card(character.id)
+		cards_ok = cards_ok and card != null and card.icon != null and card.text == character.display_name
+	_check("um cartão por personagem (%d), com retrato e nome" % gallery.size(), cards_ok and gallery.size() == 17)
+	var cut := []
+	for character in gallery:
+		var card: Button = tab.get_card(character.id)
+		var room := card.size.x - card.get_theme_stylebox("normal").get_minimum_size().x
+		if card.get_theme_font("font").get_string_size(card.text, HORIZONTAL_ALIGNMENT_LEFT, -1, card.get_theme_font_size("font_size")).x > room:
+			cut.append(card.text)
+	_check("nenhum nome sai cortado %s" % str(cut), cut.is_empty())
+	var chosen_colors: Dictionary = app.get_avatar()["colors"]
+	await _click(camera, tab.get_card("astronauta"))
+	_check("o clique grava o Astronauta", app.get_avatar()["body"] == "astronauta" and "astronauta" in FileAccess.get_file_as_string(CONFIG))
+	_check("o cartão dele fica marcado, e só ele", _pressed_cards(tab, gallery) == ["astronauta"])
+	_check("as cores do Clássico somem", not tab.get_classic_options().visible)
+	await _arrive(body)
+	_check("o corpo virou o Astronauta (%.2f m)" % body.height, absf(body.height - AvatarGallery.shared().find("astronauta").height) < 0.001)
+	_check("no mesmo lugar, visto pela câmera", body.global_position.distance_to(mirror.to_global(mirror.FITTING_SPOT)) < 0.01
+			and body.get_meshes()[0].layers & camera.cull_mask != 0)
+	_check("as cores escolhidas continuam na receita", app.get_avatar()["colors"] == chosen_colors)
+	_check("a roda do mouse rola a grade", await _wheel_scrolls(tab))
+
+	print("== o foco pela grade inteira ==")
+	tab.get_card("human").grab_focus()
+	var seen := {}
+	var scrolled_ok := true
+	for row in grid_rows:
+		for column in 3:
+			var owner := root.gui_get_focus_owner()
+			seen[owner] = true
+			await _frames(1)
+			var scroll: Control = tab._scroll
+			scrolled_ok = scrolled_ok and scroll.get_global_rect().grow(2.0).encloses(owner.get_global_rect())
+			if column < 2:
+				await _pad(JOY_BUTTON_DPAD_RIGHT)
+		for column in 2:
+			await _pad(JOY_BUTTON_DPAD_LEFT)
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("o direcional passa por todos os cartões (%d)" % seen.size(), seen.size() == gallery.size())
+	_check("e o cartão com o foco está sempre à vista", scrolled_ok)
+	_check("↓ da última linha volta ao primeiro (sem as cores)", root.gui_get_focus_owner() == tab.get_card("human"))
+
+	print("== escolher com o controle ==")
+	tab.get_card("cooltiger").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check("A escolhe o Tigre", app.get_avatar()["body"] == "cooltiger")
+	await _arrive(body)
+	_check("o foco continua no cartão depois da troca", root.gui_get_focus_owner() == tab.get_card("cooltiger"))
+	tab.get_card("human").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check("de volta ao Clássico, as cores aparecem", tab.get_classic_options().visible and not body.is_loading())
+	(tab.get_swatches("hair")[0] as Button).grab_focus()
+	var outside := AvatarSpec.from_dict(app.get_avatar())
+	outside.body = "skelly"
+	root.get_node("Avatars").set_mine(outside)
+	await process_frame
+	_check("as cores somem com o foco nelas: ele vai para o cartão do escolhido",
+			root.gui_get_focus_owner() == tab.get_card("skelly"))
+	await _arrive(body)
+
+	print("== o carregamento ==")
+	mirror.set_process(false)  # é ele que diz, a cada quadro, se o modelo carrega
+	tab.set_loading(true)
+	_check("um carregamento curto não pisca texto no cartão", tab.get_card("skelly").text == "Esqueleto")
+	var until := Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < until:
+		tab.set_loading(true)
+		await process_frame
+	_check("um demorado diz que está carregando", tab.get_card("skelly").text == tab.LOADING_TEXT)
+	tab.set_loading(false)
+	_check("e o nome volta", tab.get_card("skelly").text == "Esqueleto")
+	mirror.set_process(true)
+	var bodies_seen: Array[float] = []
+	var on_change := func() -> void: bodies_seen.append(body.height)
+	body.model_changed.connect(on_change)
+	var before: float = body.height
+	for id: String in ["yetidude", "avocado", "meganthefox"]:
+		tab.get_card(id).pressed.emit()
+	_check("três escolhas seguidas: a de antes fica enquanto carrega", body.is_loading() and body.height == before)
+	await _arrive(body)
+	await create_timer(1.0).timeout
+	_check("e só a última veste (%s)" % str(bodies_seen), bodies_seen == [AvatarGallery.shared().find("meganthefox").height]
+			and app.get_avatar()["body"] == "meganthefox" and _pressed_cards(tab, gallery) == ["meganthefox"])
+	body.model_changed.disconnect(on_change)
+
+	print("== girar ==")
+	var camera_before := camera.global_transform
+	var facing := _off_camera(body, camera)
+	_stick(JOY_AXIS_RIGHT_X, 1.0)
+	await create_timer(0.4).timeout
+	var turned := wrapf(_off_camera(body, camera) - facing, -PI, PI)
+	_check("o analógico direito gira o avatar (%.0f°)" % rad_to_deg(turned), turned > 0.5)
+	_stick(JOY_AXIS_RIGHT_X, 0.0)
+	await _frames(1)
+	var released := _off_camera(body, camera)
+	await create_timer(1.5).timeout
+	var coasted := wrapf(_off_camera(body, camera) - released, -PI, PI)
+	_check("solto, ele ainda anda um pouco e para (%.0f°)" % rad_to_deg(coasted), coasted > 0.02 and coasted < 1.6)
+	var rest := _off_camera(body, camera)
+	await create_timer(0.3).timeout
+	_check("e fica parado", absf(wrapf(_off_camera(body, camera) - rest, -PI, PI)) < 0.002)
+	await _drag(panel.get_stage(), 100.0)
+	turned = wrapf(_off_camera(body, camera) - rest, -PI, PI)
+	_check("arrastar 100 px gira para o mesmo lado (%.0f°)" % rad_to_deg(turned), turned > 0.9 * 100.0 * mirror.DRAG_TURN
+			and turned < 100.0 * mirror.DRAG_TURN + mirror.SPIN_MAX * mirror.SPIN_TIME + 0.1)
+	_check("inteiro, sem torcer o quadril", absf(body.get_hips_turn()) < 0.02)
+	rest = _off_camera(body, camera)
+	await _drag(tab.get_card("human"), 60.0)
+	_check("arrastar em cima do painel não gira", absf(wrapf(_off_camera(body, camera) - rest, -PI, PI)) < 0.01)
+	_check("a câmera não se mexeu", camera.global_transform.is_equal_approx(camera_before))
+	if app.get_avatar()["body"] != "meganthefox":
+		tab.get_card("meganthefox").pressed.emit()
+		await _arrive(body)
+
+	print("== as abas ==")
+	var other = tab.get_script().new()
+	panel.add_tab("Teste", other)
+	_check("com duas abas, a fileira aparece", panel.get_tabs_row().visible and panel.get_page() == tab)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("RB vai para a outra, com o foco nela", panel.get_page() == other and other.visible and not tab.visible
+			and other.is_ancestor_of(root.gui_get_focus_owner()))
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("RB na última fica nela", panel.get_page() == other)
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_check("LB volta", panel.get_page() == tab and tab.visible and tab.is_ancestor_of(root.gui_get_focus_owner()))
+
+	print("== o hub dorme com o provador aberto ==")
+	var window := root.get_node("HubWindow")
+	window.sleep(false)
+	rest = _off_camera(body, camera)
+	var body_before: String = app.get_avatar()["body"]
+	_stick(JOY_AXIS_RIGHT_X, 1.0)
+	tab.get_card("skelly").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await create_timer(0.3).timeout
+	_stick(JOY_AXIS_RIGHT_X, 0.0)
+	_check("dormindo, nada gira nem troca", absf(wrapf(_off_camera(body, camera) - rest, -PI, PI)) < 0.001
+			and app.get_avatar()["body"] == body_before)
+	window.wake()
+	await create_timer(1.2).timeout
+	_check("acordou no provador, com o foco", mirror.is_focused() and panel.visible and root.gui_get_focus_owner() != null)
+	root.get_node("GameLauncher").game_started.emit(440, null)
+	await _frames(2)
+	_check("um jogo que abre por fora fecha o provador", not mirror.is_focused() and not panel.visible and not mirror.has_node("FittingLight"))
+	await create_timer(0.3).timeout
+	player.teleport_to(Transform3D(Basis.looking_at(-normal), feet))
+	await _frames(5)
+	player.focus_on(mirror)
+	await create_timer(1.0).timeout
+
+	print("== sair no meio do carregamento ==")
+	tab.get_card("goodknight").pressed.emit()
+	_check("está carregando", body.is_loading())
 	print("== Esc e o menu de pausa ==")
 	_check("o menu de pausa não abre durante o foco", not player.get_pause_menu().is_open())
 	await _key(KEY_ESCAPE)
 	await create_timer(0.8).timeout
 	_check("o Esc devolve a câmera", not player.is_focused() and not mirror.is_focused())
-	_check("o painel some", not panel.visible)
+	_check("o HUD volta", player.get_hud().visible)
+	_check("o painel some, e a luz também", not panel.visible and not mirror.has_node("FittingLight"))
+	await _arrive(body)
+	await _frames(2)
+	_check("o Cavaleiro chegou depois de sair, fora da câmera", app.get_avatar()["body"] == "goodknight"
+			and absf(body.height - AvatarGallery.shared().find("goodknight").height) < 0.001)
 	_check("o menu de pausa não abriu com esse Esc", not player.get_pause_menu().is_open())
 	_check("o corpo voltou a seguir o jogador", not avatar.is_posed()
 			and mirror.get_body().global_position.distance_to(player.to_global(Vector3(0.0, 0.0, avatar.FIRST_PERSON_BACK))) < 0.05)
@@ -146,8 +329,9 @@ func _run() -> void:
 	var again: Node3D = (load("res://player/player_avatar.gd") as GDScript).new()
 	root.add_child(again)
 	await _frames(3)
-	var color: Color = again.get_full_body().get_palette().get_shader_parameter("skin_color")
-	_check("o avatar escolhido continua (pele %s)" % color.to_html(false), color.to_html(false) == saved.get_color("skin").to_html(false))
+	await _arrive(again.get_full_body())
+	_check("o avatar escolhido continua", saved.body == "goodknight"
+			and absf(again.get_full_body().height - AvatarGallery.shared().find("goodknight").height) < 0.001)
 
 	var file := FileAccess.open(CONFIG, FileAccess.WRITE)
 	file.store_string(backup)
@@ -159,6 +343,111 @@ func _run() -> void:
 	_check("config.cfg restaurado", FileAccess.get_file_as_string(CONFIG) == backup)
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## Do FOV 60 ao 100, o corpo mais alto cabe inteiro na parte livre da tela.
+func _check_frames(mirror: Node3D, panel: Node) -> void:
+	var probe := Camera3D.new()
+	root.add_child(probe)
+	var aspect: float = root.get_visible_rect().size.aspect()
+	for fov: float in [60.0, 75.0, 100.0]:
+		probe.fov = fov
+		probe.global_transform = mirror.get_camera_pose(fov, aspect)
+		var size: Vector2 = root.get_visible_rect().size
+		var inside := true
+		for x: float in [-0.5, 0.5]:
+			for y: float in [0.0, 2.1]:
+				var spot: Vector3 = mirror.to_global(mirror.FITTING_SPOT) + probe.global_basis.x * x + Vector3.UP * y
+				var at := probe.unproject_position(spot) / size
+				inside = inside and at.x > 0.0 and at.x < panel.free_share() and at.y > 0.0 and at.y < 1.0
+		var middle := probe.unproject_position(mirror.to_global(mirror.FITTING_SPOT) + Vector3.UP).x / size.x
+		_check("FOV %d: um corpo de 2,1 m por 1 m cabe na parte livre, no meio dela (%.2f de %.2f)" % [fov, middle, panel.free_share()],
+				inside and absf(middle - panel.free_share() / 2.0) < 0.02)
+	probe.queue_free()
+
+
+## Quanto (rad) a frente do corpo está virada em relação à câmera, visto de cima.
+func _off_camera(body: Node3D, camera: Camera3D) -> float:
+	var to_camera := camera.global_position - body.global_position
+	return wrapf(atan2(body.global_basis.z.x, body.global_basis.z.z) - atan2(to_camera.x, to_camera.z), -PI, PI)
+
+
+## Espera o modelo pedido chegar (até 10 s).
+func _arrive(body: Node3D) -> void:
+	var until := Time.get_ticks_msec() + 10000
+	while body.is_loading() and Time.get_ticks_msec() < until:
+		await process_frame
+
+
+func _pressed_cards(tab: Node, gallery: Array) -> Array:
+	var pressed := []
+	for character in gallery:
+		if tab.get_card(character.id).button_pressed:
+			pressed.append(character.id)
+	return pressed
+
+
+func _wheel_scrolls(tab: Node) -> bool:
+	var scroll: ScrollContainer = tab._scroll
+	scroll.scroll_vertical = 0
+	await process_frame
+	var at: Vector2 = root.get_final_transform() * scroll.get_global_rect().get_center()
+	for i in 3:
+		for pressed in [true, false]:
+			var wheel := InputEventMouseButton.new()
+			wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+			wheel.pressed = pressed
+			wheel.factor = 1.0
+			wheel.position = at
+			wheel.global_position = at
+			root.push_input(wheel)
+	await process_frame
+	return scroll.scroll_vertical > 0
+
+
+## Um botão do controle, apertado e solto.
+func _pad(button: JoyButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		event.pressure = 1.0 if pressed else 0.0
+		root.push_input(event)
+	await _frames(1)
+
+
+func _stick(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+
+
+## Arrasta o mouse "pixels" para a direita, a partir do meio de "from", em 10 passos.
+func _drag(from: Control, pixels: float) -> void:
+	var at: Vector2 = root.get_final_transform() * from.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		click.position = at
+		click.global_position = at
+		Input.parse_input_event(click)
+		await process_frame
+		await process_frame
+		if pressed:
+			for i in 10:
+				var motion := InputEventMouseMotion.new()
+				at.x += pixels / 10.0
+				motion.position = at
+				motion.global_position = at
+				motion.relative = Vector2(pixels / 10.0, 0.0)
+				motion.screen_relative = motion.relative
+				motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+				Input.parse_input_event(motion)
+				await process_frame
+	await create_timer(1.5).timeout
 
 
 ## Clique de verdade (mouse) no meio do botão: o painel é 2D, na janela.
