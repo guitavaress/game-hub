@@ -572,10 +572,14 @@ func _check_images() -> void:
 	if images.size() > MAX_IMAGES:
 		return _fail("imagens")
 	var pixels := 0
+	var bytes := 0
 	for image in images:
 		var view := _index(image, "bufferView", _view_at.size())
 		if view < 0:
 			return _fail("estragado")
+		bytes += _view_size[view]
+		if bytes > _bin_size:  # muitas imagens no mesmo trecho: cada uma o leria inteiro
+			return _fail("imagens_pesadas")
 		var size := _image_size(_view_at[view], _view_size[view])
 		if size.x < 1 or size.y < 1:
 			return _fail("imagem")
@@ -728,6 +732,8 @@ func _check_skins() -> void:
 		var inverse := _index(skin, "inverseBindMatrices", _numbers.size())
 		if joints.is_empty() or (inverse >= 0 and not _is_kind(inverse, [FLOAT], 16, joints.size())):
 			return _fail("estragado")
+		if inverse >= 0 and _numbers[inverse].count > MAX_BONES:
+			return _fail("ossos")
 		_skins.append({"joints": joints, "inverse": inverse})
 
 
@@ -1299,23 +1305,33 @@ func _check_measures() -> void:
 			return _fail("medidas")
 
 
-## Quantos cantos de triângulo se encontram em cada ponto do espaço, antes das etapas da Godot que
-## os comparam entre si (as tangentes do relevo e as versões simples) e que não sabem parar no meio.
+## O que vem antes das etapas da Godot que comparam os cantos entre si e não sabem parar no meio (as
+## tangentes do relevo e as versões simples). O triângulo com dois cantos no mesmo lugar não se
+## desenha e sai; dos outros, conta quantos cantos se encontram em cada ponto do espaço.
 func _check_crowds() -> void:
-	for surface: Surface in _surfaces.values():
-		var corners := PackedInt32Array()
-		corners.resize(surface.points.size())
-		corners.fill(0)
-		for index in surface.indices:
-			corners[index] += 1
+	for index: int in _surfaces.keys():
+		var surface := _surfaces[index]
+		var kept := PackedInt32Array()
 		var crowd: Dictionary[Vector3, int] = {}
-		for i in corners.size():
-			crowd[surface.points[i]] = crowd.get(surface.points[i], 0) + corners[i]
+		for i in range(0, surface.indices.size(), 3):
+			var a := surface.points[surface.indices[i]]
+			var b := surface.points[surface.indices[i + 1]]
+			var c := surface.points[surface.indices[i + 2]]
+			if a == b or b == c or c == a:
+				continue
+			kept.append_array([surface.indices[i], surface.indices[i + 1], surface.indices[i + 2]])
+			for corner: Vector3 in [a, b, c]:
+				crowd[corner] = crowd.get(corner, 0) + 1
 		var pairs := 0
 		for count: int in crowd.values():
 			pairs += count * count
 		if pairs > MAX_PAIRS:
 			return _fail("demorado")
+		surface.indices = kept
+		if kept.is_empty():
+			_surfaces.erase(index)
+	if _surfaces.is_empty():
+		_fail("medidas")
 
 
 ## A caixa dos pontos que seguem mais um pé (ou o que vem dele) do que o resto. A perna que acaba
