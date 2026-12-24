@@ -100,7 +100,7 @@ Nenhum personagem tem material que brilha sozinho. São três causas somadas:
 A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia a aba (`<trilha> · 25.N <assunto> (<modelo>)`). No máximo dois workers grandes ao mesmo tempo, cada um no seu worktree. As trilhas se juntam na `fase-25`, com a bateria completa a cada junção.
 
 - **Trilha A (a receita, o Provador e os amigos):** 25.1 → 25.7 → 25.4 → 25.8 → 25.9 → 25.10 → 25.11, e depois 25.14 → 25.15 → 25.16 → 25.18.
-- **Trilha B (modelos, luz e corpo):** 25.2 → 25.3 → 25.5 → 25.6, e depois 25.12 → 25.13 → 25.17 → 25.19 → 25.20 → 25.21.
+- **Trilha B (modelos, luz e corpo):** 25.2 → 25.3 → 25.5 → 25.6, e depois 25.12 → 25.13 → 25.17 → 25.19 → 25.20 → 25.20.1 → 25.21.
 - **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 espera a 25.14; a 25.18 espera a 25.17. A 25.12 pode começar com a galeria ainda em andamento.
 
 **Parte 1: a galeria (Release 0.25.0)**
@@ -235,6 +235,12 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `tools/blender/juntar_animacoes.py`, `assets/models/avatar/movimentos.glb`, `components/avatar/avatar_clips.gd`, `components/avatar/avatar_motion.gd`, `ui/avatar_panel.gd`.
   - Teste: `check_avatar`: o escorregão do pé fica dentro dos 3 cm da Fase 24 em cada jeito.
   - Commit: `Fase 25.20: O jeito de andar`
+- [ ] **25.20.1 As pernas curtas no degrau** (grande: movimento · Opus, worker · high · trilha B)
+  - Por quê: a medida da 25.20 achou um defeito que já existia. Na rampa de 20 graus e na escada, a 1,8 m/s, o Astronauta escorrega até 10,4 cm, e o Abacate, o Pinguim, o Esqueleto e o Tigre enterram a sola até 13 cm no degrau por um instante. No plano todos andam certo, e o Clássico anda certo em tudo.
+  - Faz: o pé dos personagens de perna curta fica dentro dos 3 cm da Fase 24 também na rampa e na escada, sem mudar o Clássico.
+  - Arquivos: `components/avatar/avatar_feet.gd`, `components/avatar/avatar_legs.gd`, `tests/check_passo.gd`.
+  - Teste: `check_passo`: os casos que a 25.20 deixou com teto próprio passam para o limite comum.
+  - Commit: `Fase 25.20.1: As pernas curtas no degrau`
 - [ ] **25.21 A medida e o Release 0.25.1** (pequena · coordenadora · trilha B)
   - Faz: o mesmo da 25.11, para o Montar e o Trazer, e o fechamento da fase.
   - Commit: `Fase 25.21: O fechamento da fase`

@@ -20,9 +20,11 @@ Luz quente, um sofá, um canto de leitura e **a cidade de verdade na janela**. A
 
 **Você tem corpo, e ele tem peso.** Olhando para baixo, você vê o seu avatar andando, e ele faz sombra no chão. Ele arranca, inclina na curva e freia; cada pé fica onde pisou, no degrau e na calçada; a cabeça olha para onde você olha. Chegando na porta de casa, a mão pega o puxador; no elevador, ela aperta o botão. Aperte **V** (ou o analógico direito no controle) para passar à **terceira pessoa**: a câmera vai para trás do ombro, você vê o avatar andar, correr e pular, e ela se aproxima sozinha quando bate numa parede, num prédio, numa árvore ou no teto da casa. A escolha fica guardada para a próxima vez.
 
+**Escolha quem você é.** Aperte **E** no espelho e o **Provador** abre: um astronauta, um tigre, um robô-coelho, um cavaleiro, uma TV de pernas, uma fada-cogumelo, um abacate, um esqueleto... São 16 personagens, mais o **Clássico**, que você pinta e veste. A troca é na hora. Qualquer um pode virar **neon, ouro, argila ou desenho**. Eles piscam, e a boca mexe quando você fala.
+
 **Segure G para fazer um gesto** (**↓** no controle): acenar, apontar, duas danças, comemorar ou sentar no chão. Escolha com o mouse e solte. Quem dança a mesma dança ao seu lado entra no compasso.
 
-O mural reúne os amigos online. Na parede, suas estatísticas mostram as horas jogadas, os mais jogados e os maiores bairros. No espelho, você escolhe o visual do avatar. Em **Esc › Casa**, troque entre **loft e cabana**, mude as cores e escolha a posição dos móveis.
+O mural reúne os amigos online. Na parede, suas estatísticas mostram as horas jogadas, os mais jogados e os maiores bairros. No espelho, você escolhe quem você é. Em **Esc › Casa**, troque entre **loft e cabana**, mude as cores e escolha a posição dos móveis.
 
 Para fechar o hub, vá dormir: olhe para a **cama** e aperte **E**. Os olhos fecham devagar, e o hub fecha. Mudou de ideia? É só se mexer.
 
@@ -51,7 +53,7 @@ Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você jo
 
 ### Veja onde os amigos estão
 
-Com a integração opcional da Steam, amigos aparecem como **hologramas com seus avatares**, na porta do jogo que estão jogando. Quem está online sem jogar, ou num jogo que você não tem, fica na praça. Cada um tem o seu jeito de ficar parado, e, quando você chega perto, ele **se vira, olha e acena**.
+Com a integração opcional da Steam, amigos aparecem como **hologramas**, cada um com o seu personagem, na porta do jogo que estão jogando. Acima da cabeça vai uma plaquinha com a foto e o nome (dá para desligar em **Esc › Configurações › Amigos**). Depois de um encontro, o hub lembra o avatar que o amigo escolheu, e é com ele que o amigo aparece na praça. Quem está online sem jogar, ou num jogo que você não tem, fica na praça. Cada um tem o seu jeito de ficar parado, e, quando você chega perto, ele **se vira, olha e acena**.
 
 ### Receba um amigo em casa
 
