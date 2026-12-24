@@ -13,6 +13,9 @@ extends CanvasLayer
 ##   first_focus()   a peça que recebe o foco quando a aba abre;
 ##   set_loading(on) o modelo do avatar escolhido ainda está carregando?
 ##
+## Embaixo da página fica o ACABAMENTO (25.10), comum a todas as abas: vale para qualquer avatar,
+## e trocar de avatar não o tira.
+##
 ## À esquerda fica o PALCO: a parte livre da tela, onde o avatar aparece. Arrastar o mouse
 ## nele gira o avatar. Aqui só se mede o arrasto (take_drag); quem gira é o espelho.
 ##
@@ -31,6 +34,8 @@ var _tab_buttons: Array[Button] = []
 var _pages: Array[Control] = []
 var _current: int = 0
 var _tab_group: ButtonGroup = ButtonGroup.new()
+## Um botão por acabamento, na ordem dos números (AvatarFinish).
+var _finish_buttons: Array[Button] = []
 ## O arrasto começou no palco, e quantos pixels andou desde a última pergunta.
 var _drag_started: bool = false
 var _drag_pixels: float = 0.0
@@ -80,6 +85,10 @@ func get_page() -> Control:
 
 func get_tabs_row() -> Control:
 	return _tabs_row
+
+
+func get_finish_buttons() -> Array[Button]:
+	return _finish_buttons
 
 
 func get_stage() -> Control:
@@ -145,6 +154,9 @@ func _show_page(index: int) -> void:
 ## refeitas, porque peças podem ter aparecido ou sumido.
 func _refresh() -> void:
 	get_page().call(&"refresh")
+	var finish := Avatars.get_mine().finish
+	for i in _finish_buttons.size():
+		_finish_buttons[i].set_pressed_no_signal(i == finish)
 	_link_focus()
 
 
@@ -157,6 +169,7 @@ func _link_focus() -> void:
 	if _tabs_row.visible:
 		rows.append(_tab_buttons)
 	rows.append_array(get_page().call(&"focus_rows"))
+	rows.append(_finish_buttons)
 	for i in rows.size():
 		var above: Array = rows[i - 1]  # antes da primeira vem a última
 		var below: Array = rows[(i + 1) % rows.size()]
@@ -191,8 +204,8 @@ func _build() -> void:
 	add_child(_panel)
 
 	# De cima para baixo: o título, as abas, a página e as teclas. Entre a página e as teclas
-	# entra o que é comum às abas: a linha do acabamento (25.10) e a fila Meus avatares (25.16).
-	# As peças delas vão também no fim das linhas do _link_focus.
+	# entra o que é comum às abas: a linha do acabamento e a fila Meus avatares (25.16). As
+	# peças delas vão também no fim das linhas do _link_focus.
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
@@ -203,9 +216,37 @@ func _build() -> void:
 	_pages_holder = VBoxContainer.new()
 	_pages_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_pages_holder)
+	box.add_child(_build_finishes())
 	add_tab("Personagens", AvatarTabCharacters.new())
 	box.add_child(HubTheme.line())
 	box.add_child(_build_hints())
+
+
+func _build_finishes() -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(HubTheme.label("ACABAMENTO", &"HubSection"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var group := ButtonGroup.new()
+	for finish in AvatarFinish.NAMES.size():
+		var button := Button.new()
+		button.text = AvatarFinish.NAMES[finish]
+		button.toggle_mode = true
+		button.button_group = group
+		button.theme_type_variation = &"HubSegment"
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_choose_finish.bind(finish))
+		row.add_child(button)
+		_finish_buttons.append(button)
+	column.add_child(row)
+	return column
+
+
+func _choose_finish(finish: int) -> void:
+	var spec := Avatars.get_mine()
+	spec.finish = finish
+	Avatars.set_mine(spec)
 
 
 func _build_hints() -> Control:

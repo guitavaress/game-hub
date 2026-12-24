@@ -60,6 +60,7 @@
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
 - `components/avatar/avatar_face.gd` — O ROSTO (Fase 25.5): pisca sozinho e mexe a boca com a voz (set_voice_level). As formas de
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
+- `components/avatar/avatar_finish.gd` — OS ACABAMENTOS de um avatar (Fase 25.10): neon, ouro, argila e contorno de desenho, por
 - `components/avatar/avatar_gestures.gd` — OS GESTOS (Fase 24.11): a tabela, que a roda, o corpo e a rede leem, e o gesto que UM
 - `components/avatar/avatar_hand.gd` — A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
 - `components/avatar/avatar_legs.gd` — O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion

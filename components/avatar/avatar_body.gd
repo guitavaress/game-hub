@@ -28,6 +28,8 @@ extends Node3D
 ## Fase 25.5: o corpo tem ROSTO (AvatarFace): pisca sozinho, e set_voice_level() mexe a boca.
 ## Os dedos ficam relaxados em qualquer modelo (AvatarHand.relax).
 ##
+## Fase 25.10: o corpo tem ACABAMENTO (AvatarFinish): o "finish" da receita veste a malha.
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -88,9 +90,7 @@ const OPEN_HANDS_SECONDS: float = 0.5
 var spec: AvatarSpec
 ## A altura do modelo de agora, do topo da cabeça até a sola, em metros.
 var height: float = DEFAULT_HEIGHT
-## Se tiver, troca a paleta (o holograma de um amigo sem avatar).
-var override_material: Material
-## Se tiver, é desenhado por cima da paleta (o holograma de um amigo com avatar).
+## Se tiver, é desenhado por cima da pintura (o holograma de um amigo).
 var overlay_material: Material
 ## Falso = sem sombra (o FriendNpc). Para o resto, set_shadow_mode.
 var cast_shadows: bool = true
@@ -179,6 +179,8 @@ func _ready() -> void:
 	_model.visible = model != null
 	apply_spec(spec)
 	set_process(_motion != null or _look != null)
+	AvatarFinish.warm_up()
+	_config().connect(&"settings_changed", _on_settings_changed)
 
 
 ## Voltou para a árvore com um pedido que chegou enquanto estava fora.
@@ -240,10 +242,6 @@ func _wear(model: AvatarModel) -> void:
 	_cut_head()
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for mesh in _meshes:
-		if override_material != null:
-			mesh.material_override = override_material
-		elif model.uses_palette:
-			mesh.material_override = _palette
 		mesh.material_overlay = overlay_material
 		if old_mesh != null:
 			mesh.transparency = old_mesh.transparency
@@ -294,6 +292,35 @@ func _paint() -> void:
 	var colors := spec if spec != null else AvatarSpec.new()
 	for zone in AvatarSpec.ZONES:
 		_palette.set_shader_parameter(zone + "_color", colors.get_color(zone))
+	_apply_finish()
+
+
+## O ACABAMENTO da receita (Fase 25.10, AvatarFinish), em cada superfície da malha de agora.
+## Quem muda a receita, o modelo ou a malha (a sem cabeça tem outras superfícies) chama isto.
+## O que se desenha por cima (overlay_material) não é tocado.
+func _apply_finish() -> void:
+	var finish := spec.finish if spec != null else AvatarFinish.NONE
+	var simple := finish != AvatarFinish.NONE and not GraphicsQuality.cinema_light(_config().call(&"get_quality"))
+	var worn: Array[Material] = []
+	for mesh in _meshes:
+		AvatarFinish.wear(mesh, finish, _palette if _shown.uses_palette else null, simple)
+		for surface in mesh.get_surface_override_material_count():
+			worn.append(mesh.get_surface_override_material(surface))
+	# O modelo também os guarda, para durarem mais que as malhas dele: ao apagar uma malha que é
+	# a única dona do material, a Godot acusa "material is null".
+	_model.set_meta(&"finish", worn)
+
+
+## Pelo caminho, e não pelo nome: um teste que usa o corpo compila antes dos autoloads. E pela
+## raiz: a receita também muda com o corpo fora da árvore.
+func _config() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root.get_node(^"AppConfig")
+
+
+## Na Leve, o acabamento é o mais simples.
+func _on_settings_changed(section: String, key: String) -> void:
+	if section == "video" and key == "quality":
+		_apply_finish()
 
 
 ## O material das cores (para o teste conferir cada parte).
@@ -643,6 +670,7 @@ func _cut_head() -> void:
 		return
 	for mesh: MeshInstance3D in _meshes + _shadow_twins:
 		mesh.mesh = _shown.headless if _head_hidden else _shown.whole
+	_apply_finish()
 
 
 ## O rosto acha as formas da malha de agora (a sem cabeça não tem nenhuma). A cópia da sombra
@@ -710,6 +738,8 @@ func set_shadow_twin_layers(layers: int) -> void:
 			var twin := mesh.duplicate() as MeshInstance3D
 			twin.name = mesh.name + "Shadow"
 			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			# A sombra é a do corpo sem acabamento: a cópia pode ter outra malha depois.
+			AvatarFinish.wear(twin, AvatarFinish.NONE, _palette if _shown.uses_palette else null)
 			mesh.add_sibling(twin)
 			_shadow_twins.append(twin)
 	for twin in _shadow_twins:

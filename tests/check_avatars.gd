@@ -408,7 +408,9 @@ func _check_first_model() -> void:
 	root.add_child(second)
 	_check("o segundo astronauta já nasce pronto", second._shown.key == ASTRONAUT and second.get_meshes()[0].is_visible_in_tree())
 	for id: String in ["man", "woman"]:
-		second.apply_spec(AvatarSpec.from_dict(_full_recipe(id)))
+		var bare := AvatarSpec.from_dict(_full_recipe(id))
+		bare.finish = 0  # o acabamento cobriria as cores (check_avatar_finish)
+		second.apply_spec(bare)
 		_check("\"%s\" ainda não tem corpo: mostra o Clássico com as cores" % id, second.get_meshes()[0].material_override == second.get_palette()
 				and Color(second.get_palette().get_shader_parameter("shirt_color")).is_equal_approx(Color("c0392b")))
 	second.apply_spec(_spec(MISSING))
@@ -571,30 +573,26 @@ func _pose_of(first: String, second: String, start: Callable) -> Array[Vector3]:
 ## O corpo que nunca anda, com o material de holograma.
 func _check_swap_still() -> void:
 	print("== trocar um holograma ==")
-	for overlay: bool in [false, true]:
-		var glow := StandardMaterial3D.new()
-		var body := AvatarBody.new()
-		body.cast_shadows = false
-		if overlay:
-			body.overlay_material = glow
-		else:
-			body.override_material = glow
-		root.add_child(body)
-		body.play_idle(0.5)
-		var player := body.get_animation_player()
-		var at := player.current_animation_position
-		body.apply_spec(_spec(ASTRONAUT))
-		var seen: Array[float] = []
-		body.model_changed.connect(func() -> void: seen.append(player.current_animation_position))
-		await _arrive(body)
-		await process_frame
-		var mesh := body.get_meshes()[0]
-		_check("o material do holograma (%s) segue" % ("por cima" if overlay else "no lugar"), body._shown.key == ASTRONAUT
-				and (mesh.material_overlay if overlay else mesh.material_override) == glow and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		_check("a mesma animação, no mesmo ponto (%.2f -> %.2f), e ela mexe o esqueleto novo" % [at, seen[0]], body.get_animation_player() == player
-				and player.current_animation == AvatarBody.IDLE_ANIMATION and seen[0] >= at and seen[0] < at + 1.0
-				and _bone(body, AvatarClips.LEFT_HAND).y < _bone(body, AvatarClips.LEFT_UPPER_ARM).y - 0.2)
-		body.free()
+	var glow := StandardMaterial3D.new()
+	var body := AvatarBody.new()
+	body.cast_shadows = false
+	body.overlay_material = glow
+	root.add_child(body)
+	body.play_idle(0.5)
+	var player := body.get_animation_player()
+	var at := player.current_animation_position
+	body.apply_spec(_spec(ASTRONAUT))
+	var seen: Array[float] = []
+	body.model_changed.connect(func() -> void: seen.append(player.current_animation_position))
+	await _arrive(body)
+	await process_frame
+	var mesh := body.get_meshes()[0]
+	_check("o material do holograma segue por cima", body._shown.key == ASTRONAUT
+			and mesh.material_overlay == glow and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_check("a mesma animação, no mesmo ponto (%.2f -> %.2f), e ela mexe o esqueleto novo" % [at, seen[0]], body.get_animation_player() == player
+			and player.current_animation == AvatarBody.IDLE_ANIMATION and seen[0] >= at and seen[0] < at + 1.0
+			and _bone(body, AvatarClips.LEFT_HAND).y < _bone(body, AvatarClips.LEFT_UPPER_ARM).y - 0.2)
+	body.free()
 
 
 func _check_ten_swaps() -> void:
