@@ -18,7 +18,7 @@ extends RefCounted
 
 const MAX_BYTES: int = 100 * 1024 * 1024
 ## O JSON do maior avatar da amostra tem 131 KB. A profundidade quem limita é a Godot (1024).
-const MAX_JSON: int = 4 * 1024 * 1024
+const MAX_JSON: int = 2 * 1024 * 1024
 const MAX_TRIANGLES: int = 150000
 const MAX_BONES: int = 512
 const MAX_MATERIALS: int = 32
@@ -30,14 +30,27 @@ const IMAGE_SIDE: int = 2048
 const IMAGE_BUDGET: int = 8 * 2048 * 2048
 ## O que não tem limite combinado, só um teto contra o absurdo.
 const MAX_POINTS: int = MAX_TRIANGLES * 3
-const MAX_NODES: int = 8192
-const MAX_LIST: int = 32768
-const MAX_PRIMITIVES: int = 1024
-const MAX_JPG_SEGMENTS: int = 1000
-const MAX_FACE_BINDS: int = 32
+## Os pontos do corpo pronto. Num avatar comum há menos pontos do que triângulos.
+const MAX_BODY_POINTS: int = 250000
+const MAX_NODES: int = 4096
+const MAX_LIST: int = 10000
+const MAX_SKINS: int = 128
+const MAX_NAMES: int = 256
+const MAX_PRIMITIVES: int = 256
+## Os pontos de todas as imagens juntas, antes de encolher: 8 de 4096, ou 32 de 2048.
+const MAX_PIXELS: int = 8 * 4096 * 4096
+## Quantas passadas um JPG pode ter (os progressivos comuns têm 10), quantos textos comprimidos um
+## PNG pode levar, e quantos pedaços das imagens o _image_size() olha no arquivo todo.
+const MAX_JPG_SCANS: int = 16
+const MAX_PNG_TEXTS: int = 4
+const MAX_MARKS: int = 500000
+## A Godot compara entre si os cantos de triângulo que se encontram num ponto: um leque de 10 mil
+## levaria 6 s. É a soma dessas comparações (o maior avatar da amostra tem 300 mil).
+const MAX_PAIRS: int = 20000000
+const MAX_FACE_BINDS: int = 512
 const MAX_SPRINGS: int = 256
-## Quanto (s) a montagem pode levar. Os maiores da amostra levam menos de um segundo.
-const MAX_SECONDS: float = 30.0
+## Quanto (s) a montagem pode levar. O maior da amostra leva um segundo.
+const MAX_SECONDS: float = 6.0
 const MAX_TEXT: int = 80
 const FAR: float = 1000000.0
 ## Depois de ajustado, nada do corpo fica mais longe (m) do quadril do que isto.
@@ -53,22 +66,25 @@ const STILL: float = 0.001
 
 ## Os motivos da recusa: o código, para o programa, e a frase, para a tela.
 const REASONS: Dictionary[String, String] = {
-	"abrir": "O arquivo não abriu.",
+	"abrir": "O arquivo não abriu. Confira se ele ainda está na pasta e se não está aberto em outro programa.",
 	"grande": "O arquivo passa de 100 MB.",
 	"nao_vrm": "Este arquivo não é um avatar VRM.",
 	"cortado": "O arquivo está incompleto. Baixe ou exporte de novo.",
-	"estragado": "O arquivo está estragado: os números dele não batem.",
+	"estragado": "O arquivo está estragado: os números dele não batem. Baixe ou exporte de novo.",
+	"descricao": "A descrição do avatar é grande demais (o limite é 2 MB). Exporte com menos peças e menos expressões.",
+	"pecas": "O avatar tem peças demais (o limite é 4096). Exporte sem os objetos que não fazem parte do corpo.",
 	"externo": "O avatar depende de outros arquivos ou de um endereço. O hub só abre um VRM completo, num arquivo só.",
-	"recurso": "O avatar usa um recurso que o hub não conhece.",
+	"recurso": "O avatar usa um recurso que o hub não conhece. Exporte de novo como VRM comum, sem compressão.",
 	"triangulos": "O avatar tem triângulos demais (o limite é 150 mil).",
 	"ossos": "O avatar tem ossos demais (o limite é 512).",
 	"materiais": "O avatar tem materiais demais (o limite é 32).",
 	"imagens": "O avatar tem imagens demais (o limite é 64).",
 	"imagem_grande": "Uma imagem do avatar é grande demais (o limite é 4096 pontos de lado).",
+	"imagens_pesadas": "As imagens do avatar, juntas, são grandes demais. Exporte com imagens menores, de até 2048 pontos de lado.",
 	"imagem": "Uma imagem do avatar está estragada, ou não é PNG nem JPG.",
-	"sem_ossos": "Faltam ossos do corpo (quadril, coluna, cabeça, braços e pernas), ou eles estão fora do lugar.",
-	"medidas": "As medidas do corpo não fazem sentido.",
-	"demorado": "O avatar é pesado demais para o hub abrir.",
+	"sem_ossos": "Faltam ossos do corpo (quadril, coluna, cabeça, braços e pernas), ou eles estão repetidos ou fora do lugar. Confira os ossos no programa que fez o avatar e exporte de novo.",
+	"medidas": "As medidas do corpo não fazem sentido. Confira o tamanho e a pose no programa que fez o avatar e exporte de novo.",
+	"demorado": "O avatar é pesado demais para o hub abrir. Exporte com menos triângulos e menos imagens.",
 }
 const KNOWN_EXTENSIONS: Array[String] = ["VRM", "VRMC_vrm", "VRMC_materials_mtoon", "VRMC_springBone",
 		"VRMC_node_constraint", "KHR_materials_unlit", "KHR_texture_transform", "KHR_materials_emissive_strength"]
@@ -97,6 +113,11 @@ const EXPRESSIONS: Dictionary[String, String] = {
 	# Um olho de cada vez: juntos, valem para quem não tem o piscar dos dois.
 	"blink_l": "wink", "blink_r": "wink", "blinkleft": "wink", "blinkright": "wink",
 }
+
+## Os pedaços de um JPG que o hub aceita, e quais deles são o quadro.
+const JPG_FRAMES: Array[int] = [0xC0, 0xC1, 0xC2]
+const JPG_PIECES: Array[int] = [0xC0, 0xC1, 0xC2, 0xC4, 0xDA, 0xDB, 0xDD, 0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7,
+		0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xFE]
 
 const UBYTE: int = 5121
 const USHORT: int = 5123
@@ -157,8 +178,13 @@ class Surface:
 	var shapes: Dictionary[String, Array] = {}
 
 
-## A hora (ms) em que a montagem desiste.
+## A hora (ms) em que a montagem desiste, e se o hub está fechando.
 var _deadline: int
+var _leaving: bool = false
+## Quantos pedaços de imagem, formas do rosto e pontos do corpo já passaram por aqui.
+var _marks: int = 0
+var _binds: int = 0
+var _points: int = 0
 ## O motivo da primeira recusa ("" = tudo certo até aqui).
 var _code: String = ""
 ## O que o load_model devolve. Já nasce recusa: vale se a leitura parar no meio.
@@ -213,7 +239,7 @@ var _picture_textures: Dictionary[int, ImageTexture] = {}
 ## CONFERE o arquivo, lendo só o cabeçalho e o JSON (e o começo de cada imagem). Devolve "ok" e
 ## o que está escrito nele: "name", "author", "license", "version" ("0.x" ou "1.0") e os números
 ## "bytes", "triangles", "bones", "materials" e "images". Se recusou: "ok" falso, "code" e "reason".
-## Leva de 3 a 15 ms num avatar comum, e até meio segundo num arquivo feito para dar trabalho.
+## Leva de 3 a 15 ms num avatar comum, e até 0,4 s num arquivo feito para dar trabalho.
 ## Não toca em nó nenhum: quem não pode esperar chama de outra thread.
 static func inspect(path: String) -> Dictionary:
 	var reader := VrmReader.new()
@@ -232,10 +258,24 @@ static func load_model(path: String) -> Dictionary:
 	var reader := VrmReader.new()
 	var task := WorkerThreadPool.add_task(reader._work.bind(path), false, "Ler um VRM")
 	var tree := Engine.get_main_loop() as SceneTree
+	var leave := reader._leave.bind(task)
+	tree.root.tree_exiting.connect(leave)
 	while not WorkerThreadPool.is_task_completed(task):
 		await tree.process_frame
 	WorkerThreadPool.wait_for_task_completion(task)
+	tree.root.tree_exiting.disconnect(leave)
 	return reader._result
+
+
+## O HUB FECHOU NO MEIO DA CARGA. Quem cria textura ou malha fora da thread principal espera a
+## principal atender a fila do desenho; e a principal, ao sair, espera esta tarefa. Uma ficaria à
+## espera da outra para sempre: aqui a principal atende a fila até a tarefa desistir.
+func _leave(task: int) -> void:
+	_leaving = true
+	while not WorkerThreadPool.is_task_completed(task):
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	WorkerThreadPool.wait_for_task_completion(task)
 
 
 static func _refusal(code: String) -> Dictionary:
@@ -246,10 +286,11 @@ func _work(path: String) -> void:
 	_open(path, true)
 	_check()
 	var made := _build() if _code.is_empty() else {}
-	if _code.is_empty():
+	# Um erro de script numa etapa não a recusa, só a interrompe: "ok" é ter a cena na mão.
+	if made.get("scene") != null and made.get("character") != null and _code.is_empty():
 		made.merge(_report())
 		_result = made
-	else:
+	elif not _code.is_empty():
 		_result = _refusal(_code)
 
 
@@ -281,7 +322,8 @@ static func _text(value: Variant) -> String:
 	for letter in (value as String).left(MAX_TEXT * 4):
 		var code := letter.unicode_at(0)
 		if code < 32 or (code >= 0x7F and code < 0xA0) or (code >= 0x200B and code <= 0x200F) \
-				or (code >= 0x2028 and code <= 0x202E) or (code >= 0x2060 and code <= 0x206F) or code == 0xFEFF:
+				or (code >= 0x2028 and code <= 0x202E) or (code >= 0x2060 and code <= 0x206F) \
+				or code in [0x061C, 0xFEFF] or (code >= 0xE0000 and code <= 0xE007F):
 			clean += " "
 		else:
 			clean += letter
@@ -411,10 +453,12 @@ func _open(path: String, whole: bool) -> void:
 		return _fail("cortado")
 	length = head.decode_u32(8)
 	var json_size := head.decode_u32(12)
-	if head.slice(16, 20).get_string_from_ascii() != "JSON" or json_size > MAX_JSON:
+	if head.slice(16, 20).get_string_from_ascii() != "JSON":
 		return _fail("estragado")
 	if 20 + json_size > length:
 		return _fail("cortado")
+	if json_size > MAX_JSON:
+		return _fail("descricao")
 	var parser := JSON.new()
 	if parser.parse(_slice(20, json_size).get_string_from_utf8()) != OK or not parser.data is Dictionary:
 		return _fail("estragado")
@@ -527,6 +571,7 @@ func _check_images() -> void:
 	var images := _objects(_json, "images")
 	if images.size() > MAX_IMAGES:
 		return _fail("imagens")
+	var pixels := 0
 	for image in images:
 		var view := _index(image, "bufferView", _view_at.size())
 		if view < 0:
@@ -536,6 +581,9 @@ func _check_images() -> void:
 			return _fail("imagem")
 		if maxi(size.x, size.y) > MAX_IMAGE_SIDE:
 			return _fail("imagem_grande")
+		pixels += size.x * size.y
+		if pixels > MAX_PIXELS:
+			return _fail("imagens_pesadas")
 		_images.append([_view_at[view], _view_size[view], size])
 	for texture in _objects(_json, "textures"):
 		_textures.append(_index(texture, "source", _images.size()))
@@ -544,27 +592,74 @@ func _check_images() -> void:
 		_fail("materiais")
 
 
-## A largura e a altura escritas no começo da imagem (zero = não é PNG nem JPG).
+## A largura e a altura que a Godot vai abrir (zero = não é PNG nem JPG, ou é um que ela leria de
+## outro jeito).
 func _image_size(at: int, length: int) -> Vector2i:
 	var head := _slice(at, mini(length, 24))
 	if head.size() < 24:
 		return Vector2i.ZERO
-	if head.slice(0, 8).hex_encode() == "89504e470d0a1a0a" and head.slice(12, 16).get_string_from_ascii() == "IHDR":
-		return Vector2i(_big(head, 16, 4), _big(head, 20, 4))
-	if head[0] != 0xFF or head[1] != 0xD8:
-		return Vector2i.ZERO
-	# O JPG é uma fila de pedaços; o tamanho está no que descreve o quadro (SOF).
+	if head.slice(0, 16).hex_encode() == "89504e470d0a1a0a0000000d49484452":
+		return Vector2i(_big(head, 16, 4), _big(head, 20, 4)) if _is_plain_png(at, length) else Vector2i.ZERO
+	return _jpg_size(_slice(at, length)) if head[0] == 0xFF and head[1] == 0xD8 else Vector2i.ZERO
+
+
+## O PNG é uma fila de pedaços: o tamanho, o tipo, os bytes e uma soma. O primeiro diz a largura e
+## a altura, e não se repete. A Godot abre até os textos comprimidos, e cada um pode virar 8 MB.
+func _is_plain_png(at: int, length: int) -> bool:
+	var texts := 0
+	var here := 33
+	while here + 12 <= length:
+		_marks += 10  # custa bem mais do que olhar um marcador de JPG
+		var piece := _slice(at + here, 8)
+		var kind := piece.slice(4).get_string_from_ascii()
+		texts += int(kind in ["iCCP", "zTXt", "iTXt"])
+		if kind == "IHDR" or texts > MAX_PNG_TEXTS or _marks > MAX_MARKS:
+			return false
+		if kind == "IEND":
+			break
+		here += 12 + _big(piece, 0, 4)
+	return true
+
+
+## O JPG é uma fila de pedaços: FF, o tipo e o tamanho. Só passam os tipos conhecidos, com um
+## quadro só (o SOF, que diz a largura e a altura) e poucas passadas (o SOS, seguido da imagem).
+func _jpg_size(bytes: PackedByteArray) -> Vector2i:
+	var size := Vector2i.ZERO
+	var scans := 0
 	var here := 2
-	for i in MAX_JPG_SEGMENTS:
-		if here + 9 > length:
+	while here + 4 <= bytes.size():
+		_marks += 1
+		var kind := bytes[here + 1]
+		if bytes[here] != 0xFF or _marks > MAX_MARKS:
+			return Vector2i.ZERO
+		if kind == 0xD9:
 			break
-		var piece := _slice(at + here, 9)
-		if piece[0] != 0xFF:
+		if kind == 0xFF:
+			here += 1
+			continue
+		var length := _big(bytes, here + 2, 2)
+		if not kind in JPG_PIECES or length < 2:
+			return Vector2i.ZERO
+		if kind in JPG_FRAMES:
+			if size != Vector2i.ZERO or here + 9 > bytes.size():
+				return Vector2i.ZERO
+			size = Vector2i(_big(bytes, here + 7, 2), _big(bytes, here + 5, 2))
+		here += 2 + length
+		if kind != 0xDA:
+			continue
+		scans += 1
+		if scans > MAX_JPG_SCANS:
+			return Vector2i.ZERO
+		# A imagem vai até o próximo marcador. FF 00 é um FF dela, e D0 a D7 só marcam o caminho.
+		here = bytes.find(0xFF, here)
+		while here >= 0 and here + 1 < bytes.size() and (bytes[here + 1] == 0 or bytes[here + 1] >= 0xD0 and bytes[here + 1] <= 0xD7):
+			_marks += 1
+			if _marks > MAX_MARKS:
+				return Vector2i.ZERO
+			here = bytes.find(0xFF, here + 2)
+		if here < 0:
 			break
-		if piece[1] >= 0xC0 and piece[1] <= 0xCF and not piece[1] in [0xC4, 0xC8, 0xCC]:
-			return Vector2i(_big(piece, 7, 2), _big(piece, 5, 2))
-		here += 2 + maxi(_big(piece, 2, 2), 2) if piece[1] != 0xFF else 1
-	return Vector2i.ZERO
+	return size if scans > 0 else Vector2i.ZERO
 
 
 static func _big(bytes: PackedByteArray, at: int, count: int) -> int:
@@ -577,7 +672,7 @@ static func _big(bytes: PackedByteArray, at: int, count: int) -> int:
 func _check_nodes() -> void:
 	var nodes := _objects(_json, "nodes")
 	if nodes.size() > MAX_NODES:
-		return _fail("ossos")
+		return _fail("pecas")
 	_parents.resize(nodes.size())
 	_parents.fill(-1)
 	var mesh_count := _list(_json, "meshes").size()
@@ -623,7 +718,10 @@ static func _to_transform(m: PackedFloat32Array, i: int) -> Transform3D:
 
 
 func _check_skins() -> void:
-	for skin in _objects(_json, "skins"):
+	var skins := _objects(_json, "skins")
+	if skins.size() > MAX_SKINS:
+		return _fail("estragado")
+	for skin in skins:
 		var joints := _indices_in(skin, "joints", _parents.size())
 		if joints.size() > MAX_BONES:
 			return _fail("ossos")
@@ -658,7 +756,7 @@ func _check_meshes() -> void:
 			parts += 1
 			var part := _check_part(each)
 			if parts > MAX_PRIMITIVES:
-				_fail("estragado")
+				_fail("demorado")
 			if not _code.is_empty():
 				return
 			found.append(part)
@@ -667,9 +765,13 @@ func _check_meshes() -> void:
 		in_mesh.append(triangles)
 	if not _code.is_empty():
 		return
-	for mesh in _mesh_of:
+	parts = 0
+	for mesh in _mesh_of:  # a mesma malha pode estar em muitos nós
 		if mesh >= 0:
 			_triangles += in_mesh[mesh]
+			parts += _meshes[mesh].size()
+	if parts > MAX_PRIMITIVES:
+		return _fail("demorado")
 	if _triangles > MAX_TRIANGLES:
 		_fail("triangulos")
 	elif _triangles == 0:
@@ -718,6 +820,9 @@ func _check_humanoid() -> void:
 			given.append({"bone": name, "node": _object(bones, name).get("node")})
 	else:
 		given = _objects(_object(_vrm, "humanoid"), "humanBones")
+	if given.size() > MAX_NAMES:
+		return _fail("estragado")
+	var name_of: Dictionary[int, String] = {}
 	for each in given:
 		var bone: Variant = each.get("bone")
 		var node := _whole(each, "node", -1, -1, _parents.size() - 1)
@@ -727,6 +832,8 @@ func _check_humanoid() -> void:
 		if not _is_v1:  # o VRM 0.x conta os ossos do polegar um adiante
 			name = name.replace("ThumbProximal", "ThumbMetacarpal").replace("ThumbIntermediate", "ThumbProximal")
 		if profile.find_bone(name) >= 0:
+			if name_of.get_or_add(node, name) != name:  # dois ossos não moram no mesmo nó
+				return _fail("sem_ossos")
 			named[StringName(name)] = node
 	if not _code.is_empty():
 		return
@@ -785,11 +892,12 @@ func _add_face(name: Variant, mesh: int, bind: Dictionary, full: float) -> void:
 		return
 	var target := _whole(bind, "index", -1, 0, MAX_BYTES)
 	var strength := clampf(_number(bind, "weight", full, -FAR, FAR) / full, 0.0, 1.0)
+	_binds += 1
+	if _binds > MAX_FACE_BINDS:
+		return _fail("estragado")
 	var binds: Dictionary = _faces.get_or_add(expression, {})
 	if binds.has(Vector2i(mesh, target)):
 		return
-	if binds.size() >= MAX_FACE_BINDS:
-		return _fail("estragado")
 	binds[Vector2i(mesh, target)] = strength
 	for part: Part in _meshes[mesh]:
 		if target < 0 or target >= part.targets.size():
@@ -868,6 +976,7 @@ func _build() -> Dictionary:
 				if not _code.is_empty():
 					return {}
 	var place := _stand_up()
+	_check_crowds()
 	if not _code.is_empty():
 		return {}
 	_drop_still_shapes()
@@ -875,6 +984,8 @@ func _build() -> Dictionary:
 	if not _code.is_empty():
 		return {}
 	var scene := _make_scene(materials, place)
+	if _is_late():
+		return {}
 	var character := AvatarCharacter.new()
 	var report := _report()
 	character.display_name = report["name"]
@@ -887,7 +998,7 @@ func _build() -> Dictionary:
 
 ## Um arquivo feito para dar trabalho (as mesmas listas lidas milhares de vezes) não segura a thread.
 func _is_late() -> bool:
-	if Time.get_ticks_msec() > _deadline:
+	if _leaving or Time.get_ticks_msec() > _deadline:
 		_fail("demorado")
 	return not _code.is_empty()
 
@@ -985,6 +1096,10 @@ func _gather(node: int, part: Part) -> void:
 			new_index[point] = chosen.size()
 			chosen.append(point)
 		surface.indices.append(base + new_index[point])
+
+	_points += chosen.size()
+	if _points > MAX_BODY_POINTS:
+		return _fail("demorado")
 
 	var slots := PackedInt32Array()
 	var weights := PackedFloat32Array()
@@ -1098,13 +1213,13 @@ func _pick_uvs(part: Part, chosen: PackedInt32Array) -> PackedVector2Array:
 ## superfícies de uma malha têm as mesmas formas.
 func _gather_shape(surface: Surface, expression: String, mesh: int, part: Part, chosen: PackedInt32Array,
 		matrices: Array[Transform3D], slots: PackedInt32Array, weights: PackedFloat32Array) -> void:
-	if _is_late():
-		return
 	var moved: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 	for channel in 2:
 		moved[channel].resize(chosen.size())
 		moved[channel].fill(Vector3.ZERO)
 		for bind: Vector2i in _faces[expression]:
+			if _is_late():
+				return
 			var data := _index(part.targets[bind.y], ["POSITION", "NORMAL"][channel], _numbers.size()) if bind.x == mesh else -1
 			if data < 0:
 				continue
@@ -1137,7 +1252,8 @@ func _stand_up() -> Transform3D:
 	if not (tall > 0.001 and tall < FAR):
 		_fail("medidas")
 		return Transform3D.IDENTITY
-	var grow := clampf(tall, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT) / tall
+	var real := tall / 100.0 if tall > 50.0 else tall  # feito em centímetros
+	var grow := clampf(real, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT) / tall
 	var hips := _bone_named[AvatarClips.HIPS].at
 	var place := Transform3D(turn.scaled(Vector3.ONE * grow), Vector3.ZERO)
 	place.origin = -(place.basis * Vector3(hips.x, sole, hips.z))
@@ -1181,6 +1297,25 @@ func _check_measures() -> void:
 	for limb in LIMBS:
 		if _bone_named[limb[0]].at.distance_to(_bone_named[limb[1]].at) < MIN_LIMB:
 			return _fail("medidas")
+
+
+## Quantos cantos de triângulo se encontram em cada ponto do espaço, antes das etapas da Godot que
+## os comparam entre si (as tangentes do relevo e as versões simples) e que não sabem parar no meio.
+func _check_crowds() -> void:
+	for surface: Surface in _surfaces.values():
+		var corners := PackedInt32Array()
+		corners.resize(surface.points.size())
+		corners.fill(0)
+		for index in surface.indices:
+			corners[index] += 1
+		var crowd: Dictionary[Vector3, int] = {}
+		for i in corners.size():
+			crowd[surface.points[i]] = crowd.get(surface.points[i], 0) + corners[i]
+		var pairs := 0
+		for count: int in crowd.values():
+			pairs += count * count
+		if pairs > MAX_PAIRS:
+			return _fail("demorado")
 
 
 ## A caixa dos pontos que seguem mais um pé (ou o que vem dele) do que o resto. A perna que acaba
@@ -1289,13 +1424,28 @@ func _paint() -> Dictionary[int, StandardMaterial3D]:
 		return {}
 	for index in plans:
 		made[index] = _make_material(plans[index])
-	var brightest := _brightest(made)
-	if brightest > PAINT_CEILING:
-		for material: StandardMaterial3D in made.values():
-			var color := material.albedo_color.srgb_to_linear() * (PAINT_CEILING / brightest)
-			color.a = material.albedo_color.a
-			material.albedo_color = color.linear_to_srgb()
+	var plain: Array[int] = []
+	for index in made:
+		if made[index].transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS:
+			plain.append(index)
+	_dim(made.values(), _brightest(plain, made, false), false)
+	# O transparente e o que tem luz própria não se escondem atrás do resto: cada um obedece sozinho.
+	for index in made:
+		if not index in plain or made[index].emission_enabled:
+			_dim([made[index]], _brightest([index], made, true), true)
 	return made
+
+
+## Escurece estes materiais até o teto: a pintura, ou ela e a luz própria (lit).
+static func _dim(materials: Array, brightest: float, lit: bool) -> void:
+	if brightest <= PAINT_CEILING:
+		return
+	for material: StandardMaterial3D in materials:
+		var color := material.albedo_color.srgb_to_linear() * (PAINT_CEILING / brightest)
+		color.a = material.albedo_color.a
+		material.albedo_color = color.linear_to_srgb()
+		if lit:
+			material.emission_energy_multiplier *= PAINT_CEILING / brightest
 
 
 func _make_material(plan: Dictionary) -> StandardMaterial3D:
@@ -1357,6 +1507,8 @@ func _open_pictures(used: Dictionary[int, bool]) -> void:
 		if error != OK or picture.get_size() != _images[index][2]:
 			return _fail("imagem")
 		var small := _shrunk(picture.get_size(), side)
+		while picture.get_width() >= small.x * 2 and picture.get_height() >= small.y * 2:
+			picture.shrink_x2()  # muito mais rápido, e o resize só acerta o que sobra
 		if small != picture.get_size():
 			picture.resize(small.x, small.y, Image.INTERPOLATE_LANCZOS)
 		picture.generate_mipmaps()
@@ -1369,41 +1521,47 @@ static func _shrunk(size: Vector2i, side: int) -> Vector2i:
 	return Vector2i(maxi(1, roundi(size.x * ratio)), maxi(1, roundi(size.y * ratio)))
 
 
-## Quanto reflete (0 a 1, em luz linear) a parte mais clara do corpo: o valor que 98% da área não
-## passa. O que é transparente não conta, a não ser que tudo seja.
-func _brightest(materials: Dictionary[int, StandardMaterial3D]) -> float:
+## Quanto reflete (e, com lit, também acende), em luz linear, a parte mais clara destas superfícies:
+## o valor que 98% da área não passa.
+func _brightest(chosen: Array[int], materials: Dictionary[int, StandardMaterial3D], lit: bool) -> float:
 	const STEPS := 2000
-	for glass: bool in [false, true]:
-		var areas := PackedFloat64Array()
-		areas.resize(STEPS + 1)
-		areas.fill(0.0)
-		var total := 0.0
-		for index in _surfaces:
-			var material := materials[index]
-			if (material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS) != glass:
-				continue
-			var tint := material.albedo_color.srgb_to_linear()
-			var picture: Image = _pictures.get(_texture(_object(_materials[index], "pbrMetallicRoughness"), "baseColorTexture").image) \
-					if index >= 0 else null
-			var surface := _surfaces[index]
-			for i in range(0, surface.indices.size(), 3):
-				var a := surface.indices[i]
-				var b := surface.indices[i + 1]
-				var c := surface.indices[i + 2]
-				var area := (surface.points[b] - surface.points[a]).cross(surface.points[c] - surface.points[a]).length()
-				var color := tint
-				if picture != null:
-					var uv := (surface.uvs[a] + surface.uvs[b] + surface.uvs[c]) / 3.0
-					color *= picture.get_pixel(int(fposmod(uv.x, 1.0) * (picture.get_width() - 1)),
-							int(fposmod(uv.y, 1.0) * (picture.get_height() - 1))).srgb_to_linear()
-				areas[ceili(clampf(color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722, 0.0, 1.0) * STEPS)] += area
-				total += area
-		var seen := 0.0
-		for step in STEPS + 1:
-			seen += areas[step]
-			if total > 0.0 and seen >= total * 0.98:
-				return float(step) / STEPS
+	var areas := PackedFloat64Array()
+	areas.resize(STEPS * 2 + 1)  # a pintura vai até 1, e a luz soma por cima
+	areas.fill(0.0)
+	var total := 0.0
+	for index in chosen:
+		var material := materials[index]
+		var from: Dictionary = _materials[index] if index >= 0 else {}
+		var paint: Image = _pictures.get(_texture(_object(from, "pbrMetallicRoughness"), "baseColorTexture").image)
+		var glow: Image = _pictures.get(_texture(from, "emissiveTexture").image)
+		var tint := material.albedo_color.srgb_to_linear()
+		var light := material.emission.srgb_to_linear() * material.emission_energy_multiplier
+		var surface := _surfaces[index]
+		for i in range(0, surface.indices.size(), 3):
+			var a := surface.indices[i]
+			var b := surface.indices[i + 1]
+			var c := surface.indices[i + 2]
+			var area := (surface.points[b] - surface.points[a]).cross(surface.points[c] - surface.points[a]).length()
+			var uv := (surface.uvs[a] + surface.uvs[b] + surface.uvs[c]) / 3.0
+			var color := tint * _pixel(paint, uv)
+			if lit and material.emission_enabled:
+				color += light * _pixel(glow, uv)
+			areas[ceili(clampf(color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722, 0.0, 2.0) * STEPS)] += area
+			total += area
+	var seen := 0.0
+	for step in areas.size():
+		seen += areas[step]
+		if total > 0.0 and seen >= total * 0.98:
+			return float(step) / STEPS
 	return 0.0
+
+
+## A cor (linear) de uma imagem neste ponto. Sem imagem, branco: não muda a conta.
+static func _pixel(picture: Image, uv: Vector2) -> Color:
+	if picture == null:
+		return Color.WHITE
+	return picture.get_pixel(int(fposmod(uv.x, 1.0) * (picture.get_width() - 1)),
+			int(fposmod(uv.y, 1.0) * (picture.get_height() - 1))).srgb_to_linear()
 
 
 # --- A cena, igual à de um personagem --------------------------------------------------------
@@ -1514,6 +1672,8 @@ func _make_mesh(surfaces: Dictionary[int, Surface], materials: Dictionary[int, S
 	for expression in names:
 		mesh.add_blend_shape(expression)
 	for index in surfaces:
+		if _is_late():
+			return null
 		var surface := surfaces[index]
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)

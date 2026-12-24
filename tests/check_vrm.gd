@@ -7,9 +7,12 @@ extends SceneTree
 ##   - cada arquivo ruim é recusado com o seu motivo, pelo inspect() e pelo load_model();
 ##   - cada limite: no ponto passa, um a mais não;
 ##   - o que o arquivo escreve não vira nome de nó, nem texto sem corte;
+##   - fechar o hub no meio da carga (numa segunda Godot) fecha mesmo, em vários momentos dela;
 ##   - duzentos estragos sorteados (sempre os mesmos): nenhum monta um corpo com número quebrado.
 
 const FILE := "user://check_vrm.vrm"
+## A segunda Godot: abre o FILE e fecha tantos ms depois ("x" = pelo X da janela).
+const CLOSE_FLAG := "--fechar"
 const PAINT_CEILING := 0.55
 ## Cada osso: o nome no VRM 1.0, o pai, e onde fica (m), de frente para +Z.
 const BODY: Array[Array] = [
@@ -29,6 +32,9 @@ const BODY: Array[Array] = [
 const TOP := 1.75
 const OLD_THUMBS: Dictionary[String, String] = {"leftThumbMetacarpal": "leftThumbProximal", "leftThumbProximal": "leftThumbIntermediate"}
 const FLOAT := 5126
+## Um JPG progressivo de 16 x 16, cinza, e quantas passadas ele tem (a Godot só grava dos comuns).
+const SCANS := 6
+const SCANS_JPG := "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wgALCAAQABABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAAAAEP/8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQABBQIf/8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQAGPwIf/8QAFBABAAAAAAAAAAAAAAAAAAAAIP/aAAgBAQABPyEf/9oACAEBAAAAEA//xAAUEAEAAAAAAAAAAAAAAAAAAAAg/9oACAEBAAE/EB//2Q=="
 
 var failures := 0
 
@@ -81,6 +87,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] == CLOSE_FLAG:
+		await _close_for_real(args[1])
+		return
 	for v1: bool in [false, true]:
 		await _check_good(v1)
 	await _check_same_body()
@@ -88,6 +98,7 @@ func _run() -> void:
 	await _check_header()
 	await _check_bad()
 	await _check_limits()
+	await _check_real_close()
 	await _check_damage()
 	DirAccess.remove_absolute(FILE)
 
@@ -503,8 +514,10 @@ func _check_same_body() -> void:
 	d = _doll(false, 0.01)
 	var small := await _load(d)
 	_check("um boneco de 1,75 cm cresce até o mínimo", small.ok and is_equal_approx(small.character.height, AvatarGallery.MIN_HEIGHT))
-	var big := await _load(_doll(true, 100.0))
-	_check("um de 175 m encolhe até o máximo", big.ok and is_equal_approx(big.character.height, AvatarGallery.MAX_HEIGHT))
+	var big := await _load(_doll(true, 10.0))
+	_check("um de 17,5 m encolhe até o máximo", big.ok and is_equal_approx(big.character.height, AvatarGallery.MAX_HEIGHT))
+	big = await _load(_doll(true, 100.0))
+	_check("um feito em centímetros volta à altura dele", big.ok and is_equal_approx(big.character.height, TOP))
 
 
 func _bytes_of(d: Draft, accessor: int) -> PackedByteArray:
@@ -531,16 +544,32 @@ func _rounded(points: PackedVector3Array) -> Array:
 	return Array(points).map(func(p: Vector3) -> Vector3i: return Vector3i((p * 1000.0).round()))
 
 
+## Quanto este material (de imagem branca, ou sem imagem) reflete e acende.
+func _shine(material: StandardMaterial3D) -> float:
+	var light := material.emission.srgb_to_linear().get_luminance() * material.emission_energy_multiplier if material.emission_enabled else 0.0
+	return material.albedo_color.srgb_to_linear().get_luminance() + light
+
+
+func _shines(made: Dictionary) -> Array[float]:
+	var all: Array[float] = []
+	if made.ok:
+		var model := _model(made)
+		for surface in model.whole.get_surface_count():
+			all.append(_shine(model.whole.surface_get_material(surface) as StandardMaterial3D))
+		model.root.free()
+	return all
+
+
 func _check_details() -> void:
 	print("== os detalhes ==")
 	var d := _doll(true)
-	d.json.extensions.VRMC_vrm.meta.name = "Um\nnome\u202e [b]" + "x".repeat(500)
+	d.json.extensions.VRMC_vrm.meta.name = "Um\nnome\u202e\u061c\U0e0041 [b]" + "x".repeat(500)
 	d.json.extensions.VRMC_vrm.meta.authors = [7]
 	d.json.extensions.VRMC_vrm.meta.licenseUrl = {"a": 1}
 	_write(d.glb())
 	var seen := VrmReader.inspect(FILE)
 	_check("o texto sai numa linha, cortado e limpo", seen.ok and seen.name.length() == 80 and seen.name.begins_with("Um nome")
-			and not "\n" in seen.name and not "\u202e" in seen.name and seen.author == "" and seen.license == "")
+			and not "\n" in seen.name and not "\u202e" in seen.name and not "\u061c" in seen.name and not "\U0e0041" in seen.name and seen.author == "" and seen.license == "")
 
 	d = _doll(true)
 	for bone: String in ["chest", "neck", "leftShoulder", "rightShoulder"]:
@@ -584,10 +613,21 @@ func _check_details() -> void:
 		for uv: Vector2 in model.whole.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
 			moved = moved or uv.distance_to(Vector2(0.25, 0.0)) < 0.001
 		var light := model.whole.surface_get_material(1) as StandardMaterial3D
-		glows = light.emission_enabled and light.emission_energy_multiplier == VrmReader.EMISSION_MAX and light.emission.g > 0.99 and light.emission.r == 0.0
+		glows = light.emission_enabled and light.emission_energy_multiplier > 0.4 and light.emission.g > 0.99 and light.emission.r == 0.0
+		glows = glows and _shine(light) < PAINT_CEILING + 0.01
 		model.root.free()
 	_check("a pintura deslocada (KHR_texture_transform)", moved)
-	_check("a luz própria acende, até o teto dela", glows)
+	_check("a luz própria acende, dentro do teto da pintura", glows)
+
+	d = _doll(true)
+	d.json.materials[0]["alphaMode"] = "BLEND"
+	made = await _load(d)
+	_check("o transparente não se esconde atrás do opaco (%s)" % str(_shines(made)), made.ok and _shines(made).max() < PAINT_CEILING + 0.01)
+	d = _doll(true)
+	for material: Dictionary in d.json.materials:
+		material.merge({"emissiveFactor": [1, 1, 1], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 9.0}}})
+	made = await _load(d)
+	_check("a luz soma com a pintura no mesmo teto (%s)" % str(_shines(made)), made.ok and _shines(made).max() < PAINT_CEILING + 0.01)
 
 	d = _doll(true)
 	# Um osso extra na mão, esticado para o lado, que copia o giro do braço.
@@ -647,7 +687,7 @@ func _check_header() -> void:
 	await _refuses("glTF 1", "nao_vrm", version)
 	var lying := good.duplicate()
 	lying.encode_u32(12, 0x7FFFFFFF)
-	await _refuses("um JSON que diz ter 2 GB", "estragado", lying)
+	await _refuses("um JSON que diz ter 2 GB", "cortado", lying)
 	lying.encode_u32(12, good.size())
 	await _refuses("um JSON maior que o arquivo", "cortado", lying)
 	lying = good.duplicate()
@@ -713,6 +753,45 @@ func _check_bad() -> void:
 	await _bad("uma cortada no cabeçalho", "imagem", func(d: Draft) -> void: d.json.bufferViews[-1].byteLength = 20)
 	await _bad_inside("uma cortada no meio", "imagem", func(d: Draft) -> void: d.json.bufferViews[-1].byteLength = 45)
 
+	await _bad("um PNG com o primeiro pedaço de outro tamanho", "imagem", func(d: Draft) -> void: d.bin[d.json.bufferViews[-1].byteOffset + 11] = 14)
+	var jpg := Image.create(16, 16, false, Image.FORMAT_RGB8).save_jpg_to_buffer()
+	var start := PackedByteArray([0xFF, 0xD8])
+	# O marcador 01 não tem tamanho: quem lê um pula para um quadro de mentira, de 8 x 8.
+	var trick := start + PackedByteArray([0xFF, 0x01, 0xFF, 0xFE, 0xEA, 0x60])
+	trick.resize(60006)
+	trick.append_array([0xFF, 0xFE, 0x4E, 0x20])
+	trick.resize(80008)
+	for i in 9:
+		trick[65538 + i] = [0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x08, 0x00, 0x08][i]
+	await _bad("um JPG que diz um tamanho e tem outro", "imagem", _with_picture.bind(trick + jpg.slice(2)))
+	for kind: int in [0x01, 0xD0, 0xD8, 0xC8, 0xC9, 0xDC]:
+		await _bad("um JPG com o marcador %x" % kind, "imagem", _with_picture.bind(start + PackedByteArray([0xFF, kind, 0x00, 0x02]) + jpg.slice(2)))
+	var frame := jpg.find(0xC0)
+	while jpg[frame - 1] != 0xFF:
+		frame = jpg.find(0xC0, frame + 1)
+	var second := jpg.slice(frame - 1, frame + 1 + jpg[frame + 2])
+	await _bad("um JPG com dois quadros", "imagem", _with_picture.bind(jpg.slice(0, frame - 1) + second + jpg.slice(frame - 1)))
+	var broken := func(d: Draft) -> void:  # um PNG com dois tamanhos: o segundo, de 20000
+		var png := Image.create(8, 8, false, Image.FORMAT_RGB8).save_png_to_buffer()
+		var other := png.slice(8, 33)
+		other[10] = 0x4E
+		_with_picture(d, png.slice(0, 33) + other + png.slice(33))
+	await _bad("um PNG com dois tamanhos", "imagem", broken)
+	for texts: int in [4, 5]:
+		var plain := Image.create(8, 8, false, Image.FORMAT_RGB8).save_png_to_buffer()
+		var note := PackedByteArray([0, 0, 0, 3]) + "zTXt".to_ascii_buffer() + PackedByteArray([97, 0, 0, 0, 0, 0, 0])  # um texto vazio
+		var full := plain.slice(0, 33)
+		for i in texts:
+			full.append_array(note)
+		full.append_array(plain.slice(33))
+		var d := _doll()
+		_with_picture(d, full)
+		if texts == 4:
+			_write(d.glb())
+			_check("um PNG com 4 textos comprimidos: passa", VrmReader.inspect(FILE).ok)
+		else:
+			await _refuses("um com 5", "imagem", d.glb())
+
 	print("== os ossos ==")
 	await _bad("um laço na árvore de nós", "estragado", func(d: Draft) -> void:
 			d.json.nodes.append_array([{"children": [d.json.nodes.size() + 1]}, {"children": [d.json.nodes.size()]}]))
@@ -725,6 +804,13 @@ func _check_bad() -> void:
 	for bone: String in ["hips", "head", "leftHand", "rightFoot"]:
 		await _bad("sem %s (1.0)" % bone, "sem_ossos", func(d: Draft) -> void: d.json.extensions.VRMC_vrm.humanoid.humanBones.erase(bone), true)
 	await _bad("o mesmo nó em dois ossos", "sem_ossos", func(d: Draft) -> void: d.json.extensions.VRMC_vrm.humanoid.humanBones.leftFoot.node = 16, true)
+	for pair: Array in [["leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"],
+			["leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand"], ["leftFoot", "rightFoot"],
+			["chest", "neck"], ["spine", "chest"]]:
+		await _bad("no mesmo nó: %s" % " ".join(pair), "sem_ossos", func(d: Draft) -> void:
+				var bones: Dictionary = d.json.extensions.VRMC_vrm.humanoid.humanBones
+				for i in range(0, pair.size(), 2):
+					bones[pair[i + 1]] = bones[pair[i]], true)
 	await _bad("a mão esquerda no braço direito", "sem_ossos", func(d: Draft) -> void: d.json.extensions.VRMC_vrm.humanoid.humanBones.leftHand.node = 14, true)
 	await _bad("um osso num nó que não existe", "estragado", func(d: Draft) -> void: d.json.extensions.VRM.humanoid.humanBones[0].node = 999)
 	await _bad_inside("um braço de comprimento zero", "medidas", func(d: Draft) -> void: d.json.nodes[7].translation = [0, 0, 0])
@@ -733,12 +819,20 @@ func _check_bad() -> void:
 
 # --- Os limites ------------------------------------------------------------------------------
 
-## O boneco com uma parte a mais, só de zeros, até ter estes tantos triângulos.
+## O boneco com uma grade a mais, até ter estes tantos triângulos.
 func _heavy(triangles: int) -> Draft:
+	const SIDE := 280
 	var d := _doll()
-	var part: Dictionary = d.json.meshes[0].primitives[0].duplicate()
-	part["indices"] = d.zeros(5125, "SCALAR", (triangles - BODY.size() * 12) * 3)
-	d.json.meshes[0].primitives.append(part)
+	var points := PackedVector3Array()
+	for i in (SIDE + 1) * (SIDE + 1):
+		points.append(Vector3(0.3 * (i % (SIDE + 1)) / SIDE, 1.0 + 0.3 * (i / (SIDE + 1)) / SIDE, 0.0))
+	var indices := PackedInt32Array()
+	for i in triangles - BODY.size() * 12:
+		var corner := i / 2 % SIDE + i / 2 / SIDE * (SIDE + 1)
+		indices.append_array([corner, corner + SIDE + 2, corner + SIDE + 1] if i % 2 == 0 else [corner, corner + 1, corner + SIDE + 2])
+	var zeros := d.zeros(FLOAT, "VEC3", points.size())
+	d.json.meshes[0].primitives.append({"material": 0, "attributes": {"POSITION": d.numbers(points.to_byte_array(), FLOAT, "VEC3", points.size())},
+		"indices": d.numbers(indices.to_byte_array(), 5125, "SCALAR", indices.size()), "targets": [{"POSITION": zeros}, {"POSITION": zeros}]})
 	return d
 
 
@@ -800,7 +894,59 @@ func _check_limits() -> void:
 			_write(VrmDraft.pack(padded, good.bin))
 			_check("um JSON no tamanho máximo: passa", VrmReader.inspect(FILE).ok)
 		else:
-			await _refuses("um maior", "estragado", VrmDraft.pack(padded, good.bin))
+			await _refuses("um maior", "descricao", VrmDraft.pack(padded, good.bin))
+
+	print("== o que daria trabalho demais ==")
+	d = _doll()
+	while d.json.nodes.size() <= VrmReader.MAX_NODES:
+		d.json.nodes.append({})
+	await _refuses("%d nós" % d.json.nodes.size(), "pecas", d.glb())
+	await _bad_inside("252 mil pontos soltos", "demorado", func(it: Draft) -> void:
+			var points := PackedVector3Array()
+			for i in 252000:
+				points.append(Vector3(0.001 * (i % 500), 1.0 + 0.001 * (i / 500), 0.0))
+			it.json.meshes.append({"primitives": [{"attributes": {"POSITION": it.numbers(points.to_byte_array(), FLOAT, "VEC3", points.size())}}]})
+			it.json.nodes.append({"mesh": 1}))
+	await _bad("a mesma malha em 200 nós", "demorado", func(it: Draft) -> void:
+			for i in 200:
+				it.json.nodes.append({"mesh": 0, "skin": 0}))
+	await _bad("129 peles", "estragado", func(it: Draft) -> void:
+			while it.json.skins.size() < 129:
+				it.json.skins.append(it.json.skins[0]))
+	await _bad("mil nomes de osso", "estragado", func(it: Draft) -> void:
+			for i in 1000:
+				it.json.extensions.VRMC_vrm.humanoid.humanBones["x%d" % i] = {"node": 0}, true)
+	for count: int in [8, 9]:
+		d = _doll()
+		_with_picture(d, image.save_png_to_buffer())
+		while d.json.images.size() < count:
+			d.json.images.append(d.json.images[0])
+		if count == 8:
+			_write(d.glb())
+			_check("8 imagens de 4096: passa", VrmReader.inspect(FILE).ok)
+		else:
+			await _refuses("9", "imagens_pesadas", d.glb())
+	for scans: int in [16, 17]:
+		var photo := Marshalls.base64_to_raw(SCANS_JPG)
+		var last := photo.size() - 2
+		while photo[last] != 0xFF or photo[last + 1] != 0xDA:
+			last -= 1
+		var one := photo.slice(last, photo.size() - 2)
+		var bytes := photo.slice(0, photo.size() - 2)
+		for i in scans - SCANS:
+			bytes.append_array(one)
+		bytes.append_array([0xFF, 0xD9])
+		d = _doll()
+		_with_picture(d, bytes)
+		if scans == 16:
+			_check("um JPG de %d passadas: passa" % scans, (await _load(d)).ok)
+		else:
+			await _refuses("um de %d" % scans, "imagem", d.glb())
+	for count: int in [4000, 10000]:
+		_write(_fan(count).glb())
+		made = await VrmReader.load_model(FILE)
+		_check("um leque de %d triângulos num ponto só%s" % [count, ": passa" if count == 4000 else " → demorado"],
+				made.ok if count == 4000 else made.code == "demorado")
 
 	for extra: int in [0, 1]:
 		_write(good.glb())
@@ -812,6 +958,71 @@ func _check_limits() -> void:
 		made = await VrmReader.load_model(FILE)
 		_check("um arquivo de 100 MB%s" % (": passa" if extra == 0 else " e um byte → grande"),
 				seen.ok and made.ok if extra == 0 else seen.code == "grande" and made.code == "grande")
+
+
+## Troca a imagem do boneco por esta.
+func _with_picture(d: Draft, bytes: PackedByteArray) -> void:
+	d.json.images[0] = {"bufferView": d.view(bytes)}
+
+
+## O boneco com um leque de triângulos que dividem um ponto, num material com relevo.
+func _fan(count: int) -> Draft:
+	var d := _doll()
+	var points := PackedVector3Array([Vector3(0.0, 1.0, 0.2)])
+	var indices := PackedInt32Array()
+	for i in count:
+		points.append(Vector3(0.3 * cos(TAU * i / count), 1.0 + 0.3 * sin(TAU * i / count), 0.2))
+		indices.append_array([0, 1 + i, 1 + (i + 1) % count])
+	var uvs := PackedVector2Array(Array(points).map(func(p: Vector3) -> Vector2: return Vector2(p.x, p.y)))
+	var total := points.size()
+	d.json.materials.append({"normalTexture": {"index": 0}})
+	d.json.meshes[0].primitives.append({"material": 2, "indices": d.numbers(indices.to_byte_array(), 5125, "SCALAR", indices.size()),
+		"attributes": {"POSITION": d.numbers(points.to_byte_array(), FLOAT, "VEC3", total), "TEXCOORD_0": d.numbers(uvs.to_byte_array(), FLOAT, "VEC2", total),
+			"JOINTS_0": d.zeros(5121, "VEC4", total), "WEIGHTS_0": d.zeros(FLOAT, "VEC4", total)},
+		"targets": [{"POSITION": d.zeros(FLOAT, "VEC3", total)}, {"POSITION": d.zeros(FLOAT, "VEC3", total)}]})
+	return d
+
+
+# --- Fechar no meio --------------------------------------------------------------------------
+
+## Quatro de uma vez, cada uma fechando num momento da carga.
+func _check_real_close() -> void:
+	print("== fechar o hub no meio da carga ==")
+	_write(_heavy(VrmReader.MAX_TRIANGLES).glb())
+	var pids: Dictionary[String, int] = {}
+	for moment: String in ["0", "150", "500", "x"]:
+		pids[moment] = OS.create_process(OS.get_executable_path(), ["--headless", "--log-file", _close_log(moment),
+				"--path", ProjectSettings.globalize_path("res://"), "-s", "res://tests/check_vrm.gd", "--", CLOSE_FLAG, moment])
+	var start := Time.get_ticks_msec()
+	for moment in pids:
+		while OS.is_process_running(pids[moment]) and Time.get_ticks_msec() - start < 40000:
+			await create_timer(0.1).timeout
+		var stuck := OS.is_process_running(pids[moment])
+		if stuck:
+			OS.kill(pids[moment])
+			await create_timer(0.5).timeout
+		var text := FileAccess.get_file_as_string(_close_log(moment))
+		_check("fechar %s: sai sozinho, com código 0" % ("pelo X da janela" if moment == "x" else "%s ms depois" % moment), not stuck
+				and OS.get_process_exit_code(pids[moment]) == 0 and text.contains("NO MEIO") and not text.contains("SCRIPT ERROR"))
+		DirAccess.remove_absolute(_close_log(moment))
+
+
+func _close_log(moment: String) -> String:
+	return ProjectSettings.globalize_path("user://vrm_%s.log" % moment)
+
+
+func _close_for_real(moment: String) -> void:
+	var done := [false]
+	var load_it := func() -> void:
+		await VrmReader.load_model(FILE)
+		done[0] = true
+	load_it.call()
+	await create_timer(0.15 if moment == "x" else int(moment) / 1000.0).timeout
+	print("JÁ ACABOU" if done[0] else "NO MEIO")
+	if moment == "x":
+		root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:
+		quit()
 
 
 # --- Os estragos sorteados -------------------------------------------------------------------
