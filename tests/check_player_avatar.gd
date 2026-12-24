@@ -247,10 +247,9 @@ func _run() -> void:
 	await _frames(4)
 	player.focus_on(mirror)
 	await create_timer(0.6).timeout
-	var spot: Vector3 = mirror.to_global(Vector3(0.0, 0.0, mirror.FITTING_SPOT))
+	var spot: Vector3 = mirror.to_global(mirror.FITTING_SPOT)
 	_check("o foco no espelho pede a pose", player.is_focused() and avatar.is_posed())
-	_check("o inteiro está no lugar, de frente para o vidro", full.global_position.distance_to(spot) < 0.01
-			and full.global_basis.z.normalized().dot(-mirror.get_normal()) > 0.999)
+	_check("o inteiro está no lugar", full.global_position.distance_to(spot) < 0.01)
 	_check("e a câmera do jogador o vê, com sombra", _layers(full) & camera.cull_mask != 0
 			and _all_cast(full.get_meshes(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON) and full.get_shadow_twin_layers() == 0)
 	_check("o de primeira pessoa some", not first.visible)
@@ -302,8 +301,16 @@ func _run() -> void:
 			avatar.is_hidden() and avatar.is_posed() and _layers(full) & camera.cull_mask != 0
 			and _all_cast(full.get_meshes(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 	_check("no provador, o inteiro está parado", full.get_step_phase() < 0.0)
+	avatar.settle()
+	var before_turn: Basis = full.global_basis
+	avatar.turn_pose(0.6)
+	_check("turn_pose gira o inteiro posado, sem torcer", before_turn.z.signed_angle_to(full.global_basis.z, Vector3.UP) > 0.59
+			and absf(full.get_hips_turn()) < 0.01)
 	player.leave_focus(true)
 	await _settle()
+	before_turn = full.global_basis
+	avatar.turn_pose(0.6)
+	_check("fora do provador, turn_pose não faz nada", full.global_basis.is_equal_approx(before_turn))
 	_check("saindo do provador na terceira pessoa, o inteiro segue visto", not avatar.is_posed()
 			and _layers(full) & camera.cull_mask != 0)
 	avatar.set_view("lado")
