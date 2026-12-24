@@ -325,10 +325,15 @@ func _run() -> void:
 	_check("o Cavaleiro chegou depois de sair, fora da câmera", app.get_avatar()["body"] == "goodknight"
 			and absf(body.height - AvatarGallery.shared().find("goodknight").height) < 0.001)
 	_check("o menu de pausa não abriu com esse Esc", not player.get_pause_menu().is_open())
+	# A matriz roda este teste nas duas vistas: só na primeira pessoa o corpo inteiro fica
+	# recuado e escondido da câmera, com o corpo sem cabeça no lugar dele.
+	var first: bool = avatar.get_view() == "first"
+	var back := Vector3(0.0, 0.0, avatar.FIRST_PERSON_BACK if first else 0.0)
 	_check("o corpo voltou a seguir o jogador", not avatar.is_posed()
-			and mirror.get_body().global_position.distance_to(player.to_global(Vector3(0.0, 0.0, avatar.FIRST_PERSON_BACK))) < 0.05)
-	_check("a câmera do jogador volta a não ver o inteiro", mirror.get_body().get_meshes()[0].layers & camera.cull_mask == 0)
-	_check("o de primeira pessoa volta", avatar.get_first_person_body().visible)
+			and mirror.get_body().global_position.distance_to(player.to_global(back)) < 0.05)
+	_check("a câmera do jogador só vê o inteiro na terceira pessoa",
+			(mirror.get_body().get_meshes()[0].layers & camera.cull_mask == 0) == first)
+	_check("o de primeira pessoa só volta na primeira pessoa", avatar.get_first_person_body().visible == first)
 
 	print("== reabrir a casa ==")
 	var saved := AvatarSpec.from_dict(app.get_avatar())
