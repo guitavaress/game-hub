@@ -68,6 +68,7 @@
 - `components/avatar/avatar_model.gd` — QUAL CORPO MOSTRAR (Fase 25.1): escolhe o modelo de uma receita e o carrega. Só o
 - `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
 - `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
+- `components/avatar/vrm_reader.gd` — LER UM VRM (Fase 25.17): o avatar que a pessoa traz de fora, em VRM 0.x ou 1.0, vira um corpo
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do

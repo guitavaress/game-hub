@@ -8,6 +8,9 @@ extends RefCounted
 ## o carrega em segundo plano e avisa. Todos os que esperam a mesma chave são avisados no
 ## mesmo quadro: é o que faz os dois corpos do jogador trocarem juntos.
 ##
+## O avatar que a pessoa trouxe (Fase 25.17) não está na galeria: o VrmReader entrega a cena, e
+## o from_scene() a deixa no mesmo formato.
+##
 ## O que não tem corpo (o avatar montado, por enquanto, ou um arquivo que não abriu) mostra o
 ## Clássico.
 
@@ -48,11 +51,16 @@ static func key_of(spec: AvatarSpec) -> String:
 ## O modelo desta chave, montado agora, ou null se ele ainda não está na memória.
 static func at_hand(wanted: String) -> AvatarModel:
 	if wanted == AvatarSpec.CLASSIC or _broken.has(wanted):
-		return _build(wanted, CLASSIC_SCENE, true)
+		return _build(wanted, CLASSIC_SCENE, true, AvatarBody.DEFAULT_HEIGHT)
 	if _waiting.has(wanted) or not _scenes.has(wanted):
 		return null
 	var scene := _scenes[wanted].get_ref() as PackedScene
-	return _build(wanted, scene, false) if scene != null else null
+	return from_scene(wanted, scene, AvatarGallery.shared().find(wanted).height) if scene != null else null
+
+
+## Um modelo novo a partir de uma cena no formato dos personagens, com os materiais dela.
+static func from_scene(its_key: String, scene: PackedScene, its_height: float) -> AvatarModel:
+	return _build(its_key, scene, false, clampf(its_height, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT))
 
 
 ## Carrega em segundo plano e chama "who" com a chave; nessa hora o at_hand() a tem.
@@ -85,13 +93,12 @@ static func _path(wanted: String) -> String:
 	return AvatarGallery.shared().find(wanted).model
 
 
-static func _build(wanted: String, scene: PackedScene, palette: bool) -> AvatarModel:
+static func _build(wanted: String, scene: PackedScene, palette: bool, its_height: float) -> AvatarModel:
 	var model := AvatarModel.new()
 	model.key = wanted
 	model.root = scene.instantiate() as Node3D
 	model.uses_palette = palette
-	model.height = AvatarBody.DEFAULT_HEIGHT if palette \
-			else clampf(AvatarGallery.shared().find(wanted).height, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT)
+	model.height = its_height
 	model._scene = scene
 	var cut := model.root.find_child(HEADLESS_NODE) as MeshInstance3D
 	if cut != null:
