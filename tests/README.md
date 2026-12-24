@@ -39,8 +39,8 @@ bash tools/godot_da_bateria.sh --headless --path . -s res://tests/check_home.gd
 Um `godot -s` rodado à mão **sem** esse script (inclusive as capturas e medidas com `tools/com_trava.sh`) continua usando o seu `user://`, com o seu `config.cfg` e a Steam do PC.
 
 **A fila da Godot e as pistas.** Vale para todos os worktrees ao mesmo tempo, no Git Bash do Windows e no Linux. Há dois jeitos de rodar, e as travas dos dois moram em `tools/trava.sh`:
-- **numa pista:** os testes da bateria e da matriz. Cabem uma pista para cada 3 threads do processador, de 1 a 4 (no desktop, 4), cada uma com o seu `user://`. `GAME_HUB_PISTAS=1` volta a rodar um por um. As linhas saem na ordem em que os testes acabam;
-- **sozinho:** as capturas, as medidas, a importação do projeto e tudo o que passa pelo `tools/com_trava.sh`. Quem quer ficar sozinho fecha o portão e espera só os testes que já começaram. A bateria continua depois.
+- **numa pista:** os testes da bateria e da matriz, e o `tools/godot_da_bateria.sh` com `--headless`. Cabem uma pista para cada 3 threads do processador, de 1 a 4 (no desktop, 4), cada uma com o seu `user://`. `GAME_HUB_PISTAS=1` volta a rodar um por um. As linhas saem na ordem em que os testes acabam;
+- **sozinho:** as capturas, as medidas, a importação do projeto e tudo o que passa pelo `tools/com_trava.sh`. Uma série de testes sem janela não entra nele: ela seguraria a fila de todos. Quem quer ficar sozinho fecha o portão e espera só os testes que já começaram. A bateria continua depois.
 
 Os poucos testes que medem o tempo do PC (a lista `SOZINHOS` do `run_tests.sh`) rodam sozinhos, no fim da bateria. Um teste que só falha com o PC cheio entra nessa lista. Quem chega com a vez ocupada avisa uma vez ("outra Godot de teste está rodando; esperando"). A trava se solta no fim, em erro, em Ctrl+C e em kill, e a de um processo que não existe mais é tomada. `bash tools/testar_pistas.sh` prova isso sem abrir a Godot.
 
