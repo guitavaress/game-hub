@@ -13,10 +13,10 @@ extends RefCounted
 ## pacote é descartado. Nada daqui é carregado como recurso ou arquivo.
 ##
 ## Os pacotes (o "->" diz quem manda para quem):
-##   HELLO        visita -> casa    [1, versão, código, avatar]
+##   HELLO        visita -> casa    [1, versão, código, avatar, carimbo]
 ##   REFUSE       casa -> visita    [2, motivo]
-##   WELCOME      casa -> visita    [3, seu_id, sala, [[id, avatar], ...]]
-##   PEER_JOINED  casa -> visitas   [4, id, avatar]
+##   WELCOME      casa -> visita    [3, seu_id, sala, [[id, avatar, carimbo], ...]]
+##   PEER_JOINED  casa -> visitas   [4, id, avatar, carimbo]
 ##   PEER_LEFT    casa -> visitas   [5, id]
 ##   ROOM         casa -> visitas   [6, sala]
 ##   POSE         visita -> casa    [7, posição, giro, velocidade, no_chão, gesto]
@@ -30,13 +30,17 @@ extends RefCounted
 ## O gesto (Fase 24.12) é só um número, de 0 (nenhum) a MAX_GESTURE. Ele é um estado, e
 ## vai em toda pose: um pacote perdido se conserta no seguinte, e quem chega depois já vê
 ## a dança. Aqui só se confere a faixa; o que cada número quer dizer é do corpo.
+## O carimbo (Fase 25.9) diz quem é a pessoa só para quem já a tem na lista de amigos: é um
+## resumo do código do encontro com o SteamID dela (ver stamp()). O SteamID nunca viaja.
+## Vem com STAMP_BYTES bytes, ou vazio quando o hub não sabe o próprio SteamID.
 ## O HELLO e o REFUSE nunca mudam de forma (só ganham campos no fim): é por eles
 ## que duas versões diferentes do hub se entendem o bastante para recusar.
 
 ## Versão do protocolo. Mude quando um pacote mudar de forma.
 ## 2 (Fase 21.8): a voz (VOICE e PEER_VOICE) e o terceiro canal do ENet.
 ## 3 (Fase 24.12): o gesto, no fim da pose.
-const VERSION: int = 3
+## 4 (Fase 25.9): o carimbo, no fim do HELLO, do PEER_JOINED e de cada pessoa do WELCOME.
+const VERSION: int = 4
 ## Quantas pessoas cabem num encontro (quem convida + 3 visitas).
 const MAX_PEOPLE: int = 4
 ## O número de quem convida. As visitas recebem 2, 3, 4... (sem repetir).
@@ -54,6 +58,11 @@ const MAX_ROOM_BYTES: int = 1024
 const MAX_AVATAR_BYTES: int = 640
 ## O pacote com mais campos é o PEER_POSE (7).
 const MAX_FIELDS: int = 7
+
+## O carimbo: o tamanho dele e o texto fixo que abre a conta (assim o resumo não serve para
+## mais nada). Mudar o texto muda todos os carimbos: pede outra VERSION.
+const STAMP_BYTES: int = 16
+const STAMP_DOMAIN: String = "game-hub/encontro/carimbo"
 
 ## A voz: o maior pacote Opus aceito (o normal é de 40 a 75 bytes) e o maior
 ## número de quadro (2 bytes: dá a volta em 65535).
@@ -89,21 +98,21 @@ enum Refusal { CODE = 1, VERSION = 2, FULL = 3, LOCKED = 4 }
 
 # --- Montar os pacotes -------------------------------------------------------
 
-static func hello(code: String, avatar: Dictionary) -> PackedByteArray:
-	return _encode([Kind.HELLO, VERSION, code, avatar])
+static func hello(code: String, avatar: Dictionary, my_stamp: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	return _encode([Kind.HELLO, VERSION, code, avatar, my_stamp])
 
 
 static func refuse(reason: Refusal) -> PackedByteArray:
 	return _encode([Kind.REFUSE, int(reason)])
 
 
-## peers: [[id, avatar], ...] de quem já está no encontro (com quem convida).
+## peers: [[id, avatar, carimbo], ...] de quem já está no encontro (com quem convida).
 static func welcome(your_id: int, room: Dictionary, peers: Array) -> PackedByteArray:
 	return _encode([Kind.WELCOME, your_id, room, peers])
 
 
-static func peer_joined(id: int, avatar: Dictionary) -> PackedByteArray:
-	return _encode([Kind.PEER_JOINED, id, avatar])
+static func peer_joined(id: int, avatar: Dictionary, peer_stamp: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	return _encode([Kind.PEER_JOINED, id, avatar, peer_stamp])
 
 
 static func peer_left(id: int) -> PackedByteArray:
@@ -144,9 +153,9 @@ static func _encode(message: Array) -> PackedByteArray:
 
 ## Lê um pacote sem confiar nele. Devolve {"kind": tipo, ...campos limpos}, ou {}
 ## se qualquer coisa estiver fora do formato (aí o pacote é descartado).
-## Campos de cada tipo: HELLO {version, code, avatar} (com versão diferente, só
-## {version}); REFUSE {reason}; WELCOME {your_id, room, peers: {id: avatar}};
-## PEER_JOINED {id, avatar}; PEER_LEFT {id}; ROOM {room}; POSE {pose};
+## Campos de cada tipo: HELLO {version, code, avatar, stamp} (com versão diferente, só
+## {version}); REFUSE {reason}; WELCOME {your_id, room, peers: {id: avatar}, stamps: {id:
+## carimbo}}; PEER_JOINED {id, avatar, stamp}; PEER_LEFT {id}; ROOM {room}; POSE {pose};
 ## PEER_POSE {id, pose}; BYE nenhum; VOICE {frame, bytes}; PEER_VOICE {id, frame, bytes}.
 static func parse(data: PackedByteArray) -> Dictionary:
 	if data.size() < 8 or data.size() > MAX_PACKET_BYTES:
@@ -175,10 +184,10 @@ static func parse(data: PackedByteArray) -> Dictionary:
 		Kind.WELCOME:
 			return _parse_welcome(message)
 		Kind.PEER_JOINED:
-			if message.size() == 3 and is_valid_id(message[1]):
+			if message.size() == 4 and is_valid_id(message[1]) and is_valid_stamp(message[3]):
 				var avatar := clean_avatar(message[2])
 				if not avatar.is_empty():
-					return {"kind": kind, "id": message[1], "avatar": avatar}
+					return {"kind": kind, "id": message[1], "avatar": avatar, "stamp": message[3]}
 		Kind.PEER_LEFT:
 			if message.size() == 2 and is_valid_id(message[1]):
 				return {"kind": kind, "id": message[1]}
@@ -214,12 +223,12 @@ static func _parse_hello(message: Array) -> Dictionary:
 	if version != VERSION:
 		# Outra versão: o resto pode ter outra forma. Basta saber a versão para recusar.
 		return {"kind": Kind.HELLO, "version": version}
-	if message.size() != 4 or not message[2] is String or not is_valid_code(message[2]):
+	if message.size() != 5 or not message[2] is String or not is_valid_code(message[2]) or not is_valid_stamp(message[4]):
 		return {}
 	var avatar := clean_avatar(message[3])
 	if avatar.is_empty():
 		return {}
-	return {"kind": Kind.HELLO, "version": version, "code": message[2], "avatar": avatar}
+	return {"kind": Kind.HELLO, "version": version, "code": message[2], "avatar": avatar, "stamp": message[4]}
 
 
 static func _parse_welcome(message: Array) -> Dictionary:
@@ -231,17 +240,20 @@ static func _parse_welcome(message: Array) -> Dictionary:
 	if list.is_typed() or list.size() > MAX_PEOPLE - 1:
 		return {}
 	var peers := {}
+	var stamps := {}
 	for entry: Variant in list:
-		if not entry is Array or (entry as Array).is_typed() or (entry as Array).size() != 2:
+		if not entry is Array or (entry as Array).is_typed() or (entry as Array).size() != 3:
 			return {}
 		var id: Variant = entry[0]
-		if not is_valid_id(id) or peers.has(id):
+		if not is_valid_id(id) or peers.has(id) or not is_valid_stamp(entry[2]):
 			return {}
 		var avatar := clean_avatar(entry[1])
 		if avatar.is_empty():
 			return {}
 		peers[id] = avatar
-	return {"kind": Kind.WELCOME, "your_id": message[1], "room": (message[2] as Dictionary).duplicate(true), "peers": peers}
+		stamps[id] = entry[2]
+	return {"kind": Kind.WELCOME, "your_id": message[1], "room": (message[2] as Dictionary).duplicate(true),
+			"peers": peers, "stamps": stamps}
 
 
 ## Lê os 5 campos da pose a partir de start. Tipos exatos e faixas, ou {}.
@@ -389,6 +401,21 @@ static func is_valid_voice(frame: Variant, bytes: Variant) -> bool:
 		return false
 	var size: int = (bytes as PackedByteArray).size()
 	return size >= 1 and size <= MAX_VOICE_BYTES
+
+
+## O CARIMBO de uma pessoa neste encontro: os primeiros STAMP_BYTES do SHA-256 do texto fixo,
+## do código e do SteamID. Quem tem o amigo na lista faz a mesma conta e o reconhece; para os
+## outros é só um número, que muda a cada encontro. Não é segredo absoluto: quem sabe o código
+## pode testar SteamIDs. Sem um SteamID de verdade (17 dígitos), vazio.
+static func stamp(code: String, steam_id: String) -> PackedByteArray:
+	if steam_id.length() != 17 or not steam_id.is_valid_int():
+		return PackedByteArray()
+	return ("%s/%s/%s" % [STAMP_DOMAIN, code, steam_id]).sha256_buffer().slice(0, STAMP_BYTES)
+
+
+## Um carimbo que pode chegar: vazio ou com o tamanho exato, e sempre em bytes.
+static func is_valid_stamp(value: Variant) -> bool:
+	return typeof(value) == TYPE_PACKED_BYTE_ARRAY and (value as PackedByteArray).size() in [0, STAMP_BYTES]
 
 
 ## 4 dígitos, de 0 a 9 (sem sinal, espaço nem letra).

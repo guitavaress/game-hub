@@ -10,12 +10,16 @@ extends Node
 ## é o seu (autoload Avatars). Não conhece casa nem mundo: só avisa por sinais e
 ## responde perguntas. Quem desenha os visitantes e veste a sala é a casa.
 ##
+## O AMIGO RECONHECIDO (Fase 25.9): a sessão recebe a sua lista de amigos (FriendsService) e
+## acha quem está na casa pelo carimbo. O avatar dele fica guardado (Avatars.remember_friend),
+## e o holograma da praça passa a usá-lo.
+##
 ## A pose: {"p": Vector3 (relativa à sala), "y": float (giro), "v": float
 ## (velocidade horizontal), "f": bool (no chão), "g": int (o número do gesto, 0 = nenhum)}.
 ##
 ## Roda mesmo com o hub pausado (jogo aberto), para a visita não cair sozinha:
 ## sem poses novas, os visitantes só param.
-## Endereço e código nunca vão para o log.
+## Endereço, código e SteamID nunca vão para o log.
 
 ## As mesmas da MeetingSession.State, na mesma ordem.
 enum State { OFF, HOSTING, JOINING, VISITING }
@@ -27,6 +31,9 @@ signal peer_pose(id: int, pose: Dictionary)
 ## Um pedaço da voz de alguém (Fase 21.8): o número do quadro de 20 ms e o
 ## pacote Opus, conferidos no tamanho e na faixa. Quem toca é o autoload Voice.
 signal peer_voice(id: int, frame: int, bytes: PackedByteArray)
+## Mudou quem esta pessoa é na sua lista de amigos (get_peer_friend). Para quem está
+## chegando, sai logo antes do peer_joined.
+signal peer_friend_changed(id: int)
 signal room_changed
 ## Algo deu errado (1ª linha = título do aviso, o resto = o que fazer).
 signal problem(message: String)
@@ -43,6 +50,10 @@ func _ready() -> void:
 	_session.peer_voice.connect(peer_voice.emit)
 	_session.room_changed.connect(room_changed.emit)
 	_session.problem.connect(_on_problem)
+	_session.peer_friend_changed.connect(_on_peer_friend_changed)
+	# A lista de amigos pode chegar depois da visita.
+	FriendsService.friends_changed.connect(_update_friends)
+	_update_friends()
 
 
 func _process(_delta: float) -> void:
@@ -56,12 +67,12 @@ func _exit_tree() -> void:
 
 ## Abre a sua casa para visita, na porta do config.cfg.
 func host() -> Error:
-	return _session.host(AppConfig.get_meeting_port(), Avatars.network_recipe())
+	return _session.host(AppConfig.get_meeting_port(), Avatars.network_recipe(), _my_steam_id())
 
 
 ## Entra na casa de alguém: "ip" ou "ip:porta" e os 4 dígitos do código.
 func join(address: String, code: String) -> Error:
-	return _session.join(address, code, AppConfig.get_meeting_port(), Avatars.network_recipe())
+	return _session.join(address, code, AppConfig.get_meeting_port(), Avatars.network_recipe(), _my_steam_id())
 
 
 func leave() -> void:
@@ -93,6 +104,12 @@ func get_peer_avatar(id: int) -> Dictionary:
 	return _session.get_peer_avatar(id)
 
 
+## O SteamID do amigo da sua lista que é esta pessoa, ou "" (não reconhecida). Só para
+## perguntar ao FriendsService o nome e a foto.
+func get_peer_friend(id: int) -> String:
+	return _session.get_peer_friend(id)
+
+
 ## Quem convida publica a sala (opaca para o encontro; quem preenche é a casa).
 func set_room(room: Dictionary) -> void:
 	_session.set_room(room)
@@ -110,6 +127,24 @@ func send_pose(pose: Dictionary) -> void:
 ## (0 a 65535) e o pacote Opus (1 a 512 bytes). Sem encontro, não sai nada.
 func send_voice(frame: int, bytes: PackedByteArray) -> void:
 	_session.send_voice(frame, bytes)
+
+
+## O meu SteamID, só para a conta do carimbo ("" se o hub não sabe). O mesmo critério do
+## FriendsService, que só o descobre com a chave da Steam; aqui ele vale também sem ela.
+func _my_steam_id() -> String:
+	var steam_id := AppConfig.get_steam_id_override()
+	return steam_id if not steam_id.is_empty() else SteamLibrary.get_current_steam_id()
+
+
+func _update_friends() -> void:
+	_session.set_friends(FriendsService.get_friend_ids())
+
+
+func _on_peer_friend_changed(id: int) -> void:
+	var steam_id := _session.get_peer_friend(id)
+	if not steam_id.is_empty():
+		Avatars.remember_friend(steam_id, _session.get_peer_avatar(id))
+	peer_friend_changed.emit(id)
 
 
 func _on_problem(message: String) -> void:

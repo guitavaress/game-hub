@@ -153,6 +153,14 @@ func get_online_friends() -> Array[SteamFriend]:
 	return result
 
 
+## A ficha de um amigo, também offline ou invisível (null se não está na lista). Não consulta a Steam.
+func get_friend(steam_id: String) -> SteamFriend:
+	for friend in _friends:
+		if friend.steam_id == steam_id:
+			return friend
+	return null
+
+
 ## Amigos online jogando esse jogo agora.
 func get_friends_playing(app_id: int) -> Array[SteamFriend]:
 	var result: Array[SteamFriend] = []

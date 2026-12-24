@@ -50,6 +50,7 @@ class FakeMeeting:
 	signal peer_joined(id: int)
 	signal peer_left(id: int)
 	signal peer_pose(id: int, pose: Dictionary)
+	signal peer_friend_changed(id: int)
 	signal room_changed
 	var state: int = 0
 	var room: Dictionary = {}
@@ -64,6 +65,9 @@ class FakeMeeting:
 
 	func get_peer_avatar(_id: int) -> Dictionary:
 		return AVATAR
+
+	func get_peer_friend(_id: int) -> String:
+		return ""
 
 	func get_room() -> Dictionary:
 		return room

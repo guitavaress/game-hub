@@ -5,7 +5,7 @@ extends SceneTree
 ##     um código; "Encerrar" volta ao desligado; os campos de "Visitar" são
 ##     conferidos antes de entrar; "Entrar" chama o join;
 ##   - peer_joined e peer_left viram os avisos "Um amigo chegou" e "Um amigo
-##     saiu"; um problema aparece na aba e como aviso;
+##     saiu", com o nome de quem a sua lista da Steam reconhece (25.9); um problema aparece na aba e como aviso;
 ##   - quem começa uma visita é levado à casa (travel_to) e o menu pede para fechar;
 ##   - a linha do microfone (21.8): só com o encontro ligado; mostra fechado ou
 ##     aberto, e o botão abre e fecha (com uma voz falsa);
@@ -28,7 +28,11 @@ signal state_changed
 signal peer_joined(id: int)
 signal peer_left(id: int)
 signal problem(message: String)
+signal peer_friend_changed(id: int)
 var state: int = 0
+var known: Dictionary = {}
+func get_peer_friend(id: int) -> String:
+	return known.get(id, "")
 var peers: Array[int] = []
 var joined_with: Array = []
 func host() -> Error:
@@ -184,6 +188,8 @@ func _run() -> void:
 	_check("aviso: um amigo saiu", _notices.size() == 2 and _notices[1][0] == "Um amigo saiu")
 	_check("a contagem desce", view.get_people_text() == "1 pessoa na casa")
 
+	_check_names(fake)
+
 	fake.problem.emit("Alguém errou o código\nConfira com o amigo.")
 	_check("o problema vira aviso de erro", _notices.size() == 3 and _notices[2][0] == "Alguém errou o código" and _notices[2][2])
 	_check("o problema aparece na aba", view.get_problem_text().contains("Alguém errou o código"))
@@ -257,6 +263,33 @@ func _run() -> void:
 	FileAccess.open(CONFIG, FileAccess.WRITE).store_string(backup)
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
+
+
+## O amigo reconhecido tem nome no aviso. Na saída, o encontro já esqueceu quem era.
+func _check_names(fake: Node) -> void:
+	var service := root.get_node("FriendsService")
+	var ana := SteamFriend.new()
+	ana.steam_id = "76561190000000002"
+	ana.name = "Ana Falsa"
+	service._friends = [ana] as Array[SteamFriend]
+	var first := _notices.size()
+	fake.known[2] = ana.steam_id
+	fake.peer_friend_changed.emit(2)
+	fake.peer_joined.emit(2)
+	fake.peer_joined.emit(3)
+	fake.known.clear()
+	fake.peer_left.emit(2)
+	fake.peer_left.emit(3)
+	fake.peer_joined.emit(2)  # o mesmo número, sem ser reconhecido: não herda o nome
+	# A lista de amigos chega com a visita já na casa.
+	fake.known[2] = ana.steam_id
+	fake.peer_friend_changed.emit(2)
+	fake.peer_left.emit(2)
+	_check("o amigo reconhecido tem nome no aviso, na chegada e na saída", _notices.slice(first).map(func(n: Array) -> String: return n[0]) == [
+			"Ana Falsa chegou", "Um amigo chegou", "Ana Falsa saiu", "Um amigo saiu", "Um amigo chegou", "Ana Falsa saiu"])
+	_check("sem o SteamID em nenhum aviso", not str(_notices).contains(ana.steam_id))
+	_notices.resize(first)
+	service._friends = [] as Array[SteamFriend]
 
 
 ## O AppConfig lê o arquivo do argumento, as mudanças ficam só na memória e

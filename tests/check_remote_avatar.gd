@@ -35,6 +35,7 @@ func _run() -> void:
 	await _check_gesture_state()
 	await _check_dance_together()
 	await _check_voice_mouth()
+	await _check_plate()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -247,6 +248,67 @@ func _check_fade() -> void:
 	_check("com pose de novo, volta", r.visible and r.get_alpha() > 0.99)
 	_check("de volta, faz sombra de novo", _casts_shadow(r))
 	r.queue_free()
+
+
+# --- A plaquinha (Fase 25.9) --------------------------------------------------------------
+
+## A plaquinha é um nó qualquer aqui: o avatar só a leva junto. Corre em quadros de verdade:
+## o esqueleto só acaba a pose (a da cama, a dos gestos) no fim do quadro.
+func _check_plate() -> void:
+	print("== A plaquinha ==")
+	var r := await _make()
+	var plate := Node3D.new()
+	r.attach_plate(plate)
+	var speaker := Node3D.new()
+	r.attach_voice(speaker)
+	_check("a voz continua sendo a voz, com a plaquinha presa antes", r.get_voice() == speaker)
+	for body: String in ["human", "astronauta", "cutesaurus"]:
+		r.setup({"version": 2, "body": body, "colors": {}})
+		while r.get_body().is_loading():
+			await process_frame
+		plate.position.y = 5.0  # de propósito fora do lugar: ela tem de voltar sozinha
+		await _live(r, 2.5)
+		var over := plate.position.y - r.get_body().height
+		_check("%s (%.2f m): a plaquinha fica logo acima dele, no meio (%.2f m)" % [body, r.get_body().height, over],
+				absf(over - RemoteAvatar.PLATE_GAP) < 0.08 and Vector2(plate.position.x, plate.position.z).length() < 0.2)
+	r.setup({})
+	var height := r.get_body().height
+
+	# Andando, ela não sacode: o passo balança a cabeça, e ela só acompanha.
+	await _live(r, 1.5, 3.0)
+	var plate_span: Array[float] = [INF, -INF]
+	var head_span: Array[float] = [INF, -INF]
+	await _live(r, 1.5, 3.0, func() -> void:
+		var head := r.to_local(r._head.global_position).y
+		plate_span.assign([minf(plate_span[0], plate.position.y), maxf(plate_span[1], plate.position.y)])
+		head_span.assign([minf(head_span[0], head), maxf(head_span[1], head)]))
+	print("   andando, a cabeça varia %.1f cm e a plaquinha %.1f cm" % [(head_span[1] - head_span[0]) * 100.0,
+			(plate_span[1] - plate_span[0]) * 100.0])
+	_check("andando, a cabeça balança e a plaquinha quase não", head_span[1] - head_span[0] > 0.02
+			and plate_span[1] - plate_span[0] < 0.5 * (head_span[1] - head_span[0]))
+
+	# Deitado (a pose da cama): ela desce e vai para cima da cabeça, no -Z do corpo.
+	r.get_body().set_rest(2.0, 0.45)
+	await _live(r, 2.5)
+	_check("deitado, ela desce até a cabeça %s" % plate.position, plate.position.y < height * 0.65
+			and plate.position.y > 0.45 and plate.position.z < -0.3)
+	r.get_body().set_rest(0.0)
+	await _live(r, 2.5)
+	_check("em pé de novo, ela volta", absf(plate.position.y - height - RemoteAvatar.PLATE_GAP) < 0.08)
+	r.queue_free()
+
+
+## Deixa a visita viver "seconds" segundos, parada no lugar, com uma pose a cada 0,05 s.
+func _live(r: RemoteAvatar, seconds: float, speed: float = 0.0, each: Callable = Callable()) -> void:
+	var start := Time.get_ticks_msec()
+	var last := -100
+	while Time.get_ticks_msec() - start < seconds * 1000.0:
+		if Time.get_ticks_msec() - last >= 50:
+			last = Time.get_ticks_msec()
+			r.push_pose({"p": Vector3.ZERO, "y": 0.0, "v": speed, "f": true, "g": 0})
+		await process_frame
+		if each.is_valid():
+			each.call()
 
 
 # --- O gesto (Fase 24.12) -----------------------------------------------------------------
