@@ -5,6 +5,8 @@ extends SceneTree
 ##   - AvatarBody: ~1,8 m, olhando para +Z, Idle em loop; o move() anda na cadência da
 ##     velocidade, pula e volta (24.6; o passo no chão é do check_passo);
 ##   - animate (20.1): Idle/Walk/Run/Jump pela velocidade, cadência, cabeça e sombra;
+##   - as mãos (25.5): em toda a galeria, os dedos relaxados parado, andando e correndo, e
+##     fechados só na barra;
 ##   - cada parte (faixa do UV) é a parte certa do corpo e recebe a cor certa;
 ##   - FriendNpc com e sem avatar.
 ## Guarda o config.cfg antes e devolve no fim (arquivo e memória do AppConfig).
@@ -24,6 +26,7 @@ func _run() -> void:
 	_check_config()
 	await _check_body()
 	await _check_motion()
+	await _check_hands()
 	await _check_layer_swap()
 	_check_no_direct_layers()
 	_check_zones()
@@ -270,6 +273,85 @@ func _check_motion() -> void:
 			.all(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
 	quiet.queue_free()
 	await process_frame
+
+
+## 25.5: os dedos de cada personagem, lidos depois dos modificadores: o quanto (graus) cada
+## junta dobra a partir do descanso.
+func _check_hands() -> void:
+	print("== As mãos (25.5) ==")
+	var library := AvatarClips.library()
+	var left_over := 0
+	for clip in library.get_animation_list():
+		var animation := library.get_animation(clip)
+		for i in animation.get_track_count():
+			left_over += 1 if AvatarHand.is_finger(animation.track_get_path(i).get_concatenated_subnames()) else 0
+	_check("nenhum clipe mexe um dedo", library.get_animation_list().size() == AvatarClips.CLIPS.size() and left_over == 0)
+	for character in AvatarGallery.shared().characters:
+		var body := AvatarBody.new()
+		body.spec = AvatarSpec.new()
+		body.spec.body = character.id
+		root.add_child(body)
+		while body._shown.key != character.id:
+			await process_frame
+		body.set_process(false)
+		var seen := {}
+		var skeleton := body.get_skeleton()
+		skeleton.skeleton_updated.connect(func() -> void: seen.assign(_bends(skeleton)))
+		var worst := 0.0
+		for speed: float in [0.0, 1.6, 5.3]:
+			for i in 6:
+				body.move(Vector3(0.0, 0.0, speed), true)
+				body.set_process(false)
+				body.advance(0.05)
+				await process_frame  # a pose sai no fim do quadro
+				worst = maxf(worst, _off(seen, AvatarHand.RELAXED))
+		var handle := Node3D.new()
+		handle.transform = Transform3D(Basis.looking_at(Vector3.BACK), Vector3(0.22, 1.05, 0.5))
+		root.add_child(handle)
+		body.reach(handle)
+		for i in 20:
+			body.move(Vector3.ZERO, true)
+			body.advance(0.05)
+			await process_frame
+		var held := _off(seen.duplicate(), AvatarHand.ON_BAR, "Left")
+		var other := _off(seen, AvatarHand.RELAXED, "Right")
+		body.release_hand()
+		for i in 20:
+			body.move(Vector3.ZERO, true)
+			body.advance(0.05)
+			await process_frame
+		_check("%s (%d juntas): relaxada parado, andando e correndo; fecha na barra, a outra não, e volta" % [character.id, seen.size()],
+				seen.size() >= 6 and worst < 0.5 and held < 0.5 and other < 0.5 and _off(seen, AvatarHand.RELAXED) < 0.5)
+		handle.queue_free()
+		body.queue_free()
+	var fingers := AvatarHand.RELAXED.values()
+	_check("os cinco dedos relaxados são diferentes, e nenhum fica reto", fingers.size() == 5 and fingers.all(func(bend: Vector3) -> bool:
+			return bend.x > 0.0 and bend.y > 0.0 and bend.z > 0.0 and fingers.count(bend) == 1))
+	await process_frame
+
+
+## Quanto (graus) dobra cada junta que este esqueleto tem.
+func _bends(skeleton: Skeleton3D) -> Dictionary:
+	var found := {}
+	for side: String in ["Left", "Right"]:
+		for finger: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
+			var joints: Array = ["Metacarpal", "Proximal", "Distal"] if finger == "Thumb" else ["Proximal", "Intermediate", "Distal"]
+			for i in 3:
+				var bone := skeleton.find_bone(side + finger + joints[i])
+				if bone >= 0:
+					var turn := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion().inverse() * skeleton.get_bone_pose_rotation(bone)
+					found[[side, finger, i]] = rad_to_deg(2.0 * atan2(turn.x, turn.w))
+	return found
+
+
+## O mais longe (graus) que alguma junta está desta pose.
+func _off(bends: Dictionary, pose: Dictionary[String, Vector3], only: String = "") -> float:
+	var worst := 0.0
+	for key: Array in bends:
+		if only == "" or key[0] == only:
+			worst = maxf(worst, absf(bends[key] - pose[key[1]][key[2]]))
+	return worst
+
 
 ## Meio segundo neste movimento, a 60 quadros, até assentar; devolve as voltas por
 ## segundo que o passo dá depois disso.
