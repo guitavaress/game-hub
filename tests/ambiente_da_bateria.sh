@@ -164,6 +164,8 @@ semear_config() {
 		echo "Não consegui copiar $CONFIG_BATERIA para o user:// da bateria."
 		return 1
 	fi
+	# A janela que um teste deixou gravada: sem isto, a captura e a medida abrem do tamanho dela.
+	rm -f "$USER_BATERIA/window.cfg"
 }
 
 # true se o config.cfg do user:// da bateria não é mais a cópia fixa.
