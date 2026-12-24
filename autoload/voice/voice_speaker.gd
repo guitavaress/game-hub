@@ -21,6 +21,10 @@ extends Node3D
 ## O que chega da rede não é de confiança: os bytes só passam pelo Opus, que é
 ## feito para isso (pacote inválido vira um erro contado, não um travamento).
 ## Nada é gravado.
+##
+## A força da voz (Fase 25.6): get_level() diz, de 0 a 1, quão forte é o que está
+## saindo AGORA (o que o mixer acabou de tocar, e não o que chegou e ainda espera
+## na fila). É o que mexe a boca de quem fala.
 
 const BUS_NAME: StringName = &"Voz"
 const OPUS_RATE: int = 48000
@@ -44,6 +48,13 @@ const MAX_PACKET_BYTES: int = 512
 const FRAME_COUNT: int = 65536
 ## Quantos números de quadro guardar para o teste (get_fed_frames).
 const FED_LOG: int = 64
+## O pico (em dB) que ainda não mexe a boca, e o que já a abre toda. A fala comum
+## fica entre os dois: a voz baixa mexe, e o grito não passa de 1.
+const LEVEL_FLOOR_DB: float = -40.0
+const LEVEL_FULL_DB: float = -8.0
+## Quanto (s) a força vale sem medida nova. O decodificador só mede quando o mixer
+## pede som, em blocos (até uns 90 ms), e ler a medida a zera.
+const LEVEL_HOLD: float = 0.12
 
 var _player: AudioStreamPlayer3D
 var _playback: AudioStreamPlaybackOpus
@@ -53,6 +64,8 @@ var _next: int = 0
 var _pending: Dictionary[int, PackedByteArray] = {}
 var _stats: Dictionary[String, int] = {"received": 0, "late": 0, "dropped": 0, "lost": 0, "fed": 0}
 var _fed_frames: Array[int] = []
+var _level: float = 0.0
+var _level_left: float = 0.0
 
 
 func _init() -> void:
@@ -80,9 +93,10 @@ func _exit_tree() -> void:
 	stop()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _playback == null:
 		return
+	_measure(delta)
 	if _started and _playback.queue_length_frames() == 0:
 		# A fila secou (a fala acabou ou travou): o que sobrou entra em ordem, e
 		# o som espera a fila encher de novo.
@@ -120,6 +134,32 @@ func stop() -> void:
 	_started = false
 	_has_next = false
 	_pending.clear()
+	_level = 0.0
+	_level_left = 0.0
+
+
+## A força (0 a 1) do que se ouve agora; 0 no silêncio, com a fila vazia e parado.
+func get_level() -> float:
+	return _level
+
+
+## Um pico do som (amplitude, 1 = o máximo) vira a força de 0 a 1, em decibéis:
+## o ouvido (e a boca) sentem a voz assim. O microfone usa a mesma conta.
+static func level_of(peak: float) -> float:
+	if not is_finite(peak) or peak <= 0.0:
+		return 0.0
+	return clampf(inverse_lerp(LEVEL_FLOOR_DB, LEVEL_FULL_DB, linear_to_db(peak)), 0.0, 1.0)
+
+
+func _measure(delta: float) -> void:
+	var peak := _playback.get_chunk_max()
+	if peak > 0.0:
+		_level = level_of(peak)
+		_level_left = LEVEL_HOLD
+	elif _level_left > 0.0:
+		_level_left -= delta
+		if _level_left <= 0.0:
+			_level = 0.0
 
 
 ## O tocador 3D (para o teste conferir o barramento e a distância).

@@ -3,7 +3,17 @@ extends SceneTree
 ## suavização entre poses, o passo pela velocidade e pelo caminho, e fade sem pose.
 ## O gesto (Fase 24.12): cada número toca, uma vez só, com a rede boa e com a ruim; o
 ## desconhecido vale 0; quem some para de dançar; quem chega depois já vê a dança.
+## A voz (Fase 25.6): a boca segue a força do alto-falante preso, e fecha quando ele sai.
 ## Usa o step() do RemoteAvatar (relógio próprio), então não depende do tempo real.
+
+## Um alto-falante que só diz a força que o teste mandar.
+class FakeSpeaker:
+	extends Node3D
+	var level: float = 0.0
+
+	func get_level() -> float:
+		return level
+
 
 var failures := 0
 
@@ -24,6 +34,7 @@ func _run() -> void:
 	await _check_bad_network()
 	await _check_gesture_state()
 	await _check_dance_together()
+	await _check_voice_mouth()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -436,6 +447,45 @@ func _check_dance_together() -> void:
 				and first.get_body().get_gesture() == second.get_body().get_gesture())
 		first.free()
 		second.free()
+
+
+func _check_voice_mouth() -> void:
+	print("== A boca com a voz ==")
+	var spec := AvatarSpec.new()
+	spec.body = "astronacho"
+	var r := await _make(spec.to_dict())
+	while r.get_body()._shown.key != "astronacho":
+		await process_frame
+	r.get_body().set_detail(AvatarBody.Detail.FULL)
+	var speaker := FakeSpeaker.new()
+	r.attach_voice(speaker)
+	var mouth := func() -> float:
+		var mesh := r.get_body().get_meshes()[0]
+		return mesh.get_blend_shape_value(mesh.find_blend_shape_by_name("a"))
+	var talk := func(level: float, seconds: float) -> void:
+		speaker.level = level
+		var start := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - start < seconds * 1000.0:
+			r.push_pose(_still(0))
+			await process_frame
+	await talk.call(0.0, 0.3)
+	_check("em silêncio, a boca fica fechada", mouth.call() == 0.0)
+	await talk.call(1.0, 0.4)
+	var loud: float = mouth.call()
+	await talk.call(0.3, 0.5)
+	var low: float = mouth.call()
+	_check("fala alta abre mais (%.2f) que a baixa (%.2f), e a baixa ainda abre" % [loud, low], loud > 0.5 and low > 0.1 and low < 0.3)
+	await talk.call(0.0, 0.8)
+	_check("calou: fecha", mouth.call() == 0.0)
+	await talk.call(1.0, 0.4)
+	r.remove_child(speaker)
+	speaker.free()
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 800:
+		r.push_pose(_still(0))
+		await process_frame
+	_check("quem saiu (sem alto-falante): a boca fecha", mouth.call() == 0.0)
+	r.queue_free()
 
 
 func _casts_shadow(r: RemoteAvatar) -> bool:

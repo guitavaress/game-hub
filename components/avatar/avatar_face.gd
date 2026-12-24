@@ -4,6 +4,11 @@ extends Timer
 ## cada personagem vêm do catálogo (AvatarCharacter.face_shapes); sem elas, nada acontece.
 ## Só o AvatarBody conhece esta peça.
 ##
+## A voz que é LUZ (Fase 25.6): quem o catálogo diz (AvatarCharacter.voice_light) acende essa
+## parte da pintura, no lugar da boca. O material é dividido entre os corpos: quem fala ganha uma
+## cópia só dele, que sai quando a voz acaba. Com outro material na malha (um holograma, um
+## acabamento) ou sem cabeça, não acende, e não é erro.
+##
 ## A espera entre duas piscadas é o próprio Timer: nela o rosto não roda código nenhum. Na
 ## hora de piscar, ele pergunta se alguém o vê; longe ou fora da câmera, só marca a próxima.
 
@@ -24,6 +29,9 @@ const MOUTH_CLOSES: float = 0.09
 ## quadro: é o seu corpo, que só o espelho mostra.
 const SEEN: float = 12.0
 const BESIDE: float = 3.0
+## A luz da voz: a cor e a força no grito. Abaixo de 1, o brilho do céu (glow) não a espalha.
+const LIGHT_COLOR: Color = Color(0.35, 0.75, 1.0)
+const LIGHT_MAX: float = 0.5
 
 var body: AvatarBody
 
@@ -33,7 +41,13 @@ var _shapes: Dictionary[String, Array] = {}
 var _blink_at: float = -1.0
 var _again: bool = false
 var _voice: float = 0.0
+## A abertura da boca, ou a força da luz (0 a MOUTH_MAX).
 var _mouth: float = 0.0
+## A máscara da luz ("" = a voz não é luz), as malhas que a podem levar e, aceso, o que cada
+## uma ganhou: [[malha, cópia do material], ...].
+var _light_path: String = ""
+var _light_meshes: Array[MeshInstance3D] = []
+var _lit: Array[Array] = []
 
 
 func _init() -> void:
@@ -58,6 +72,9 @@ func setup(meshes: Array[MeshInstance3D], character: AvatarCharacter) -> void:
 					var index := mesh.find_blend_shape_by_name(shape)
 					if index >= 0:
 						_shapes.get_or_add(expression, []).append([mesh, index])
+		if not character.voice_light.is_empty() and not body.is_head_hidden():
+			_light_path = character.voice_light
+			_light_meshes.assign(meshes)
 	_wait_first()
 
 
@@ -76,12 +93,15 @@ func rest() -> void:
 	_show("blink", 0.0)
 	_show("a", 0.0)
 	_shapes.clear()
+	_shine(0.0)
+	_light_path = ""
+	_light_meshes.clear()
 
 
 ## A força da voz (0 a 1), a cada quadro de quem fala. Zero fecha a boca aos poucos.
 func set_voice_level(level: float) -> void:
 	_voice = clampf(level, 0.0, 1.0) if is_finite(level) else 0.0
-	if _voice > 0.0 and _shapes.has("a") and is_seen():
+	if _voice > 0.0 and (_shapes.has("a") or not _light_path.is_empty()) and is_seen():
 		set_process(true)
 
 
@@ -121,8 +141,45 @@ func _process(delta: float) -> void:
 		if goal == 0.0 and _mouth < 0.005:
 			_mouth = 0.0
 		_show("a", _mouth)
+		_shine(_mouth / MOUTH_MAX)
 	if _blink_at < 0.0 and _mouth == 0.0:
 		set_process(false)
+
+
+## Acende a parte da voz com esta força (0 a 1); zero devolve o material de antes.
+func _shine(strength: float) -> void:
+	if strength <= 0.0:
+		for pair: Array in _lit:
+			var mesh := pair[0] as MeshInstance3D
+			if is_instance_valid(mesh) and mesh.get_surface_override_material(0) == pair[1]:
+				mesh.set_surface_override_material(0, null)
+		_lit.clear()
+		return
+	if _lit.is_empty() and not _light_path.is_empty():
+		_light_up()
+	for pair: Array in _lit:
+		(pair[1] as BaseMaterial3D).emission_energy_multiplier = strength * LIGHT_MAX
+
+
+## A cópia do material, só para este corpo. Só sobre o original do modelo.
+func _light_up() -> void:
+	var mask := load(_light_path) as Texture2D
+	if mask == null:
+		return
+	for mesh in _light_meshes:
+		if not is_instance_valid(mesh) or mesh.material_override != null or mesh.get_surface_override_material(0) != null:
+			continue
+		var original := mesh.mesh.surface_get_material(0) as BaseMaterial3D
+		if original == null:
+			continue
+		var copy := original.duplicate() as BaseMaterial3D
+		copy.emission_enabled = true
+		copy.emission = LIGHT_COLOR
+		# Multiplica: onde a máscara é preta, nada acende.
+		copy.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		copy.emission_texture = mask
+		mesh.set_surface_override_material(0, copy)
+		_lit.append([mesh, copy])
 
 
 func _show(expression: String, weight: float) -> void:

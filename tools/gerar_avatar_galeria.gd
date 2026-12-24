@@ -15,7 +15,7 @@ const CHARACTERS: Array[Dictionary] = [
 	{"id": "human", "name": "Clássico", "model": "res://assets/quaternius/animated_human.glb", "height": 1.797,
 			"portrait": "retratos/human.webp", "license": "CC0 1.0, de Quaternius"},
 	{"id": "astronauta", "name": "Astronauta", "model": "astronauta.glb", "height": 1.7,
-			"portrait": "retratos/astronauta.webp", "license": "CC0 1.0, da Stuffin3D"},
+			"portrait": "retratos/astronauta.webp", "light": "astronauta_luz.png", "license": "CC0 1.0, da Stuffin3D"},
 	{"id": "astronacho", "name": "Astro Nacho", "model": "astronacho.glb", "height": 1.75, "portrait": "retratos/astronacho.webp",
 			"face": BLINK_AND_MOUTH, "license": AVATARS_100},
 	{"id": "cooltiger", "name": "Tigre", "model": "cooltiger.glb", "height": 1.88, "portrait": "retratos/cooltiger.webp",
@@ -65,6 +65,7 @@ func _run() -> void:
 		character.portrait = _path(row.get("portrait", ""))
 		for expression: String in row.get("face", {}):
 			character.face_shapes[expression] = PackedStringArray(row["face"][expression])
+		character.voice_light = _path(row.get("light", ""))
 		character.license = row["license"]
 		gallery.characters.append(character)
 	var error := ResourceSaver.save(gallery, AvatarGallery.PATH)
