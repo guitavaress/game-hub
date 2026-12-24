@@ -177,6 +177,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: os da 25.9.
   - Teste: `check_meeting`, `check_home_visit` e `check_avatars`: troca fora de hora, de quem não está presente, estragada, repetida e em rajada; a impostora com o carimbo da amiga que saiu não muda o avatar guardado.
   - Commit: `Fase 25.9.1: A troca de avatar na visita`
+  - **Resultado (2026-12-24):** a revisão aprovou, e as provas antigas agora falham em enganar o hub. Aceitos: quem troca duas vezes e sai em menos de 2 s perde a última troca; e uma casa mal-intencionada (na mesma rede, com o código) ainda deixa a visita lenta, entrando e saindo sem parar, mas não faz gravar nada.
 - [x] **25.10 Os acabamentos** — `5e46104`, 2026-12-23 (grande: shader · Opus, worker · high · trilha A)
   - Faz: neon, ouro, argila e contorno de desenho, em qualquer avatar, escolhidos numa linha comum às abas. O amigo vê o seu acabamento. O recorte do cabelo e da roupa continua valendo, e o neon brilha sem velar a tela.
   - Arquivos: `components/avatar/avatar_finish.gd` e `.gdshader` (novos), `components/avatar/avatar_model.gd`, `ui/avatar_panel.gd`.

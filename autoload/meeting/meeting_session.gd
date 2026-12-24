@@ -75,7 +75,8 @@ const MAX_VOICE_PER_SECOND: int = 60
 ## Entre uma troca de avatar mandada e a seguinte.
 const AVATAR_INTERVAL_MS: int = 2000
 ## Trocas aceitas de cada pessoa em AVATAR_WINDOW_MS: as 5 normais e mais o que uma rede
-## parada por uns segundos entrega de uma vez. (A última de quem é honesto nunca se perde.)
+## parada por uns segundos entrega de uma vez. (Quem fica nunca perde a última; quem troca duas
+## vezes e sai em menos de 2 s, sim.)
 const MAX_AVATARS_PER_WINDOW: int = 10
 const AVATAR_WINDOW_MS: int = 10000
 ## Quem conecta tem esse tempo para se apresentar (com o código).
