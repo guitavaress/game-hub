@@ -93,7 +93,7 @@ func _run() -> void:
 
 func _check_protocol() -> void:
 	print("== protocolo ==")
-	_check("a versão do protocolo é a 3", Protocol.VERSION == 3)
+	_check("a versão do protocolo é a 4", Protocol.VERSION == 4)
 	_check("BYE continua 9; VOICE e PEER_VOICE são 10 e 11", Protocol.Kind.BYE == 9
 			and Protocol.Kind.VOICE == 10 and Protocol.Kind.PEER_VOICE == 11)
 	var bytes := PackedByteArray([1, 2, 3, 4, 5])
@@ -779,7 +779,7 @@ func _check_evil_host_voice() -> void:
 	await _pump(func() -> bool: return false, 200)
 	_check("voz antes do WELCOME: ignorada, sem falta", _strikes(guest) == 0 and glog["voices"].is_empty()
 			and guest.get_state() == Session.State.JOINING)
-	t.send(link, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	t.send(link, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A, PackedByteArray()]]), true)
 	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
 	t.send_voice(link, Protocol.peer_voice(Protocol.HOST_ID, 1, PackedByteArray([1, 2, 3])))
 	await _pump(func() -> bool: return not glog["voices"].is_empty())

@@ -10,7 +10,8 @@ extends VBoxContainer
 ##     "●  Microfone aberto" e o botão que abre e fecha (a mesma tecla do jogo).
 ##
 ## Também cuida do que o encontro pede de fora do menu (a aba existe mesmo com o
-## menu fechado): os avisos "Um amigo chegou" e "Um amigo saiu", os problemas do
+## menu fechado): os avisos "Um amigo chegou" e "Um amigo saiu" (com o nome, quando
+## a pessoa é reconhecida na sua lista da Steam, Fase 25.9), os problemas do
 ## encontro e levar quem começa uma visita para dentro da casa (travel_to).
 ##
 ## Privacidade: o endereço e o código só aparecem nesta tela; nunca vão para o
@@ -59,6 +60,8 @@ var _mic_label: Label
 var _mic_button: Button
 ## O estado do último refresh (para levar à casa só na virada para VISITING).
 var _last_state: int = 0
+## O nome de quem foi reconhecido: na saída, o encontro já não sabe mais quem era.
+var _names: Dictionary[int, String] = {}
 
 
 func _ready() -> void:
@@ -71,6 +74,7 @@ func _ready() -> void:
 		meeting.connect("state_changed", _on_state_changed)
 		meeting.connect("peer_joined", _on_peer_joined)
 		meeting.connect("peer_left", _on_peer_left)
+		meeting.connect("peer_friend_changed", _on_peer_friend_changed)
 		meeting.connect("problem", _on_problem)
 		_last_state = _state()
 	if voice == null:
@@ -264,13 +268,23 @@ func _on_state_changed() -> void:
 		_go_home()
 
 
-func _on_peer_joined(_id: int) -> void:
-	_say("Um amigo chegou")
+## Sai antes do peer_joined, e também se a lista de amigos chegar com a visita já na casa.
+func _on_peer_friend_changed(id: int) -> void:
+	var friend := FriendsService.get_friend(meeting.call("get_peer_friend", id))
+	if friend != null:
+		_names[id] = friend.name
+	else:
+		_names.erase(id)
+
+
+func _on_peer_joined(id: int) -> void:
+	_say("%s chegou" % _names.get(id, "Um amigo"))
 	refresh()
 
 
-func _on_peer_left(_id: int) -> void:
-	_say("Um amigo saiu")
+func _on_peer_left(id: int) -> void:
+	_say("%s saiu" % _names.get(id, "Um amigo"))
+	_names.erase(id)
 	refresh()
 
 

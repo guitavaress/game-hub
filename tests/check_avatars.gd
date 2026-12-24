@@ -114,8 +114,11 @@ func _check_network() -> void:
 	_check("a maior receita cabe (%d de %d bytes)" % [bytes, Protocol.MAX_AVATAR_BYTES], bytes <= Protocol.MAX_AVATAR_BYTES)
 	var arrived := Protocol.parse(Protocol.hello("1234", full))
 	_check("ela chega inteira do outro lado", AvatarSpec.from_dict(arrived.get("avatar", {})).to_dict() == full)
-	var welcome := Protocol.parse(Protocol.welcome(3, {}, [[1, full], [2, full]]))
-	_check("e também no pacote de boas-vindas", welcome.get("peers", {}).get(2, {}) == full)
+	var stamp := Protocol.stamp("1234", FRIEND)
+	var bytes_of_three := Protocol.welcome(4, {}, [[1, full, stamp], [2, full, stamp], [3, full, stamp]])
+	var welcome := Protocol.parse(bytes_of_three)
+	_check("e também no pacote de boas-vindas, com três pessoas (%d bytes)" % bytes_of_three.size(), stamp.size() == 16
+			and [1, 2, 3].all(func(id: int) -> bool: return welcome.get("peers", {}).get(id, {}) == full))
 	var old := {"version": 1, "body": "human", "colors": {"skin": "#8d5524"}}
 	_check("a receita 1 passa como veio", Protocol.clean_avatar(old) == old)
 	var too_many := PackedByteArray()
@@ -256,9 +259,10 @@ func _check_files() -> void:
 		avatars.free()
 
 	# Amigos demais: sai o que mudou há mais tempo, e o arquivo cabe no teto.
+	# Os números descem: a ordem da mudança não pode se confundir com a dos SteamIDs.
 	var friends := PackedStringArray()
 	for i in 301:
-		friends.append(str(76561190000001000 + i))
+		friends.append(str(76561190000001300 - i))
 	service._friend_ids = friends
 	_clean_folder()
 	avatars = _open_avatars()
@@ -268,9 +272,15 @@ func _check_files() -> void:
 	avatars = _open_avatars()
 	_check("guarda os 300 amigos mais recentes", not avatars._friends.has(friends[0])
 			and avatars._friends.has(friends[1]) and avatars._friends.has(friends[300]))
+	var size := FileAccess.get_file_as_bytes(FOLDER.path_join("amigos.json")).size()
+	_check("300 amigos com a maior receita cabem no teto do arquivo (%d KB de %d)" % [size / 1024, avatars.MAX_FILE_BYTES / 1024],
+			avatars._friends.size() == 300 and size < avatars.MAX_FILE_BYTES)
+	avatars.remember_friend(friends[0], _full_recipe())
+	_check("reaberto, ainda sai o que mudou há mais tempo", avatars._friends.has(friends[0]) and not avatars._friends.has(friends[1])
+			and avatars._friends.has(friends[2]) and avatars._friends.has(friends[300]))
 	service._friend_ids = PackedStringArray()
-	avatars.remember_friend(friends[1], _full_recipe("man"))
-	_check("sem a lista de amigos, ninguém é guardado", avatars.recipe_for_friend(friends[1]).body == "woman")
+	avatars.remember_friend(friends[2], _full_recipe("man"))
+	_check("sem a lista de amigos, ninguém é guardado", avatars.recipe_for_friend(friends[2]).body == "woman")
 	avatars.free()
 	_clean_folder()
 

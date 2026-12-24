@@ -10,6 +10,7 @@ extends Node3D
 ##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool, "g": int})
 ##   remoto.attach_voice(alto_falante)  # opcional (Fase 21.8): a voz sai da cabeça
 ##                                     # e mexe a boca (25.6: get_level() dele, se tiver)
+##   remoto.attach_plate(plaquinha)     # opcional (Fase 25.9): fica acima da cabeça
 ##
 ## A pose é a do contrato: "p" = posição local (relativa ao pai, nos pés), "y" =
 ## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão,
@@ -45,8 +46,18 @@ const MIN_PATH: float = 0.02
 const MAX_FALL: float = 4.8
 ## A altura da boca, acima dos pés (m): onde a voz sai (o corpo tem 1,7 m).
 const VOICE_HEIGHT: float = 1.55
+## O vão entre o alto da cabeça e a plaquinha (m), o mesmo dos hologramas.
+const PLATE_GAP: float = 0.1
+## Quão depressa a plaquinha acompanha a cabeça (por segundo). Devagar: ela desce com quem
+## senta ou deita, mas não balança com o passo nem com a dança.
+const PLATE_FOLLOW: float = 3.0
 
 var _body: AvatarBody
+var _plate: Node3D
+## Onde está a cabeça, já com a pose da cama e dos gestos (muda com o modelo do corpo).
+var _head: BoneAttachment3D
+## Do osso da cabeça até a plaquinha (m), com o corpo em pé.
+var _plate_rise: float = 0.0
 ## Relógio próprio (s), somado a cada quadro: o teste o avança por step().
 var _clock: float = 0.0
 ## Amostras {"t": s, "p": Vector3, "y": float, "v": float, "f": bool, "g": int}, em ordem de tempo.
@@ -117,9 +128,38 @@ func attach_voice(speaker: Node3D) -> void:
 ## O alto-falante preso agora (null sem voz), para o teste.
 func get_voice() -> Node3D:
 	for child in get_children():
-		if child != _body and child is Node3D:
+		if child != _body and child != _plate and child is Node3D:
 			return child
 	return null
+
+
+## Prende a plaquinha acima da cabeça. Ela vem pronta: o avatar não sabe o que ela mostra,
+## só a leva junto, na altura do personagem que ele usa agora. Chame depois do add_child.
+func attach_plate(plate: Node3D) -> void:
+	_plate = plate
+	add_child(plate)
+	_body.model_changed.connect(_find_head)
+	_find_head()
+
+
+## O corpo trocou de modelo (o esqueleto é outro): acha a cabeça e põe a plaquinha no lugar.
+func _find_head() -> void:
+	var skeleton := _body.get_skeleton()
+	_head = BoneAttachment3D.new()
+	_head.bone_name = AvatarClips.HEAD
+	skeleton.add_child(_head)
+	var bone := skeleton.find_bone(AvatarClips.HEAD)
+	var standing := to_local(skeleton.global_transform * skeleton.get_bone_global_rest(bone).origin).y
+	_plate_rise = _body.height - standing + PLATE_GAP
+	_plate.position = Vector3(0.0, _body.height + PLATE_GAP, 0.0)
+
+
+## A plaquinha segue a cabeça: na cama ou no chão, ela desce junto.
+func _follow_head(delta: float) -> void:
+	if _plate == null or _head == null or not _head.is_inside_tree():
+		return
+	var wanted := to_local(_head.global_position) + Vector3.UP * _plate_rise
+	_plate.position = _plate.position.lerp(wanted, 1.0 - exp(-PLATE_FOLLOW * delta))
 
 
 ## As camadas de desenho do corpo (a casa usa).
@@ -144,6 +184,7 @@ func step(delta: float) -> void:
 	if _alpha > 0.0:
 		_body.move(_shown_velocity, _shown_floor)
 	_update_gesture(AvatarGestures.NONE if silent else _shown_gesture)
+	_follow_head(delta)
 
 
 ## A boca (ou a luz do capacete) segue a força do alto-falante preso. Sem ele

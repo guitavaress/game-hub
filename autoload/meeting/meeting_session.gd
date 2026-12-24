@@ -11,6 +11,11 @@ extends RefCounted
 ## avatar de cada um (o dicionário do AvatarSpec), a "sala" de quem convida (um
 ## dicionário que a casa preenche) e a pose de cada um.
 ##
+## QUEM É AMIGO (Fase 25.9): cada um manda um carimbo (MeetingProtocol.stamp), e não o
+## SteamID. A sessão faz a mesma conta para a lista de amigos que recebe (set_friends) e
+## diz quem é quem (get_peer_friend, peer_friend_changed). Só vale o carimbo de uma pessoa
+## só: dois presentes com o mesmo, ou alguém com o meu, e ninguém ali é reconhecido.
+##
 ## Defesas (o que chega é de outra pessoa):
 ##   - todo pacote passa pelo MeetingProtocol.parse; o que não passa é jogado
 ##     fora e vale uma "falta". Com MAX_STRIKES faltas, a conexão é fechada;
@@ -43,6 +48,9 @@ signal peer_pose(id: int, pose: Dictionary)
 ## Um pedaço da voz de alguém (Fase 21.8): o número do quadro (0 a 65535) e o
 ## pacote Opus, já conferidos (o tamanho e a faixa, não o som).
 signal peer_voice(id: int, frame: int, bytes: PackedByteArray)
+## Mudou quem esta pessoa é na minha lista de amigos: pergunte ao get_peer_friend. Para quem
+## está chegando, sai logo antes do peer_joined.
+signal peer_friend_changed(id: int)
 ## A sala mudou (do lado de quem visita: chegou, mudou ou acabou a de quem convida).
 signal room_changed
 ## Algo deu errado (1ª linha = título do aviso, o resto = o que fazer).
@@ -107,15 +115,18 @@ var clock_offset_ms: int = 0
 var _make_transport: Callable
 var _transport: MeetingTransport
 var _state: State = State.OFF
-var _code: String = ""            # quem convida: o código que confere a entrada
+var _code: String = ""            # o código do encontro (o meu ou o de quem me convidou): confere a entrada e entra nos carimbos
 var _lan_address: String = ""     # quem convida: o endereço desta máquina na rede
-var _join_code: String = ""       # quem visita: o código digitado (até ser mandado)
 var _my_id: int = 0
 var _my_avatar: Dictionary = {}
+var _my_stamp: PackedByteArray = []  # o SteamID não fica guardado, só o carimbo
 var _own_room: Dictionary = {}    # a minha sala (set_room)
 var _visit_room: Dictionary = {}  # a sala de quem me convidou
 var _links: Dictionary[int, Link] = {}
 var _present: Dictionary[int, Dictionary] = {}  # id -> avatar de quem está aqui (menos eu)
+var _stamps: Dictionary[int, PackedByteArray] = {}  # id -> o carimbo que a pessoa mandou
+var _friend_ids: PackedStringArray = []         # os meus amigos da Steam (set_friends)
+var _known: Dictionary[int, String] = {}        # id -> o SteamID do amigo que é esta pessoa
 var _pending_pose: Dictionary = {}
 var _last_pose_ms: int = -1000000
 var _join_deadline_ms: int = 0
@@ -138,7 +149,8 @@ func _init(make_transport: Callable = Callable()) -> void:
 # --- O que se pode pedir -----------------------------------------------------
 
 ## Abre a casa nessa porta (0 = uma porta livre qualquer; os testes usam).
-func host(port: int, avatar: Dictionary) -> Error:
+## steam_id: o meu, só para fazer o carimbo ("" = não sei; vou sem carimbo).
+func host(port: int, avatar: Dictionary, steam_id: String = "") -> Error:
 	if _state != State.OFF:
 		return ERR_ALREADY_IN_USE
 	if port < 0 or port > 65535:
@@ -152,6 +164,7 @@ func host(port: int, avatar: Dictionary) -> Error:
 	_my_id = HOST_ID
 	_my_avatar = MeetingProtocol.clean_avatar(avatar)
 	_code = _new_code()
+	_my_stamp = MeetingProtocol.stamp(_code, steam_id)
 	# Lido uma vez, ao abrir (a lista das placas de rede não é barata).
 	_lan_address = MeetingProtocol.pick_lan_address(IP.get_local_addresses())
 	_wrong_codes = 0
@@ -162,8 +175,8 @@ func host(port: int, avatar: Dictionary) -> Error:
 
 
 ## Tenta entrar na casa de alguém. address: "ip" ou "ip:porta" (sem porta, vale
-## default_port). code: os 4 dígitos que quem convida mostra.
-func join(address: String, code: String, default_port: int, avatar: Dictionary) -> Error:
+## default_port). code: os 4 dígitos que quem convida mostra. steam_id: como no host().
+func join(address: String, code: String, default_port: int, avatar: Dictionary, steam_id: String = "") -> Error:
 	if _state != State.OFF:
 		return ERR_ALREADY_IN_USE
 	var target := MeetingProtocol.parse_address(address, default_port)
@@ -179,7 +192,8 @@ func join(address: String, code: String, default_port: int, avatar: Dictionary) 
 		_report("Encontro: não consegui procurar a casa\nConfira a rede deste computador.")
 		return ERR_CANT_CONNECT
 	_attach(transport)
-	_join_code = clean_code
+	_code = clean_code
+	_my_stamp = MeetingProtocol.stamp(_code, steam_id)
 	_my_avatar = MeetingProtocol.clean_avatar(avatar)
 	_join_deadline_ms = _now() + JOIN_TIMEOUT_MS
 	_set_state(State.JOINING)
@@ -239,6 +253,19 @@ func get_peers() -> Array[int]:
 func get_peer_avatar(id: int) -> Dictionary:
 	var avatar: Dictionary = _present.get(id, {})
 	return avatar.duplicate(true)
+
+
+## Os SteamIDs dos meus amigos. A lista pode chegar ou mudar no meio do encontro: quem está
+## presente é conferido de novo.
+func set_friends(steam_ids: PackedStringArray) -> void:
+	_friend_ids = steam_ids
+	_recognize()
+
+
+## O SteamID do amigo que é esta pessoa, ou "" (não reconhecida). Só para perguntar à minha
+## lista de amigos: não vai para log, aviso nem nome de nó.
+func get_peer_friend(id: int) -> String:
+	return _known.get(id, "")
 
 
 ## A minha sala (quem convida). Opaca para o encontro, mas pequena e só de
@@ -301,8 +328,7 @@ func _on_connected(id: int) -> void:
 	link.opened_ms = _now()
 	_links[id] = link
 	if _state == State.JOINING and id == MeetingTransport.HOST_LINK:
-		_transport.send(id, MeetingProtocol.hello(_join_code, _my_avatar), true)
-		_join_code = ""
+		_transport.send(id, MeetingProtocol.hello(_code, _my_avatar, _my_stamp), true)
 
 
 func _on_disconnected(id: int, reason: int) -> void:
@@ -396,14 +422,14 @@ func _on_hello(id: int, link: Link, message: Dictionary) -> void:
 		_refuse(id, link, MeetingProtocol.Refusal.FULL)
 		return
 	var avatar: Dictionary = message["avatar"]
-	var others: Array = [[HOST_ID, _my_avatar]]
+	var stamp: PackedByteArray = message["stamp"]
+	var others: Array = [[HOST_ID, _my_avatar, _my_stamp]]
 	for other in get_peers():
-		others.append([other, _present[other]])
+		others.append([other, _present[other], _stamps[other]])
 	_transport.send(id, MeetingProtocol.welcome(id, _own_room, others), true)
-	_broadcast(MeetingProtocol.peer_joined(id, avatar), true, id)
+	_broadcast(MeetingProtocol.peer_joined(id, avatar, stamp), true, id)
 	link.welcomed = true
-	_present[id] = avatar
-	peer_joined.emit(id)
+	_arrive(id, avatar, stamp)
 
 
 func _refuse(id: int, link: Link, reason: MeetingProtocol.Refusal) -> void:
@@ -433,12 +459,11 @@ func _lock() -> void:
 func _remove_guest(id: int) -> void:
 	if not _present.has(id):
 		return
-	_present.erase(id)
 	var link: Link = _links.get(id)
 	if link != null:
 		link.welcomed = false
 	_broadcast(MeetingProtocol.peer_left(id), true, id)
-	peer_left.emit(id)
+	_depart(id)
 
 
 ## Fecha com calma (o que está na fila sai antes); cai à força depois de CLOSING_GRACE_MS.
@@ -493,16 +518,14 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 			if id == _my_id or _present.has(id) or _present.size() >= MeetingProtocol.MAX_PEOPLE - 1:
 				_strike(host_link, link)
 				return
-			_present[id] = message["avatar"]
-			peer_joined.emit(id)
+			_arrive(id, message["avatar"], message["stamp"])
 		MeetingProtocol.Kind.PEER_LEFT when _state == State.VISITING:
 			var id: int = message["id"]
 			if id == HOST_ID or not _present.has(id):
 				_strike(host_link, link)
 				return
-			_present.erase(id)
 			_voice_rates.erase(id)
-			peer_left.emit(id)
+			_depart(id)
 		MeetingProtocol.Kind.ROOM when _state == State.VISITING:
 			_visit_room = message["room"]
 			room_changed.emit()
@@ -547,6 +570,7 @@ func _on_welcome(link: Link, message: Dictionary) -> void:
 	_visit_room = message["room"]
 	for id: int in peers:
 		_present[id] = peers[id]
+		_stamps[id] = message["stamps"][id]
 	# Cada sinal pode chamar leave(): se a sessão mudou, para aqui (nada de
 	# peer_joined depois do peer_left).
 	var epoch := _epoch
@@ -554,6 +578,8 @@ func _on_welcome(link: Link, message: Dictionary) -> void:
 	if epoch != _epoch:
 		return
 	room_changed.emit()
+	if epoch == _epoch:
+		_recognize()
 	for id in get_peers():
 		if epoch != _epoch:
 			return
@@ -582,6 +608,53 @@ func _report_not_found() -> void:
 
 
 # --- Comum aos dois lados ----------------------------------------------------
+
+## Alguém chegou, com a casa já aberta para mim. O amigo é reconhecido antes do aviso: quem
+## ouve o peer_joined já sabe quem é.
+func _arrive(id: int, avatar: Dictionary, stamp: PackedByteArray) -> void:
+	_present[id] = avatar
+	_stamps[id] = stamp
+	var epoch := _epoch
+	_recognize()
+	if epoch == _epoch:
+		peer_joined.emit(id)
+
+
+func _depart(id: int) -> void:
+	_present.erase(id)
+	_stamps.erase(id)
+	_known.erase(id)
+	var epoch := _epoch
+	peer_left.emit(id)
+	# Quem tinha o mesmo carimbo pode voltar a ser reconhecido (o amigo que caiu e entrou de novo).
+	if epoch == _epoch:
+		_recognize()
+
+
+## Acha de quem é cada carimbo, na minha lista de amigos, e avisa só o que mudou. O carimbo
+## vazio, o igual ao meu e o que está em duas pessoas não são de ninguém.
+func _recognize() -> void:
+	var owners: Dictionary[String, int] = {}  # o carimbo em texto -> quem o mandou (0 = mais de um)
+	for id in _stamps:
+		var stamp := _stamps[id]
+		if not stamp.is_empty() and stamp != _my_stamp:
+			var key := stamp.hex_encode()
+			owners[key] = 0 if owners.has(key) else id
+	var known: Dictionary[int, String] = {}
+	if not owners.is_empty():
+		for steam_id in _friend_ids:
+			var id: int = owners.get(MeetingProtocol.stamp(_code, steam_id).hex_encode(), 0)
+			if id != 0:
+				known[id] = steam_id
+	var before := _known
+	_known = known
+	var epoch := _epoch
+	for id in get_peers():
+		if known.get(id, "") != before.get(id, ""):
+			peer_friend_changed.emit(id)
+			if epoch != _epoch:
+				return
+
 
 ## Um pacote inválido. Com MAX_STRIKES, a conexão fecha.
 func _strike(id: int, link: Link) -> void:
@@ -661,10 +734,12 @@ func _close(say_bye: bool) -> void:
 	_links.clear()
 	var gone := get_peers()
 	_present.clear()
+	_stamps.clear()
+	_known = {}
 	var had_visit_room := not _visit_room.is_empty()
 	_visit_room = {}
 	_code = ""
-	_join_code = ""
+	_my_stamp = PackedByteArray()
 	_my_id = 0
 	_pending_pose = {}
 	_voice_rates.clear()

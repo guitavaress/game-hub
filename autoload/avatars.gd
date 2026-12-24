@@ -175,7 +175,9 @@ func _write(file_name: String, data: Dictionary) -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(folder)
 	var file := FileAccess.open(_new_path(file_name), FileAccess.WRITE)
-	var ok := file != null and file.store_string(JSON.stringify(data))
+	# Sem ordenar as chaves (o false): a ordem dos amigos no arquivo é a da mudança, e é por ela
+	# que sai o mais antigo.
+	var ok := file != null and file.store_string(JSON.stringify(data, "", false))
 	if file != null:
 		file.close()
 	if not ok or DirAccess.rename_absolute(_new_path(file_name), folder.path_join(file_name)) != OK:
