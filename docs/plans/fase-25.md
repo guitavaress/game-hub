@@ -102,7 +102,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 
 - **Trilha A (a receita, o Provador e os amigos):** 25.1 → 25.7 → 25.4 → 25.8 → 25.9 → 25.9.1 → 25.10 → 25.11, e depois 25.14 → 25.15 → 25.16 → 25.18.
 - **Trilha B (modelos, luz e corpo):** 25.2 → 25.3 → 25.5 → 25.6, e depois 25.12 → 25.13 → 25.17 → 25.19 → 25.20 → 25.20.1 → 25.21.
-- **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 espera a 25.14; a 25.18 espera a 25.17. A 25.12 pode começar com a galeria ainda em andamento.
+- **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 anda junto com a 25.13 (mudou em 2026-12-24: o arquivo novo dela não depende do Montar; o que as duas mudam no `avatar_model.gd` entra na 25.14); a 25.18 espera a 25.17. A 25.12 pode começar com a galeria ainda em andamento.
 
 **Parte 1: a galeria (Release 0.25.0)**
 - [x] **25.1 A receita e a porta única** — `73d3b14`, 2026-12-23 (grande: contrato e dado salvo · Opus, worker · high · trilha A · revisão de risco)
@@ -307,7 +307,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-23: **a luz do espelho (25.2) custa 0,017 ms na tela escondida, e o provador da cabana fica em 41 de 255 às 22h** (antes: 150). A meta era 35; aceito, porque sem barra nenhuma ela já dá 33.
 - 2026-12-23: **olhando reto para baixo (25.3),** a malha sem cabeça ganhou um remendo da cor da roupa na gola de sete personagens. O Abacate mostra só os braços e as pernas.
 - 2026-12-23: **a licença dos 15 da galeria** foi conferida na lista da coleção: são das séries R1, R2 e R3 da 100Avatars (Polygonal Mind), CC0.
-- 2026-12-23: **a prova do Montar (25.12) deu certo,** e espera o seu "segue". O que ela muda no plano:
+- 2026-12-23: **a prova do Montar (25.12) deu certo,** e o dono disse "segue" em 2026-12-24, depois de abrir a amostra. O que ela muda no plano:
   - a roupa é vestida na hora de montar, e a forma mora só no corpo (no lugar das formas de mistura em cada peça);
   - o teto da pasta das peças passa de 18 para 25 MB, para as pinturas ficarem no formato que a placa lê direto;
   - ficam fora um cabelo que tapa o rosto, dois calçados em que a meia fura e as peças que não são CC0;
