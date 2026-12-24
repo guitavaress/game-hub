@@ -23,5 +23,7 @@ extends Resource
 ## Para quem não tem boca (o astronauta): a voz dele é LUZ. A imagem é a máscara, na pintura
 ## do modelo, do que acende (branco) com a fala. "" = não acende nada.
 @export_file("*.png") var voice_light: String = ""
+## O que balança (o rabo, a orelha, a capa), no formato do VrmReader._read_springs. Vazio = nada.
+@export var springs: Dictionary = {}
 ## A licença e quem fez, numa linha.
 @export var license: String = ""

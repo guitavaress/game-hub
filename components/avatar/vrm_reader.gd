@@ -40,6 +40,8 @@ const MAX_SPRINGS: int = 256
 const MAX_SECONDS: float = 30.0
 const MAX_TEXT: int = 80
 const FAR: float = 1000000.0
+## No 0.x, o último osso do cabelo também balança: ele tem uma ponta invisível deste tamanho (m).
+const V0_TIP: float = 0.07
 ## Depois de ajustado, nada do corpo fica mais longe (m) do quadril do que isto.
 const MAX_REACH: float = 10.0
 ## Um osso do braço ou da perna mais curto (m) que isto não dobra.
@@ -226,7 +228,8 @@ static func inspect(path: String) -> Dictionary:
 ## inspect(), e mais:
 ##   "scene"      PackedScene, igual à de um personagem (AvatarModel.from_scene);
 ##   "character"  AvatarCharacter com a altura, o rosto, o nome e a licença (sem id nem arquivo);
-##   "springs"    o balanço do cabelo e da roupa, já nas medidas do hub (_read_springs).
+##   "springs"    o balanço do cabelo e da roupa, já nas medidas do hub (_read_springs). A cena já o
+##                leva junto (AvatarSway.META): quem veste o corpo não precisa entregá-lo.
 static func load_model(path: String) -> Dictionary:
 	AvatarClips.library()  # a primeira carga dela é aqui, e não na outra thread
 	var reader := VrmReader.new()
@@ -874,7 +877,8 @@ func _build() -> Dictionary:
 	var materials := _paint()
 	if not _code.is_empty():
 		return {}
-	var scene := _make_scene(materials, place)
+	var springs := _read_springs(place)
+	var scene := _make_scene(materials, place, springs)
 	var character := AvatarCharacter.new()
 	var report := _report()
 	character.display_name = report["name"]
@@ -882,7 +886,7 @@ func _build() -> Dictionary:
 	character.height = _bone_named[AvatarClips.HEAD_TOP].at.y
 	for expression in _shape_names():
 		character.face_shapes[expression] = PackedStringArray([expression])
-	return {"scene": scene, "character": character, "springs": _read_springs(place)}
+	return {"scene": scene, "character": character, "springs": springs}
 
 
 ## Um arquivo feito para dar trabalho (as mesmas listas lidas milhares de vezes) não segura a thread.
@@ -1408,9 +1412,10 @@ func _brightest(materials: Dictionary[int, StandardMaterial3D]) -> float:
 
 # --- A cena, igual à de um personagem --------------------------------------------------------
 
-func _make_scene(materials: Dictionary[int, StandardMaterial3D], place: Transform3D) -> PackedScene:
+func _make_scene(materials: Dictionary[int, StandardMaterial3D], place: Transform3D, springs: Dictionary) -> PackedScene:
 	var top := Node3D.new()
 	top.name = "Avatar"
+	top.set_meta(AvatarSway.META, springs)
 	var armature := Node3D.new()
 	armature.name = "Armature"
 	top.add_child(armature)
@@ -1591,12 +1596,14 @@ func _file_axes(bone: Bone, place: Transform3D, skeleton: Skeleton3D) -> Quatern
 			* skeleton.get_bone_global_rest(bone.index).basis.get_rotation_quaternion()).normalized()
 
 
-## O BALANÇO do cabelo e da roupa, para a 25.19. Os nomes são os dos ossos do corpo novo, e as
+## O BALANÇO do cabelo e da roupa (AvatarSway). Os nomes são os dos ossos do corpo novo, e as
 ## medidas, em metros, nos eixos deles:
 ##   "chains"     [{"bones": da raiz à ponta, e um número por osso em "stiffness", "drag", "gravity"
-##                (um Vector3) e "radius"; "colliders": quais dos de baixo a seguram}];
+##                (um Vector3) e "radius"; "colliders": quais dos de baixo a seguram; "tip":
+##                quanto (m) a corrente segue além do último osso, 0 = acaba nele}];
 ##   "colliders"  [{"bone", "from", "to" (iguais = uma bola), "radius"}].
 ## O balanço é só um enfeite: se um número dele não bate, ou se é demais, o corpo entra sem ele.
+## O que é número, mas absurdo, sai na ponta da faixa (AvatarSway.clean).
 func _read_springs(place: Transform3D) -> Dictionary:
 	var springs := {"chains": [] as Array[Dictionary], "colliders": [] as Array[Dictionary]}
 	if _is_v1:
@@ -1606,10 +1613,11 @@ func _read_springs(place: Transform3D) -> Dictionary:
 	if not _code.is_empty():
 		_code = ""
 		return {"chains": [] as Array[Dictionary], "colliders": [] as Array[Dictionary]}
-	return springs
+	return AvatarSway.clean(springs)
 
 
-## Uma lista do balanço: nenhuma passa de MAX_SPRINGS.
+## Uma lista do balanço: nenhuma passa de MAX_SPRINGS. (Nem as bolas todas juntas: no 0.x, cada
+## grupo tem a sua lista.)
 func _few(from: Dictionary, key: String) -> Array[Dictionary]:
 	var found := _objects(from, key)
 	if found.size() > MAX_SPRINGS:
@@ -1684,7 +1692,7 @@ func _read_springs_v0(springs: Dictionary, place: Transform3D) -> void:
 			var joints: Array[Dictionary] = []
 			joints.resize(nodes.size())
 			joints.fill(joint)
-			_add_chain(springs, nodes, joints, "stiffiness", "hitRadius", held, place)  # escrito assim mesmo no 0.x
+			_add_chain(springs, nodes, joints, "stiffiness", "hitRadius", held, place, V0_TIP)  # escrito assim mesmo no 0.x
 
 
 func _xyz(from: Dictionary) -> Vector3:
@@ -1692,7 +1700,7 @@ func _xyz(from: Dictionary) -> Vector3:
 
 
 func _add_chain(springs: Dictionary, nodes: PackedInt32Array, joints: Array[Dictionary], stiffness: String, radius: String,
-		held: Array[PackedInt32Array], place: Transform3D) -> void:
+		held: Array[PackedInt32Array], place: Transform3D, tip: float = 0.0) -> void:
 	var chain := {"bones": [] as Array[StringName], "stiffness": PackedFloat32Array(), "drag": PackedFloat32Array(),
 			"gravity": PackedVector3Array(), "radius": PackedFloat32Array(), "colliders": PackedInt32Array()}
 	for i in nodes.size():
@@ -1706,7 +1714,7 @@ func _add_chain(springs: Dictionary, nodes: PackedInt32Array, joints: Array[Dict
 		chain.gravity.append(place.basis.orthonormalized() * Vector3(down[0], down[1], down[2]).normalized()
 				* _number(joints[i], "gravityPower", 0.0, 0.0, FAR))
 		chain.radius.append(_number(joints[i], radius, 0.0, 0.0, FAR) * place.basis.get_scale().x)
-	if nodes.size() < 2:
+	if nodes.size() < 2 and tip == 0.0:
 		return
 	if _is_late():
 		return
@@ -1715,10 +1723,15 @@ func _add_chain(springs: Dictionary, nodes: PackedInt32Array, joints: Array[Dict
 		for collider in group:
 			once[collider] = true
 	chain.colliders = PackedInt32Array(once.keys())
+	chain["tip"] = tip * place.basis.get_scale().x
 	springs.chains.append(chain)
 
 
 func _add_collider(springs: Dictionary, node: int, from: Vector3, to: Vector3, radius: float, place: Transform3D) -> void:
+	if springs.colliders.size() >= MAX_SPRINGS:
+		_fail("estragado")
+	if not _code.is_empty():
+		return
 	var bone := _bones[_nearest_bone(node)]
 	var to_bone := Transform3D(_axes_of(bone.name), bone.at).affine_inverse() * place * (_world[node] if node >= 0 else Transform3D.IDENTITY)
 	springs.colliders.append({"bone": bone.name, "from": to_bone * from, "to": to_bone * to, "radius": radius * place.basis.get_scale().x})

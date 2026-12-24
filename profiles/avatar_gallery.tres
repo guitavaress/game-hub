@@ -53,6 +53,18 @@ face_shapes = Dictionary[String, PackedStringArray]({
 "o": PackedStringArray("o"),
 "u": PackedStringArray("u")
 })
+springs = {
+"chains": Array[Dictionary]([{
+"bones": Array[StringName]([&"Tail_Root", &"Tail01", &"Tail02", &"Tail03", &"Tail04", &"Tail05"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.4, 0.4, 0.4, 0.4, 0.4, 0.4),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0, 0, 0, 0, 0),
+"stiffness": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"tip": 0.2
+}]),
+"colliders": Array[Dictionary]([])
+}
 license = "CC0 1.0, da coleção 100Avatars"
 
 [sub_resource type="Resource" id="Resource_ps5oa"]
@@ -70,6 +82,26 @@ face_shapes = Dictionary[String, PackedStringArray]({
 "o": PackedStringArray("o"),
 "u": PackedStringArray("u")
 })
+springs = {
+"chains": Array[Dictionary]([{
+"bones": Array[StringName]([&"bn_L_ear_01", &"bn_L_ear_02", &"bn_L_ear_end"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.709, 0.709, 0.709),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0, 0),
+"stiffness": PackedFloat32Array(3.2, 3.2, 3.2),
+"tip": 0.0
+}, {
+"bones": Array[StringName]([&"bn_R_ear_01", &"bn_R_ear_02", &"bn_R_ear_end"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.709, 0.709, 0.709),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0, 0),
+"stiffness": PackedFloat32Array(3.2, 3.2, 3.2),
+"tip": 0.0
+}]),
+"colliders": Array[Dictionary]([])
+}
 license = "CC0 1.0, da coleção 100Avatars"
 
 [sub_resource type="Resource" id="Resource_y1kfo"]
@@ -87,6 +119,18 @@ face_shapes = Dictionary[String, PackedStringArray]({
 "o": PackedStringArray("o"),
 "u": PackedStringArray("u")
 })
+springs = {
+"chains": Array[Dictionary]([{
+"bones": Array[StringName]([&"joint1", &"joint2"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.4, 0.4),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0),
+"stiffness": PackedFloat32Array(2, 2),
+"tip": 0.3
+}]),
+"colliders": Array[Dictionary]([])
+}
 license = "CC0 1.0, da coleção 100Avatars"
 
 [sub_resource type="Resource" id="Resource_guyfw"]
@@ -136,6 +180,18 @@ face_shapes = Dictionary[String, PackedStringArray]({
 "o": PackedStringArray("o"),
 "u": PackedStringArray("u")
 })
+springs = {
+"chains": Array[Dictionary]([{
+"bones": Array[StringName]([&"Tail01", &"Tail02", &"Tail03", &"Tail04"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.4, 0.4, 0.4, 0.4),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0, 0, 0),
+"stiffness": PackedFloat32Array(1, 1, 1, 1),
+"tip": 0.1
+}]),
+"colliders": Array[Dictionary]([])
+}
 license = "CC0 1.0, da coleção 100Avatars"
 
 [sub_resource type="Resource" id="Resource_4083t"]
@@ -153,6 +209,18 @@ face_shapes = Dictionary[String, PackedStringArray]({
 "o": PackedStringArray("o"),
 "u": PackedStringArray("u")
 })
+springs = {
+"chains": Array[Dictionary]([{
+"bones": Array[StringName]([&"Tail1", &"Tail2", &"Tail3", &"Tail4", &"Tail5", &"Tail6"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.4, 0.4, 0.4, 0.4, 0.4, 0.4),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0, 0, 0, 0, 0),
+"stiffness": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"tip": 0.2
+}]),
+"colliders": Array[Dictionary]([])
+}
 license = "CC0 1.0, da coleção 100Avatars"
 
 [sub_resource type="Resource" id="Resource_x8ori"]
@@ -220,6 +288,18 @@ face_shapes = Dictionary[String, PackedStringArray]({
 "o": PackedStringArray("o"),
 "u": PackedStringArray("u")
 })
+springs = {
+"chains": Array[Dictionary]([{
+"bones": Array[StringName]([&"tail01", &"tail02", &"tail03", &"tail04"]),
+"colliders": PackedInt32Array(),
+"drag": PackedFloat32Array(0.4, 0.4, 0.4, 0.4),
+"gravity": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"radius": PackedFloat32Array(0, 0, 0, 0),
+"stiffness": PackedFloat32Array(1, 1, 1, 1),
+"tip": 0.0
+}]),
+"colliders": Array[Dictionary]([])
+}
 license = "CC0 1.0, da coleção 100Avatars"
 
 [sub_resource type="Resource" id="Resource_620nc"]

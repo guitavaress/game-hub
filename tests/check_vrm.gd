@@ -424,8 +424,40 @@ func _check_springs(made: Dictionary, skeleton: Skeleton3D) -> void:
 		ok = chain.bones.size() == 2 and skeleton.get_bone_parent(skeleton.find_bone(chain.bones[0])) == skeleton.find_bone("Head") \
 				and skeleton.get_bone_parent(skeleton.find_bone(chain.bones[1])) == skeleton.find_bone(chain.bones[0]) \
 				and chain.stiffness == PackedFloat32Array([2.0, 2.0]) and chain.gravity[0].is_equal_approx(Vector3(0.0, -0.5, 0.0)) \
+				and is_equal_approx(chain.tip, VrmReader.V0_TIP if made.version == "0.x" else 0.0) \
 				and chain.colliders == PackedInt32Array([0]) and ball.bone == &"Head" and at.distance_to(Vector3(0.0, 1.65, 0.0)) < 0.001 and is_equal_approx(ball.radius, 0.1)
 	_check("o balanço: a corrente do cabelo e a bola da cabeça", ok)
+
+
+## O teto de correntes e de juntas, num esqueleto cheio delas.
+func _check_ceiling() -> void:
+	for bones_each: int in [2, 5]:
+		var skeleton := Skeleton3D.new()
+		root.add_child(skeleton)
+		var body := AvatarBody.new()
+		root.add_child(body)
+		var chains: Array[Dictionary] = []
+		for i in 200:
+			var chain := {"bones": [] as Array[StringName], "stiffness": PackedFloat32Array(), "drag": PackedFloat32Array(),
+					"gravity": PackedVector3Array(), "radius": PackedFloat32Array(), "colliders": PackedInt32Array(), "tip": 0.0}
+			for k in bones_each:
+				var bone := skeleton.add_bone("c%d_%d" % [i, k])
+				if k > 0:
+					skeleton.set_bone_parent(bone, bone - 1)
+				skeleton.set_bone_rest(bone, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 0.0)))
+				chain.bones.append(StringName("c%d_%d" % [i, k]))
+				chain.stiffness.append(1.0)
+				chain.drag.append(0.4)
+				chain.gravity.append(Vector3.ZERO)
+				chain.radius.append(0.0)
+			chains.append(chain)
+		var sway := AvatarSway.new()
+		skeleton.add_child(sway)
+		sway.setup(body, skeleton, {"chains": chains, "colliders": []})
+		var most := mini(AvatarSway.MAX_CHAINS, AvatarSway.MAX_JOINTS / bones_each)
+		_check("200 correntes de %d ossos: valem as %d primeiras" % [bones_each, most], sway.get_setting_count() == most)
+		body.free()
+		skeleton.free()
 
 
 ## Num AvatarBody de verdade: veste, anda, esconde a cabeça e pisca, sem número quebrado.
@@ -439,8 +471,14 @@ func _check_body(made: Dictionary) -> void:
 	body.set_voice_level(1.0)
 	for i in 30:
 		body.move(Vector3(0.0, 0.0, 1.5), true)
+		body.set_process(false)  # o tempo é só o daqui
 		body.advance(1.0 / 60.0)
 		await process_frame
+	var sway := body.get_sway()
+	_check("o cabelo do arquivo chega ao corpo, com a mola, o peso e a bola dele", sway != null and sway.active and sway.influence == 1.0
+			and sway.get_setting_count() == 1 and sway.get_joint_count(0) == 2 and sway.get_collision_count(0) == 1
+			and sway.is_end_bone_extended(0) == (made.version == "0.x") and is_equal_approx(sway.get_joint_stiffness(0, 0), 2.0)
+			and is_equal_approx(sway.get_joint_drag(0, 0), 0.4) and is_equal_approx(sway.get_joint_gravity(0, 0), 0.5))
 	var mesh := body.get_meshes()[0]
 	_check("a boca abre com a voz", mesh.get_blend_shape_value(mesh.find_blend_shape_by_name("a")) > 0.3)
 	var skeleton := body.get_skeleton()
@@ -618,6 +656,84 @@ func _check_details() -> void:
 	made = await _load(d)
 	_check("um balanço feito para dar trabalho acaba logo (%d ms)" % (Time.get_ticks_msec() - start),
 			made.ok and made.springs.chains.size() == 256 and Time.get_ticks_msec() - start < 15000)
+
+	var body := AvatarBody.new()
+	root.add_child(body)
+	body._wear(_model(made))
+	_check("a mesma corrente 256 vezes: o corpo usa uma", body.get_sway() != null and body.get_sway().get_setting_count() == 1
+			and body.get_sway().get_collision_count(0) <= AvatarSway.MAX_COLLIDERS)
+
+	# Os números absurdos, que ainda são números: valem a ponta da faixa.
+	for v1: bool in [false, true]:
+		d = _doll(v1)
+		var huge := {"stiffness": 900000.0, "stiffiness": 900000.0, "gravityPower": 900000.0, "dragForce": 0.0, "hitRadius": 900000.0}
+		if v1:
+			for joint: Dictionary in d.json.extensions.VRMC_springBone.springs[0].joints:
+				joint.merge(huge, true)
+			d.json.extensions.VRMC_springBone.colliders[0].shape = {"capsule": {"offset": [0, 900000, 0], "tail": [900000, 0, 0], "radius": 900000}}
+		else:
+			d.json.extensions.VRM.secondaryAnimation.boneGroups[0].merge(huge, true)
+			d.json.extensions.VRM.secondaryAnimation.colliderGroups[0].colliders[0] = {"offset": {"x": 900000, "y": 0, "z": 0}, "radius": 900000}
+		made = await _load(d)
+		var hair: Dictionary = made.springs.chains[0]
+		_check("o leitor já entrega na faixa", hair.stiffness[0] == AvatarSway.STIFFNESS_MAX and is_equal_approx(hair.gravity[0].length(), AvatarSway.GRAVITY_MAX)
+				and is_equal_approx(hair.radius[0], AvatarSway.RADIUS_MAX) and is_equal_approx(hair.drag[0], AvatarSway.DRAG_MIN)
+				and made.springs.colliders[0].radius == AvatarSway.COLLIDER_MAX)
+		body._wear(_model(made))
+		body.set_detail(AvatarBody.Detail.FULL)
+		var fine := true
+		body.set_process(false)
+		for i in 60:
+			body.position.x += 0.05
+			body.advance(1.0 / 60.0)
+			await process_frame
+			for bone in body.get_skeleton().get_bone_count():
+				fine = fine and body.get_skeleton().get_bone_global_pose(bone).is_finite()
+		var sway := body.get_sway()
+		var ball: SpringBoneCollision3D = sway.find_children("*", "SpringBoneCollision3D", false, false)[0]
+		_check("%s: os números absurdos são cortados, e a pose segue inteira" % ("1.0" if v1 else "0.x"), fine
+				and is_equal_approx(sway.get_joint_stiffness(0, 0), AvatarSway.STIFFNESS_MAX) and is_equal_approx(sway.get_joint_gravity(0, 0), AvatarSway.GRAVITY_MAX)
+				and is_equal_approx(sway.get_joint_drag(0, 0), AvatarSway.DRAG_MIN) and is_equal_approx(sway.get_joint_radius(0, 0), AvatarSway.RADIUS_MAX)
+				and ball.position_offset.length() <= AvatarSway.COLLIDER_FAR and float(ball.get(&"radius")) <= AvatarSway.COLLIDER_MAX)
+
+	# No 0.x, o teto das bolas vale para todos os grupos juntos.
+	for groups: int in [1, 2]:
+		d = _doll()
+		var animation: Dictionary = d.json.extensions.VRM.secondaryAnimation
+		var balls := {"node": 4, "colliders": range(200).map(func(_i: int) -> Dictionary: return {"offset": {"x": 0, "y": 0, "z": 0}, "radius": 0.1})}
+		animation.colliderGroups = range(groups).map(func(_i: int) -> Dictionary: return balls)
+		made = await _load(d)
+		_check("%d bolas em %d grupo(s): %s" % [groups * 200, groups, "ficam as primeiras" if groups == 1 else "o corpo entra sem balanço"],
+				made.ok and made.springs.colliders.size() == (AvatarSway.MAX_COLLIDERS if groups == 1 else 0) and made.springs.chains.size() == (1 if groups == 1 else 0))
+
+	# Uma bola num nó fora do corpo, com o lugar quebrado: ela sai, e a outra continua valendo.
+	for v1: bool in [false, true]:
+		d = _doll(v1)
+		var far: int = d.json.nodes.size()
+		for i in 12:
+			d.json.nodes.append({"name": "longe", "scale": [900000, 900000, 900000], "translation": [900000, 0, 0]})
+			if i > 0:
+				d.json.nodes[-2]["children"] = [far + i]
+		if v1:
+			var springs: Dictionary = d.json.extensions.VRMC_springBone
+			springs.colliders.push_front({"node": far + 11, "shape": {"sphere": {"offset": [0, 1, 0], "radius": 0.1}}})
+			springs.colliderGroups = [{"colliders": [0, 1]}]
+		else:
+			var animation: Dictionary = d.json.extensions.VRM.secondaryAnimation
+			animation.colliderGroups.push_front({"node": far + 11, "colliders": [{"offset": {"x": 0, "y": 1, "z": 0}, "radius": 0.1}]})
+			animation.boneGroups[0].colliderGroups = [0, 1]
+		made = await _load(d)
+		_check("%s: a bola com o lugar quebrado sai, e a da cabeça fica" % ("1.0" if v1 else "0.x"), made.ok and made.springs.colliders.size() == 1
+				and made.springs.colliders[0].bone == &"Head" and made.springs.chains[0].colliders == PackedInt32Array([0]))
+
+	# Uma corrente que pega o corpo (do ombro à mão) não vira mola.
+	d = _doll(true)
+	d.json.extensions.VRMC_springBone.springs[0].joints = [{"node": 5}, {"node": 6}, {"node": 7}, {"node": 8}]
+	made = await _load(d)
+	body._wear(_model(made))
+	_check("o braço numa corrente: o leitor a entrega, e o corpo não a usa", made.springs.chains.size() == 1 and body.get_sway() == null)
+	body.free()
+	_check_ceiling()
 
 	# Fora da thread principal: a tela continua andando.
 	d = _heavy(VrmReader.MAX_TRIANGLES)

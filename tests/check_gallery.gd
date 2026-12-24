@@ -85,6 +85,7 @@ func _check_model(character: AvatarCharacter) -> void:
 		return
 	var cut := scene.find_child(AvatarModel.HEADLESS_NODE) as MeshInstance3D
 	var whole := (parts[0] if parts[1] == cut else parts[1]) as MeshInstance3D
+	_check_springs(character, skeleton)
 	_check_place(character, skeleton, whole)
 	_check_budget(whole)
 	var brightest := _brightest(whole.mesh)
@@ -103,6 +104,15 @@ func _check_model(character: AvatarCharacter) -> void:
 		_check_patch(cut, skeleton)
 	_check("ela só desenha o lado de fora, e não tem rosto", one_sided and cut.mesh.get_blend_shape_count() == 0)
 	scene.free()
+
+
+## O balanço (25.19): só estes têm, e as correntes todas servem ao esqueleto deles.
+func _check_springs(character: AvatarCharacter, skeleton: Skeleton3D) -> void:
+	var swaying := {"cooltiger": 1, "meganthefox": 1, "cutesaurus": 1, "yetidude": 1, "goodknight": 1, "botbunny": 2}
+	var chains: Array = character.springs.get("chains", [])
+	var usable := AvatarSway.new()
+	_check("o que balança: %d corrente(s)" % chains.size(), chains.size() == swaying.get(character.id, 0) and usable._pick(skeleton, chains).size() == chains.size())
+	usable.free()
 
 
 ## O remendo que fecha a gola: existe, olha para cima e segue só os ossos do peito.
