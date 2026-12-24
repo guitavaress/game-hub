@@ -223,6 +223,11 @@ func _check_cold_model() -> void:
 	root.add_child(npc)
 	_check("enquanto carrega, a figura não aparece", not npc._figure.visible)
 	var borrowed: Skeleton3D = npc._body.get_skeleton()
+	# Sai da árvore bem na espera da vez (a praça escondida) e volta: o corpo ainda chega.
+	root.remove_child(npc)
+	for i in 8:
+		await process_frame
+	root.add_child(npc)
 	await _arrive(npc)
 	var skeleton: Skeleton3D = npc._body.get_skeleton()
 	var player: AnimationPlayer = npc._body.get_animation_player()

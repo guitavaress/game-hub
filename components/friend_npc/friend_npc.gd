@@ -70,6 +70,8 @@ var _plate: NamePlate
 var _figure: Node3D
 var _body: AvatarBody
 var _collision: CollisionShape3D
+## O quadro em que chega a vez deste personagem (-1 = não espera).
+var _dress_at: int = -1
 ## A altura dos olhos deste personagem (m, no espaço do amigo).
 var _gaze_height: float = 0.0
 var _phase: float = 0.0
@@ -105,6 +107,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _dress_at >= 0 and Engine.get_process_frames() >= _dress_at:
+		_dress()
 	_update_attention(delta)
 	if _rest_when_far():
 		return
@@ -283,14 +287,16 @@ func _build_figure() -> void:
 
 
 ## UM POR VEZ: dez personagens novos no mesmo quadro travavam a tela (~60 ms) quando a lista de
-## amigos chegava. Cada um espera a sua vez, com a figura escondida.
+## amigos chegava. Cada um espera a sua vez (no _process), com a figura escondida.
 func _dress_in_turn() -> void:
 	_figure.visible = false
-	var turn := maxi(Engine.get_process_frames() + 1, _next_turn)
-	_next_turn = turn + TURN_GAP
-	while Engine.get_process_frames() < turn:
-		await get_tree().process_frame
-	# A escolha do amigo pode ter mudado na espera: pergunta agora.
+	_dress_at = maxi(Engine.get_process_frames() + 1, _next_turn)
+	_next_turn = _dress_at + TURN_GAP
+
+
+## Chegou a vez. A escolha do amigo pode ter mudado na espera: pergunta agora.
+func _dress() -> void:
+	_dress_at = -1
 	_body.apply_spec(Avatars.recipe_for_friend(friend.steam_id))
 	if AvatarModel.key_of(_body.spec) == AvatarSpec.CLASSIC:
 		_figure.visible = true  # o Clássico já estava aqui: não há modelo para esperar
