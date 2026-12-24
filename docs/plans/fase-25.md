@@ -171,7 +171,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - três visitas com a maior receita cabem no pacote de boas-vindas.
   - Manual: encontro entre o desktop e o notebook; depois, o holograma do amigo na praça.
   - Commit: `Fase 25.9: O encontro reconhece o amigo`
-- [ ] **25.9.1 A troca de avatar na visita** (grande: rede · Opus, worker · high · trilha A · revisão curta)
+- [x] **25.9.1 A troca de avatar na visita** — `67e4c08`, 2026-12-24 (grande: rede · Opus, worker · high · trilha A · revisão curta)
   - Por quê: quem troca de avatar no meio do encontro continua com o antigo para os outros. Na versão 4, ainda não lançada, a mensagem nova sai de graça; depois do Release, pediria a versão 5. Entram junto os consertos da revisão de risco da 25.9.
   - Faz: a troca aparece para todos em até 2 s, e quem entra depois vê o avatar novo; o carimbo de 3 bytes; por encontro, só o primeiro número de visita reconhecido como um amigo grava o avatar dele, no máximo ao chegar e ao sair; com os amigos desligados, o hub não manda carimbo.
   - Arquivos: os da 25.9.
