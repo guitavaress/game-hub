@@ -131,7 +131,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_gallery.gd` (novo): em cada personagem, os ossos do hub existem, a altura fica na faixa, os pés tocam o chão, nada passa do teto de triângulos e de imagem, e o retrato existe. O total da pasta importada cabe em 42 MB.
   - Manual: uma folha com os 16 parados, andando e no espelho.
   - Commit: `Fase 25.3: Os 16 personagens da galeria`
-- [ ] **25.4 O Provador e a aba Personagens** (grande: interface e câmera · Opus, worker · high · trilha A)
+- [x] **25.4 O Provador e a aba Personagens** — `71c9a81`, 2026-12-23 (grande: interface e câmera · Opus, worker · high · trilha A)
   - Faz: o Provador com a grade de retratos; escolher troca na hora; o avatar vira para você e gira. No Clássico, as cores de hoje continuam ali. As abas Montar e Trazer só aparecem quando ficam prontas.
   - Arquivos: `ui/avatar_panel.gd` (vira a moldura das abas), `ui/avatar_tab_characters.gd` (novo), `worlds/home/home_mirror.gd`, `player/player_avatar.gd`.
   - Teste: `check_avatar_panel` (a grade com o mouse e com o controle, o foco que não se perde, a escolha salva) e `check_theme`. Conferir a 1ª e a 3ª pessoa, o HUD escondido e o hub dormindo com o Provador aberto.
