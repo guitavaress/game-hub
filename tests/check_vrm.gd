@@ -918,14 +918,46 @@ func _check_limits() -> void:
 				it.json.extensions.VRMC_vrm.humanoid.humanBones["x%d" % i] = {"node": 0}, true)
 	for count: int in [8, 9]:
 		d = _doll()
-		_with_picture(d, image.save_png_to_buffer())
+		var big_one := image.save_png_to_buffer()
+		_with_picture(d, big_one)
 		while d.json.images.size() < count:
-			d.json.images.append(d.json.images[0])
+			d.json.images.append({"bufferView": d.view(big_one)})
 		if count == 8:
 			_write(d.glb())
 			_check("8 imagens de 4096: passa", VrmReader.inspect(FILE).ok)
 		else:
 			await _refuses("9", "imagens_pesadas", d.glb())
+	await _bad("64 imagens no mesmo trecho, que somadas passam do arquivo", "imagens_pesadas", func(it: Draft) -> void:
+			var noise := FastNoiseLite.new().get_image(64, 64)
+			_with_picture(it, noise.save_png_to_buffer())
+			while it.json.images.size() < 64:
+				it.json.images.append(it.json.images[0]))
+	await _bad("mais matrizes do que ossos cabem numa pele", "ossos", func(it: Draft) -> void:
+			it.json.skins[0].inverseBindMatrices = it.zeros(FLOAT, "MAT4", VrmReader.MAX_BONES + 1))
+	# Triângulos sem área: metade repete um ponto, metade usa outro ponto no mesmo lugar.
+	d = _doll()
+	var part: Dictionary = d.json.meshes[0].primitives[0].duplicate(true)
+	var spots := _bytes_of(d, part.attributes.POSITION)
+	spots.append_array(spots)
+	var total := spots.size() / 12
+	part.attributes = {"POSITION": d.numbers(spots, FLOAT, "VEC3", total)}
+	for target: Dictionary in part.targets:
+		target.POSITION = d.zeros(FLOAT, "VEC3", total)
+	var flat := PackedInt32Array()
+	for i in 100:
+		flat.append_array([i, i, i + 1, i, i + 1, i + total / 2])
+	part.indices = d.numbers(flat.to_byte_array(), 5125, "SCALAR", flat.size())
+	d.json.meshes[0].primitives.append(part)
+	made = await _load(d)
+	var left := 0
+	if made.ok:
+		var model := _model(made)
+		for surface in model.whole.get_surface_count():
+			left += model.whole.surface_get_array_index_len(surface) / 3
+		model.root.free()
+	_check("os triângulos sem área ficam de fora (sobram %d)" % left, left == BODY.size() * 12)
+	await _bad_inside("um corpo inteiro num ponto só", "medidas", func(it: Draft) -> void:
+			it.json.meshes[0].primitives.map(func(each: Dictionary) -> void: each.indices = it.zeros(5125, "SCALAR", 36)))
 	for scans: int in [16, 17]:
 		var photo := Marshalls.base64_to_raw(SCANS_JPG)
 		var last := photo.size() - 2
