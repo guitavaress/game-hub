@@ -63,7 +63,10 @@ fi
 echo
 
 echo "== Trava da fila (tools/com_trava.sh) =="
-TRAVA="${GODOT_HUB_TRAVA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/game-hub-godot.lock}"
+source tools/trava.sh
+for pista in "$TRAVA".pista?; do
+	[ -d "$pista" ] && echo "  pista ${pista##*pista}: em uso (pid $(cat "$pista/pid" 2>/dev/null))"
+done
 if [ -d "$TRAVA" ]; then
 	dono=$(cat "$TRAVA/pid" 2>/dev/null)
 	if [ -n "$dono" ] && ! kill -0 "$dono" 2>/dev/null; then
