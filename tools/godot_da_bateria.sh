@@ -39,4 +39,8 @@ else
 fi
 preparar_user_da_bateria "$PISTA" || exit 1
 semear_config || exit 1
-"${GODOT_BATERIA[@]}" "$@"
+# Numa pista, no máximo 10 minutos: uma Godot pendurada seguraria a pista, e quem quer
+# ficar sozinho espera por ela. (Os testes da bateria têm 4 minutos.)
+limite=()
+[ -n "$PISTA" ] && limite=(timeout -k 10 "${GAME_HUB_LIMITE:-600}")
+"${limite[@]}" "${GODOT_BATERIA[@]}" "$@"
