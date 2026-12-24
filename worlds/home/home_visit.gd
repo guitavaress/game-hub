@@ -24,6 +24,8 @@ extends Node3D
 ##   - põe a plaquinha (NamePlate, Fase 25.9) em cada visitante: o amigo reconhecido
 ##     (Meeting.get_peer_friend) mostra o nome e a foto da SUA lista da Steam; os
 ##     outros, só "Visita";
+##   - quem troca de avatar no meio do encontro (Fase 25.9.1) troca de corpo no lugar: o
+##     RemoteAvatar é o mesmo, com a pose, a voz e a plaquinha;
 ##   - escreve o estado na placa da porta (Home.set_visit_status), sem endereço,
 ##     código nem nome de ninguém.
 ##
@@ -77,6 +79,7 @@ func use_meeting(meeting: Object) -> void:
 	_meeting.connect("peer_left", _on_peer_left)
 	_meeting.connect("peer_pose", _on_peer_pose)
 	_meeting.connect("peer_friend_changed", _update_plate)
+	_meeting.connect("peer_avatar_changed", _on_peer_avatar_changed)
 	_meeting.connect("room_changed", _on_room_changed)
 	for id: int in _meeting.call("get_peers"):
 		_on_peer_joined(id)
@@ -294,6 +297,12 @@ func _on_photo_ready(steam_id: String, _texture: Texture2D) -> void:
 			_update_plate(id)
 
 
+func _on_peer_avatar_changed(id: int) -> void:
+	var visitor: RemoteAvatar = _visitors.get(id)
+	if visitor != null:
+		visitor.setup(_meeting.call("get_peer_avatar", id))
+
+
 func _on_peer_left(id: int) -> void:
 	_remove_visitor(id)
 	_update_door()
@@ -373,6 +382,6 @@ func _disconnect_meeting() -> void:
 		return
 	for pair: Array in [["state_changed", _on_state_changed], ["peer_joined", _on_peer_joined],
 			["peer_left", _on_peer_left], ["peer_pose", _on_peer_pose], ["room_changed", _on_room_changed],
-			["peer_friend_changed", _update_plate]]:
+			["peer_friend_changed", _update_plate], ["peer_avatar_changed", _on_peer_avatar_changed]]:
 		if _meeting.is_connected(pair[0], pair[1]):
 			_meeting.disconnect(pair[0], pair[1])

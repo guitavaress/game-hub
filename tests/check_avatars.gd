@@ -117,7 +117,7 @@ func _check_network() -> void:
 	var stamp := Protocol.stamp("1234", FRIEND)
 	var bytes_of_three := Protocol.welcome(4, {}, [[1, full, stamp], [2, full, stamp], [3, full, stamp]])
 	var welcome := Protocol.parse(bytes_of_three)
-	_check("e também no pacote de boas-vindas, com três pessoas (%d bytes)" % bytes_of_three.size(), stamp.size() == 16
+	_check("e também no pacote de boas-vindas, com três pessoas (%d bytes)" % bytes_of_three.size(), stamp.size() == Protocol.STAMP_BYTES
 			and [1, 2, 3].all(func(id: int) -> bool: return welcome.get("peers", {}).get(id, {}) == full))
 	var old := {"version": 1, "body": "human", "colors": {"skin": "#8d5524"}}
 	_check("a receita 1 passa como veio", Protocol.clean_avatar(old) == old)

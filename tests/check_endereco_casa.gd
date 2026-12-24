@@ -51,6 +51,7 @@ class FakeMeeting:
 	signal peer_left(id: int)
 	signal peer_pose(id: int, pose: Dictionary)
 	signal peer_friend_changed(id: int)
+	signal peer_avatar_changed(id: int)
 	signal room_changed
 	var state: int = 0
 	var room: Dictionary = {}

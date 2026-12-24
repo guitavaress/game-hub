@@ -14,7 +14,11 @@ extends RefCounted
 ## QUEM É AMIGO (Fase 25.9): cada um manda um carimbo (MeetingProtocol.stamp), e não o
 ## SteamID. A sessão faz a mesma conta para a lista de amigos que recebe (set_friends) e
 ## diz quem é quem (get_peer_friend, peer_friend_changed). Só vale o carimbo de uma pessoa
-## só: dois presentes com o mesmo, ou alguém com o meu, e ninguém ali é reconhecido.
+## só: dois presentes com o mesmo, ou alguém com o meu, e ninguém ali é reconhecido. É uma
+## dica de quem é a pessoa, e não uma prova: um carimbo se copia.
+##
+## A TROCA DE AVATAR (Fase 25.9.1): o set_avatar() vale a qualquer hora. Sai no máximo uma troca
+## a cada AVATAR_INTERVAL_MS, sempre a última, e a casa a repassa às outras visitas.
 ##
 ## Defesas (o que chega é de outra pessoa):
 ##   - todo pacote passa pelo MeetingProtocol.parse; o que não passa é jogado
@@ -28,7 +32,8 @@ extends RefCounted
 ##   - a voz (Fase 21.8): cada pedaço é conferido (quadro de 0 a 65535, de 1 a
 ##     512 bytes); no máximo MAX_VOICE_PER_SECOND por pessoa (o resto é jogado
 ##     fora, como as poses); quem convida repassa só o que passou e nunca
-##     devolve a voz a quem a mandou. Os bytes não são abertos aqui.
+##     devolve a voz a quem a mandou. Os bytes não são abertos aqui;
+##   - trocas de avatar demais são jogadas fora (cada uma pode carregar um modelo).
 ## Mensagens de problema nunca levam endereço nem código.
 ##
 ## Quem ouve um sinal pode chamar leave() (ou abrir de novo) ali dentro: por
@@ -51,6 +56,8 @@ signal peer_voice(id: int, frame: int, bytes: PackedByteArray)
 ## Mudou quem esta pessoa é na minha lista de amigos: pergunte ao get_peer_friend. Para quem
 ## está chegando, sai logo antes do peer_joined.
 signal peer_friend_changed(id: int)
+## Alguém presente trocou de avatar: pergunte ao get_peer_avatar.
+signal peer_avatar_changed(id: int)
 ## A sala mudou (do lado de quem visita: chegou, mudou ou acabou a de quem convida).
 signal room_changed
 ## Algo deu errado (1ª linha = título do aviso, o resto = o que fazer).
@@ -65,6 +72,12 @@ const MAX_POSES_PER_SECOND: int = 40
 ## Pedaços de voz aceitos por segundo de cada pessoa (50 normais, um de 20 ms
 ## cada, e uma folga). O que passa disso é jogado fora.
 const MAX_VOICE_PER_SECOND: int = 60
+## Entre uma troca de avatar mandada e a seguinte.
+const AVATAR_INTERVAL_MS: int = 2000
+## Trocas aceitas de cada pessoa em AVATAR_WINDOW_MS: as 5 normais e mais o que uma rede
+## parada por uns segundos entrega de uma vez. (A última de quem é honesto nunca se perde.)
+const MAX_AVATARS_PER_WINDOW: int = 10
+const AVATAR_WINDOW_MS: int = 10000
 ## Quem conecta tem esse tempo para se apresentar (com o código).
 const HELLO_TIMEOUT_MS: int = 5000
 ## Quem visita desiste de procurar a casa depois disso.
@@ -85,14 +98,14 @@ const SPARE_SLOTS: int = 2
 
 const HOST_ID: int = MeetingProtocol.HOST_ID
 
-## Conta quantas coisas chegaram no último segundo (a voz de uma pessoa).
+## Conta quantas coisas de uma pessoa chegaram nesta janela de tempo (a voz e as trocas de avatar).
 class RateWindow:
 	var window_ms: int = 0
 	var count: int = 0
 
 	## Mais uma agora (now em ms). true = ainda cabe no limite.
-	func allow(now: int, limit: int) -> bool:
-		if now - window_ms >= 1000:
+	func allow(now: int, limit: int, length_ms: int = 1000) -> bool:
+		if now - window_ms >= length_ms:
 			window_ms = now
 			count = 0
 		count += 1
@@ -107,6 +120,7 @@ class Link:
 	var window_ms: int = 0              # a janela de um segundo das poses
 	var window_count: int = 0
 	var voice := RateWindow.new()       # a janela de um segundo da voz (quem convida conta por conexão)
+	var avatars := RateWindow.new()     # a janela das trocas de avatar (idem)
 
 
 ## Somado ao relógio (só para os testes fingirem que o tempo passou).
@@ -119,6 +133,8 @@ var _code: String = ""            # o código do encontro (o meu ou o de quem me
 var _lan_address: String = ""     # quem convida: o endereço desta máquina na rede
 var _my_id: int = 0
 var _my_avatar: Dictionary = {}
+var _sent_avatar: Dictionary = {}  # o que os outros já têm de mim (diferente do _my_avatar = há uma troca a mandar)
+var _last_avatar_ms: int = -1000000
 var _my_stamp: PackedByteArray = []  # o SteamID não fica guardado, só o carimbo
 var _own_room: Dictionary = {}    # a minha sala (set_room)
 var _visit_room: Dictionary = {}  # a sala de quem me convidou
@@ -136,6 +152,8 @@ var _locks: int = 0               # quantas vezes a casa já trancou desde que a
 var _epoch: int = 0               # muda a cada _close(): "ainda é a mesma sessão?"
 ## Quem visita: a janela da voz de cada pessoa (tudo chega pela mesma conexão).
 var _voice_rates: Dictionary[int, RateWindow] = {}
+## Idem, a janela das trocas de avatar.
+var _avatar_rates: Dictionary[int, RateWindow] = {}
 
 
 ## make_transport: uma função que cria um MeetingTransport novo a cada
@@ -163,6 +181,7 @@ func host(port: int, avatar: Dictionary, steam_id: String = "") -> Error:
 	_attach(transport)
 	_my_id = HOST_ID
 	_my_avatar = MeetingProtocol.clean_avatar(avatar)
+	_sent_avatar = _my_avatar
 	_code = _new_code()
 	_my_stamp = MeetingProtocol.stamp(_code, steam_id)
 	# Lido uma vez, ao abrir (a lista das placas de rede não é barata).
@@ -207,13 +226,14 @@ func leave() -> void:
 		_close(true)
 
 
-## Lê a rede, confere os tempos e manda a última pose. Chame a cada quadro.
+## Lê a rede, confere os tempos e manda a última pose e a última troca de avatar. Chame a cada quadro.
 func poll() -> void:
 	var transport := _transport  # uma referência local: um sinal pode fechar tudo
 	if transport != null:
 		transport.poll()
 	_check_timeouts()
 	_flush_pose()
+	_flush_avatar()
 
 
 func get_state() -> State:
@@ -266,6 +286,14 @@ func set_friends(steam_ids: PackedStringArray) -> void:
 ## lista de amigos: não vai para log, aviso nem nome de nó.
 func get_peer_friend(id: int) -> String:
 	return _known.get(id, "")
+
+
+## Troquei de avatar. Quem está aqui recebe a troca no próximo poll(), ou quando o intervalo
+## passar; quem entrar depois já recebe a nova na entrada.
+func set_avatar(avatar: Dictionary) -> void:
+	var clean := MeetingProtocol.clean_avatar(avatar)
+	if not clean.is_empty():
+		_my_avatar = clean
 
 
 ## A minha sala (quem convida). Opaca para o encontro, mas pequena e só de
@@ -328,6 +356,7 @@ func _on_connected(id: int) -> void:
 	link.opened_ms = _now()
 	_links[id] = link
 	if _state == State.JOINING and id == MeetingTransport.HOST_LINK:
+		_sent_avatar = _my_avatar
 		_transport.send(id, MeetingProtocol.hello(_code, _my_avatar, _my_stamp), true)
 
 
@@ -396,6 +425,10 @@ func _host_receive(id: int, link: Link, message: Dictionary) -> void:
 				var bytes: PackedByteArray = message["bytes"]
 				_broadcast_voice(MeetingProtocol.peer_voice(id, frame, bytes), id)
 				peer_voice.emit(id, frame, bytes)
+		MeetingProtocol.Kind.AVATAR:
+			if _take_avatar(id, message["avatar"], link.avatars):
+				_broadcast(MeetingProtocol.peer_new_avatar(id, _present[id]), true, id)
+				peer_avatar_changed.emit(id)
 		MeetingProtocol.Kind.BYE:
 			# Fecha antes de avisar (o peer_left pode chamar leave()).
 			_begin_closing(id, link)
@@ -525,7 +558,18 @@ func _visitor_receive(link: Link, message: Dictionary) -> void:
 				_strike(host_link, link)
 				return
 			_voice_rates.erase(id)
+			_avatar_rates.erase(id)
 			_depart(id)
+		MeetingProtocol.Kind.PEER_AVATAR when _state == State.VISITING:
+			# O meu número nunca está no _present: a minha própria troca de volta também vale falta.
+			var id: int = message["id"]
+			if not _present.has(id):
+				_strike(host_link, link)
+				return
+			if not _avatar_rates.has(id):
+				_avatar_rates[id] = RateWindow.new()
+			if _take_avatar(id, message["avatar"], _avatar_rates[id]):
+				peer_avatar_changed.emit(id)
 		MeetingProtocol.Kind.ROOM when _state == State.VISITING:
 			_visit_room = message["room"]
 			room_changed.emit()
@@ -631,8 +675,18 @@ func _depart(id: int) -> void:
 		_recognize()
 
 
+## A troca de avatar de alguém presente: fica com ela? As que passam do limite são jogadas
+## fora sem falta, e a receita igual à de agora não é troca.
+func _take_avatar(id: int, avatar: Dictionary, rate: RateWindow) -> bool:
+	if not rate.allow(_now(), MAX_AVATARS_PER_WINDOW, AVATAR_WINDOW_MS) or avatar == _present[id]:
+		return false
+	_present[id] = avatar
+	return true
+
+
 ## Acha de quem é cada carimbo, na minha lista de amigos, e avisa só o que mudou. O carimbo
-## vazio, o igual ao meu e o que está em duas pessoas não são de ninguém.
+## vazio, o igual ao meu, o que está em duas pessoas e o que serve a dois amigos não são de
+## ninguém.
 func _recognize() -> void:
 	var owners: Dictionary[String, int] = {}  # o carimbo em texto -> quem o mandou (0 = mais de um)
 	for id in _stamps:
@@ -645,7 +699,7 @@ func _recognize() -> void:
 		for steam_id in _friend_ids:
 			var id: int = owners.get(MeetingProtocol.stamp(_code, steam_id).hex_encode(), 0)
 			if id != 0:
-				known[id] = steam_id
+				known[id] = "" if known.has(id) else steam_id
 	var before := _known
 	_known = known
 	var epoch := _epoch
@@ -718,6 +772,19 @@ func _flush_pose() -> void:
 	_pending_pose = {}
 
 
+func _flush_avatar() -> void:
+	if _state != State.HOSTING and _state != State.VISITING:
+		return
+	if _my_avatar == _sent_avatar or _now() - _last_avatar_ms < AVATAR_INTERVAL_MS:
+		return
+	_last_avatar_ms = _now()
+	_sent_avatar = _my_avatar
+	if _state == State.HOSTING:
+		_broadcast(MeetingProtocol.peer_new_avatar(HOST_ID, _my_avatar), true, 0)
+	else:
+		_transport.send(MeetingTransport.HOST_LINK, MeetingProtocol.new_avatar(_my_avatar), true)
+
+
 ## Fecha tudo e volta ao desligado. say_bye = true avisa os outros antes.
 func _close(say_bye: bool) -> void:
 	_epoch += 1
@@ -743,6 +810,7 @@ func _close(say_bye: bool) -> void:
 	_my_id = 0
 	_pending_pose = {}
 	_voice_rates.clear()
+	_avatar_rates.clear()
 	_locked_until_ms = -1
 	_state = State.OFF
 	for id in gone:

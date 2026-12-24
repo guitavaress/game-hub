@@ -24,22 +24,26 @@ extends RefCounted
 ##   BYE          os dois lados     [9]
 ##   VOICE        visita -> casa    [10, quadro, bytes]      (Fase 21.8)
 ##   PEER_VOICE   casa -> visitas   [11, id, quadro, bytes]  (Fase 21.8)
+##   AVATAR       visita -> casa    [12, avatar]             (Fase 25.9.1)
+##   PEER_AVATAR  casa -> visitas   [13, id, avatar]         (Fase 25.9.1)
 ## A voz: "quadro" é o número do pedaço de 20 ms (0 a 65535, dá a volta) e
 ## "bytes" é o pacote Opus, que quem convida repassa sem abrir. Quem toca é o
 ## autoload Voice; aqui só se confere o tamanho e a faixa.
 ## O gesto (Fase 24.12) é só um número, de 0 (nenhum) a MAX_GESTURE. Ele é um estado, e
 ## vai em toda pose: um pacote perdido se conserta no seguinte, e quem chega depois já vê
 ## a dança. Aqui só se confere a faixa; o que cada número quer dizer é do corpo.
-## O carimbo (Fase 25.9) diz quem é a pessoa só para quem já a tem na lista de amigos: é um
-## resumo do código do encontro com o SteamID dela (ver stamp()). O SteamID nunca viaja.
-## Vem com STAMP_BYTES bytes, ou vazio quando o hub não sabe o próprio SteamID.
+## O carimbo (Fase 25.9) é uma dica de quem é a pessoa, para quem já a tem na lista de amigos:
+## um pedaço do resumo do código do encontro com o SteamID dela (ver stamp()). Não é segredo
+## nem prova. Vem com STAMP_BYTES bytes, ou vazio quando o hub não diz quem é.
+## A troca de avatar (Fase 25.9.1) não leva carimbo: quem é a pessoa não muda.
 ## O HELLO e o REFUSE nunca mudam de forma (só ganham campos no fim): é por eles
 ## que duas versões diferentes do hub se entendem o bastante para recusar.
 
 ## Versão do protocolo. Mude quando um pacote mudar de forma.
 ## 2 (Fase 21.8): a voz (VOICE e PEER_VOICE) e o terceiro canal do ENet.
 ## 3 (Fase 24.12): o gesto, no fim da pose.
-## 4 (Fase 25.9): o carimbo, no fim do HELLO, do PEER_JOINED e de cada pessoa do WELCOME.
+## 4 (Fase 25.9): o carimbo, no fim do HELLO, do PEER_JOINED e de cada pessoa do WELCOME; e
+## a troca de avatar (AVATAR e PEER_AVATAR).
 const VERSION: int = 4
 ## Quantas pessoas cabem num encontro (quem convida + 3 visitas).
 const MAX_PEOPLE: int = 4
@@ -59,9 +63,11 @@ const MAX_AVATAR_BYTES: int = 640
 ## O pacote com mais campos é o PEER_POSE (7).
 const MAX_FIELDS: int = 7
 
-## O carimbo: o tamanho dele e o texto fixo que abre a conta (assim o resumo não serve para
-## mais nada). Mudar o texto muda todos os carimbos: pede outra VERSION.
-const STAMP_BYTES: int = 16
+## O carimbo: o tamanho dele e o texto fixo que abre a conta. Mudar um dos dois muda todos os
+## carimbos: pede outra VERSION. O tamanho é pequeno de propósito: quem testasse todas as contas
+## da Steam acharia umas 256 com o mesmo carimbo, e não uma só. E a chance de um estranho
+## parecer um amigo de quem tem 300 é de 1 em 56 mil.
+const STAMP_BYTES: int = 3
 const STAMP_DOMAIN: String = "game-hub/encontro/carimbo"
 
 ## A voz: o maior pacote Opus aceito (o normal é de 40 a 75 bytes) e o maior
@@ -91,7 +97,7 @@ const MAX_COLOR_TEXT: int = 16
 
 ## Os tipos de pacote (o primeiro campo).
 enum Kind { HELLO = 1, REFUSE = 2, WELCOME = 3, PEER_JOINED = 4, PEER_LEFT = 5, ROOM = 6, POSE = 7, PEER_POSE = 8, BYE = 9,
-		VOICE = 10, PEER_VOICE = 11 }
+		VOICE = 10, PEER_VOICE = 11, AVATAR = 12, PEER_AVATAR = 13 }
 ## Por que a casa recusou a entrada.
 enum Refusal { CODE = 1, VERSION = 2, FULL = 3, LOCKED = 4 }
 
@@ -145,6 +151,15 @@ static func peer_voice(id: int, frame: int, bytes: PackedByteArray) -> PackedByt
 	return _encode([Kind.PEER_VOICE, id, frame, bytes])
 
 
+## data: já limpo por clean_avatar().
+static func new_avatar(data: Dictionary) -> PackedByteArray:
+	return _encode([Kind.AVATAR, data])
+
+
+static func peer_new_avatar(id: int, data: Dictionary) -> PackedByteArray:
+	return _encode([Kind.PEER_AVATAR, id, data])
+
+
 static func _encode(message: Array) -> PackedByteArray:
 	return var_to_bytes(message)
 
@@ -156,7 +171,8 @@ static func _encode(message: Array) -> PackedByteArray:
 ## Campos de cada tipo: HELLO {version, code, avatar, stamp} (com versão diferente, só
 ## {version}); REFUSE {reason}; WELCOME {your_id, room, peers: {id: avatar}, stamps: {id:
 ## carimbo}}; PEER_JOINED {id, avatar, stamp}; PEER_LEFT {id}; ROOM {room}; POSE {pose};
-## PEER_POSE {id, pose}; BYE nenhum; VOICE {frame, bytes}; PEER_VOICE {id, frame, bytes}.
+## PEER_POSE {id, pose}; BYE nenhum; VOICE {frame, bytes}; PEER_VOICE {id, frame, bytes};
+## AVATAR {avatar}; PEER_AVATAR {id, avatar}.
 static func parse(data: PackedByteArray) -> Dictionary:
 	if data.size() < 8 or data.size() > MAX_PACKET_BYTES:
 		return {}
@@ -213,6 +229,16 @@ static func parse(data: PackedByteArray) -> Dictionary:
 		Kind.PEER_VOICE:
 			if message.size() == 4 and is_valid_id(message[1]) and is_valid_voice(message[2], message[3]):
 				return {"kind": kind, "id": message[1], "frame": message[2], "bytes": message[3]}
+		Kind.AVATAR:
+			if message.size() == 2:
+				var avatar := clean_avatar(message[1])
+				if not avatar.is_empty():
+					return {"kind": kind, "avatar": avatar}
+		Kind.PEER_AVATAR:
+			if message.size() == 3 and is_valid_id(message[1]):
+				var avatar := clean_avatar(message[2])
+				if not avatar.is_empty():
+					return {"kind": kind, "id": message[1], "avatar": avatar}
 	return {}
 
 
@@ -404,9 +430,11 @@ static func is_valid_voice(frame: Variant, bytes: Variant) -> bool:
 
 
 ## O CARIMBO de uma pessoa neste encontro: os primeiros STAMP_BYTES do SHA-256 do texto fixo,
-## do código e do SteamID. Quem tem o amigo na lista faz a mesma conta e o reconhece; para os
-## outros é só um número, que muda a cada encontro. Não é segredo absoluto: quem sabe o código
-## pode testar SteamIDs. Sem um SteamID de verdade (17 dígitos), vazio.
+## do código e do SteamID. Quem tem o amigo na lista faz a mesma conta e o reconhece. É uma
+## dica, e não um segredo nem uma prova: quem está no encontro pode copiar o carimbo de outro,
+## e quem já desconfia de uma pessoa pode conferir se é ela. Com encontros de códigos
+## diferentes, dá para cruzar os carimbos e descobrir a conta. Sem um SteamID de verdade (17
+## dígitos), vazio.
 static func stamp(code: String, steam_id: String) -> PackedByteArray:
 	if steam_id.length() != 17 or not steam_id.is_valid_int():
 		return PackedByteArray()
