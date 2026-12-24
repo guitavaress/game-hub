@@ -155,7 +155,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_name_plate.gd` (novo), `check_holograms`, `check_theme`. Os valores de partida são os do protótipo.
   - Manual: na praça, ligar e desligar a opção.
   - Commit: `Fase 25.7: A plaquinha`
-- [ ] **25.8 Os hologramas variados** (pequena · Sonnet, worker · medium · trilha A)
+- [x] **25.8 Os hologramas variados** — `d50c0e9`, 2026-12-23 (pequena · Sonnet, worker · medium · trilha A)
   - Faz: cada amigo vira um personagem da galeria, sorteado pelo `steam_id`, na praça e na porta dos jogos. A foto sai do rosto e fica só na plaquinha.
   - Arquivos: `components/friend_npc/friend_npc.gd`, `components/friend_npc/hologram.gdshader`, `autoload/avatars.gd`.
   - Teste: `check_holograms`: o mesmo amigo tem sempre o mesmo personagem, e 30 amigos falsos usam pelo menos 10 personagens diferentes. O custo da praça com 10 amigos, antes e depois.
