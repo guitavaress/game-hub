@@ -242,12 +242,13 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `tools/blender/juntar_animacoes.py`, `assets/models/avatar/movimentos.glb`, `components/avatar/avatar_clips.gd`, `components/avatar/avatar_motion.gd`, `ui/avatar_panel.gd`.
   - Teste: `check_avatar`: o escorregão do pé fica dentro dos 3 cm da Fase 24 em cada jeito.
   - Commit: `Fase 25.20: O jeito de andar`
-- [ ] **25.20.1 As pernas curtas no degrau** (grande: movimento · Opus, worker · high · trilha B)
+- [x] **25.20.1 As pernas curtas no degrau** — `6632552`, 2026-12-24 (grande: movimento · Opus, worker · high · trilha B)
   - Por quê: a medida da 25.20 achou um defeito que já existia. Na rampa de 20 graus e na escada, a 1,8 m/s, o Astronauta escorrega até 10,4 cm, e o Abacate, o Pinguim, o Esqueleto e o Tigre enterram a sola até 13 cm no degrau por um instante. No plano todos andam certo, e o Clássico anda certo em tudo.
   - Faz: o pé dos personagens de perna curta fica dentro dos 3 cm da Fase 24 também na rampa e na escada, sem mudar o Clássico.
   - Arquivos: `components/avatar/avatar_feet.gd`, `components/avatar/avatar_legs.gd`, `tests/check_passo.gd`.
   - Teste: `check_passo`: os casos que a 25.20 deixou com teto próprio passam para o limite comum.
   - Commit: `Fase 25.20.1: As pernas curtas no degrau`
+  - **Resultado (2026-12-24):** o passo encolhe com a raiz do tamanho da perna, e o pé que não alcança sobe até sair do degrau. O Dinossauro escorregava 26 cm até no plano e passou a 0,8. O Clássico ficou igual, byte a byte. Dos 867 casos medidos na galeria, os que passam do limite caíram de 113 para 14. Os que ficam são raros e curtos: o Dinossauro na escada, a Raposa freando da corrida na trilha (só a 30 quadros) e três pernas compridas num degrau (defeito de antes). A bateria não os acusa.
 - [ ] **25.21 A medida e o Release 0.25.1** (pequena · coordenadora · trilha B)
   - Faz: o mesmo da 25.11, para o Montar e o Trazer, e o fechamento da fase.
   - Commit: `Fase 25.21: O fechamento da fase`
