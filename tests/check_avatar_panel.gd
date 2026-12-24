@@ -11,6 +11,8 @@ extends SceneTree
 ##   - o cartão diz que carrega, e o corpo de antes fica; três escolhas seguidas ficam com a
 ##     última; sair no meio do carregamento não perde a escolha;
 ##   - o foco: pela grade inteira com o teclado e com o controle, e nunca se perde;
+##   - o acabamento (25.10): com o mouse, o teclado e o controle; troca na hora, grava, segue de
+##     um avatar para o outro, e "Nenhum" devolve o original;
 ##   - uma aba só aparece quando existe; LB e RB trocam;
 ##   - o hub dormindo e um jogo que abre por fora fecham ou calam o provador;
 ##   - ao reabrir (cena nova), o corpo do jogador nasce com o avatar escolhido;
@@ -146,8 +148,11 @@ func _run() -> void:
 			and catalog.palette_of("skin")[3].to_html(false) != solar.get_color("skin").to_html(false))
 	for i in 5:
 		await _key(KEY_DOWN)
-	_check("↓ da última linha volta ao alto da grade, na última coluna",
+	_check("↓ depois das cores vem o acabamento, na mesma coluna", root.gui_get_focus_owner() == panel.get_finish_buttons()[3])
+	await _key(KEY_DOWN)
+	_check("e dele volta ao alto da grade, na última coluna",
 			root.gui_get_focus_owner() == tab.get_card(gallery[2].id))
+	await _check_finishes(camera, app, body, panel, tab)
 
 	print("== a grade ==")
 	var cards_ok := true
@@ -192,7 +197,9 @@ func _run() -> void:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("o direcional passa por todos os cartões (%d)" % seen.size(), seen.size() == gallery.size())
 	_check("e o cartão com o foco está sempre à vista", scrolled_ok)
-	_check("↓ da última linha volta ao primeiro (sem as cores)", root.gui_get_focus_owner() == tab.get_card("human"))
+	_check("↓ da última linha vai ao acabamento (sem as cores)", root.gui_get_focus_owner() == panel.get_finish_buttons()[0])
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check("e dele volta ao primeiro", root.gui_get_focus_owner() == tab.get_card("human"))
 
 	print("== escolher com o controle ==")
 	tab.get_card("cooltiger").grab_focus()
@@ -271,6 +278,7 @@ func _run() -> void:
 	panel.add_tab("Teste", other)
 	_check("com duas abas, a fileira aparece", panel.get_tabs_row().visible and panel.get_page() == tab)
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("o acabamento continua à mostra na outra aba", panel.get_finish_buttons()[0].is_visible_in_tree())
 	_check("RB vai para a outra, com o foco nela", panel.get_page() == other and other.visible and not tab.visible
 			and other.is_ancestor_of(root.gui_get_focus_owner()))
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
@@ -343,6 +351,50 @@ func _run() -> void:
 	_check("config.cfg restaurado", FileAccess.get_file_as_string(CONFIG) == backup)
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## A linha do acabamento, que começa em "Nenhum" e no Clássico, e termina assim.
+func _check_finishes(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: Node) -> void:
+	print("== o acabamento ==")
+	var buttons: Array = panel.get_finish_buttons()
+	_check("cinco escolhas, na ordem dos números", buttons.map(func(b: Button) -> String: return b.text)
+			== ["Nenhum", "Neon", "Ouro", "Argila", "Desenho"])
+	_check("cabem na tela", buttons.all(func(b: Button) -> bool: return root.get_visible_rect().encloses(b.get_global_rect())))
+	_check("começa em Nenhum", _pressed(buttons) == [0])
+	var recipe: Dictionary = app.get_avatar()
+	await _click(camera, buttons[2])
+	_check("o clique no Ouro grava", app.get_avatar()["finish"] == 2 and AvatarSpec.from_dict(app.get_avatar()).finish == 2)
+	_check("e só ele fica marcado", _pressed(buttons) == [2])
+	_check("o corpo veste na hora", _finish_of(body) == 2)
+	await _click(camera, tab.get_card("astronauta"))
+	await _arrive(body)
+	_check("outro personagem chega de ouro", app.get_avatar()["body"] == "astronauta" and _finish_of(body) == 2 and _pressed(buttons) == [2])
+	buttons[2].grab_focus()
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	await _pad(JOY_BUTTON_A)
+	_check("com o controle: ← e A escolhem o Neon, e o foco fica", _finish_of(body) == 1 and _pressed(buttons) == [1]
+			and root.gui_get_focus_owner() == buttons[1])
+	for i in 4:
+		await _key(KEY_RIGHT)
+	await _key(KEY_ENTER)
+	_check("com o teclado: → para no último, e Enter escolhe o Desenho", app.get_avatar()["finish"] == 4 and _pressed(buttons) == [4])
+	await _click(camera, tab.get_card("human"))
+	await _click(camera, buttons[0])
+	_check("Nenhum devolve o Clássico, com a receita de antes", _finish_of(body) == 0
+			and body.get_meshes()[0].material_override == body.get_palette() and app.get_avatar() == recipe)
+
+
+func _pressed(buttons: Array) -> Array:
+	return range(buttons.size()).filter(func(i: int) -> bool: return buttons[i].button_pressed)
+
+
+## O acabamento que a malha mostra (e não o que a receita pede).
+func _finish_of(body: Node3D) -> int:
+	var made := body.get_meshes()[0].get_surface_override_material(0) as ShaderMaterial
+	if made == null:
+		return 0
+	var number: Variant = made.get_shader_parameter("finish")
+	return number if number != null else 4
 
 
 ## Do FOV 60 ao 100, o corpo mais alto cabe inteiro na parte livre da tela.
