@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## Uso:
 ##   var remoto := RemoteAvatar.new()
-##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict()
+##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict(); de novo = trocou de avatar
 ##   casa.add_child(remoto)
 ##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool, "g": int})
 ##   remoto.attach_voice(alto_falante)  # opcional (Fase 21.8): a voz sai da cabeça
@@ -140,9 +140,11 @@ func attach_plate(plate: Node3D) -> void:
 	add_child(plate)
 	_body.model_changed.connect(_find_head)
 	_find_head()
+	plate.position = Vector3(0.0, _body.height + PLATE_GAP, 0.0)
 
 
-## O corpo trocou de modelo (o esqueleto é outro): acha a cabeça e põe a plaquinha no lugar.
+## O corpo trocou de modelo (o esqueleto é outro): acha a cabeça. A plaquinha vai até ela aos
+## poucos: quem troca de avatar na cama ou sentado não a faz saltar.
 func _find_head() -> void:
 	var skeleton := _body.get_skeleton()
 	_head = BoneAttachment3D.new()
@@ -151,7 +153,6 @@ func _find_head() -> void:
 	var bone := skeleton.find_bone(AvatarClips.HEAD)
 	var standing := to_local(skeleton.global_transform * skeleton.get_bone_global_rest(bone).origin).y
 	_plate_rise = _body.height - standing + PLATE_GAP
-	_plate.position = Vector3(0.0, _body.height + PLATE_GAP, 0.0)
 
 
 ## A plaquinha segue a cabeça: na cama ou no chão, ela desce junto.

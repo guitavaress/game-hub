@@ -18,6 +18,8 @@ extends SceneTree
 ##   - a plaquinha (Fase 25.9): "Visita" para quem não se conhece; o nome e a foto da lista da
 ##     Steam para o amigo, também com a lista e a foto chegando depois; a opção a esconde; o
 ##     espelho não a mostra; nenhum nó leva o SteamID no nome;
+##   - a troca de avatar (Fase 25.9.1): o corpo muda no lugar, dos dois lados, sem trocar o
+##     visitante; e o jogador de visita abre o Provador do espelho da casa vestida;
 ##   - o config.cfg não muda.
 ## Guarda o config.cfg no começo e devolve no fim. Nenhum endereço ou código é impresso.
 
@@ -194,6 +196,23 @@ func _run() -> void:
 			and (dressed.get_surface_override_material(0) as ShaderMaterial).shader == load("res://components/avatar/avatar_finish_toon.gdshader"))
 	_check("e quem não pôs nenhum fica sem", plain.get_surface_override_material(0) == null)
 
+	print("== a troca de avatar ==")
+	var before_swap: Node3D = host_visit.get_visitor(guest_id)
+	var voice_before: Node3D = before_swap.get_voice()
+	var plate_before: Node3D = host_visit._plates[guest_id]
+	guest.set_avatar({"version": 2, "body": "cutesaurus", "colors": {}, "finish": 0, "walk": 2, "parts": PackedByteArray()})
+	host.set_avatar(AVATAR_B)
+	await _pump(func() -> bool:
+		return (before_swap.get_body()._shown.key == "cutesaurus"
+				and guest_visit.get_visitor(1).get_body().get_palette().get_shader_parameter("shirt_color") == Color("#00aa00")))
+	_check("quem convida vê o corpo novo da visita", before_swap.get_body()._shown.key == "cutesaurus" and before_swap.get_body().spec.walk == 2)
+	_check("e a visita vê as cores novas de quem convida",
+			guest_visit.get_visitor(1).get_body().get_palette().get_shader_parameter("shirt_color") == Color("#00aa00"))
+	_check("o visitante, a voz e a plaquinha são os mesmos", host_visit.get_visitor(guest_id) == before_swap
+			and before_swap.get_voice() == voice_before and host_visit._plates[guest_id] == plate_before)
+	_check("o corpo novo continua no interior e no reflexo", before_swap.get_body().get_meshes()[0].layers == INTERIOR_MASK | REFLECTION_MASK)
+	await _check_dressing_room(guest_home, guest)
+
 	print("== a visita sai ==")
 	guest.leave()
 	await _pump(func() -> bool: return host_visit.get_visitor_count() == 0 and guest_home.get_profile().id == "loft")
@@ -273,6 +292,23 @@ func _check_plates(host_home: Node3D, guest_home: Node3D, host: Variant, guest_i
 	service._friends = [] as Array[SteamFriend]
 	service._avatars.erase(ID_GUEST)
 	service._avatar_downloads.erase(ID_GUEST)
+
+
+## De visita, o espelho abre o Provador: a casa é a de quem visita, só vestida com a sala do outro.
+func _check_dressing_room(guest_home: Node3D, guest: Variant) -> void:
+	var player: Node3D = load("res://player/player.tscn").instantiate()
+	root.add_child(player)
+	var mirror: Node3D = guest_home.get_furniture("espelho")
+	player.teleport_to(mirror.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 1.5)))
+	player.set_indoors(true, guest_home.outside_hidden_layers)
+	for i in 10:
+		await process_frame
+	mirror.interact(player)
+	await _pump(func() -> bool: return mirror._focused)
+	_check("de visita, o jogador abre o Provador na casa vestida", mirror._focused and guest.get_state() == Session.State.VISITING)
+	player.leave_focus()
+	await _pump(func() -> bool: return not mirror._focused)
+	player.free()
 
 
 func _plate_says(plate: Node3D) -> Array:
