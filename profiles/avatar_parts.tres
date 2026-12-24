@@ -1,0 +1,672 @@
+[gd_resource type="Resource" script_class="AvatarParts" format=3]
+
+[ext_resource type="Script" path="res://profiles/avatar_parts_piece.gd" id="1_dsu6u"]
+[ext_resource type="Script" path="res://profiles/avatar_parts.gd" id="2_yqtaw"]
+
+[sub_resource type="Resource" id="Resource_m8rwu"]
+script = ExtResource("1_dsu6u")
+kind = "shape"
+number = 1
+id = "average"
+display_name = "Médio"
+bodies = PackedStringArray("man", "woman")
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_pxkwg"]
+script = ExtResource("1_dsu6u")
+kind = "shape"
+number = 2
+id = "slim"
+display_name = "Magro"
+bodies = PackedStringArray("man", "woman")
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_adglh"]
+script = ExtResource("1_dsu6u")
+kind = "shape"
+number = 3
+id = "strong"
+display_name = "Forte"
+bodies = PackedStringArray("man", "woman")
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_6h7iw"]
+script = ExtResource("1_dsu6u")
+kind = "shape"
+number = 4
+id = "heavy"
+display_name = "Pesado"
+bodies = PackedStringArray("man", "woman")
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_n78hy"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 1
+id = "leo"
+display_name = "Leo"
+bodies = PackedStringArray("man")
+paint = "res://assets/models/avatar/montar/pinturas/face_leo.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_leo_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_cwre8"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 2
+id = "kenji"
+display_name = "Kenji"
+bodies = PackedStringArray("man")
+paint = "res://assets/models/avatar/montar/pinturas/face_kenji.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_kenji_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_5acpf"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 3
+id = "tomas"
+display_name = "Tomás"
+bodies = PackedStringArray("man")
+paint = "res://assets/models/avatar/montar/pinturas/face_tomas.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_tomas_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_xgrrh"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 4
+id = "rui"
+display_name = "Rui"
+bodies = PackedStringArray("man")
+paint = "res://assets/models/avatar/montar/pinturas/face_rui.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_rui_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_wsg0d"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 5
+id = "amir"
+display_name = "Amir"
+bodies = PackedStringArray("man")
+paint = "res://assets/models/avatar/montar/pinturas/face_amir.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_amir_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_3mjna"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 6
+id = "artur"
+display_name = "Artur"
+bodies = PackedStringArray("man")
+paint = "res://assets/models/avatar/montar/pinturas/face_artur.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_artur_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_q3bvb"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 7
+id = "nina"
+display_name = "Nina"
+bodies = PackedStringArray("woman")
+paint = "res://assets/models/avatar/montar/pinturas/face_nina.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_nina_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_6dwul"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 8
+id = "mei"
+display_name = "Mei"
+bodies = PackedStringArray("woman")
+paint = "res://assets/models/avatar/montar/pinturas/face_mei.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_mei_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_5ljch"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 9
+id = "dandara"
+display_name = "Dandara"
+bodies = PackedStringArray("woman")
+paint = "res://assets/models/avatar/montar/pinturas/face_dandara.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_dandara_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_40x3j"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 10
+id = "helena"
+display_name = "Helena"
+bodies = PackedStringArray("woman")
+paint = "res://assets/models/avatar/montar/pinturas/face_helena.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_helena_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_l2t6i"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 11
+id = "iara"
+display_name = "Iara"
+bodies = PackedStringArray("woman")
+paint = "res://assets/models/avatar/montar/pinturas/face_iara.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_iara_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_2cypn"]
+script = ExtResource("1_dsu6u")
+kind = "face"
+number = 12
+id = "rosa"
+display_name = "Rosa"
+bodies = PackedStringArray("woman")
+paint = "res://assets/models/avatar/montar/pinturas/face_rosa.webp"
+relief = "res://assets/models/avatar/montar/pinturas/face_rosa_n.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_4fjuc"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 1
+id = "fringe"
+display_name = "Franja"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/fringe.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_fringe.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_afnb5"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 2
+id = "messy"
+display_name = "Bagunçado"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/messy.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_messy.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_p26g5"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 3
+id = "side_sweep"
+display_name = "De lado"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/side_sweep.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_side_sweep.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_yc0lk"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 4
+id = "slick"
+display_name = "Curtinho"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/slick.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_slick.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_041bu"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 5
+id = "afro"
+display_name = "Afro"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/afro.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_afro.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_aili7"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 6
+id = "bob"
+display_name = "Chanel"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/bob.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_bob.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_48yyn"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 7
+id = "long"
+display_name = "Longo"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/long.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_long.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_i00dp"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 8
+id = "ponytail"
+display_name = "Rabo de cavalo"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/ponytail.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_ponytail.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_yy5f5"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 9
+id = "braid"
+display_name = "Trança"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/braid.res"
+paint = "res://assets/models/avatar/montar/pinturas/hair_braid.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_1b7kw"]
+script = ExtResource("1_dsu6u")
+kind = "hair"
+number = 10
+id = "none"
+display_name = "Sem cabelo"
+bodies = PackedStringArray("man", "woman")
+
+[sub_resource type="Resource" id="Resource_2v387"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 1
+id = "natural"
+display_name = "Natural"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/natural.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_natural.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_u2hdq"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 2
+id = "arched"
+display_name = "Arqueada"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/arched.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_arched.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_e36ps"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 3
+id = "straight"
+display_name = "Reta"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/straight.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_straight.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_crdb8"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 4
+id = "thin"
+display_name = "Fina"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/thin.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_thin.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_uxsra"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 5
+id = "full"
+display_name = "Cheia"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/full.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_full.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_vl5o3"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 6
+id = "bushy"
+display_name = "Grossa"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/bushy.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_bushy.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_efp4k"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 7
+id = "light"
+display_name = "Leve"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/light.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_light.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_2mftb"]
+script = ExtResource("1_dsu6u")
+kind = "eyebrows"
+number = 8
+id = "soft"
+display_name = "Suave"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/soft.res"
+paint = "res://assets/models/avatar/montar/pinturas/brow_soft.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_bmekr"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 1
+id = "jacket"
+display_name = "Jaqueta e jeans"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/jacket.res"
+paint = "res://assets/models/avatar/montar/pinturas/jacket.webp"
+relief = "res://assets/models/avatar/montar/pinturas/jacket_n.webp"
+paint_color = Color(0.2157, 0.2275, 0.2078, 1)
+paint_light = 0.0407
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_5f4vp"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 2
+id = "tshirt"
+display_name = "Camiseta e jeans"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/tshirt.res"
+paint = "res://assets/models/avatar/montar/pinturas/tshirt.webp"
+relief = "res://assets/models/avatar/montar/pinturas/tshirt_n.webp"
+paint_color = Color(0.7561, 0.7561, 0.7561, 1)
+paint_light = 0.532
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_mvyw1"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 3
+id = "striped_shirt"
+display_name = "Camisa listrada"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/striped_shirt.res"
+paint = "res://assets/models/avatar/montar/pinturas/striped_shirt.webp"
+relief = "res://assets/models/avatar/montar/pinturas/striped_shirt_n.webp"
+paint_color = Color(0.1176, 0.0941, 0.102, 1)
+paint_light = 0.0109
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_41iim"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 4
+id = "long_sleeve"
+display_name = "Blusa e jeans"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/long_sleeve.res"
+paint = "res://assets/models/avatar/montar/pinturas/long_sleeve.webp"
+relief = "res://assets/models/avatar/montar/pinturas/long_sleeve_n.webp"
+paint_color = Color(0.1608, 0.3137, 0.5137, 1)
+paint_light = 0.0787
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_sswpq"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 5
+id = "suit"
+display_name = "Terno"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/suit.res"
+paint = "res://assets/models/avatar/montar/pinturas/suit.webp"
+paint_color = Color(0.1608, 0.1608, 0.1608, 1)
+paint_light = 0.0219
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_s7jdy"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 6
+id = "overalls"
+display_name = "Macacão"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/overalls.res"
+paint = "res://assets/models/avatar/montar/pinturas/overalls.webp"
+relief = "res://assets/models/avatar/montar/pinturas/overalls_n.webp"
+paint_color = Color(0.2777, 0.404, 0.6011, 1)
+paint_light = 0.1341
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_g3p1b"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 7
+id = "skirt"
+display_name = "Saia e camisa"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/skirt.res"
+paint = "res://assets/models/avatar/montar/pinturas/skirt.webp"
+relief = "res://assets/models/avatar/montar/pinturas/skirt_n.webp"
+paint_color = Color(0.1412, 0.0941, 0.1176, 1)
+paint_light = 0.0155
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_37h0q"]
+script = ExtResource("1_dsu6u")
+kind = "outfit"
+number = 8
+id = "shorts"
+display_name = "Camiseta e short"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/shorts.res"
+paint = "res://assets/models/avatar/montar/pinturas/shorts.webp"
+relief = "res://assets/models/avatar/montar/pinturas/shorts_n.webp"
+paint_color = Color(0.1686, 0.3294, 0.5412, 1)
+paint_light = 0.0871
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_khrgk"]
+script = ExtResource("1_dsu6u")
+kind = "shoes"
+number = 1
+id = "sneakers"
+display_name = "Tênis"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/sneakers.res"
+paint = "res://assets/models/avatar/montar/pinturas/sneakers.webp"
+paint_color = Color(0.4471, 0.4431, 0.449, 1)
+paint_light = 0.1604
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_hkho8"]
+script = ExtResource("1_dsu6u")
+kind = "shoes"
+number = 2
+id = "runners"
+display_name = "Tênis de corrida"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/runners.res"
+paint = "res://assets/models/avatar/montar/pinturas/runners.webp"
+paint_color = Color(0.149, 0.2078, 0.3333, 1)
+paint_light = 0.0387
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_c8cpl"]
+script = ExtResource("1_dsu6u")
+kind = "shoes"
+number = 3
+id = "derby"
+display_name = "Sapato social"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/derby.res"
+paint = "res://assets/models/avatar/montar/pinturas/derby.webp"
+paint_color = Color(0.0627, 0.051, 0.0549, 1)
+paint_light = 0.0044
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_so80e"]
+script = ExtResource("1_dsu6u")
+kind = "shoes"
+number = 4
+id = "boots"
+display_name = "Bota"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/boots.res"
+paint = "res://assets/models/avatar/montar/pinturas/boots.webp"
+relief = "res://assets/models/avatar/montar/pinturas/boots_n.webp"
+paint_color = Color(0.3098, 0.2177, 0.1294, 1)
+paint_light = 0.0446
+license = "CC0 1.0, de MRT (toigo), da comunidade do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_i3gun"]
+script = ExtResource("1_dsu6u")
+kind = "shoes"
+number = 5
+id = "flats"
+display_name = "Sapatilha"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/flats.res"
+paint = "res://assets/models/avatar/montar/pinturas/flats.webp"
+relief = "res://assets/models/avatar/montar/pinturas/flats_n.webp"
+paint_color = Color(0.1882, 0.1882, 0.1882, 1)
+paint_light = 0.0307
+license = "CC0 1.0, de MRT (toigo), da comunidade do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_n8y5o"]
+script = ExtResource("1_dsu6u")
+kind = "shoes"
+number = 6
+id = "mary_janes"
+display_name = "Sapato de pano"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/mary_janes.res"
+paint = "res://assets/models/avatar/montar/pinturas/mary_janes.webp"
+relief = "res://assets/models/avatar/montar/pinturas/mary_janes_n.webp"
+paint_color = Color(0.1882, 0.1176, 0.1176, 1)
+paint_light = 0.013
+license = "CC0 1.0, de MRT (toigo), da comunidade do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_dgo7l"]
+script = ExtResource("1_dsu6u")
+kind = "hat"
+number = 1
+id = "none"
+display_name = "Sem chapéu"
+bodies = PackedStringArray("man", "woman")
+
+[sub_resource type="Resource" id="Resource_4pnqh"]
+script = ExtResource("1_dsu6u")
+kind = "hat"
+number = 2
+id = "cap"
+display_name = "Boné"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/cap.res"
+paint = "res://assets/models/avatar/montar/pinturas/cap.webp"
+relief = "res://assets/models/avatar/montar/pinturas/cap_n.webp"
+paint_light = 0.3911
+license = "CC0 1.0, feito para o hub sobre a cabeça do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_2g8bh"]
+script = ExtResource("1_dsu6u")
+kind = "hat"
+number = 3
+id = "beanie"
+display_name = "Gorro"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/beanie.res"
+paint = "res://assets/models/avatar/montar/pinturas/beanie.webp"
+relief = "res://assets/models/avatar/montar/pinturas/beanie_n.webp"
+paint_light = 0.4336
+license = "CC0 1.0, feito para o hub sobre a cabeça do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_nu5l0"]
+script = ExtResource("1_dsu6u")
+kind = "hat"
+number = 4
+id = "fedora"
+display_name = "Chapéu"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/fedora.res"
+paint = "res://assets/models/avatar/montar/pinturas/fedora.webp"
+relief = "res://assets/models/avatar/montar/pinturas/fedora_n.webp"
+paint_color = Color(0.4235, 0.4039, 0.4, 1)
+paint_light = 0.1367
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_vljpo"]
+script = ExtResource("1_dsu6u")
+kind = "face_part"
+number = 1
+id = "eyes"
+display_name = "Olhos"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/eyes.res"
+paint = "res://assets/models/avatar/montar/pinturas/eye.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_p4khr"]
+script = ExtResource("1_dsu6u")
+kind = "face_part"
+number = 2
+id = "teeth"
+display_name = "Dentes"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/teeth.res"
+paint = "res://assets/models/avatar/montar/pinturas/teeth.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_v3kdv"]
+script = ExtResource("1_dsu6u")
+kind = "face_part"
+number = 3
+id = "tongue"
+display_name = "Língua"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/tongue.res"
+paint = "res://assets/models/avatar/montar/pinturas/tongue.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[sub_resource type="Resource" id="Resource_bmmf4"]
+script = ExtResource("1_dsu6u")
+kind = "face_part"
+number = 4
+id = "lashes"
+display_name = "Cílios"
+bodies = PackedStringArray("man", "woman")
+mesh = "res://assets/models/avatar/montar/lashes.res"
+paint = "res://assets/models/avatar/montar/pinturas/lashes.webp"
+license = "CC0 1.0, do MakeHuman"
+
+[resource]
+script = ExtResource("2_yqtaw")
+mold = "res://assets/models/avatar/montar/molde.res"
+pieces = Array[ExtResource("1_dsu6u")]([SubResource("Resource_m8rwu"), SubResource("Resource_pxkwg"), SubResource("Resource_adglh"), SubResource("Resource_6h7iw"), SubResource("Resource_n78hy"), SubResource("Resource_cwre8"), SubResource("Resource_5acpf"), SubResource("Resource_xgrrh"), SubResource("Resource_wsg0d"), SubResource("Resource_3mjna"), SubResource("Resource_q3bvb"), SubResource("Resource_6dwul"), SubResource("Resource_5ljch"), SubResource("Resource_40x3j"), SubResource("Resource_l2t6i"), SubResource("Resource_2cypn"), SubResource("Resource_4fjuc"), SubResource("Resource_afnb5"), SubResource("Resource_p26g5"), SubResource("Resource_yc0lk"), SubResource("Resource_041bu"), SubResource("Resource_aili7"), SubResource("Resource_48yyn"), SubResource("Resource_i00dp"), SubResource("Resource_yy5f5"), SubResource("Resource_1b7kw"), SubResource("Resource_2v387"), SubResource("Resource_u2hdq"), SubResource("Resource_e36ps"), SubResource("Resource_crdb8"), SubResource("Resource_uxsra"), SubResource("Resource_vl5o3"), SubResource("Resource_efp4k"), SubResource("Resource_2mftb"), SubResource("Resource_bmekr"), SubResource("Resource_5f4vp"), SubResource("Resource_mvyw1"), SubResource("Resource_41iim"), SubResource("Resource_sswpq"), SubResource("Resource_s7jdy"), SubResource("Resource_g3p1b"), SubResource("Resource_37h0q"), SubResource("Resource_khrgk"), SubResource("Resource_hkho8"), SubResource("Resource_c8cpl"), SubResource("Resource_so80e"), SubResource("Resource_i3gun"), SubResource("Resource_n8y5o"), SubResource("Resource_dgo7l"), SubResource("Resource_4pnqh"), SubResource("Resource_2g8bh"), SubResource("Resource_nu5l0"), SubResource("Resource_vljpo"), SubResource("Resource_p4khr"), SubResource("Resource_v3kdv"), SubResource("Resource_bmmf4")])
+controls = Dictionary[String, String]({
+"cheeks": "Bochechas",
+"chin": "Queixo",
+"eyes": "Olhos",
+"jaw": "Maxilar",
+"mouth": "Boca",
+"nose": "Nariz"
+})
+palettes = Dictionary[String, PackedColorArray]({
+"eyes": PackedColorArray(0.2901961, 0.17254902, 0.09019608, 1, 0.5411765, 0.3529412, 0.17254902, 1, 0.3647059, 0.47843137, 0.27058825, 1, 0.30980393, 0.49803922, 0.62352943, 1, 0.49019608, 0.5411765, 0.5647059, 1),
+"hair": PackedColorArray(0.09019608, 0.07058824, 0.05882353, 1, 0.22745098, 0.14117648, 0.101960786, 1, 0.37254903, 0.23921569, 0.14509805, 1, 0.64705884, 0.45490196, 0.23529412, 1, 0.8156863, 0.65882355, 0.3882353, 1, 0.49411765, 0.2, 0.09411765, 1, 0.56078434, 0.54901963, 0.53333336, 1, 0.8901961, 0.8784314, 0.85490197, 1),
+"hat": PackedColorArray(0.18431373, 0.23137255, 0.32156864, 1, 0.54901963, 0.18431373, 0.22352941, 1, 0.18431373, 0.43529412, 0.36862746, 1, 0.7882353, 0.63529414, 0.15294118, 1, 0.2, 0.21176471, 0.23921569, 1, 0.8117647, 0.7764706, 0.7058824, 1),
+"outfit": PackedColorArray(0.23921569, 0.43529412, 0.65882355, 1, 0.54901963, 0.18431373, 0.22352941, 1, 0.18431373, 0.43529412, 0.36862746, 1, 0.7882353, 0.63529414, 0.15294118, 1, 0.70980394, 0.3254902, 0.18431373, 1, 0.35686275, 0.2901961, 0.5411765, 1, 0.2, 0.21176471, 0.23921569, 1, 0.84705883, 0.83137256, 0.7921569, 1),
+"shoes": PackedColorArray(0.16862746, 0.16862746, 0.1882353, 1, 0.3529412, 0.22745098, 0.14901961, 1, 0.54901963, 0.18431373, 0.22352941, 1, 0.18431373, 0.30980393, 0.49803922, 1, 0.84705883, 0.83137256, 0.7921569, 1),
+"skin": PackedColorArray(0.85882354, 0.6627451, 0.5411765, 1, 0.78431374, 0.5686275, 0.42745098, 1, 0.6901961, 0.47058824, 0.3137255, 1, 0.5411765, 0.3529412, 0.24313726, 1, 0.4509804, 0.2901961, 0.20784314, 1, 0.3372549, 0.21568628, 0.16470589, 1)
+})

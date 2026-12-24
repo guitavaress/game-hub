@@ -1,0 +1,111 @@
+As peças do avatar montado do hub (Fase 25.13). TODAS são CC0 1.0 (domínio público,
+https://creativecommons.org/publicdomain/zero/1.0/).
+
+De onde vieram: do MakeHuman (http://www.makehumancommunity.org), pelos arquivos que acompanham
+a extensão MPFB 2.0.18 do Blender e os pacotes de peças dela. A ficha de cada peça foi lida no
+cabeçalho do próprio arquivo, em 2026-12-24, uma por uma. A MPFB em si é GPL-3.0, mas nenhum
+código dela está aqui: só os dados, que têm licença própria.
+
+O que este projeto mudou em todas: a malha virou um .res da Godot, vestida na hora sobre o corpo;
+o descanso em T com os ossos do hub; as imagens reduzidas; a cor média tirada da pele, do cabelo e
+da íris, para a cor vir de fora; a sombra das dobras somada ao pano; um teto na claridade; e as
+marcas estampadas apagadas (o nome do MakeHuman nas camisetas, a palavra na etiqueta do jeans e os
+desenhos que lembravam marcas nos dois tênis). O script é tools/blender/avatar_montar.py.
+
+"MakeHuman" abaixo quer dizer, no cabeçalho do arquivo: "This asset was explicitly released as CC0
+in september 2020", com direitos até então de Data Collection AB, Joel Palmius e Jonas Hauquier.
+
+
+A. O CORPO
+
+- molde.res: o corpo (base.obj), as formas (targets) e o esqueleto (rig.game_engine). MakeHuman.
+- pinturas/skin_body.webp e skin_zones.webp: skins young_caucasian_male e young_caucasian_female.
+  MakeHuman.
+- pinturas/pores.webp: feita por este projeto. CC0 1.0.
+- Os shaders (*.gdshader) são código do hub, com a licença do hub.
+
+
+B. OS ROSTOS (pinturas/face_<id>.webp e face_<id>_n.webp; a forma está no molde). MakeHuman.
+
+- leo: skin young_caucasian_male
+- kenji: skin young_asian_male
+- tomas: skin young_african_male
+- rui: skin middleage_caucasian_male
+- amir: skin young_caucasian_male2
+- artur: skin old_caucasian_male
+- nina: skin young_caucasian_female
+- mei: skin young_asian_female
+- dandara: skin young_african_female
+- helena: skin middleage_caucasian_female
+- iara: skin young_caucasian_female2
+- rosa: skin old_asian_female
+
+
+C. OS CABELOS (<id>.res e pinturas/hair_<id>.webp). MakeHuman.
+
+- fringe: short02
+- messy: short01
+- side_sweep: short03
+- slick: short04
+- afro: afro01
+- bob: bob02
+- long: long01
+- ponytail: ponytail01
+- braid: braid01
+
+
+D. AS SOBRANCELHAS (<id>.res e pinturas/brow_<id>.webp). MakeHuman.
+
+- natural: eyebrow001
+- arched: eyebrow002
+- straight: eyebrow005
+- thin: eyebrow006
+- full: eyebrow008
+- bushy: eyebrow009
+- light: eyebrow010
+- soft: eyebrow012
+
+
+E. AS ROUPAS (<id>.res, pinturas/<id>.webp e <id>_n.webp). MakeHuman.
+
+- jacket: male_casualsuit05
+- tshirt: male_casualsuit06
+- striped_shirt: male_casualsuit03
+- long_sleeve: male_casualsuit02
+- suit: male_elegantsuit01
+- overalls: male_worksuit01
+- skirt: female_elegantsuit01
+- shorts: female_casualsuit02
+
+
+F. OS CALÇADOS (<id>.res, pinturas/<id>.webp e <id>_n.webp)
+
+- sneakers: shoes05. MakeHuman.
+- runners: shoes06. MakeHuman.
+- derby: shoes03. MakeHuman.
+- boots: toigo_ankle_boots_male. Autor "MRT", licença "CC0" no cabeçalho
+  (uuid 5cd298f0-acf3-4b1d-9356-d5bb699cb1f9).
+- flats: toigo_ballet_flats. Autor "MRT", licença "CC0" no cabeçalho
+  (uuid 6d183530-92c7-4963-9e83-aedbcce349d0).
+- mary_janes: toigo_mj_cloth_shoes. Autor "MRT", licença "CC0" no cabeçalho
+  (uuid c8c9445a-6b8f-47cc-8a59-c4926e0d221e).
+
+
+G. OS CHAPÉUS (<id>.res, pinturas/<id>.webp e <id>_n.webp)
+
+- fedora: fedora01. MakeHuman.
+- cap (boné) e beanie (gorro): feitos por este projeto (tools/blender/avatar_montar_chapeus.py) sobre
+  a cabeça do MakeHuman. CC0 1.0.
+
+
+H. AS PARTES DE TODO ROSTO. MakeHuman.
+
+- eyes: high-poly, com a pintura grey_eye (pinturas/eye.webp)
+- teeth: teeth_base
+- tongue: tongue01
+- lashes: eyelashes01
+
+
+FICARAM DE FORA, por causa da licença: culturalibre_heroine_boots_4 (CC-BY) e quatro peças
+AGPL3 (grinsegold_female_pirate_boots, scailman_gogo_platform_boots,
+scailman_semitransparent_water_boots e skalldyrssuppe_tube_top_funky_colors).
