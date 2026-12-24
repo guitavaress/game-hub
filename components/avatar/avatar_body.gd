@@ -25,6 +25,9 @@ extends Node3D
 ## Fase 24.11: o corpo faz GESTOS (AvatarGestures). play_gesture() pede um pelo número, e
 ## get_gesture() diz qual é o de agora. Andar, pular e deitar acabam com ele.
 ##
+## Fase 25.5: o corpo tem ROSTO (AvatarFace): pisca sozinho, e set_voice_level() mexe a boca.
+## Os dedos ficam relaxados em qualquer modelo (AvatarHand.relax).
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
 ##
@@ -78,6 +81,8 @@ const REFLECTION_LAYER: int = 19
 ## atravessar o telhado). A 18 já é das placas dos bairros (DistrictSign).
 const VIEW_LAYER: int = 17
 const INDOOR_VIEW_LAYER: int = 16
+## Quanto (s) as mãos levam para abrir no chão e voltar: menos que a saída do gesto.
+const OPEN_HANDS_SECONDS: float = 0.5
 
 ## A receita (null = o Clássico, com as cores padrão). Depois do add_child, só o apply_spec a muda.
 var spec: AvatarSpec
@@ -113,6 +118,10 @@ var _legs: AvatarLegs
 var _look: AvatarLook
 ## A mão que alcança (criada no primeiro reach()).
 var _hand: AvatarHand
+## Quanto (0 a 1) as mãos estão abertas (25.5): só sentado no chão, com a palma no piso.
+var _open_hands: float = 0.0
+## O rosto (25.5): um filho interno, que não aparece entre os filhos do corpo.
+var _face: AvatarFace
 ## O gesto de agora (24.11), e a pose a que volta o corpo que nunca anda.
 var _gestures: AvatarGestures = AvatarGestures.new()
 var _still_clip: StringName = IDLE_ANIMATION
@@ -161,6 +170,9 @@ func _ready() -> void:
 	_head_modifier.active = _head_hidden
 	if not cast_shadows and _shadow_mode == ShadowMode.NORMAL:
 		_shadow_mode = ShadowMode.OFF
+	_face = AvatarFace.new()
+	_face.body = self
+	add_child(_face, false, Node.INTERNAL_MODE_BACK)
 	var model := AvatarModel.at_hand(AvatarModel.key_of(spec))
 	_wear(model if model != null else AvatarModel.at_hand(AvatarSpec.CLASSIC))
 	# O primeiro modelo ainda carrega: o Clássico só empresta o esqueleto, sem aparecer.
@@ -232,6 +244,8 @@ func _wear(model: AvatarModel) -> void:
 			mesh.transparency = old_mesh.transparency
 			_swap(mesh, old_mesh.layers)
 	_paint()
+	_setup_face()
+	AvatarHand.relax(_skeleton, _open_hands)
 	_apply_shadow_mode()
 	if old_twin != null:
 		set_shadow_twin_layers(old_twin.layers)
@@ -515,6 +529,10 @@ func advance(delta: float) -> void:
 		_motion.advance(delta)
 	if _gestures.shown != AvatarGestures.NONE:
 		_advance_gesture(delta)
+	var open := move_toward(_open_hands, 1.0 if _gestures.id == AvatarGestures.SIT else 0.0, delta / OPEN_HANDS_SECONDS)
+	if open != _open_hands:
+		_open_hands = open
+		AvatarHand.relax(_skeleton, open)
 	if _look != null:
 		_look.advance(delta, _motion != null)
 	if _hand != null:
@@ -602,11 +620,15 @@ func _add_modifier(modifier_name: StringName, modifier: SkeletonModifier3D) -> v
 ## Fase 25.3: num personagem de cabeça grande, o osso encolhido estica a malha da gola até o
 ## pescoço, e o cone tapa as pernas. Por isso o personagem também troca de malha (_cut_head).
 func set_head_hidden(on: bool) -> void:
+	if on == _head_hidden:
+		return
 	_head_hidden = on
 	if _head_modifier != null:
 		_head_modifier.active = on
 	if _shown != null:
+		_face.rest()  # enquanto a malha ainda tem as formas
 		_cut_head()
+		_setup_face()
 
 
 ## Põe a malha inteira ou a sem cabeça. A cópia da sombra vai junto: ela é deste corpo, e a
@@ -616,6 +638,23 @@ func _cut_head() -> void:
 		return
 	for mesh: MeshInstance3D in _meshes + _shadow_twins:
 		mesh.mesh = _shown.headless if _head_hidden else _shown.whole
+
+
+## O rosto acha as formas da malha de agora (a sem cabeça não tem nenhuma). A cópia da sombra
+## fica de fora: a sombra de um olho fechado é a mesma.
+func _setup_face() -> void:
+	_face.setup(_meshes, AvatarGallery.shared().find(_shown.key))
+
+
+## A FORÇA DA VOZ (0 a 1) de quem fala, a cada quadro: a boca acompanha. Zero a fecha.
+func set_voice_level(level: float) -> void:
+	if _face != null:
+		_face.set_voice_level(level)
+
+
+## O rosto deste corpo, para os testes e a medida.
+func get_face() -> AvatarFace:
+	return _face
 
 
 func is_head_hidden() -> bool:

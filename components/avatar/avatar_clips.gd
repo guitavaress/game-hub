@@ -89,7 +89,7 @@ const RIGHT_TOES: StringName = &"RightToes"
 const HEAD_TOP: StringName = &"HeadTop_End"
 const LEFT_TOE_TIP: StringName = &"LeftToe_End"
 
-## Os ossos que todo clipe mexe (os dedos das mãos ficam de fora da lista).
+## Os ossos que todo clipe mexe. Os dedos das mãos não: a pose deles é do AvatarHand (25.5).
 const BONES: Array[StringName] = [
 	HIPS, SPINE, CHEST, UPPER_CHEST, NECK, HEAD,
 	LEFT_SHOULDER, LEFT_UPPER_ARM, LEFT_LOWER_ARM, LEFT_HAND,
@@ -116,12 +116,20 @@ static func contacts(clip: StringName) -> Array[float]:
 
 
 ## Os clipes, prontos para um AnimationPlayer. A mesma biblioteca serve a todos os
-## corpos (é um recurso só, lido e nunca mudado).
+## corpos (é um recurso só, lido e nunca mudado depois daqui).
+##
+## Fase 25.5: as faixas dos dedos saem na carga. Os clipes só mexiam o polegar e o indicador (a
+## mão do Clássico é um bloco), e num corpo de cinco dedos o indicador fechava sozinho.
 static func library() -> AnimationLibrary:
 	if _library == null:
 		var scene := LIBRARY.instantiate()
 		var player := scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		_library = player.get_animation_library(&"")
+		for clip in _library.get_animation_list():
+			var animation := _library.get_animation(clip)
+			for i in range(animation.get_track_count() - 1, -1, -1):
+				if AvatarHand.is_finger(animation.track_get_path(i).get_concatenated_subnames()):
+					animation.remove_track(i)
 		scene.free()
 	return _library
 

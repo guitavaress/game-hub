@@ -35,6 +35,17 @@ const BREATH := 0.035
 const PLATE := Vector3(60.0, 0.044, 0.0)
 const CLIPS: Array[int] = [AvatarGestures.WAVE, AvatarGestures.DANCE_1, AvatarGestures.DANCE_2, AvatarGestures.CHEER, AvatarGestures.SIT]
 
+
+## Conta os erros e avisos da Godot.
+class Errors:
+	extends Logger
+	var lines: PackedStringArray = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		lines.append(code + " " + rationale)
+
+
 var failures := 0
 ## Os BONES de cada corpo, em relação a ele, lidos NO skeleton_updated: fora dele a Godot já
 ## devolveu a pose de antes dos modificadores.
@@ -100,6 +111,7 @@ func _check_body() -> void:
 			await _check_gesture(id, on_plate)
 	await _check_owners()
 	await _check_pointing()
+	await _check_finger()
 	var pair := _pair(Vector3.ZERO)
 	await _step(pair, 0.5)
 	var body: AvatarBody = pair[0].body
@@ -190,6 +202,67 @@ func _check_pointing() -> void:
 		await _step(pair, 0.6)
 		_check("  do apontar para a dança, o braço larga", not body.get_hand().is_working())
 		_free(pair)
+
+
+## O DEDO DE QUEM APONTA (25.5): só o indicador fica reto, também em quem não tem a última
+## junta dele (o Tigre e o Dinossauro davam erro), e apertando um botão.
+func _check_finger() -> void:
+	print("== O dedo de quem aponta ==")
+	var errors := Errors.new()
+	OS.add_logger(errors)
+	for id: String in ["astronacho", "cooltiger", "cutesaurus", "astronauta", "human"]:
+		var body := AvatarBody.new()
+		body.spec = AvatarSpec.new()
+		body.spec.body = id
+		root.add_child(body)
+		while body._shown.key != id:
+			await process_frame
+		var skeleton := body.get_skeleton()
+		var seen: Dictionary[String, float] = {}
+		skeleton.skeleton_updated.connect(func() -> void:
+			for bone in skeleton.get_bone_count():
+				if AvatarHand.is_finger(skeleton.get_bone_name(bone)):
+					seen[skeleton.get_bone_name(bone)] = rad_to_deg(skeleton.get_bone_pose_rotation(bone).angle_to(
+							skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())))
+		body.move(Vector3.ZERO, true)
+		body.play_gesture(AvatarGestures.POINT)
+		await create_timer(1.0).timeout
+		var index := _most(seen, "RightIndex")
+		var middle := _most(seen, "RightMiddle")
+		_check("%s: o indicador reto (%.1f°), os outros fechados (%.0f°), e a outra mão relaxada" % [id, index, middle],
+				index < 0.5 and (middle > 50.0 or skeleton.find_bone("RightMiddleProximal") < 0) and _most(seen, "LeftIndex") > 10.0)
+		body.stop_gesture()
+		await create_timer(0.8).timeout
+		_check("  e volta a relaxar", _most(seen, "RightIndex") > 10.0 and _most(seen, "RightMiddle") < 40.0)
+		var button := Node3D.new()
+		button.transform = Transform3D(Basis.looking_at(Vector3.BACK), Vector3(0.2, 1.0, 0.35))
+		AvatarHand.press_with_finger(button)
+		root.add_child(button)
+		body.reach(button)
+		await create_timer(0.6).timeout
+		_check("  no botão, o indicador reto (%.1f°) e no lugar (%.1f cm)" % [_most(seen, "LeftIndex"), body.get_hand().get_gap() * 100.0],
+				_most(seen, "LeftIndex") < 0.5 and body.is_touching())
+		button.queue_free()
+		body.release_hand()
+		body.play_gesture(AvatarGestures.SIT)
+		await create_timer(1.0).timeout
+		var flat := maxf(_most(seen, "LeftIndex"), _most(seen, "RightMiddle"))
+		body.play_gesture(AvatarGestures.DANCE_1)
+		await create_timer(1.0).timeout
+		_check("  sentado, a palma no chão (%.1f°); da dança em diante, relaxada" % flat, flat < 0.5 and _most(seen, "LeftIndex") > 10.0)
+		body.queue_free()
+		await process_frame
+	OS.remove_logger(errors)
+	_check("osso que falta não dá erro nem aviso %s" % str(errors.lines.slice(0, 2)), errors.lines.is_empty())
+
+
+## A junta mais dobrada (graus) dos ossos que começam assim.
+func _most(bends: Dictionary[String, float], start: String) -> float:
+	var most := 0.0
+	for bone in bends:
+		if bone.begins_with(start):
+			most = maxf(most, bends[bone])
+	return most
 
 
 ## Um ponto a 20 m, a tantos graus para o lado (+ = a esquerda do corpo) e para cima.
