@@ -83,10 +83,11 @@ Nenhum personagem tem material que brilha sozinho. São três causas somadas:
 - **O espelho ganha um filme com curva suave e uma barra que não vela o vidro.** O brilho largo da cidade não muda.
 - **O rosto é uma peça só (`avatar_face.gd`):** ela pisca sozinha e recebe a força da voz de 0 a 1. O personagem sem formas no rosto fica como é (Cyberpal, MushroomFairy, UrbanTV). O astronauta troca a boca por uma luz no capacete.
 - **A plaquinha é um componente só (`components/name_plate/`),** para hologramas e visitas. O nome e a foto vêm sempre da **sua** lista de amigos da Steam, e nunca da rede.
-- **O encontro reconhece o amigo por um carimbo, e não pelo SteamID aberto.** Cada hub manda um resumo SHA-256 do código do encontro com o seu SteamID. Quem já tem aquele amigo na lista faz a mesma conta e reconhece; para os outros é só um número.
-  - `VERSION` sobe de 3 para 4. `HELLO`, `WELCOME` e `PEER_JOINED` ganham o carimbo (16 bytes, ou vazio sem Steam).
+- **O encontro reconhece o amigo por um carimbo, e não pelo SteamID aberto.** Cada hub manda um resumo SHA-256 do código do encontro com o seu SteamID. Quem já tem aquele amigo na lista faz a mesma conta e reconhece.
+  - `VERSION` sobe de 3 para 4. `HELLO`, `WELCOME` e `PEER_JOINED` ganham o carimbo (3 bytes desde a 25.9.1, ou vazio sem Steam ou com os amigos desligados).
   - Só a receita de quem está na sua lista é guardada. Visita desconhecida aparece como "Visita", sem foto.
-  Descartado: mandar o SteamID em claro (um visitante veria o dos outros). O carimbo dificulta, mas não é segredo absoluto: o código tem 4 caracteres, e o SteamID segue uma faixa conhecida.
+  Descartado: mandar o SteamID em claro (um visitante veria o dos outros). Com 16 bytes, a revisão de risco achou o SteamID a partir do carimbo em 12 minutos de conta, testando todas as contas possíveis. Com 3, cada carimbo serve a umas 256 contas, e a chance de um estranho parecer seu amigo é de 1 em 56 mil (com 300 amigos).
+  **A plaquinha é uma dica, e não uma prova de quem é:** quem está na mesma rede, com o código da casa e um hub modificado, pode copiar o carimbo de um amigo que saiu. O estrago é um nome errado naquele encontro; o avatar guardado do amigo não muda (25.9.1).
 - **O sorteio do holograma é estável:** sai do `steam_id`, então o mesmo amigo tem sempre o mesmo personagem até o hub conhecer a escolha dele.
 - **O avatar montado é feito de módulos do mesmo molde.** A cabeça, os conjuntos (já com a pele que aparece), os calçados, os cabelos e os chapéus nascem do mesmo corpo do MakeHuman e dividem o esqueleto. Assim nenhuma pele fura a roupa.
   - As quatro formas viram formas de mistura em cada módulo, com a altura igualada antes, e uma tabela com a posição das juntas por forma. A 25.12 prova isso; se falhar, a saída é um arquivo por forma.
@@ -99,7 +100,7 @@ Nenhum personagem tem material que brilha sozinho. São três causas somadas:
 
 A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia a aba (`<trilha> · 25.N <assunto> (<modelo>)`). No máximo dois workers grandes ao mesmo tempo, cada um no seu worktree. As trilhas se juntam na `fase-25`, com a bateria completa a cada junção.
 
-- **Trilha A (a receita, o Provador e os amigos):** 25.1 → 25.7 → 25.4 → 25.8 → 25.9 → 25.10 → 25.11, e depois 25.14 → 25.15 → 25.16 → 25.18.
+- **Trilha A (a receita, o Provador e os amigos):** 25.1 → 25.7 → 25.4 → 25.8 → 25.9 → 25.9.1 → 25.10 → 25.11, e depois 25.14 → 25.15 → 25.16 → 25.18.
 - **Trilha B (modelos, luz e corpo):** 25.2 → 25.3 → 25.5 → 25.6, e depois 25.12 → 25.13 → 25.17 → 25.19 → 25.20 → 25.20.1 → 25.21.
 - **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 espera a 25.14; a 25.18 espera a 25.17. A 25.12 pode começar com a galeria ainda em andamento.
 
@@ -161,7 +162,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_holograms`: o mesmo amigo tem sempre o mesmo personagem, e 30 amigos falsos usam pelo menos 10 personagens diferentes. O custo da praça com 10 amigos, antes e depois.
   - Manual: a praça com vários amigos.
   - Commit: `Fase 25.8: Os hologramas variados`
-- [ ] **25.9 O encontro reconhece o amigo** (grande: rede e dado salvo · Opus, worker · high · trilha A · revisão de risco)
+- [x] **25.9 O encontro reconhece o amigo** — `926acbb`, 2026-12-24 (grande: rede e dado salvo · Opus, worker · high · trilha A · revisão de risco)
   - Faz: o carimbo e a versão 4 do protocolo; a plaquinha nas visitas; a receita do amigo guardada depois do encontro e usada no holograma dele, já na praça e com o hub reaberto.
   - Arquivos: `autoload/meeting/meeting_protocol.gd`, `autoload/meeting/meeting_session.gd`, `autoload/meeting.gd`, `autoload/avatars.gd`, `ui/meeting_view.gd`, `components/remote_avatar/remote_avatar.gd`.
   - Teste: `check_meeting` e `check_avatars`:
@@ -170,6 +171,12 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - três visitas com a maior receita cabem no pacote de boas-vindas.
   - Manual: encontro entre o desktop e o notebook; depois, o holograma do amigo na praça.
   - Commit: `Fase 25.9: O encontro reconhece o amigo`
+- [ ] **25.9.1 A troca de avatar na visita** (grande: rede · Opus, worker · high · trilha A · revisão curta)
+  - Por quê: quem troca de avatar no meio do encontro continua com o antigo para os outros. Na versão 4, ainda não lançada, a mensagem nova sai de graça; depois do Release, pediria a versão 5. Entram junto os consertos da revisão de risco da 25.9.
+  - Faz: a troca aparece para todos em até 2 s, e quem entra depois vê o avatar novo; o carimbo de 3 bytes; por encontro, só o primeiro número de visita reconhecido como um amigo grava o avatar dele, no máximo ao chegar e ao sair; com os amigos desligados, o hub não manda carimbo.
+  - Arquivos: os da 25.9.
+  - Teste: `check_meeting`, `check_home_visit` e `check_avatars`: troca fora de hora, de quem não está presente, estragada, repetida e em rajada; a impostora com o carimbo da amiga que saiu não muda o avatar guardado.
+  - Commit: `Fase 25.9.1: A troca de avatar na visita`
 - [x] **25.10 Os acabamentos** — `5e46104`, 2026-12-23 (grande: shader · Opus, worker · high · trilha A)
   - Faz: neon, ouro, argila e contorno de desenho, em qualquer avatar, escolhidos numa linha comum às abas. O amigo vê o seu acabamento. O recorte do cabelo e da roupa continua valendo, e o neon brilha sem velar a tela.
   - Arquivos: `components/avatar/avatar_finish.gd` e `.gdshader` (novos), `components/avatar/avatar_model.gd`, `ui/avatar_panel.gd`.
