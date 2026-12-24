@@ -46,7 +46,7 @@ const MODEL_DIR := "res://.godot/imported/"
 # rápido e não perde nenhum byte. Cada byte vira 2 letras; por isso cada achado
 # precisa começar numa posição par.
 ## Um caractere hexadecimal (0-9, A-F, a-f), 32 ou mais vezes.
-var _hex_run := RegEx.create_from_string("(?:3[0-9]|4[1-6]|6[1-6]){32,}")
+const HEX_RUN := "(?:3[0-9]|4[1-6]|6[1-6]){32,}"
 ## "7656119" e mais 10 dígitos.
 var _steam_text := RegEx.create_from_string("37363536313139(?:3[0-9]){10}")
 ## Um inteiro de 8 bytes (little-endian) entre os SteamID64 de pessoas: os 4
@@ -147,10 +147,8 @@ static func _unpack_rscc(raw: PackedByteArray) -> PackedByteArray:
 
 ## Procura a chave e o SteamID nos bytes (já em hexadecimal). Imprime só o caminho.
 func _scan_hex(path: String, hex: String, with_integers: bool) -> void:
-	for found in _matches_at_even(_hex_run, hex):
-		if not found.hex_decode().get_string_from_ascii() in ALLOWED:
-			print("SEGREDO=%s (texto de 32 ou mais hex, como a chave)" % path)
-			break
+	if not key_texts(hex, path.begins_with(MODEL_DIR)).is_empty():
+		print("SEGREDO=%s (texto de 32 ou mais hex, como a chave)" % path)
 	if not _matches_at_even(_steam_text, hex).is_empty():
 		print("SEGREDO=%s (parece um SteamID64 escrito)" % path)
 	if with_integers:
@@ -158,6 +156,23 @@ func _scan_hex(path: String, hex: String, with_integers: bool) -> void:
 			if found.left(8) != "00000000":
 				print("SEGREDO=%s (parece um SteamID64 guardado como número)" % path)
 				break
+
+
+## Os textos com cara de chave nos bytes (já em hexadecimal). `model`: é a malha de um modelo 3D.
+static func key_texts(hex: String, model: bool) -> Array[String]:
+	return _matches_at_even(RegEx.create_from_string(HEX_RUN), hex).filter(func(found: String) -> bool:
+		var bytes := found.hex_decode()
+		return not bytes.get_string_from_ascii() in ALLOWED and not (model and _is_triangle_list(bytes)))
+
+
+## A lista de triângulos de uma malha com muitos pontos também cai nas letras hexadecimais
+## (Fase 25). São números de 2 bytes, vizinhos entre si (17715, 17714, 17716...): um byte sim,
+## outro não, ele quase não muda. Numa chave, as letras variam nos dois lugares.
+static func _is_triangle_list(bytes: PackedByteArray) -> bool:
+	var seen: Array[Dictionary] = [{}, {}]
+	for i in bytes.size():
+		seen[i % 2][bytes[i]] = true
+	return mini(seen[0].size(), seen[1].size()) <= 2
 
 
 ## Os achados que começam num byte inteiro (posição par no texto hexadecimal).

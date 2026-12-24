@@ -8,7 +8,9 @@ extends SceneTree
 ##     tools/empacotar_windows.sh copia para licencas/;
 ##   - a lista não aponta para arquivo que não existe nem repete um nome;
 ##   - a licença da Godot sai do motor (tools/pacote/licenca_godot.gd);
-##   - o LEIA-ME tem o que o amigo precisa (requisitos, aviso do Windows, dados).
+##   - o LEIA-ME tem o que o amigo precisa (requisitos, aviso do Windows, dados);
+##   - a busca de chaves do pacote (tools/pacote/listar_pck.gd) acha uma chave até dentro
+##     de um modelo 3D, e não confunde com ela a lista de triângulos da malha.
 
 const LIST := "res://tools/pacote/licencas.txt"
 const README := "res://tools/pacote/LEIA-ME.txt"
@@ -73,7 +75,38 @@ func _run() -> void:
 		_check("o LEIA-ME fala de \"%s\"" % needed, readme.contains(needed))
 	var key_like := RegEx.create_from_string("[0-9A-Fa-f]{32}")
 	_check("o LEIA-ME não tem nada com cara de chave", key_like.search(readme) == null)
+	_check_key_search()
 	_finish()
+
+
+## Uma chave inventada na hora (nada parecido com uma chave fica escrito no projeto) e os
+## triângulos de uma malha com mais de 12 mil pontos.
+func _check_key_search() -> void:
+	var lister: GDScript = load("res://tools/pacote/listar_pck.gd")
+	var random := RandomNumberGenerator.new()
+	random.seed = 25
+	var triangles := PackedByteArray()
+	triangles.resize(120)
+	for i in 60:
+		triangles.encode_u16(i * 2, 17712 + random.randi_range(0, 6))
+	var missed := 0
+	for n in 200:
+		var key := ""
+		for i in 32:
+			key += "0123456789ABCDEF"[random.randi_range(0, 15)]
+		var hidden := triangles.duplicate()
+		hidden.append_array([33, 0, 0, 0])
+		hidden.append_array(key.to_ascii_buffer())
+		hidden.append_array([0, 0])
+		hidden.append_array(triangles)
+		if lister.key_texts(hidden.hex_encode(), true).size() != 1 \
+				or lister.key_texts(key.to_ascii_buffer().hex_encode(), false).size() != 1:
+			missed += 1
+	_check("200 chaves escondidas num modelo são achadas (%d escaparam)" % missed, missed == 0)
+	_check("a lista de triângulos de um modelo não parece chave",
+		lister.key_texts(triangles.hex_encode(), true).is_empty())
+	_check("fora de um modelo, a mesma sequência é barrada",
+		lister.key_texts(triangles.hex_encode(), false).size() == 1)
 
 
 ## Cada linha útil da lista vira [origem, destino].
