@@ -102,7 +102,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 
 - **Trilha A (a receita, o Provador e os amigos):** 25.1 → 25.7 → 25.4 → 25.8 → 25.9 → 25.9.1 → 25.10 → 25.11, e depois 25.14 → 25.15 → 25.16 → 25.18.
 - **Trilha B (modelos, luz e corpo):** 25.2 → 25.3 → 25.5 → 25.6, e depois 25.12 → 25.13 → 25.17 → 25.19 → 25.20 → 25.20.1 → 25.21.
-- **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 anda junto com a 25.13 (mudou em 2026-12-24: o arquivo novo dela não depende do Montar; o que as duas mudam no `avatar_model.gd` entra na 25.14); a 25.18 espera a 25.17. A 25.12 pode começar com a galeria ainda em andamento.
+- **As esperas:** a 25.3 espera a 25.1; a 25.4 espera a 25.2 e a 25.3; a 25.8 espera a 25.3; a 25.9 espera a 25.6; a 25.14 espera a 25.13; a 25.17 anda junto com a 25.13 (mudou em 2026-12-24: o arquivo novo dela não depende do Montar; o que as duas mudam no `avatar_model.gd` entra na 25.14); a 25.18 espera a 25.17; a 25.16 saiu da fila do Montar e anda junto com a 25.18, no mesmo worktree, porque a aba Trazer guarda o avatar nela (mudou em 2026-12-24). A 25.12 pode começar com a galeria ainda em andamento.
 
 **Parte 1: a galeria (Release 0.25.0)**
 - [x] **25.1 A receita e a porta única** — `73d3b14`, 2026-12-23 (grande: contrato e dado salvo · Opus, worker · high · trilha A · revisão de risco)
@@ -222,11 +222,13 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 25.16: Meus avatares`
 
 **Parte 3: o Trazer (Release 0.25.1)**
-- [ ] **25.17 Ler um VRM** (grande: arquivo de fora · Opus, worker · high · trilha B · revisão de risco)
+- [x] **25.17 Ler um VRM** — `78044f1`, 2026-12-24 (grande: arquivo de fora · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o leitor confere o arquivo, traduz os ossos do VRM 0.x e 1.0 para os do hub, traz o piscar e a boca, aplica o teto da pintura e devolve o corpo ou o motivo da recusa.
   - Arquivos: `components/avatar/vrm_reader.gd` (novo), `components/avatar/avatar_model.gd`.
   - Teste: `tests/check_vrm.gd` (novo), com arquivos pequenos gerados pelo próprio teste: cortado no meio, com endereço externo, com números absurdos, sem os ossos e acima de cada limite. Fora da bateria, os 15 VRM da amostra e um VRM 1.0.
   - Commit: `Fase 25.17: Ler um VRM`
+  - **A revisão de risco** achou quatro graves, corrigidos na 25.17.1 (`78044f1`): fechar o hub no meio da leitura deixava o programa preso; um esqueleto torto era aceito sem corpo; uma imagem que mentia o tamanho gastava 1 GB de memória; e um arquivo feito para travar levava minutos. O prazo subiu para 15 s na 25.17.2, por causa do notebook.
+  - **Fica assim:** imagem WebP é recusada; um arquivo com os pesos todos zerados abre com os pés 10 cm abaixo do chão; não foi medido no notebook nem no Linux.
 - [ ] **25.18 A aba Trazer** (pequena · Sonnet, worker · medium · trilha A)
   - Faz: o botão que abre a janela de arquivos, a cópia em `user://avatars/`, o nome e a licença do arquivo na tela, a recusa explicada e o lugar na fila. Um aviso diz que o amigo vê o seu último avatar do hub.
   - Arquivos: `ui/avatar_tab_import.gd` (novo), `autoload/avatars.gd`.
