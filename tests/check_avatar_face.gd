@@ -6,11 +6,15 @@ extends SceneTree
 ##   - trocar de avatar ou esconder a cabeça no meio do piscar não deixa o olho fechado;
 ##   - a boca: acompanha a voz aos poucos, para no teto e volta a zero;
 ##   - longe, fora da câmera ou escondido, o rosto para;
-##   - o jogador, a visita e o holograma têm rosto.
+##   - o jogador, a visita e o holograma têm rosto;
+##   - a voz que é luz (Fase 25.6): acende só quem fala, com uma cópia do material que sai
+##     depois; com outro material ou sem cabeça, não acende e não dá erro.
 
 const WITH_FACE := "astronacho"
 const OTHER := "meganthefox"
 const NO_BLINK := "urbantv"
+## O que não tem boca: a voz dele é luz.
+const LIT := "astronauta"
 ## Quantas pessoas se olha, por quanto tempo de jogo (s), e quantas vezes mais rápido ele corre.
 const PEOPLE := 6
 const WATCH := 22.0
@@ -44,6 +48,7 @@ func _run() -> void:
 	await _check_mouth()
 	await _check_sight()
 	await _check_everyone()
+	await _check_light()
 	OS.remove_logger(errors)
 	_check("nenhum erro nem aviso da Godot %s" % str(errors.lines), errors.lines.is_empty())
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -260,6 +265,73 @@ func _check_everyone() -> void:
 		_check("%s: pisca" % row[0], not (node as AvatarBody).get_face().is_stopped())
 	for node: Node in [player_avatar, visit, friend, keep]:
 		node.queue_free()
+	await process_frame
+
+
+func _check_light() -> void:
+	print("== A voz que é luz ==")
+	var lit_ids: Array = AvatarGallery.shared().characters.filter(func(c: AvatarCharacter) -> bool:
+		return not c.voice_light.is_empty()).map(func(c: AvatarCharacter) -> String: return c.id)
+	_check("o catálogo diz quem tem voz de luz %s, e ele não tem boca" % str(lit_ids),
+			lit_ids == [LIT] and not AvatarGallery.shared().find(LIT).face_shapes.has("a"))
+	var body := await _body(LIT)
+	var quiet := await _body(LIT)
+	var mesh := body.get_meshes()[0]
+	var shared := mesh.mesh.surface_get_material(0) as BaseMaterial3D
+	var was := shared.emission_enabled
+	await _wait(0.2)
+	_check("em silêncio, apagado: o material é o do modelo", mesh.get_surface_override_material(0) == null)
+	body.set_voice_level(1.0)
+	await _wait(0.4)
+	var glow := mesh.get_surface_override_material(0) as BaseMaterial3D
+	var loud := glow.emission_energy_multiplier if glow != null else 0.0
+	_check("grito: acende (%.2f), sem passar do teto" % loud, glow != null and glow.emission_enabled
+			and loud > AvatarFace.LIGHT_MAX * 0.9 and loud <= AvatarFace.LIGHT_MAX + 0.001)
+	_check("  só onde a máscara diz", glow != null and glow.emission_texture != null
+			and glow.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY)
+	_check("  e só nele: o outro astronauta e o material dividido ficam como estavam",
+			quiet.get_meshes()[0].get_surface_override_material(0) == null and shared.emission_enabled == was and glow != shared)
+	body.set_voice_level(0.3)
+	await _wait(0.6)
+	var low := glow.emission_energy_multiplier
+	_check("voz baixa: acende menos (%.2f)" % low, absf(low - 0.3 * AvatarFace.LIGHT_MAX) < 0.03)
+	body.set_voice_level(0.0)
+	await _wait(1.0)
+	_check("calou: a cópia sai, e o rosto para", mesh.get_surface_override_material(0) == null and not body.get_face().is_processing())
+
+	body.set_voice_level(1.0)
+	await _wait(0.2)
+	body.set_head_hidden(true)
+	await _wait(0.2)
+	_check("sem cabeça não há visor: nada aceso", range(mesh.get_surface_override_material_count()).all(
+			func(i: int) -> bool: return mesh.get_surface_override_material(i) == null))
+	body.set_head_hidden(false)
+	body.set_voice_level(1.0)
+	await _wait(0.2)
+	body.apply_spec(_spec(AvatarSpec.CLASSIC))
+	await _wait(0.2)
+	_check("trocar de avatar no meio da fala não dá erro", body.get_face().get_viewport() != null)
+
+	# Outro material na malha (o holograma; um acabamento, mais tarde): não acende.
+	var other := StandardMaterial3D.new()
+	var dressed := quiet.get_meshes()[0]
+	for over: String in ["de superfície", "da malha inteira"]:
+		if over == "de superfície":
+			dressed.set_surface_override_material(0, other)
+		else:
+			dressed.material_override = other
+		quiet.set_voice_level(1.0)
+		await _wait(0.3)
+		_check("com outro material %s: fica o dele, sem luz" % over, not other.emission_enabled
+				and dressed.get_surface_override_material(0) == (other if over == "de superfície" else null))
+		quiet.set_voice_level(0.0)
+		await _wait(0.6)
+		_check("  e calar não o tira", (dressed.get_surface_override_material(0) == other) if over == "de superfície"
+				else dressed.material_override == other)
+		dressed.set_surface_override_material(0, null)
+		dressed.material_override = null
+	body.queue_free()
+	quiet.queue_free()
 	await process_frame
 
 

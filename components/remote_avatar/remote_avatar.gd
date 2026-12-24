@@ -9,6 +9,7 @@ extends Node3D
 ##   casa.add_child(remoto)
 ##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool, "g": int})
 ##   remoto.attach_voice(alto_falante)  # opcional (Fase 21.8): a voz sai da cabeça
+##                                     # e mexe a boca (25.6: get_level() dele, se tiver)
 ##
 ## A pose é a do contrato: "p" = posição local (relativa ao pai, nos pés), "y" =
 ## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão,
@@ -132,6 +133,7 @@ func set_render_layers(layers: int) -> void:
 ## Avança o relógio e atualiza o corpo (o _process chama; o teste também).
 func step(delta: float) -> void:
 	_clock += delta
+	_move_mouth()
 	if _samples.is_empty():
 		return
 	_apply_sample(_clock - INTERP_DELAY)
@@ -142,6 +144,14 @@ func step(delta: float) -> void:
 	if _alpha > 0.0:
 		_body.move(_shown_velocity, _shown_floor)
 	_update_gesture(AvatarGestures.NONE if silent else _shown_gesture)
+
+
+## A boca (ou a luz do capacete) segue a força do alto-falante preso. Sem ele
+## (a pessoa saiu), 0.
+func _move_mouth() -> void:
+	var speaker := get_voice()
+	var loud: bool = speaker != null and speaker.has_method(&"get_level")
+	_body.set_voice_level(float(speaker.call(&"get_level")) if loud else 0.0)
 
 
 ## A opacidade atual (0 a 1), para o teste.

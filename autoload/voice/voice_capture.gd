@@ -15,8 +15,11 @@ extends RefCounted
 ## fala nova.
 ##
 ## Privacidade: nada é gravado. Cada pedaço vive só até virar pacote (ou ser
-## jogado fora), nada vai para arquivo nem para o log, e o nível do som não sai
-## daqui. Fechar (stop) para a linha à parte e joga fora o que ainda não saiu.
+## jogado fora), nada vai para arquivo nem para o log. Do nível do som só sai o
+## do último pedaço (get_level, 0 a 1), na memória, para mexer a boca do seu
+## corpo (Fase 25.6): não vai para a rede, para o log, para arquivo nem para a
+## tela, e não abre microfone nenhum. Fechar (stop) para a linha à parte e joga
+## fora o que ainda não saiu.
 ##
 ## Sem microfone (use_microphone = false), o som entra por feed(): os testes e a
 ## medida usam um som gerado. Com clean = false, sem limpeza nem ganho, a porta
@@ -61,6 +64,8 @@ var _input: Array[PackedVector2Array] = []
 var _output: Array[Array] = []
 var _work_usec: int = 0
 var _chunks_done: int = 0
+## A força (0 a 1) do último pedaço; 0 com a porta fechada.
+var _level: float = 0.0
 ## Só a linha à parte mexe:
 var _frame: int = 0
 var _hold: int = 0
@@ -107,6 +112,7 @@ func stop() -> void:
 	var was_running := _running
 	_running = false
 	_input.clear()
+	_level = 0.0
 	_mutex.unlock()
 	if _thread != null:
 		_semaphore.post()
@@ -164,6 +170,14 @@ func get_work() -> Vector2i:
 	var work := Vector2i(_work_usec, _chunks_done)
 	_mutex.unlock()
 	return work
+
+
+## A força (0 a 1) da sua fala no último pedaço; 0 fechada ou em silêncio.
+func get_level() -> float:
+	_mutex.lock()
+	var level := _level
+	_mutex.unlock()
+	return level
 
 
 func _enqueue(frames: PackedVector2Array) -> void:
@@ -231,11 +245,13 @@ func _encode(chunk: PackedVector2Array) -> void:
 		_pre.append(packet)
 		while _pre.size() > PRE_ROLL:
 			_pre.pop_front()
+	var level := VoiceSpeaker.level_of(_encoder.get_peak()) if speaking or _hold > 0 else 0.0
 	var spent := Time.get_ticks_usec() - start
 	_mutex.lock()
 	_work_usec += spent
 	_chunks_done += 1
 	if _running:
+		_level = level
 		for item in ready:
 			var data: PackedByteArray = item[1]
 			if data.size() >= 1 and data.size() <= MAX_PACKET_BYTES:

@@ -30,6 +30,9 @@ extends Node3D
 ##     você vê o seu corpo deitado (o sem cabeça), e o espelho vê o inteiro.
 ## O avatar é o do autoload Avatars. Ao mudar, os dois corpos trocam no mesmo quadro (o
 ## AvatarModel avisa os dois juntos). A câmera não muda com a altura dele.
+##
+## A VOZ (Fase 25.6): com o microfone aberto, o corpo inteiro (espelho e terceira
+## pessoa) mexe a boca com a sua fala. O de primeira pessoa não tem cabeça.
 
 ## Quanto (m) os corpos ficam para trás da câmera na primeira pessoa: olhando
 ## para baixo, a câmera fica na frente do pescoço, e não dentro dele, e vê o
@@ -71,6 +74,10 @@ func _ready() -> void:
 	_full = _make_body("FullBody", spec)
 	Avatars.mine_changed.connect(_on_mine_changed)
 	_apply()
+
+
+func _process(_delta: float) -> void:
+	_full.set_voice_level(Voice.get_mic_level())
 
 
 ## O movimento do jogador (a velocidade no mundo e se está no chão), a cada quadro. Os

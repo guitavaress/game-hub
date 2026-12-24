@@ -20,5 +20,8 @@ extends Resource
 ## As formas do rosto: a expressão ("blink", "a", "e", "i", "o", "u") → os nomes das formas
 ## de mistura da malha que a fazem, juntas e inteiras. Sem a linha, o rosto não a tem.
 @export var face_shapes: Dictionary[String, PackedStringArray] = {}
+## Para quem não tem boca (o astronauta): a voz dele é LUZ. A imagem é a máscara, na pintura
+## do modelo, do que acende (branco) com a fala. "" = não acende nada.
+@export_file("*.png") var voice_light: String = ""
 ## A licença e quem fez, numa linha.
 @export var license: String = ""

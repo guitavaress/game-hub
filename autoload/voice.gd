@@ -22,6 +22,10 @@ extends Node
 ## Não conhece casa nem mundo (regra 1): fala com o Meeting por sinais e
 ## chamadas. Só a pasta autoload/voice/ fala com o TwoVoIP.
 ##
+## A força da voz (Fase 25.6), de 0 a 1, para mexer a boca: a dos outros é do
+## VoiceSpeaker de cada um (get_level); a sua é get_mic_level(), só com o
+## microfone aberto. Perguntar não abre microfone nenhum.
+##
 ## Privacidade: nada da voz é gravado (nem em arquivo, nem na pasta de dados
 ## do usuário, nem no log), e nenhum aviso leva nível do som, endereço ou nome.
 
@@ -127,6 +131,11 @@ func set_mic_open(open: bool) -> bool:
 
 func toggle_mic() -> bool:
 	return set_mic_open(not _mic_open)
+
+
+## A força (0 a 1) da sua voz agora; 0 com o microfone fechado.
+func get_mic_level() -> float:
+	return _capture.get_level() if _mic_open else 0.0
 
 
 ## Quantos pedaços de voz saíram desde que o hub abriu (para o teste e a medida).

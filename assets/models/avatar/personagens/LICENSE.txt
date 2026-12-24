@@ -17,6 +17,8 @@ A. DA STUFFIN3D
    bem-vindo. Ninguém é nomeado como autor além da Stuffin3D. O modelo foi feito com IA
    (Z-Image e TRELLIS.2) e retocado no Blender pela Stuffin3D. Os ossos, os pesos, o descanso
    em T e a pintura lisa do visor são deste projeto.
+   astronauta_luz.png é a máscara do visor (o que acende com a voz), tirada do próprio modelo
+   por tools/gerar_luz_visor.py.
 
 
 B. DA COLEÇÃO 100AVATARS (https://github.com/ToxSam/open-source-avatars)
