@@ -130,6 +130,7 @@ func _ready() -> void:
 	_build_look_area()
 	_panel = AvatarPanel.new()
 	_panel.name = "AvatarPanel"
+	_panel.walk_chosen.connect(_on_walk_chosen)
 	add_child(_panel)
 	_apply_quality()
 	AppConfig.settings_changed.connect(_on_settings_changed)
@@ -238,6 +239,13 @@ func _turn_avatar(delta: float) -> void:
 	var turn := drag if dragging or drag != 0.0 else _spin * delta
 	if absf(turn) > 0.0001:
 		avatar.turn_pose(turn)
+
+
+## Um jeito de andar escolhido no painel: o avatar anda no lugar, para mostrá-lo.
+func _on_walk_chosen() -> void:
+	var avatar := _avatar_of(_player)
+	if avatar != null:
+		avatar.walk_in_place()
 
 
 func is_focused() -> bool:

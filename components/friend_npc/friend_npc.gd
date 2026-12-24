@@ -31,7 +31,8 @@ const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
 const STATUS_COLOR_AWAY: Color = Color("8a96a8")
 
-## As poses paradas (todas em loop); cada amigo fica com uma, sorteada pelo id dele.
+## As poses paradas (todas em loop); cada amigo fica com uma, sorteada pelo id dele. Quem
+## escolheu um jeito de andar (25.20) fica com a pose desse jeito.
 const IDLES: Array[StringName] = [AvatarClips.IDLE, AvatarClips.IDLE_SUBTLE,
 		AvatarClips.IDLE_FOLD_ARMS, AvatarClips.IDLE_LISTENING]
 ## O amigo se vira e olha para o jogador a até esta distância (m, no chão). Com folga: só
@@ -128,8 +129,11 @@ func _rest_when_far() -> bool:
 	return still
 
 
-## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id).
-static func idle_for(steam_id: String) -> StringName:
+## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id e do jeito
+## de andar, o "walk" da receita dele).
+static func idle_for(steam_id: String, walk: int = 0) -> StringName:
+	if walk > 0:
+		return AvatarClips.WALKS[walk]["stand"]
 	return IDLES[posmod(hash(steam_id) >> 5, IDLES.size())]
 
 
@@ -280,7 +284,7 @@ func _build_figure() -> void:
 	# Parado, respirando: cada amigo tem a sua pose (pelo id), começando num ponto.
 	# O corpo volta a ela sozinho depois do aceno.
 	var player := _body.get_animation_player()
-	player.play(idle_for(friend.steam_id))
+	player.play(idle_for(friend.steam_id, recipe.walk))
 	player.seek(_phase / TAU * player.current_animation_length, true)
 	if not in_memory:
 		_dress_in_turn()
@@ -297,7 +301,7 @@ func _dress_in_turn() -> void:
 ## Chegou a vez. A escolha do amigo pode ter mudado na espera: pergunta agora.
 func _dress() -> void:
 	_dress_at = -1
-	_body.apply_spec(Avatars.recipe_for_friend(friend.steam_id))
+	_wear_recipe()
 	if AvatarModel.key_of(_body.spec) == AvatarSpec.CLASSIC:
 		_figure.visible = true  # o Clássico já estava aqui: não há modelo para esperar
 
@@ -325,7 +329,14 @@ func _on_model_changed() -> void:
 ## O hub ficou sabendo (num encontro) qual avatar o amigo escolheu.
 func _on_friend_changed(steam_id: String) -> void:
 	if steam_id == friend.steam_id:
-		_body.apply_spec(Avatars.recipe_for_friend(steam_id))
+		_wear_recipe()
+
+
+## Veste a receita de agora do amigo, com a pose parada dela.
+func _wear_recipe() -> void:
+	var recipe := Avatars.recipe_for_friend(friend.steam_id)
+	_body.apply_spec(recipe)
+	_body.set_still_pose(idle_for(friend.steam_id, recipe.walk))
 
 
 ## A foto, o nome e o estado acima da cabeça (NamePlate). Quem não tem avatar

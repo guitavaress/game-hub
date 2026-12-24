@@ -246,6 +246,29 @@ func _check_cold_model() -> void:
 	_check("friend_changed troca o corpo", npc._body._shown.key == "cutesaurus" and _is_hologram(npc))
 	_check("e a altura acompanha", npc._body.height < 1.6 and _fits(npc))
 	_check("o aceno continua valendo no corpo novo", _waves(npc))
+
+	# O jeito de andar (25.20): a pose parada é a do jeito, no mesmo corpo; com 0, a de sempre.
+	chosen.walk = 3
+	root.get_node("Avatars").remember_friend(friend.steam_id, chosen.to_dict())
+	_check("o jeito feliz muda a pose parada, mesmo no meio do aceno, sem remontar o corpo", npc._body.get_skeleton() == skeleton
+			and npc._body._still_clip == AvatarClips.IDLE_HAPPY)
+	for i in 240:
+		if npc._body.get_animation_player().current_animation == AvatarClips.IDLE_HAPPY:
+			break
+		await process_frame
+	_check("e é ela que toca", npc._body.get_animation_player().current_animation == AvatarClips.IDLE_HAPPY)
+	var newborn = _npc_script.new()
+	newborn.friend = friend
+	newborn.position = Vector3(5.0, 50.0, 0.0)
+	root.add_child(newborn)
+	_check("um holograma novo dele já nasce nela", newborn._body.get_animation_player().current_animation == AvatarClips.IDLE_HAPPY)
+	newborn.queue_free()
+	chosen.walk = 0
+	root.get_node("Avatars").remember_friend(friend.steam_id, chosen.to_dict())
+	_check("de volta ao normal: a pose sorteada pelo id", npc._body.get_animation_player().current_animation == _npc_script.idle_for(friend.steam_id))
+	var stands := range(4).map(func(walk: int) -> StringName: return _npc_script.idle_for(friend.steam_id, walk))
+	_check("cada jeito com a sua pose %s" % str(stands), stands == [_npc_script.idle_for(friend.steam_id),
+			AvatarClips.IDLE_RELAXED, AvatarClips.IDLE_FORMAL, AvatarClips.IDLE_HAPPY])
 	npc.queue_free()
 	root.get_node("FriendsService")._friend_ids = PackedStringArray()
 

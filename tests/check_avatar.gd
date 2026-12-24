@@ -177,6 +177,17 @@ func _check_motion() -> void:
 			slow > 0.3 and slow < medium and medium < fast and fast < 2.0)
 	_check("de lado, as pernas dão o passo de quem anda para a frente", is_equal_approx(_cadence(body, Vector3(3.0, 0.0, 0.0)), medium))
 
+	# 25.20: o jeito de andar vem da receita, e não muda a cadência nem remonta o corpo.
+	var model := body.get_skeleton()
+	for walk in range(1, AvatarClips.WALKS.size()):
+		var spec := AvatarSpec.new()
+		spec.walk = walk
+		body.apply_spec(spec)
+		_check("%s: a mesma cadência em casa, na rua e correndo, no mesmo esqueleto" % AvatarClips.WALKS[walk]["name"],
+				is_equal_approx(_cadence(body, Vector3(0.0, 0.0, 0.8)), slow) and is_equal_approx(_cadence(body, Vector3(0.0, 0.0, 3.0)), medium)
+				and is_equal_approx(_cadence(body, Vector3(0.0, 0.0, 9.0)), fast) and body.get_skeleton() == model and body._motion._manner == walk)
+	body.apply_spec(AvatarSpec.new())
+
 	# 20.3.1: uma queda curta (descer uma guia) segue no passo; o pulo só entra depois
 	# de AIR_GRACE segundos, ou já, se o corpo sobe.
 	var ahead := Vector3(0.0, -0.5, 5.0)

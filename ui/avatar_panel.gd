@@ -13,8 +13,8 @@ extends CanvasLayer
 ##   first_focus()   a peça que recebe o foco quando a aba abre;
 ##   set_loading(on) o modelo do avatar escolhido ainda está carregando?
 ##
-## Embaixo da página fica o ACABAMENTO (25.10), comum a todas as abas: vale para qualquer avatar,
-## e trocar de avatar não o tira.
+## Embaixo da página fica o que é comum a todas as abas, porque vale para qualquer avatar, e
+## trocar de avatar não o tira: o ACABAMENTO (25.10) e o JEITO DE ANDAR (25.20).
 ##
 ## À esquerda fica o PALCO: a parte livre da tela, onde o avatar aparece. Arrastar o mouse
 ## nele gira o avatar. Aqui só se mede o arrasto (take_drag); quem gira é o espelho.
@@ -22,9 +22,15 @@ extends CanvasLayer
 ## Tudo se faz sem mouse: ↑/↓ mudam de linha, ←/→ andam nela, Enter (ou A) escolhe, LB e RB
 ## trocam de aba, e o analógico direito gira. Esc (ou B) volta: quem trata é o espelho.
 
+## Um jeito de andar foi escolhido (de novo o mesmo, também): o espelho faz o avatar mostrá-lo.
+signal walk_chosen
+
 const PANEL_WIDTH: float = 440.0
-## A folga (px) entre o painel e as bordas da tela.
+## A folga (px) entre o painel e o lado da tela, e em cima e embaixo dele.
 const PANEL_MARGIN: float = 24.0
+const PANEL_MARGIN_TALL: float = 14.0
+## A largura (px) do nome da linha do andar: a mesma das cores do Clássico.
+const ROW_NAME_WIDTH: float = 70.0
 
 var _panel: PanelContainer
 var _stage: Control
@@ -36,6 +42,8 @@ var _current: int = 0
 var _tab_group: ButtonGroup = ButtonGroup.new()
 ## Um botão por acabamento, na ordem dos números (AvatarFinish).
 var _finish_buttons: Array[Button] = []
+## Um botão por jeito de andar, na ordem dos números (AvatarClips.WALKS).
+var _walk_buttons: Array[Button] = []
 ## O arrasto começou no palco, e quantos pixels andou desde a última pergunta.
 var _drag_started: bool = false
 var _drag_pixels: float = 0.0
@@ -89,6 +97,10 @@ func get_tabs_row() -> Control:
 
 func get_finish_buttons() -> Array[Button]:
 	return _finish_buttons
+
+
+func get_walk_buttons() -> Array[Button]:
+	return _walk_buttons
 
 
 func get_stage() -> Control:
@@ -154,9 +166,11 @@ func _show_page(index: int) -> void:
 ## refeitas, porque peças podem ter aparecido ou sumido.
 func _refresh() -> void:
 	get_page().call(&"refresh")
-	var finish := Avatars.get_mine().finish
+	var spec := Avatars.get_mine()
 	for i in _finish_buttons.size():
-		_finish_buttons[i].set_pressed_no_signal(i == finish)
+		_finish_buttons[i].set_pressed_no_signal(i == spec.finish)
+	for i in _walk_buttons.size():
+		_walk_buttons[i].set_pressed_no_signal(i == spec.walk)
 	_link_focus()
 
 
@@ -170,6 +184,7 @@ func _link_focus() -> void:
 		rows.append(_tab_buttons)
 	rows.append_array(get_page().call(&"focus_rows"))
 	rows.append(_finish_buttons)
+	rows.append(_walk_buttons)
 	for i in rows.size():
 		var above: Array = rows[i - 1]  # antes da primeira vem a última
 		var below: Array = rows[(i + 1) % rows.size()]
@@ -199,15 +214,16 @@ func _build() -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	_panel.offset_left = -PANEL_WIDTH - PANEL_MARGIN
 	_panel.offset_right = -PANEL_MARGIN
-	_panel.offset_top = PANEL_MARGIN
-	_panel.offset_bottom = -PANEL_MARGIN
+	_panel.offset_top = PANEL_MARGIN_TALL
+	_panel.offset_bottom = -PANEL_MARGIN_TALL
 	add_child(_panel)
 
 	# De cima para baixo: o título, as abas, a página e as teclas. Entre a página e as teclas
-	# entra o que é comum às abas: a linha do acabamento e a fila Meus avatares (25.16). As
-	# peças delas vão também no fim das linhas do _link_focus.
+	# entra o que é comum às abas: as linhas do acabamento e do andar e a fila Meus avatares
+	# (25.16). As peças delas vão também no fim das linhas do _link_focus. O que uma linha destas
+	# ocupa sai da altura da grade.
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
 	box.add_child(HubTheme.label("PROVADOR", &"HubTitle"))
 	_tabs_row = HBoxContainer.new()
@@ -217,30 +233,55 @@ func _build() -> void:
 	_pages_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_pages_holder)
 	box.add_child(_build_finishes())
+	box.add_child(_build_walks())
 	add_tab("Personagens", AvatarTabCharacters.new())
-	box.add_child(HubTheme.line())
 	box.add_child(_build_hints())
 
 
 func _build_finishes() -> Control:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 2)
 	column.add_child(HubTheme.label("ACABAMENTO", &"HubSection"))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	var group := ButtonGroup.new()
 	for finish in AvatarFinish.NAMES.size():
-		var button := Button.new()
-		button.text = AvatarFinish.NAMES[finish]
-		button.toggle_mode = true
-		button.button_group = group
-		button.theme_type_variation = &"HubSegment"
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_choose_finish.bind(finish))
-		row.add_child(button)
-		_finish_buttons.append(button)
+		_finish_buttons.append(_add_choice(row, group, AvatarFinish.NAMES[finish], _choose_finish.bind(finish)))
 	column.add_child(row)
 	return column
+
+
+func _build_walks() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var row_name := HubTheme.label("ANDAR", &"HubSection")
+	row_name.custom_minimum_size.x = ROW_NAME_WIDTH
+	row.add_child(row_name)
+	var group := ButtonGroup.new()
+	for walk in AvatarClips.WALKS.size():
+		_walk_buttons.append(_add_choice(row, group, AvatarClips.WALKS[walk]["name"], _choose_walk.bind(walk)))
+	return row
+
+
+## Um botão de uma linha em que só um fica marcado.
+func _add_choice(row: Control, group: ButtonGroup, text: String, choose: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.toggle_mode = true
+	button.button_group = group
+	button.theme_type_variation = &"HubSegment"
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(choose)
+	row.add_child(button)
+	return button
+
+
+func _choose_walk(walk: int) -> void:
+	var spec := Avatars.get_mine()
+	if spec.walk != walk:
+		spec.walk = walk
+		Avatars.set_mine(spec)
+	walk_chosen.emit()
 
 
 func _choose_finish(finish: int) -> void:
