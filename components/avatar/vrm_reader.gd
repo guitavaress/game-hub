@@ -49,8 +49,9 @@ const MAX_MARKS: int = 500000
 const MAX_PAIRS: int = 20000000
 const MAX_FACE_BINDS: int = 512
 const MAX_SPRINGS: int = 256
-## Quanto (s) a montagem pode levar. O maior da amostra leva um segundo.
-const MAX_SECONDS: float = 6.0
+## Quanto (s) a montagem pode levar, em segundo plano. O maior da amostra leva um segundo no
+## desktop; a folga é para o notebook. Quem segura o arquivo feito para travar são os tetos acima.
+const MAX_SECONDS: float = 15.0
 const MAX_TEXT: int = 80
 const FAR: float = 1000000.0
 ## Depois de ajustado, nada do corpo fica mais longe (m) do quadril do que isto.
