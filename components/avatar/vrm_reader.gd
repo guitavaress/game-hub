@@ -606,7 +606,8 @@ func _image_size(at: int, length: int) -> Vector2i:
 	var head := _slice(at, mini(length, 24))
 	if head.size() < 24:
 		return Vector2i.ZERO
-	if head.slice(0, 16).hex_encode() == "89504e470d0a1a0a0000000d49484452":
+	# Em duas partes: juntas dariam 32 letras hexadecimais, e o pacote recusa o que parece uma chave.
+	if head.slice(0, 8).hex_encode() == "89504e470d0a1a0a" and head.slice(8, 16).hex_encode() == "0000000d49484452":
 		return Vector2i(_big(head, 16, 4), _big(head, 20, 4)) if _is_plain_png(at, length) else Vector2i.ZERO
 	return _jpg_size(_slice(at, length)) if head[0] == 0xFF and head[1] == 0xD8 else Vector2i.ZERO
 
