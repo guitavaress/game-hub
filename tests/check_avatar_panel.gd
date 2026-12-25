@@ -530,6 +530,9 @@ func _check_closet(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: 
 	await _portrait(closet, 0)
 	_check("e ganha um retrato, gravado na pasta", closet.get_portrait(0) != null and slots[0].text == "" and slots[0].button_pressed
 			and FileAccess.file_exists(avatars.portrait_path(0)))
+	await process_frame
+	_check("tirada a foto, o estúdio (com as luzes dele) sai do hub",
+			closet.get_children().all(func(child: Node) -> bool: return child is not AvatarStudio))
 
 	# Um retrato que sumiu é tirado de novo na próxima abertura.
 	var portrait: String = avatars.portrait_path(0)

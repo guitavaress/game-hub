@@ -46,7 +46,6 @@ var _open: bool = false
 var _shooting: bool = false
 ## Caminho do retrato → a imagem já aberta.
 var _portraits: Dictionary[String, Texture2D] = {}
-var _studio: AvatarStudio
 var _header: HBoxContainer
 var _heading: Label
 var _replace: Button
@@ -70,8 +69,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_studio = AvatarStudio.new()
-	add_child(_studio)
 	Avatars.saved_changed.connect(_refresh)
 	Avatars.mine_changed.connect(_refresh)
 	_refresh()
@@ -271,11 +268,12 @@ static func _close_up(photo: Image) -> Texture2D:
 
 
 ## Um retrato por vez, até não faltar nenhum. Um que não saiu não é tentado de novo nesta
-## abertura.
+## abertura. O estúdio só existe enquanto há foto a tirar: ele tem luzes e uma tela grande.
 func _shoot_missing() -> void:
-	if _shooting or _studio == null:
+	if _shooting:
 		return
 	_shooting = true
+	var studio: AvatarStudio = null
 	var failed: Array[String] = []
 	while _open and is_inside_tree():
 		var slot := -1
@@ -287,10 +285,13 @@ func _shoot_missing() -> void:
 		if slot < 0:
 			break
 		var path := Avatars.portrait_path(slot)
+		if studio == null:
+			studio = AvatarStudio.new()
+			add_child(studio)
 		await get_tree().process_frame
-		var photo: Image = await _studio.photograph(Avatars.get_saved(slot))
+		var photo: Image = await studio.photograph(Avatars.get_saved(slot))
 		if not is_inside_tree():
-			return
+			break
 		if Avatars.portrait_path(slot) != path:
 			continue  # o lugar mudou enquanto a foto saía
 		if photo == null:
@@ -305,6 +306,8 @@ func _shoot_missing() -> void:
 			failed.append(path)
 		_pictures[slot].texture = _portraits[path]
 		_slots[slot].text = ""
+	if studio != null:
+		studio.queue_free()
 	_shooting = false
 
 
