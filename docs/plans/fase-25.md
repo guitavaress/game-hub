@@ -1,6 +1,6 @@
 # Fase 25: Avatares sem limite
 
-**Status:** feita (2026-12-25). As decisões saíram do grilling de 2026-12-23 (quatro rodadas), e no mesmo dia o dono pediu a fase inteira.
+**Status:** feita (2026-12-25), na `main` pelo PR #19, com o [Release 0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0). As decisões saíram do grilling de 2026-12-23 (quatro rodadas), e no mesmo dia o dono pediu a fase inteira.
 **Branch:** `fase-25`, criada da `main` em `036a35c` (depois do Release 0.24.0).
 
 ## Para o dono (até 10 linhas)
@@ -289,6 +289,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - **O que custa:** receber gente montada. A casa com três visitas de Clássico faz 237 FPS; com três pessoas do Montar, 209 (−12%, 0,6 ms por quadro). A ferramenta ganhou a opção `montado` para medir isso.
   - **O pacote:** o zip foi de 90 para 131 MB (+41, com teto de 60). Aberto na pasta, são 64 MB a mais.
   - **As provas:** a bateria completa, a `--matriz` com sete testes do corpo e do Provador nas 8 combinações, e a prova da troca de casa (4 trocas, 0 avisos).
+  - **O brilho da camisa listrada (25.21.1):** a prova do pacote final mostrou a listra vermelha e a laranja soltando um halo no Provador. O teto da pintura olhava a luz média da cor, e um vermelho vivo passava muito do branco. Agora ele olha o canal mais forte: a parte estourada foi de 7% da foto para zero, e o pano branco ficou igual.
 
 ## Riscos
 - **O rosto do Montar não agradar.** É o maior risco de gosto. A 25.12 é o portão, e a galeria já sai antes dela.
