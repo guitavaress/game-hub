@@ -85,6 +85,9 @@ var amount: float = 0.0
 ## A altura do tampo do colchão, acima do chão (m).
 var mattress_top: float = 0.45
 
+## Quanto (m) o colo é mais alto que o de um corpo médio (AvatarModel.lap): a mão sobe isto.
+var lap: float = 0.0
+
 ## O esqueleto na pose de descanso, no referencial do corpo (lido uma vez):
 ## osso → o giro dele, a direção para onde aponta e o pai.
 var _rest: Dictionary[StringName, Dictionary] = {}
@@ -153,7 +156,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var straight := tilt
 		if AIMS.has(bone_name):
 			var aims: Array = AIMS[bone_name]
-			var wanted := (tilt * (aims[0] as Vector3).lerp(aims[1], lie)).normalized()
+			var sat: Vector3 = aims[0]
+			if lap > 0.0 and bone_name in [AvatarClips.LEFT_LOWER_ARM, AvatarClips.RIGHT_LOWER_ARM]:
+				sat += Vector3.UP * lap / float(rest["length"])
+			var wanted := (tilt * sat.lerp(aims[1], lie)).normalized()
 			var now := (straight * (rest["aim"] as Vector3)).normalized()
 			straight = Basis(Quaternion(now, wanted)) * straight
 		var target := turn * straight * (rest["basis"] as Basis)
@@ -182,4 +188,4 @@ func _read_rest(skeleton: Skeleton3D, to_skeleton: Transform3D) -> void:
 			_thigh = aim.length()
 		elif entry[0] == AvatarClips.LEFT_LOWER_LEG:
 			_shin = aim.length()
-		_rest[entry[0]] = {"bone": bone, "basis": place.basis.orthonormalized(), "aim": aim.normalized()}
+		_rest[entry[0]] = {"bone": bone, "basis": place.basis.orthonormalized(), "aim": aim.normalized(), "length": aim.length()}

@@ -57,6 +57,7 @@
 - `components/ambient_emitter/ambient_emitter.gd` — Som ambiente em 3D: ouvido de perto e sumindo com a distância.
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
+- `components/avatar/avatar_builder.gd` — O MONTADOR (Fase 25.14): a receita de uma pessoa (o corpo e os números do AvatarSpec.PARTS)
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
 - `components/avatar/avatar_face.gd` — O ROSTO (Fase 25.5): pisca sozinho e mexe a boca com a voz (set_voice_level). As formas de
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada

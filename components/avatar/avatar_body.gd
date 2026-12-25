@@ -30,6 +30,9 @@ extends Node3D
 ##
 ## Fase 25.10: o corpo tem ACABAMENTO (AvatarFinish): o "finish" da receita veste a malha.
 ##
+## Fase 25.14: o corpo pode ser MONTADO (AvatarBuilder). Chega pela mesma porta: a diferença é ter
+## várias malhas, e as cores serem de cada corpo.
+##
 ## Fase 25.20: o corpo tem um JEITO DE ANDAR, o "walk" da receita (AvatarClips.WALKS). Quem
 ## nunca anda mostra o seu na pose parada (set_still_pose).
 ##
@@ -190,6 +193,7 @@ func _ready() -> void:
 	apply_spec(spec)
 	set_process(_motion != null or _look != null or _sway != null)
 	AvatarFinish.warm_up()
+	AvatarBuilder.warm_up()
 	_config().connect(&"settings_changed", _on_settings_changed)
 
 
@@ -212,6 +216,7 @@ func apply_spec(new_spec: AvatarSpec) -> void:
 	if _motion != null:
 		_motion.manner = _manner()  # não depende do modelo: vale já, mesmo com ele a caminho
 	_wanted = AvatarModel.key_of(spec)
+	AvatarModel.drop(_on_model_ready)  # o montado do pedido de antes não interessa mais
 	if _shown.key == _wanted:
 		_model.visible = true
 		_paint()
@@ -283,12 +288,14 @@ func _wear(model: AvatarModel) -> void:
 		_motion.move_to(_model, _animation_player)
 		_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		_legs.setup(self, _motion, _skeleton)
+		_legs.stance = model.stance
 	if _look != null:
 		_look.setup(self, _skeleton)
 	if _hand != null:
 		_hand.setup(self, _skeleton)
 	if _rest_modifier != null:
 		_rest_modifier.forget_skeleton()
+		_rest_modifier.lap = model.lap
 	remove_child(old_model)
 	old_model.queue_free()
 	# A pose já neste quadro: sem isto, o modelo apareceria um quadro com os braços em T.
@@ -323,9 +330,10 @@ func get_sway() -> AvatarSway:
 	return _sway
 
 
-## Põe as cores da receita na paleta (só o Clássico a usa).
+## Põe as cores da receita na paleta (só o Clássico a usa) e nos materiais do montado.
 func _paint() -> void:
 	var colors := spec if spec != null else AvatarSpec.new()
+	_shown.paint(colors)
 	for zone in AvatarSpec.ZONES:
 		_palette.set_shader_parameter(zone + "_color", colors.get_color(zone))
 	_apply_finish()
@@ -339,7 +347,7 @@ func _apply_finish() -> void:
 	var simple := finish != AvatarFinish.NONE and not GraphicsQuality.cinema_light(_config().call(&"get_quality"))
 	var worn: Array[Material] = []
 	for mesh in _meshes:
-		AvatarFinish.wear(mesh, finish, _palette if _shown.uses_palette else null, simple)
+		AvatarFinish.wear(mesh, finish, _palette if _shown.uses_palette else null, simple, _shown.painted)
 		for surface in mesh.get_surface_override_material_count():
 			worn.append(mesh.get_surface_override_material(surface))
 	# O modelo também os guarda, para durarem mais que as malhas dele: ao apagar uma malha que é
@@ -682,6 +690,7 @@ func _make_motion() -> void:
 	_motion.manner = _manner()
 	_legs = AvatarLegs.new()
 	_legs.setup(self, _motion, _skeleton)
+	_legs.stance = _shown.stance
 	_add_modifier(&"Legs", _legs)
 	_make_look()
 	_look.wake()
@@ -720,13 +729,15 @@ func set_head_hidden(on: bool) -> void:
 		_setup_face()
 
 
-## Põe a malha inteira ou a sem cabeça. A cópia da sombra vai junto: ela é deste corpo, e a
-## sombra e o reflexo com cabeça são do corpo inteiro do jogador (PlayerAvatar).
+## Põe em cada malha a inteira ou a sem cabeça. A cópia da sombra vai junto: ela é deste corpo, e
+## a sombra e o reflexo com cabeça são do corpo inteiro do jogador (PlayerAvatar).
 func _cut_head() -> void:
-	if _shown.headless == null:
+	if _shown.cuts.is_empty():
 		return
-	for mesh: MeshInstance3D in _meshes + _shadow_twins:
-		mesh.mesh = _shown.headless if _head_hidden else _shown.whole
+	for list: Array[MeshInstance3D] in [_meshes, _shadow_twins]:
+		for i in list.size():
+			list[i].mesh = _shown.cuts[i][2 if _head_hidden else 0]
+			list[i].skin = _shown.cuts[i][3 if _head_hidden else 1]
 	_apply_finish()
 
 
@@ -759,6 +770,7 @@ func set_rest(amount: float, mattress_top: float = 0.45) -> void:
 			return
 		_rest_modifier = AvatarRest.new()
 		_rest_modifier.body = self
+		_rest_modifier.lap = _shown.lap
 		_add_modifier(&"Rest", _rest_modifier)
 	_rest_modifier.amount = clampf(amount, 0.0, 2.0)
 	_rest_modifier.mattress_top = mattress_top

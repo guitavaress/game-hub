@@ -51,6 +51,8 @@ var _restarts: int = -1
 ## Do esqueleto para o corpo (o modelo tem a escala e a frente dele).
 var _to_body: Transform3D
 var _scale: float = 1.0
+## AvatarModel.stance: quem o põe é o AvatarBody.
+var stance: float = 1.0
 
 
 ## Lê o esqueleto do corpo. De novo quando ele troca de modelo (25.1): os pés recomeçam.
@@ -141,7 +143,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var homes: Array[Transform3D] = []
 	var toes: Array[Transform3D] = []
 	for i in 2:
-		homes.append(_stride(legs[i][2], along))
+		homes.append(_stride(legs[i][2], along, 1.0 - loose))
 		toes.append(homes[i] * (legs[i][2] as Transform3D).affine_inverse() * _pose(skeleton, _toes[i]))
 	var joints: Array[Vector3] = []
 	for leg in _legs:
@@ -182,9 +184,11 @@ func _within_reach(i: int, joint: Vector3, target: Transform3D, place: Transform
 	return target if lift <= 0.0 else pulled.translated(Vector3.UP * lift)
 
 
-## O pé do clipe com o passo deste corpo: do tamanho certo e para onde se anda.
-func _stride(clip: Transform3D, along: Basis) -> Transform3D:
+## O pé do clipe com o passo deste corpo: do tamanho certo e para onde se anda. Parado, os pés
+## ficam mais juntos num montado ("free" = 0 num gesto em que eles são do clipe).
+func _stride(clip: Transform3D, along: Basis, free: float) -> Transform3D:
 	var spot := clip.origin
+	spot.x *= lerpf(1.0, stance, free * (1.0 - motion.walk))
 	spot.z *= lerpf(1.0, motion.stride, motion.walk * (1.0 - motion.air))
 	return Transform3D(along * clip.basis, along * spot)
 

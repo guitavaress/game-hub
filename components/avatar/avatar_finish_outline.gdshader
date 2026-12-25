@@ -18,6 +18,9 @@ varying vec3 body_point;
 varying float pixel_meters;
 
 void vertex() {
+	built_part = COLOR.g;
+	built_mask = COLOR.r;
+	built_above = UV2.x;
 	body_point = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 spot = PROJECTION_MATRIX * vec4(body_point, 1.0);
 	pixel_meters = 2.0 * abs(spot.w) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);

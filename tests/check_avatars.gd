@@ -59,9 +59,10 @@ func _run() -> void:
 # --- A receita -----------------------------------------------------------------------------
 
 func _full_recipe(body: String = "woman") -> Dictionary:
-	var parts := PackedByteArray()
-	for i in 16:
-		parts.append(240 + i)
+	# As peças no fim de cada faixa (25.14): as duas últimas sobram, e são sempre zero.
+	var parts := PackedByteArray([4, 41, 12, 21, 1, 21, 1, 21, 1, 8, 9, 7, 6, 4, 0, 0])
+	if body == "man":
+		parts = PackedByteArray([4, 41, 6, 21, 1, 21, 1, 21, 1, 8, 5, 5, 4, 4, 0, 0])
 	return {"version": 2, "body": body, "finish": 4, "walk": 3, "parts": parts, "colors": {"skin": "#8d5524",
 			"eyes": "#1a3c6e", "hair": "#d4a017", "shirt": "#c0392b", "pants": "#27ae60", "outfit": "#112233",
 			"shoes": "#445566", "hat": "#778899"}}
@@ -102,6 +103,8 @@ func _check_recipe() -> void:
 		expected[case[0]] = standard[case[0]]
 		if case[0] == "body":
 			expected["parts"] = PackedByteArray()  # o Clássico não tem peças
+		elif case[0] == "parts":
+			expected["parts"] = AvatarSpec.clean_parts("woman", PackedByteArray())
 		if AvatarSpec.from_dict(data).to_dict() != expected:
 			wrong.append(str(case))
 	_check("cada campo estranho, sozinho, vira o padrão (%d casos) %s" % [strange.size(), " ".join(wrong)], wrong.is_empty())
@@ -590,7 +593,7 @@ func _check_first_model() -> void:
 	var arms := skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.LEFT_UPPER_ARM)).origin \
 			- skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.RIGHT_UPPER_ARM)).origin
 	_check("olhando para +Z", (body.global_basis.inverse() * skeleton.global_basis * arms).normalized().x > 0.95)
-	# Outro corpo igual não espera, e um corpo sem modelo é o Clássico, na hora.
+	# Outro corpo igual não espera, e os montados chegam pela mesma porta (check_avatar_builder).
 	var second := AvatarBody.new()
 	second.spec = _spec(ASTRONAUT)
 	root.add_child(second)
@@ -599,8 +602,10 @@ func _check_first_model() -> void:
 		var bare := AvatarSpec.from_dict(_full_recipe(id))
 		bare.finish = 0  # o acabamento cobriria as cores (check_avatar_finish)
 		second.apply_spec(bare)
-		_check("\"%s\" ainda não tem corpo: mostra o Clássico com as cores" % id, second.get_meshes()[0].material_override == second.get_palette()
-				and Color(second.get_palette().get_shader_parameter("shirt_color")).is_equal_approx(Color("c0392b")))
+		var before := second._shown.key
+		await _arrive(second)
+		_check("\"%s\" é montado: fica o de antes, e ele chega" % id, not before.contains(id) and second._shown.key == AvatarModel.key_of(bare)
+				and second._shown.key.contains(id) and second.get_meshes().size() == 5)
 	second.apply_spec(_spec(MISSING))
 	await _arrive(second)
 	_check("o arquivo que não abre: mostra o Clássico", second._shown.key == MISSING and second.get_meshes()[0].material_override == second.get_palette()

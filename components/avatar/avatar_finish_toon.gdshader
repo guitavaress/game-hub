@@ -9,6 +9,12 @@ const float BRIGHT_FROM = 0.55;
 const float SOFT = 0.025;
 const float MIDDLE = 0.62;
 
+void vertex() {
+	built_part = COLOR.g;
+	built_mask = COLOR.r;
+	built_above = UV2.x;
+}
+
 void fragment() {
 	vec4 color = painted(UV);
 	if (color.a < cut) {

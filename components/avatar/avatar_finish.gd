@@ -49,11 +49,16 @@ static func warm_up() -> void:
 
 ## Veste as superfícies da malha de agora, ou as devolve ao original (0). Quem troca a malha
 ## chama de novo: a malha sem cabeça tem outras superfícies. A "palette" é a do Clássico, que
-## não tem imagem: o original dele é ela, por cima da malha inteira.
-static func wear(mesh: MeshInstance3D, finish: int, palette: ShaderMaterial = null, simple: bool = false) -> void:
+## não tem imagem: o original dele é ela, por cima da malha inteira. O "painted" é o do montado
+## (AvatarModel.painted): o original de cada superfície é a cópia com as cores deste corpo.
+static func wear(mesh: MeshInstance3D, finish: int, palette: ShaderMaterial = null, simple: bool = false,
+		painted: Dictionary[Material, ShaderMaterial] = {}) -> void:
 	for surface in mesh.get_surface_override_material_count():
-		var original: Material = palette if palette != null else mesh.mesh.surface_get_material(surface)
-		mesh.set_surface_override_material(surface, make(original, finish, simple))
+		var own: Material = mesh.mesh.surface_get_material(surface)
+		own = painted.get(own)
+		var original: Material = palette if palette != null else own if own != null else mesh.mesh.surface_get_material(surface)
+		var dressed: Material = make(original, finish, simple)
+		mesh.set_surface_override_material(surface, dressed if dressed != null else own)
 	if palette != null:
 		mesh.material_override = palette if finish == NONE else null
 
@@ -69,6 +74,13 @@ static func make(original: Material, finish: int, simple: bool = false) -> Shade
 		material.set_shader_parameter("zones", true)
 		for parameter: String in ["zone_limits", "skin_color", "eyes_color", "hair_color", "shirt_color", "pants_color"]:
 			material.set_shader_parameter(parameter, (original as ShaderMaterial).get_shader_parameter(parameter))
+	elif original != null and original.has_meta(AvatarBuilder.BUILT):
+		material.set_shader_parameter("built", true)
+		var values: Dictionary = original.get_meta(AvatarBuilder.BUILT)
+		for parameter: String in values:
+			material.set_shader_parameter(parameter, values[parameter])
+		if original.get_meta(AvatarBuilder.PIECE) in [&"hair", &"eyebrows", &"far_hair"]:
+			material.set_shader_parameter("cut", 0.5)
 	elif original is BaseMaterial3D:
 		var base := original as BaseMaterial3D
 		material.set_shader_parameter("paint", base.albedo_texture)
@@ -84,7 +96,8 @@ static func make(original: Material, finish: int, simple: bool = false) -> Shade
 				material.set_shader_parameter("cut", 0.5)
 	else:
 		return null
-	var lit := finish == NEON and original is ShaderMaterial
+	var is_built: bool = material.get_shader_parameter("built") == true
+	var lit := finish == NEON and original is ShaderMaterial and not is_built
 	if material.shader != TOON_SHADER:
 		material.set_shader_parameter("finish", finish)
 	if material.shader == TOON_SHADER or lit:
@@ -92,6 +105,11 @@ static func make(original: Material, finish: int, simple: bool = false) -> Shade
 		line.shader = OUTLINE_SHADER
 		for parameter: String in ["paint", "tint", "cut"]:
 			line.set_shader_parameter(parameter, material.get_shader_parameter(parameter))
+		if is_built:
+			line.set_shader_parameter("built", true)
+			var values: Dictionary = original.get_meta(AvatarBuilder.BUILT)
+			for parameter: String in values:
+				line.set_shader_parameter(parameter, values[parameter])
 		if lit:
 			var shirt: Color = material.get_shader_parameter("shirt_color")
 			line.set_shader_parameter("line_color", Color.from_hsv(shirt.h, 0.9, 1.0) if shirt.s > 0.25 else NEON_PLAIN)
