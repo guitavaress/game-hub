@@ -7,7 +7,8 @@ extends SceneTree
 ##   - o que se divide: a mesma receita usa a mesma malha, a mesma roupa usa a mesma pintura, e a
 ##     memória volta quando ninguém usa;
 ##   - trocar dez vezes seguidas, sair da árvore ou ser apagado no meio, e fechar o hub no meio;
-##   - o rosto, o acabamento, as cores e a sombra pela porta de todos.
+##   - o rosto, o acabamento, as cores e a sombra pela porta de todos;
+##   - a peça que não abre, de cada tipo, a visita transparente e o holograma (Fase 25.14.1).
 ## Fecha a si mesmo, em outros processos, para a prova do fim no meio (CLOSE_FLAG).
 
 const Protocol := preload("res://autoload/meeting/meeting_protocol.gd")
@@ -51,6 +52,8 @@ func _run() -> void:
 	await _check_leaving()
 	await _check_first_person()
 	await _check_face_and_finish()
+	await _check_broken_pieces()
+	await _check_see_through()
 	await _check_real_close()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -572,7 +575,7 @@ func _check_face_and_finish() -> void:
 		moves.append(most > 0.002 and most < 0.05)
 	_check("piscar e falar mexem a malha %s" % [moves], moves == [true, true, true])
 	var warm := root.find_children("AvatarBuilderWarmUp*", "", false, false)
-	_check("os shaders são preparados uma vez só, escondidos", warm.size() == 1 and not (warm[0] as Node3D).visible and warm[0].get_child_count() == 9)
+	_check("os shaders são preparados uma vez só, escondidos", warm.size() == 1 and not (warm[0] as Node3D).visible and warm[0].get_child_count() == 10)
 	_check("o rosto é o AvatarFace de todos", body._face != null and body._face._shapes.get("blink", []).size() == 2 and body._face._shapes.get("a", []).size() == 1)
 	var bare: Array[String] = []
 	for finish in range(1, 5):
@@ -596,6 +599,106 @@ func _check_face_and_finish() -> void:
 	_check("e sem acabamento voltam as cores, de perto e de longe", skin.get_shader_parameter("tone") == Color("8d5524")
 			and far.get_shader_parameter("skin_tone") == Color("8d5524"))
 	body.free()
+
+
+## UMA PEÇA QUE NÃO ABRE, de cada tipo: a pessoa aparece com a padrão daquele campo. Se nem a padrão
+## abre, ou a peça é de todo rosto, aparece o Clássico. Nunca cai.
+func _check_broken_pieces() -> void:
+	print("== a peça que não abre ==")
+	var catalogue := AvatarParts.shared()
+	# O arquivo estragado: o começo de uma peça de verdade.
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var torn := FOLDER + "/estragada.res"
+	var whole := FileAccess.get_file_as_bytes(catalogue.find("hair", 7).mesh)
+	FileAccess.open(torn, FileAccess.WRITE).store_buffer(whole.slice(0, 900))
+	# Tipo, número, o campo que quebra, e a malha em que se vê.
+	var rows: Array[Array] = [["face", 8, "paint", "Face"], ["hair", 7, "mesh", "Hair"], ["eyebrows", 5, "mesh", "Face"],
+			["outfit", 5, "mesh", "Cloth"], ["outfit", 5, "relief", "Cloth"], ["shoes", 4, "mesh", "Cloth"], ["hat", 4, "mesh", "Hair"]]
+	for row in rows:
+		for path: String in ["res://nao_existe.res", torn]:
+			var piece := catalogue.find(row[0], row[1])
+			var good: String = piece.get(row[2])
+			var spec := _person("woman", [])
+			var plain := await _new_body(_person("woman", []))
+			spec.set_part(row[0], row[1])
+			piece.set(row[2], path)
+			var body := await _new_body(spec)
+			piece.set(row[2], good)
+			var part: String = row[3]
+			_check("%s sem %s (%s): aparece com a padrão" % [row[0], row[2], path.get_file()], body._shown.key == AvatarModel.key_of(spec)
+					and not body._shown.uses_palette and _points(_mesh(body, part).mesh) == _points(_mesh(plain, part).mesh))
+			body.free()
+			plain.free()
+			await _all_quiet()
+	var eyes := catalogue.options("face_part", "woman")[0]
+	var jacket := catalogue.find("outfit", 1)
+	for row: Array in [["o molde (as formas)", catalogue, "mold"], ["os olhos", eyes, "mesh"], ["a roupa padrão", jacket, "mesh"]]:
+		var good: String = row[1].get(row[2])
+		row[1].set(row[2], "res://nao_existe.res")
+		var body := await _new_body(_person("woman", [2, 20, 9]))
+		row[1].set(row[2], good)
+		_check("sem %s: o Clássico, com as cores dele" % row[0], body._shown.uses_palette and body._model.visible
+				and body.get_meshes()[0].material_override == body.get_palette() and not body.is_loading())
+		body.apply_spec(_person("woman", [2, 21, 9]))
+		await _arrive(body)
+		_check("e a próxima receita boa monta", not body._shown.uses_palette)
+		body.free()
+		AvatarModel._broken.clear()
+		await _all_quiet()
+	DirAccess.remove_absolute(torn)
+
+
+## A VISITA QUE CHEGA E SAI, e o holograma. Sem janela não há foto: aqui se confere quem se desenha
+## primeiro. Quem marca a frente vem antes de tudo, e o que é opaco, antes dos fios.
+func _check_see_through() -> void:
+	print("== transparente e em holograma ==")
+	var spec := _person("woman", [1, 14, 8, 0, 0, 0, 0, 0, 0, 1, 7, 2, 1, 4])
+	var body := await _new_body(spec)
+	body.set_process(false)
+	body.set_detail(AvatarBody.Detail.SIMPLE)
+	body.settle()
+	var overlays := func() -> Array: return body.get_meshes().map(func(m: MeshInstance3D) -> Material: return m.material_overlay)
+	body.advance(0.02)
+	_check("opaca, ela não tem nada a mais", overlays.call().all(func(m: Material) -> bool: return m == null))
+	for mesh in body.get_meshes():
+		mesh.transparency = 0.5
+	body.advance(0.02)
+	var front: Material = overlays.call()[0]
+	_check("transparente, as cinco malhas marcam a frente", front != null and overlays.call().all(func(m: Material) -> bool: return m == front))
+	var wrong: Array[String] = []
+	for mesh in body.get_meshes():
+		for surface in mesh.mesh.get_surface_count():
+			var worn := mesh.get_surface_override_material(surface)
+			var piece: StringName = mesh.mesh.surface_get_material(surface).get_meta(AvatarBuilder.PIECE)
+			var is_strand: bool = piece in [&"hair", &"far_hair", &"eyebrows", &"lashes", &"cornea"]
+			if front == null or front.render_priority >= worn.render_priority or worn.render_priority != (0 if is_strand else -1):
+				wrong.append(piece)
+	_check("antes de tudo a frente, depois o opaco, depois os fios %s" % [wrong], wrong.is_empty())
+	for mesh in body.get_meshes():
+		mesh.transparency = 0.0
+	body.advance(0.02)
+	_check("e, ao chegar de vez, ela some", overlays.call().all(func(m: Material) -> bool: return m == null))
+	# O corte do hair.gdshader: um triângulo inteiro acima dele não se vê nunca.
+	var hidden := 0
+	for part: String in ["Hair", "Far"]:
+		var mesh := _mesh(body, part).mesh
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var list: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			if arrays[Mesh.ARRAY_TEX_UV2] == null:
+				continue
+			for i in range(0, list.size(), 3):
+				hidden += int(range(3).all(func(k: int) -> bool: return arrays[Mesh.ARRAY_TEX_UV2][list[i + k]].x > 0.0045))
+	_check("o cabelo que o chapéu esconde não está na malha (%d triângulos)" % hidden, hidden == 0)
+	body.free()
+	var ghost := AvatarBody.new()
+	ghost.spec = spec
+	ghost.overlay_material = ShaderMaterial.new()
+	root.add_child(ghost)
+	await _arrive(ghost)
+	_check("o holograma se desenha por cima do cabelo", ghost.get_meshes().all(func(m: MeshInstance3D) -> bool:
+			return m.material_overlay == ghost.overlay_material) and ghost.overlay_material.render_priority > 0)
+	ghost.free()
 
 
 func _check(label: String, ok: bool) -> void:

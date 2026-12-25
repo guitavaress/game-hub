@@ -260,6 +260,8 @@ func _wear(model: AvatarModel) -> void:
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for mesh in _meshes:
 		mesh.material_overlay = overlay_material
+		if overlay_material != null and model.front != null:
+			overlay_material.render_priority = 1  # por cima do cabelo, que também é transparente
 		if old_mesh != null:
 			mesh.transparency = old_mesh.transparency
 			_swap(mesh, old_mesh.layers)
@@ -293,6 +295,7 @@ func _wear(model: AvatarModel) -> void:
 		_look.setup(self, _skeleton)
 	if _hand != null:
 		_hand.setup(self, _skeleton)
+		_hand.more_lean = model.lean
 	if _rest_modifier != null:
 		_rest_modifier.forget_skeleton()
 		_rest_modifier.lap = model.lap
@@ -640,12 +643,24 @@ func advance(delta: float) -> void:
 			set_process(false)
 		return
 	if is_visible_in_tree():
+		_mark_front()
 		_motion.pose_clips(delta)
 		_look.read_walk()
 		_skeleton.advance(delta)
 	else:
 		_legs.forget()
 		_look.walk_head = Vector3.INF
+
+
+## Um montado transparente (a visita que chega ou sai) marca primeiro o que está na frente. Opaco,
+## ou noutro modelo, nada muda.
+func _mark_front() -> void:
+	if _shown.front == null or overlay_material != null:
+		return
+	var front := _shown.front if _meshes[0].transparency > 0.0 else null
+	if _meshes[0].material_overlay != front:
+		for mesh in _meshes:
+			mesh.material_overlay = front
 
 
 ## O corpo pergunta como ELE está, e não o que aconteceu: qualquer caminho que o faça
@@ -668,6 +683,7 @@ func _make_hand() -> void:
 	if _hand == null:
 		_hand = AvatarHand.new()
 		_hand.setup(self, _skeleton)
+		_hand.more_lean = _shown.lean
 		_add_modifier(&"Hand", _hand)
 	if _motion == null:
 		set_process(true)  # o corpo que nunca anda dorme quando a mão volta

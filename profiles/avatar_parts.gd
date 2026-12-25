@@ -3,6 +3,9 @@ extends Resource
 ## O CATÁLOGO DO MONTAR (Fase 25.13): tudo o que dá para escolher no avatar montado, na ordem em
 ## que aparece. Arquivo: profiles/avatar_parts.tres, feito por tools/gerar_avatar_pecas.gd.
 ## O número 0 não é de ninguém: numa receita, ele quer dizer "a primeira que serve a este corpo".
+##
+## PEÇA NOVA PEDE VERSÃO NOVA DO PROTOCOLO (MeetingProtocol.VERSION): o hub que não a conhece troca o
+## número dela pelo padrão, também ao repassar a receita aos outros da casa.
 
 const PATH: String = "res://profiles/avatar_parts.tres"
 ## Os tipos de peça. "face_part" são as de todo rosto (olhos, dentes...), que ninguém escolhe.

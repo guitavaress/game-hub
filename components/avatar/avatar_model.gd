@@ -33,6 +33,8 @@ const LAP: StringName = &"lap"
 ## Os clipes foram feitos para os personagens da galeria, de tronco largo. No montado, que tem o
 ## tronco de gente, os pés do parado pareciam abertos demais: ficam nesta parte da distância.
 const BUILT_STANCE: float = 0.78
+## E quanto o peito se inclina a mais para a mão que não chega: o braço de gente é mais curto.
+const BUILT_LEAN: float = deg_to_rad(14.0)
 
 ## A chave pedida.
 var key: String
@@ -53,9 +55,13 @@ var cuts: Array[Array] = []
 ## A ficha (altura, rosto) do avatar trazido ou montado; null nos da galeria.
 var character: AvatarCharacter
 ## Parado, a distância entre os pés, em relação à do clipe; e quanto (m) o colo é mais alto que o de
-## um corpo médio, para a mão de quem senta ficar em cima dele. Só o montado muda os dois.
+## um corpo médio, para a mão de quem senta ficar em cima dele. E o AvatarHand.more_lean. Só o
+## montado muda os três.
 var stance: float = 1.0
 var lap: float = 0.0
+var lean: float = 0.0
+## O material da frente de quem está transparente (avatar_front); null fora do montado.
+var front: Material
 ## As cores de um montado são deste corpo: o material da malha → a cópia pintada (paint). Vazio
 ## nos outros.
 var painted: Dictionary[Material, ShaderMaterial] = {}
@@ -126,6 +132,9 @@ static func from_scene(its_key: String, scene: PackedScene, its_height: float) -
 	model.lap = scene.get_meta(LAP, 0.0)
 	if is_built(its_key):
 		model.stance = BUILT_STANCE
+		model.lean = BUILT_LEAN
+		model.front = scene.get_meta(AvatarBuilder.FRONT)
+		model.painted = AvatarBuilder.own_paints(model.root)
 	model.height = clampf(model.height, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT)
 	return model
 
@@ -252,6 +261,4 @@ static func _build(wanted: String, scene: PackedScene, palette: bool, its_height
 		elif model.headless != null:
 			model.whole = mesh.mesh
 			model.cuts.append([mesh.mesh, mesh.skin, model.headless, mesh.skin])
-	if is_built(wanted):
-		model.painted = AvatarBuilder.own_paints(model.root)
 	return model

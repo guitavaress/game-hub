@@ -18,7 +18,7 @@ void vertex() {
 void fragment() {
 	vec4 color = built_color(UV);
 	ALBEDO = color.rgb;
-	ALPHA = color.a;
+	ALPHA *= color.a;  // ela chega com a transparência da visita
 	if (IN_SHADOW_PASS && ALPHA < 0.5) {
 		discard;
 	}

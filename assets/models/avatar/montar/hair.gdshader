@@ -21,7 +21,7 @@ void fragment() {
 	vec4 drawn = texture(strands, UV);
 	float light = drawn.r / 0.3;
 	ALBEDO = min(tone * 0.8 * mix(0.55, 1.0, clamp(light, 0.0, 1.0)) * mix(1.0, light, 0.7), vec3(0.62));
-	ALPHA = smoothstep(0.12, 0.75, drawn.a);
+	ALPHA *= smoothstep(0.12, 0.75, drawn.a);
 	if (under_hat) {
 		ALPHA *= 1.0 - smoothstep(0.0, 0.004, UV2.x);
 	}
