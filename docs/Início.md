@@ -5,7 +5,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
+- **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), na `main` pelo PR #19, com o [Release 0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0). Tem o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
   - **O que muda:** o espelho vira um Provador com três abas. **Personagens** traz 16 avatares prontos e o Clássico. **Montar** faz uma pessoa do seu jeito. **Trazer** abre um arquivo `.vrm` seu.
   - **Em qualquer avatar:** o acabamento (neon, ouro, argila ou desenho) e o jeito de andar (normal, relaxado, formal ou feliz). Eles piscam e mexem a boca quando você fala. Na Alta, os rabos, a capa e o cabelo do trazido balançam.
   - **Meus avatares:** seis lugares, com retrato.

@@ -20,8 +20,8 @@ void fragment() {
 	if (tinted) {
 		float light = dot(color, vec3(0.2126, 0.7152, 0.0722)) / max(paint_light, 0.004);
 		vec3 dyed = tone * mix(1.0, light, 0.85);
-		float bright = dot(dyed, vec3(0.2126, 0.7152, 0.0722));
-		dyed *= min(1.0, CEILING / max(bright, 0.001));
+		// Pelo canal mais forte: pela luz média, um vermelho vivo passava muito do branco e brilhava.
+		dyed *= min(1.0, CEILING / max(max(dyed.r, max(dyed.g, dyed.b)), 0.001));
 		color = mix(color, dyed, COLOR.r);
 	}
 	ALBEDO = color;
