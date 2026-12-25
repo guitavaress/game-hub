@@ -206,16 +206,22 @@ func _make_swatches(zone: String) -> Array:
 	var group := ButtonGroup.new()
 	var buttons: Array = []
 	for color in _catalog.palette_of(zone):
-		var swatch := Button.new()
-		swatch.toggle_mode = true
-		swatch.button_group = group
-		swatch.custom_minimum_size = SWATCH_SIZE
-		swatch.tooltip_text = "#" + color.to_html(false)
-		swatch.set_meta("hub_data_color", true)  # a cor vem da paleta (dado), não é estilo solto
-		swatch.add_theme_stylebox_override("normal", HubTheme.box(color, 6, Color(0, 0, 0, 0.35), 2, Vector4(0, 0, 0, 0)))
-		swatch.add_theme_stylebox_override("hover", HubTheme.box(color.lightened(0.15), 6, Color(1, 1, 1, 0.6), 2, Vector4(0, 0, 0, 0)))
-		swatch.add_theme_stylebox_override("pressed", HubTheme.box(color, 6, Color.WHITE, 4, Vector4(0, 0, 0, 0)))
-		swatch.add_theme_stylebox_override("focus", HubTheme.box(color, 6, Color(1.0, 0.8, 0.3), 4, Vector4(0, 0, 0, 0)))
+		var swatch := make_swatch(color, group)
 		swatch.pressed.connect(_choose_color.bind(zone, color))
 		buttons.append(swatch)
 	return buttons
+
+
+## Uma amostra de cor, para as duas abas que têm cores (esta e a Montar).
+static func make_swatch(color: Color, group: ButtonGroup) -> Button:
+	var swatch := Button.new()
+	swatch.toggle_mode = true
+	swatch.button_group = group
+	swatch.custom_minimum_size = SWATCH_SIZE
+	swatch.tooltip_text = "#" + color.to_html(false)
+	swatch.set_meta("hub_data_color", true)  # a cor vem da paleta (dado), não é estilo solto
+	swatch.add_theme_stylebox_override("normal", HubTheme.box(color, 6, Color(0, 0, 0, 0.35), 2, Vector4(0, 0, 0, 0)))
+	swatch.add_theme_stylebox_override("hover", HubTheme.box(color.lightened(0.15), 6, Color(1, 1, 1, 0.6), 2, Vector4(0, 0, 0, 0)))
+	swatch.add_theme_stylebox_override("pressed", HubTheme.box(color, 6, Color.WHITE, 4, Vector4(0, 0, 0, 0)))
+	swatch.add_theme_stylebox_override("focus", HubTheme.box(color, 6, Color(1.0, 0.8, 0.3), 4, Vector4(0, 0, 0, 0)))
+	return swatch

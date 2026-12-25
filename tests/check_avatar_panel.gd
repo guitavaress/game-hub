@@ -16,6 +16,9 @@ extends SceneTree
 ##   - o jeito de andar (25.20): com o mouse, o teclado e o controle; grava, segue de um avatar para
 ##     o outro, e o avatar anda no lugar para mostrá-lo; a linha não espremeu a grade;
 ##   - uma aba só aparece quando existe; LB e RB trocam;
+##   - a aba Montar (25.15): a capa não troca o avatar; as cinco páginas cabem, com miniatura em
+##     cada peça, pelo mouse e pelo controle; um controle deslizante só veste quando para; trocar de
+##     corpo conserta o rosto; o sorteio, cinco vezes seguidas; sair no meio não perde a escolha;
 ##   - o hub dormindo e um jogo que abre por fora fecham ou calam o provador;
 ##   - ao reabrir (cena nova), o corpo do jogador nasce com o avatar escolhido;
 ##   - no provador, o inteiro do jogador fica no lugar e a câmera do jogador o vê; o de
@@ -49,6 +52,7 @@ func _run() -> void:
 	_clean_folder()
 	avatars.folder = FOLDER
 	avatars._saved.fill({})
+	avatars._built = {}
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
 	city.play_intro = false
 	root.add_child(city)
@@ -114,8 +118,9 @@ func _run() -> void:
 	_check("o corpo de primeira pessoa some", not avatar.get_first_person_body().visible)
 	var focus_owner := root.gui_get_focus_owner()
 	_check("o foco começa no cartão do escolhido (o Clássico)", focus_owner == tab.get_card("human"))
-	_check("com duas abas, a fileira aparece: Personagens e Trazer", panel.get_tabs_row().visible
-			and panel._tab_buttons.map(func(b: Button) -> String: return b.text) == ["Personagens", "Trazer"])
+	_check("com três abas, a fileira aparece, nesta ordem", panel.get_tabs_row().visible
+			and panel._tab_buttons.map(func(b: Button) -> String: return b.text) == ["Personagens", "Montar", "Trazer"]
+			and panel._tab_buttons.all(func(b: Button) -> bool: return panel._panel.get_global_rect().encloses(b.get_global_rect())))
 
 	print("== clicar numa amostra ==")
 	var shirts: Array = tab.get_swatches("shirt")
@@ -166,10 +171,10 @@ func _run() -> void:
 	await _key(KEY_DOWN)
 	_check("depois dele, a fila Meus avatares", root.gui_get_focus_owner() == panel.get_closet().get_slot_buttons()[3])
 	await _key(KEY_DOWN)
-	_check("dela volta às abas", root.gui_get_focus_owner() == panel._tab_buttons[1])
+	_check("dela volta às abas", root.gui_get_focus_owner() == panel._tab_buttons[2])
 	await _key(KEY_DOWN)
 	_check("e delas ao alto da grade",
-			root.gui_get_focus_owner() == tab.get_card(gallery[1].id))
+			root.gui_get_focus_owner() == tab.get_card(gallery[2].id))
 	await _check_finishes(camera, app, body, panel, tab)
 	await _check_walks(camera, app, body, panel, tab, avatar)
 
@@ -306,6 +311,9 @@ func _run() -> void:
 	var import: Node = panel.get_import_tab()
 	_check("com mais uma aba, a fileira continua", panel.get_tabs_row().visible and panel.get_page() == tab)
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("RB vai para a Montar, com o foco nela", panel.get_page() == panel.get_build_tab()
+			and panel.get_build_tab().is_ancestor_of(root.gui_get_focus_owner()))
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check("RB vai para a Trazer, com o foco no botão", panel.get_page() == import and root.gui_get_focus_owner() == import.get_choose_button())
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check("o acabamento continua à mostra na outra aba", panel.get_finish_buttons()[0].is_visible_in_tree())
@@ -313,11 +321,12 @@ func _run() -> void:
 			and other.is_ancestor_of(root.gui_get_focus_owner()))
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check("RB na última fica nela", panel.get_page() == other)
-	await _pad(JOY_BUTTON_LEFT_SHOULDER)
-	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	for i in 3:
+		await _pad(JOY_BUTTON_LEFT_SHOULDER)
 	_check("LB volta", panel.get_page() == tab and tab.visible and tab.is_ancestor_of(root.gui_get_focus_owner()))
 
 	await _check_import(camera, app, body, panel, mirror, player)
+	await _check_build(camera, app, body, panel, tab)
 
 	print("== o hub dorme com o provador aberto ==")
 	var window := root.get_node("HubWindow")
@@ -406,7 +415,7 @@ func _check_import(camera: Camera3D, app: Node, body: Node3D, panel: Node, mirro
 	var file := FileAccess.open(SOURCE, FileAccess.WRITE)
 	file.store_buffer(bytes)
 	file.close()
-	await _click(camera, panel._tab_buttons[1])
+	await _click(camera, panel._tab_buttons[2])
 	_check("o aviso sobre os amigos está na tela", import.find_children("*", "Label", true, false).any(func(l: Label) -> bool:
 			return l.text == import.NOTICE and l.is_visible_in_tree()))
 
@@ -500,6 +509,259 @@ func _check_import(camera: Camera3D, app: Node, body: Node3D, panel: Node, mirro
 	DirAccess.remove_absolute(SOURCE)
 	panel._show_page(0)
 	await _arrive(body)
+
+
+## A aba Montar (25.15): começa e termina no Personagens, com um da galeria e a fila vazia.
+func _check_build(camera: Camera3D, app: Node, body: Node3D, panel: Node, tab: Node) -> void:
+	print("== montar: a capa ==")
+	var avatars := root.get_node("Avatars")
+	var build: Node = panel.get_build_tab()
+	build._random = AvatarRandom.new(7)
+	tab.get_card("cooltiger").pressed.emit()
+	await _click(camera, panel.get_finish_buttons()[3])
+	await _arrive(body)
+	var before: Dictionary = app.get_avatar()
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("com outro avatar em uso, a capa mostra uma pessoa sorteada, com o foco no Usar", build.is_cover()
+			and root.gui_get_focus_owner() == build.get_use_button() and build._cover_text.text == build.DRAWN_TEXT)
+	await _until(func() -> bool: return build._portrait.texture != null)
+	await _frames(1)
+	_check("com o retrato dela, e o estúdio já saiu", build._portrait.texture != null
+			and build.get_children().all(func(child: Node) -> bool: return child is not AvatarStudio))
+	var first: Dictionary = build._person.to_dict()
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	var drawn: Dictionary = build._person.to_dict()
+	_check("Sortear outra troca a pessoa, e o foco fica", drawn != first and root.gui_get_focus_owner() == build.get_another_button())
+	_check("até aqui, o seu avatar é o de antes", app.get_avatar() == before and not body.is_loading())
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check("ir ao Personagens e voltar não perde a pessoa", build._person.to_dict() == drawn)
+	await _pad(JOY_BUTTON_A)
+	var mine: AvatarSpec = avatars.get_mine()
+	_check("Usar veste e grava a pessoa, com o acabamento de antes", mine.body == drawn["body"] and mine.parts == drawn["parts"] and mine.finish == 3
+			and mine.outfit_color == build._person.outfit_color and app.get_avatar()["body"] == drawn["body"])
+	_check("as páginas aparecem, com o foco na primeira", not build.is_cover() and root.gui_get_focus_owner() == build.get_page_buttons()[0])
+	await _arrive(body)
+	_check("e o corpo é o dela", _is_worn(body, avatars))
+	await _click(camera, panel.get_finish_buttons()[0])
+
+	print("== montar: as cinco páginas, com o mouse ==")
+	await _click(camera, build.get_body_button("man"))
+	await _arrive(body)
+	var kinds := [["shape"], ["face", "eyebrows"], ["hair"], ["outfit", "shoes", "hat"], []]
+	var box: Rect2 = panel._panel.get_global_rect()
+	for i in 5:
+		await _click(camera, build.get_page_buttons()[i])
+		var page: Control = build._pages[i]
+		_check("a página %s abre sozinha e cabe (%.0f de %.0f px, painel %s)" % [build.PAGE_NAMES[i], page.get_combined_minimum_size().y, page.size.y, panel._panel.size],
+				range(5).all(func(j: int) -> bool: return build._pages[j].is_visible_in_tree() == (j == i))
+				and page.get_combined_minimum_size().y <= page.size.y and panel._panel.size.x == panel.PANEL_WIDTH
+				and panel._panel.size.y == root.get_visible_rect().size.y - 2.0 * panel.PANEL_MARGIN_TALL)
+		var outside := []
+		for row: Array in build.focus_rows():
+			for control: Control in row:
+				if not box.encloses(control.get_global_rect()) and not build._face_scroll.is_ancestor_of(control):
+					outside.append(control)
+		_check("nada sai do painel", outside.is_empty())
+		for kind: String in kinds[i]:
+			var cards: Array = build.get_cards(kind)
+			_check("%s: as peças deste corpo, com miniatura e nome inteiro" % kind, cards.size() == AvatarParts.shared().options(kind, "man").size()
+					and cards.all(func(card: Button) -> bool: return card.icon != null and _name_fits(card)))
+			var other: Button = cards.filter(func(card: Button) -> bool: return not card.button_pressed)[0]
+			if kind == "face":
+				build._face_scroll.ensure_control_visible(other)
+				await _frames(1)
+			await _click(camera, other)
+			var number: int = build._cards[kind][other].number
+			_check("o clique escolhe, marca e grava", avatars.get_mine().get_part(kind) == number and other.button_pressed
+					and AvatarSpec.from_dict(app.get_avatar()).get_part(kind) == number and cards.filter(func(c: Button) -> bool: return c.button_pressed).size() == 1)
+			await _arrive(body)
+			_check("e o corpo a veste", _is_worn(body, avatars))
+	var skins: Array = AvatarParts.shared().pieces.filter(func(p: AvatarPiece) -> bool: return p.kind in ["shape", "face", "hair", "eyebrows", "outfit", "shoes", "hat"])
+	var bare := []
+	for piece: AvatarPiece in skins:
+		for owner in piece.bodies:
+			if not ResourceLoader.exists(build.thumb_path(piece, owner)):
+				bare.append(piece.id)
+	_check("nenhuma peça do catálogo está sem miniatura %s" % str(bare), bare.is_empty() and skins.size() > 40)
+
+	print("== montar: as cores ==")
+	var combo: Button = build.get_combos().back()
+	await _click(camera, combo)
+	var tones: Dictionary = build._combo_tones(build.get_combos().size() - 1)
+	mine = avatars.get_mine()
+	_check("uma combinação pinta as três peças de uma vez, sem montar de novo", combo.button_pressed and not body.is_loading()
+			and mine.outfit_color.is_equal_approx(tones["outfit"]) and mine.shoes_color.is_equal_approx(tones["shoes"]) and mine.hat_color.is_equal_approx(tones["hat"]))
+	for zone: String in ["outfit", "shoes", "hat"]:
+		var swatch: Button = build.get_swatches(zone).filter(func(b: Button) -> bool: return not b.button_pressed)[0]
+		await _click(camera, swatch)
+		_check("a amostra de %s grava a cor dela" % zone, swatch.button_pressed and "#" + avatars.get_mine().get_color(zone).to_html(false) == swatch.tooltip_text)
+
+	print("== montar: com o controle ==")
+	for i in 5:
+		build.get_page_buttons()[i].grab_focus()
+		await _pad(JOY_BUTTON_A)
+		var rows: Array = build.focus_rows()
+		var walked := []
+		for row in rows.size():
+			walked.append(rows[row].has(root.gui_get_focus_owner()))
+			await _pad(JOY_BUTTON_DPAD_DOWN)
+		_check("%s: ↓ passa pelas %d linhas e segue para o acabamento" % [build.PAGE_NAMES[i], rows.size()], not walked.has(false)
+				and root.gui_get_focus_owner() in panel.get_finish_buttons())
+	build.get_page_buttons()[2].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	var hair: Button = build.get_cards("hair").filter(func(b: Button) -> bool: return not b.button_pressed)[0]
+	hair.grab_focus()
+	_check("o nome do cabelo com o foco está em cima (%s)" % build._names["hair"].text, build._names["hair"].text == build._cards["hair"][hair].display_name)
+	await _pad(JOY_BUTTON_A)
+	_check("A escolhe o cabelo, com o corpo de antes na tela e o foco no cartão", body.is_loading() and body.get_meshes()[0].is_visible_in_tree()
+			and root.gui_get_focus_owner() == hair and hair.button_pressed)
+	await _arrive(body)
+	_check("montado, o foco continua nele", root.gui_get_focus_owner() == hair and _is_worn(body, avatars))
+
+	print("== montar: os controles deslizantes ==")
+	var worn := [0]
+	var count := func() -> void: worn[0] += 1
+	body.model_changed.connect(count)
+	await _click(camera, build.get_page_buttons()[1])
+	var nose: HSlider = build.get_slider("nose")
+	nose.grab_focus()
+	nose.value = 11
+	await create_timer(0.6).timeout
+	await _arrive(body)
+	worn[0] = 0
+	var kept: PackedByteArray = avatars.get_mine().parts
+	for i in 5:
+		await _key(KEY_RIGHT)
+	_check("mexendo, o número muda na hora e nada é vestido ainda (%s)" % build._values["nose"].text, nose.value == 16 and build._values["nose"].text == "+5"
+			and avatars.get_mine().parts == kept and not body.is_loading())
+	await create_timer(0.5).timeout
+	await _arrive(body)
+	_check("parado um instante, a pessoa é montada uma vez só", avatars.get_mine().get_part("nose") == 16 and worn[0] == 1 and root.gui_get_focus_owner() == nose)
+	await _key(KEY_LEFT)
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_check("sair da aba antes de ele parar não perde o ajuste", avatars.get_mine().get_part("nose") == 15 and panel.get_page() == tab)
+	await _arrive(body)
+	body.model_changed.disconnect(count)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+
+	print("== montar: de homem para mulher ==")
+	await _click(camera, build.get_page_buttons()[0])
+	build.get_slider("height").value = 30
+	await create_timer(0.5).timeout
+	mine = avatars.get_mine()
+	var men := AvatarParts.shared().options("face", "man").map(func(p: AvatarPiece) -> int: return p.number)
+	var women := AvatarParts.shared().options("face", "woman").map(func(p: AvatarPiece) -> int: return p.number)
+	var at := men.find(mine.get_part("face"))
+	await _click(camera, build.get_body_button("woman"))
+	var she: AvatarSpec = avatars.get_mine()
+	_check("o rosto que não serve vira o do mesmo lugar, e o resto fica", at >= 0 and she.body == "woman" and she.get_part("face") == women[at]
+			and she.get_part("height") == 30 and ["hair", "outfit", "shoes", "hat", "nose"].all(func(part: String) -> bool: return she.get_part(part) == mine.get_part(part)))
+	_check("com o foco no botão", root.gui_get_focus_owner() == build.get_body_button("woman"))
+	await _arrive(body)
+	_check("e o corpo é o dela", _is_worn(body, avatars))
+	await _click(camera, build.get_body_button("man"))
+	_check("voltar devolve o rosto de antes", avatars.get_mine().parts == mine.parts)
+	await _arrive(body)
+
+	print("== montar: o sorteio ==")
+	build.get_random_button().grab_focus()
+	var people := {}
+	var shown: float = body.height
+	for i in 5:
+		await _pad(JOY_BUTTON_A)
+		people[avatars.get_mine().get_part("face")] = true
+	_check("cinco vezes seguidas: cinco rostos, e o corpo de antes fica enquanto monta", people.size() == 5 and body.is_loading() and body.height == shown)
+	await _arrive(body)
+	_check("vale a última, com o foco no botão", _is_worn(body, avatars) and root.gui_get_focus_owner() == build.get_random_button())
+	_check_random()
+
+	print("== montar: sair no meio, a fila e a volta ==")
+	await _click(camera, build.get_page_buttons()[3])
+	var outfit: Button = build.get_cards("outfit").filter(func(b: Button) -> bool: return not b.button_pressed)[0]
+	outfit.pressed.emit()
+	panel.show_panel(false)
+	mine = avatars.get_mine()
+	_check("fechar no meio da montagem guarda a escolha", mine.get_part("outfit") == build._cards["outfit"][outfit].number)
+	await _arrive(body)
+	_check("e o corpo chega depois", _is_worn(body, avatars))
+	panel._show_page(0)
+	panel.show_panel(true)
+	_check("com uma pessoa montada, o provador abre na Montar", panel.get_page() == build and not build.is_cover())
+	var slots: Array = panel.get_closet().get_slot_buttons()
+	await _click(camera, slots[0])
+	await _click(camera, panel._tab_buttons[0])
+	await _click(camera, tab.get_card("human"))
+	await _click(camera, panel._tab_buttons[1])
+	_check("com o Clássico, a capa mostra a última pessoa que montei", build.is_cover() and build._cover_text.text == build.LAST_TEXT
+			and build._person.parts == mine.parts and app.get_avatar()["body"] == "human")
+	await _click(camera, build.get_another_button())
+	_check("sortear outra na capa não esquece a última", build._cover_text.text == build.DRAWN_TEXT and avatars.last_built().parts == mine.parts)
+	panel.show_panel(false)
+	await create_timer(0.5).timeout
+	_check("fechar com o retrato saindo não deixa o estúdio para trás", build.get_children().all(func(child: Node) -> bool: return child is not AvatarStudio))
+	panel.show_panel(true)
+	await _click(camera, panel._tab_buttons[1])
+	_check("reaberta, a capa volta à última", build._cover_text.text == build.LAST_TEXT and build._person.parts == mine.parts)
+	await _click(camera, slots[0])
+	_check("escolher a guardada na fila abre a aba Montar, com ela", panel.get_page() == build and not build.is_cover() and avatars.get_mine().to_dict() == mine.to_dict())
+	await _arrive(body)
+	avatars.erase_saved(0)
+	await _click(camera, panel._tab_buttons[0])
+	tab.get_card("meganthefox").pressed.emit()
+	await _arrive(body)
+
+
+## As regras do sorteio, em duzentas pessoas.
+func _check_random() -> void:
+	var random := AvatarRandom.new(25)
+	var parts := AvatarParts.shared()
+	var bad := []
+	var faces := []
+	var hats := 0
+	for i in 200:
+		var spec := random.person()
+		var id := func(kind: String) -> String: return parts.find(kind, spec.get_part(kind)).id
+		var style: Dictionary = AvatarRandom.FACES[id.call("face")]
+		faces.append(id.call("face"))
+		hats += 0 if id.call("hat") == "none" else 1
+		if AvatarSpec.clean_parts(spec.body, spec.parts) != spec.parts or not id.call("hair") in style["hair"] or not id.call("eyebrows") in style["eyebrows"]:
+			bad.append("peça")
+		if not parts.palettes["skin"].find(spec.skin_color) in style["skin"] or not parts.palettes["hair"].find(spec.hair_color) in style["hair_color"]:
+			bad.append("cor da pessoa")
+		var trio := [parts.palettes["outfit"].find(spec.outfit_color), parts.palettes["shoes"].find(spec.shoes_color), parts.palettes["hat"].find(spec.hat_color)]
+		if not trio in AvatarRandom.colors_for(spec.get_part("outfit")):
+			bad.append("cor da roupa")
+		if spec.body == "man" and (id.call("outfit") in ["skirt", "shorts"] or id.call("shoes") in ["flats", "mary_janes"]):
+			bad.append("roupa de homem")
+	_check("em 200 sorteios, toda peça e cor é da tabela do rosto e da roupa %s" % str(bad), bad.is_empty())
+	var repeated := range(190).filter(func(i: int) -> bool:
+		var ten := {}
+		for face in faces.slice(i - i % 12, i - i % 12 + 10):
+			ten[face] = true
+		return ten.size() < 10)
+	_check("dez seguidos têm dez rostos, e uns têm chapéu (%d)" % hats, repeated.is_empty() and hats > 40 and hats < 100)
+	var unknown := []
+	for face in AvatarRandom.FACES:
+		for kind: String in ["hair", "eyebrows"]:
+			unknown.append_array(AvatarRandom.FACES[face][kind].filter(func(name: String) -> bool: return AvatarRandom.number_of(kind, name) == 0))
+	for look in AvatarRandom.LOOKS:
+		unknown.append_array((look["shoes"] + look.get("woman_shoes", [])).filter(func(name: String) -> bool: return AvatarRandom.number_of("shoes", name) == 0))
+		unknown.append_array(look["hats"].filter(func(name: String) -> bool: return AvatarRandom.number_of("hat", name) == 0))
+	_check("todo nome da tabela existe no catálogo, e todo rosto está nela %s" % str(unknown), unknown.is_empty()
+			and AvatarRandom.FACES.size() == parts.pieces.filter(func(p: AvatarPiece) -> bool: return p.kind == "face").size())
+
+
+## O corpo mostra a receita de agora?
+func _is_worn(body: Node3D, avatars: Node) -> bool:
+	return not body.is_loading() and body._shown.key == AvatarModel.key_of(avatars.get_mine()) and AvatarModel.is_built(body._shown.key)
+
+
+func _name_fits(card: Button) -> bool:
+	var room := card.size.x - card.get_theme_stylebox("normal").get_minimum_size().x
+	return card.get_theme_font("font").get_string_size(card.text, HORIZONTAL_ALIGNMENT_LEFT, -1, card.get_theme_font_size("font_size")).x <= room
 
 
 func _copies() -> Array:

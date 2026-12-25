@@ -7,6 +7,7 @@ extends SceneTree
 ##   - (12.2) a busca, o metrô, o mapa, os avisos e o cartão de controles
 ##     também ficam sem estilo solto. A única exceção é a cor que vem de dado
 ##     (o neon do bairro), marcada por HubTheme.tint;
+##   - (25.15) o provador, com todas as abas, também;
 ##   - (12.3) o HUD (cartão do que se olha, bússola), o título do bairro, a
 ##     carga da porta, a tela "Abrindo"/"Jogando", o splash e a mensagem da
 ##     cortina também;
@@ -210,6 +211,13 @@ func _check_panels(theme: Theme) -> void:
 	await process_frame
 	_check_clean("a roda de gestos", wheel)
 	wheel.queue_free()
+
+	# O provador, com as três abas e a fila (25.15: a aba Montar). As cores das amostras são dado.
+	var fitting = load("res://ui/avatar_panel.gd").new()
+	root.add_child(fitting)
+	await process_frame
+	_check_clean("o provador", fitting)
+	fitting.queue_free()
 
 	var toast_script: GDScript = load("res://ui/toast.gd")
 	var colors := {}

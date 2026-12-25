@@ -104,6 +104,8 @@
 
 - `ui/avatar_closet.gd` — A FILA "MEUS AVATARES" (Fase 25.16): a linha do Provador, comum a todas as abas, com os
 - `ui/avatar_panel.gd` — O PROVADOR NA TELA (Fase 13.11; em abas desde a 25.4): a moldura que aparece à direita
+- `ui/avatar_random.gd` — O SORTEIO da aba Montar (Fase 25.15): inventa uma pessoa inteira que combina.
+- `ui/avatar_tab_build.gd` — A ABA MONTAR do Provador (Fase 25.15): uma pessoa feita por você, em cinco páginas curtas
 - `ui/avatar_tab_characters.gd` — A ABA PERSONAGENS do Provador (Fase 25.4): a grade com o retrato e o nome de cada avatar da
 - `ui/avatar_tab_import.gd` — A ABA TRAZER do Provador (Fase 25.18): usar um avatar VRM do seu computador.
 - `ui/compass.gd` — BÚSSOLA (Fase 8): uma faixa no topo da tela com os pontos cardeais (N, L,
@@ -256,6 +258,7 @@
 - `tools/gerar_estrelas.gd` — Gera as duas imagens do céu noturno usadas pelo Sky3D, no lugar da Via
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
+- `tools/gerar_miniaturas_montar.gd` — Tira as MINIATURAS da aba Montar (Fase 25.15): uma foto pequena por peça do catálogo
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
 - `tools/gerar_retratos.gd` — Tira os RETRATOS da galeria (Fase 25.3): uma foto de meio corpo por personagem, no estúdio
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em

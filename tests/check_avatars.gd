@@ -39,6 +39,7 @@ func _run() -> void:
 	_check_config()
 	_check_files()
 	_check_queue()
+	_check_last_built()
 	_check_lottery()
 	_check_gallery()
 	await _check_first_model()
@@ -374,6 +375,52 @@ func _check_queue() -> void:
 	avatars.free()
 	avatars = _open_avatars()
 	_check("reaberto, o apagado continua apagado", avatars.get_saved(0) == null and avatars.get_saved(2) != null)
+	avatars.free()
+	app.set_avatar(original)
+	_store(CONFIG, backup)
+	_clean_folder()
+
+
+## A última pessoa montada (25.15): vestir outro avatar não a apaga, nem fechar o hub.
+func _check_last_built() -> void:
+	print("== a última pessoa montada ==")
+	_clean_folder()
+	var app := root.get_node("AppConfig")
+	var backup := FileAccess.get_file_as_string(CONFIG)
+	var original: Dictionary = app.get_avatar()
+	var path := FOLDER.path_join("montada.json")
+	var avatars := _open_avatars()
+	_check("sem nenhuma, não há última", avatars.last_built() == null)
+	avatars.set_mine(AvatarSpec.from_dict(_full_recipe(ASTRONAUT)))
+	_check("um personagem da galeria não vira pessoa montada", avatars.last_built() == null and not FileAccess.file_exists(path))
+	avatars.set_mine(AvatarSpec.from_dict(_full_recipe("woman")))
+	avatars.set_mine(AvatarSpec.from_dict(_full_recipe("man")))
+	avatars.set_mine(AvatarSpec.from_dict(_full_recipe(ASTRONAUT)))
+	_check("vestido outro avatar, ela continua, com as peças e as cores", avatars.get_mine().body == ASTRONAUT
+			and avatars.last_built().to_dict() == _full_recipe("man"))
+	avatars.last_built().body = "woman"
+	_check("ela sai como uma cópia", avatars.last_built().body == "man")
+	avatars.free()
+	avatars = _open_avatars()
+	_check("e continua com o hub reaberto", avatars.last_built() != null and avatars.last_built().to_dict() == _full_recipe("man"))
+
+	var written := FileAccess.get_file_as_string(path)
+	app._read_only = true
+	avatars.set_mine(AvatarSpec.from_dict(_full_recipe("woman")))
+	app._read_only = false
+	_check("a janela só de leitura não grava", FileAccess.get_file_as_string(path) == written)
+	avatars.free()
+
+	for text: String in ["", "{", "[]", "{\"person\": 3}", "{\"person\": {}}", "{\"person\": {\"version\": 2, \"body\": \"%s\"}}" % ASTRONAUT,
+			"{\"person\": {\"version\": 2, \"body\": \"trazido_0123456789abcdef\"}}", " ".repeat(300 * 1024) + written]:
+		_store(path, text)
+		avatars = _open_avatars()
+		_check("arquivo estranho (%s) quer dizer nenhuma" % text.strip_edges().left(40), avatars.last_built() == null)
+		avatars.free()
+	_store(path, JSON.stringify({"person": {"version": 2, "body": "man", "parts": "ff".repeat(16), "colors": {"skin": "azul"}}}))
+	avatars = _open_avatars()
+	_check("peças e cores estranhas viram o padrão", avatars.last_built().parts == AvatarSpec.clean_parts("man", PackedByteArray())
+			and avatars.last_built().skin_color == AvatarSpec.DEFAULT_COLORS["skin"])
 	avatars.free()
 	app.set_avatar(original)
 	_store(CONFIG, backup)

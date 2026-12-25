@@ -3,6 +3,8 @@ extends Node
 ## os hologramas perguntam aqui; ninguém mais lê a receita de outro lugar.
 ##   - o seu: get_mine(), set_mine() e o sinal mine_changed. Mora no config.cfg, e só o
 ##     AppConfig toca nele;
+##   - a última pessoa MONTADA que você vestiu: last_built() (25.15). Vestir outro avatar não a
+##     apaga: a aba Montar volta a ela;
 ##   - o que o amigo recebe num encontro: network_recipe();
 ##   - o dos amigos: recipe_for_friend(), remember_friend() e o sinal friend_changed. Sem
 ##     encontro, o amigo é um personagem da galeria, sorteado pelo steam_id (25.8);
@@ -32,6 +34,7 @@ signal import_lost
 
 const SAVED_FILE: String = "meus.json"
 const FRIENDS_FILE: String = "amigos.json"
+const BUILT_FILE: String = "montada.json"
 const FILE_VERSION: int = 1
 const MAX_FILE_BYTES: int = 256 * 1024
 ## Os lugares da fila "Meus avatares".
@@ -53,6 +56,8 @@ var _in_use: String = ""
 ## As receitas como vão para o arquivo (_to_row). Um lugar vazio da fila é {}.
 var _saved: Array[Dictionary] = []
 var _friends: Dictionary[String, Dictionary] = {}
+## A receita da última pessoa montada ({} = nenhuma).
+var _built: Dictionary = {}
 
 
 func _ready() -> void:
@@ -61,6 +66,7 @@ func _ready() -> void:
 			mine_changed.emit())
 	_read_saved()
 	_read_friends()
+	_read_built()
 	_read_in_use()
 	_drop_partial_copies()
 
@@ -79,6 +85,7 @@ func get_mine() -> AvatarSpec:
 func set_mine(spec: AvatarSpec) -> void:
 	if not AvatarModel.is_imported(spec.body):
 		_use("")
+		_remember_built(spec)
 		AppConfig.set_avatar(spec.to_dict())
 		return
 	if not has_import(spec.body):
@@ -89,6 +96,19 @@ func set_mine(spec: AvatarSpec) -> void:
 	hub.walk = spec.walk
 	_use(spec.body)
 	AppConfig.set_avatar(hub.to_dict())
+
+
+## A última pessoa montada que você vestiu, ou null.
+func last_built() -> AvatarSpec:
+	return null if _built.is_empty() else AvatarSpec.from_dict(_built)
+
+
+func _remember_built(spec: AvatarSpec) -> void:
+	var row := _to_row(spec)
+	if not spec.body in AvatarSpec.BUILT_BODIES or row == _built:
+		return
+	_built = row
+	_write(BUILT_FILE, {"version": FILE_VERSION, "person": row})
 
 
 ## A receita que o amigo recebe num encontro.
@@ -324,6 +344,14 @@ func _read_saved() -> void:
 		for i in mini(SLOTS, slots.size()):
 			if slots[i] is Dictionary and not slots[i].is_empty():
 				_saved[i] = _to_row(_spec_from(slots[i]))
+
+
+func _read_built() -> void:
+	var person: Variant = _read(BUILT_FILE).get("person")
+	if person is Dictionary:
+		var spec := AvatarSpec.from_dict(person)
+		if spec.body in AvatarSpec.BUILT_BODIES:
+			_built = _to_row(spec)
 
 
 func _read_friends() -> void:

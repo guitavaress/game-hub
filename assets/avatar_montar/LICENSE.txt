@@ -1,0 +1,6 @@
+As miniaturas da aba Montar do Provador (Fase 25.15), tiradas por
+tools/gerar_miniaturas_montar.gd.
+
+São fotos das peças do avatar montado deste projeto (assets/models/avatar/montar/), que são
+todas CC0 1.0; de onde veio cada uma está no LICENSE.txt daquela pasta. As fotos também são
+CC0 1.0 (domínio público): https://creativecommons.org/publicdomain/zero/1.0/

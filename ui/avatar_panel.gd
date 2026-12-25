@@ -4,8 +4,8 @@ extends CanvasLayer
 ## quando o jogador foca no espelho. Ela tem o título, as abas, a página da aba de agora e a
 ## linha das teclas. O que se escolhe mora em cada aba, num arquivo próprio:
 ##   - Personagens (AvatarTabCharacters): a galeria, com o Clássico e as cores dele;
-##   - Trazer (AvatarTabImport, 25.18): um VRM do seu computador;
-##   - Montar (25.15) entra com um add_tab() no _build.
+##   - Montar (AvatarTabBuild, 25.15): uma pessoa feita por você, em cinco páginas;
+##   - Trazer (AvatarTabImport, 25.18): um VRM do seu computador.
 ## Uma aba só aparece quando existe, e com uma só a fileira de abas nem se mostra.
 ##
 ## A página de uma aba é um Control com estas funções:
@@ -132,6 +132,13 @@ func get_finish_buttons() -> Array[Button]:
 
 func get_walk_buttons() -> Array[Button]:
 	return _walk_buttons
+
+
+func get_build_tab() -> AvatarTabBuild:
+	for page in _pages:
+		if page is AvatarTabBuild:
+			return page
+	return null
 
 
 func get_import_tab() -> AvatarTabImport:
@@ -287,6 +294,9 @@ func _build() -> void:
 	_closet.worn.connect(func() -> void: _show_page(_page_of(Avatars.get_mine())))
 	box.add_child(_closet)
 	add_tab("Personagens", AvatarTabCharacters.new())
+	var build := AvatarTabBuild.new()
+	build.changed.connect(_link_focus)
+	add_tab("Montar", build)
 	var import := AvatarTabImport.new()
 	import.closet = _closet
 	import.changed.connect(_link_focus)
