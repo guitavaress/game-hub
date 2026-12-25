@@ -169,6 +169,9 @@ const BACK_BELOW: float = deg_to_rad(100.0)
 ## passo, o jogador chega ao alcance dele neste tempo (s).
 const HAND_ANGLE: float = deg_to_rad(75.0)
 const HAND_AHEAD: float = 0.55
+## A menor altura (m) da câmera: a grade do mirante (1,02 m) não pode tapar a vista. Só o Abacate,
+## que tem o rosto na barriga, fica abaixo disto.
+const EYES_MIN: float = 1.2
 
 @onready var _head: Node3D = $Head
 @onready var _camera: Camera3D = $Head/Camera3D
@@ -301,6 +304,8 @@ func _ready() -> void:
 	_avatar = PlayerAvatar.new()
 	_avatar.name = "Avatar"
 	add_child(_avatar)
+	_avatar.get_full_body().model_changed.connect(_fit_eyes)
+	_fit_eyes()
 	_build_arm()
 	# A visão volta do config.cfg já pronta, sem a passagem.
 	_view = AppConfig.get_view()
@@ -528,6 +533,17 @@ func _smooth_motion() -> void:
 	behind = global_basis.inverse() * behind
 	_head.position = _head_rest + behind
 	_avatar.position = behind
+
+
+## A CÂMERA NA ALTURA DOS OLHOS do avatar: no espelho, os olhos do reflexo ficam em frente aos
+## seus. Muda só quando o avatar muda. Com uma tela em foco (o provador), quem está no lugar
+## dela é a câmera, e ela não anda.
+func _fit_eyes() -> void:
+	var camera_was := _camera.global_transform
+	_head_rest.y = maxf(_avatar.get_full_body().eyes, EYES_MIN)
+	_head.position.y = _head_rest.y
+	if _focus_screen != null:
+		_camera.global_transform = camera_was
 
 
 # --- Terceira pessoa ----------------------------------------------------------

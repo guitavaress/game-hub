@@ -327,6 +327,33 @@ func _check_good(v1: bool) -> void:
 	await _check_body(made)
 
 
+## A ALTURA DOS OLHOS: a marca do autor (0.x e 1.0); sem ela, a piscada (a cabeça toda do boneco, com
+## o meio em TOP - 0,1); sem as duas, um pouco acima do osso. Uma marca torta não recusa o avatar.
+func _check_eyes() -> void:
+	var bone := 1.55
+	var blink := TOP - 0.1
+	var no_blink := func(d: Draft) -> void: d.json.extensions.VRM.blendShapeMaster.blendShapeGroups.pop_front()
+	for row: Array in [
+			["a marca do 0.x", false, {"x": 0.0, "y": 0.07, "z": 0.1}, bone + 0.07],
+			["a marca do 1.0", true, [0.0, 0.06, 0.1], bone + 0.06],
+			["a marca em zero: a piscada", false, {"x": 0.0, "y": 0.0, "z": 0.0}, blink],
+			["a marca fora da cabeça: a piscada", false, {"x": 0.0, "y": 9.0, "z": 0.0}, blink],
+			["a marca com texto: a piscada", false, {"x": 0.0, "y": "alto", "z": 0.0}, blink],
+			["a marca que não é uma lista: a piscada", true, "alto", blink],
+			["a marca curta: a piscada", true, [0.1], blink],
+			["sem marca nem piscada: acima do osso", false, null, lerpf(bone, TOP, 0.4)]]:
+		var d := _doll(row[1])
+		if row[1]:
+			d.json.extensions.VRMC_vrm["lookAt"] = {"offsetFromHeadBone": row[2]}
+		elif row[2] != null:
+			d.json.extensions.VRM["firstPerson"] = {"firstPersonBoneOffset": row[2]}
+		else:
+			no_blink.call(d)
+		var made := await _load(d)
+		var eyes: float = made.character.eyes if made.ok else 0.0
+		_check("os olhos, %s (%.3f)" % [row[0], eyes], absf(eyes - row[3] * AvatarModel.STANDING) < 0.002)
+
+
 ## Os eixos dos ossos são os de um personagem da galeria: é o que faz os clipes servirem.
 func _check_axes(skeleton: Skeleton3D) -> void:
 	var tiger := (load(AvatarGallery.shared().find("cooltiger").model) as PackedScene).instantiate()
@@ -548,6 +575,8 @@ func _check_same_body() -> void:
 	# A malha num nó ampliado e virado: quem manda é o esqueleto.
 	d.json.nodes[-1].merge({"scale": [3, 3, 3], "rotation": [0, 1, 0, 0], "translation": [5, 5, 5]})
 	_check("o lugar do nó da malha não conta", _fingerprint(await _load(d)) == plain)
+
+	await _check_eyes()
 
 	d = _doll(false, 0.01)
 	var small := await _load(d)

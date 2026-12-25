@@ -259,6 +259,8 @@ func _run() -> void:
 			and full.global_position.distance_to(player.to_global(Vector3(0.0, 0.0, avatar.FIRST_PERSON_BACK))) < 0.01)
 	_check("e some da câmera do jogador de novo", _layers(full) & camera.cull_mask == 0 and first.visible)
 
+	await _check_eyes(player, home, mirror, camera)
+
 	print("== viagem e abertura ==")
 	var there := Transform3D(player.global_basis, player.global_position + player.global_basis.x * 0.5)
 	player.travel_to(there, "", 0.1, 0.05)
@@ -431,6 +433,45 @@ func _frames(count: int) -> void:
 	for i in count:
 		await physics_frame
 	await process_frame
+
+
+## A CÂMERA NA ALTURA DOS OLHOS do avatar, e parada no provador enquanto se troca de avatar.
+func _check_eyes(player: Node3D, home: Node3D, mirror: Node3D, camera: Camera3D) -> void:
+	print("== a câmera na altura dos olhos ==")
+	var avatars := root.get_node("Avatars")
+	var before: AvatarSpec = avatars.get_mine()
+	var body: AvatarBody = player.get_avatar().get_full_body()
+	for row: Array in [["astronauta", 0.0], ["cooltiger", 0.0], ["man", 0.0], ["avocado", player.EYES_MIN], ["human", AvatarBody.DEFAULT_EYES]]:
+		await _wear(avatars, body, row[0])
+		var wanted: float = row[1] if row[1] > 0.0 else body.eyes
+		var eye := camera.global_position.y - player.global_position.y
+		_check("%s: a câmera a %.2f m (olhos a %.2f)" % [row[0], eye, body.eyes], body.spec.body == row[0] and absf(eye - wanted) < 0.03)
+	_stand_in_front(player, home, mirror, 1.6)
+	await _frames(4)
+	player.focus_on(mirror)
+	await create_timer(0.8).timeout
+	var pose := camera.global_transform
+	await _wear(avatars, body, "astronauta")
+	_check("no provador, trocar de avatar não mexe a câmera (%.3f m)" % camera.global_position.distance_to(pose.origin),
+			camera.global_transform.is_equal_approx(pose))
+	player.leave_focus()
+	await create_timer(0.8).timeout
+	_check("e, ao sair, ela já está nos olhos do novo (%.2f m)" % (camera.global_position.y - player.global_position.y),
+			not player.is_focused() and absf(camera.global_position.y - player.global_position.y - body.eyes) < 0.03)
+	avatars.set_mine(before)
+	while body.is_loading():
+		await process_frame
+	await _settle()
+
+
+func _wear(avatars: Node, body: AvatarBody, id: String) -> void:
+	var spec := AvatarSpec.new()
+	spec.body = id
+	avatars.set_mine(spec)
+	await process_frame
+	while body.is_loading():
+		await process_frame
+	await _frames(3)
 
 
 ## O ANDAR NO LUGAR (25.20): o inteiro anda sem sair do lugar e sem som, e para sozinho. No fim,

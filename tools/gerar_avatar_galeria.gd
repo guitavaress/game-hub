@@ -2,7 +2,8 @@ extends SceneTree
 ## Gera profiles/avatar_gallery.tres (Fase 25.1) pela própria Godot.
 ##   bash tools/com_trava.sh <godot> --headless --path . -s res://tools/gerar_avatar_galeria.gd
 ## Personagem novo: o .glb na pasta dos personagens (tools/blender/avatar_vrm.py), uma linha em
-## CHARACTERS (os campos são os do AvatarCharacter), a ficha no LICENSE.txt da pasta, este script
+## CHARACTERS (os campos são os do AvatarCharacter; "eyes" é a altura dos olhos com ele parado em
+## pé), a ficha no LICENSE.txt da pasta, este script
 ## e, por fim, o retrato (tools/gerar_retratos.gd).
 
 const FOLDER: String = "res://assets/models/avatar/personagens/"
@@ -24,39 +25,39 @@ const BUNNY_EARS: Array[Dictionary] = [
 const KNIGHT_CAPE: Array[Dictionary] = [{"bones": ["joint1", "joint2"], "stiffness": 2.0, "drag": 0.4, "gravity": 0.0, "tip": 0.3}]
 ## O Clássico vem sempre primeiro. "model" e "portrait" sem "res://" são da pasta acima.
 const CHARACTERS: Array[Dictionary] = [
-	{"id": "human", "name": "Clássico", "model": "res://assets/quaternius/animated_human.glb", "height": 1.797,
+	{"id": "human", "name": "Clássico", "model": "res://assets/quaternius/animated_human.glb", "height": 1.797, "eyes": 1.6,
 			"portrait": "retratos/human.webp", "license": "CC0 1.0, de Quaternius"},
-	{"id": "astronauta", "name": "Astronauta", "model": "astronauta.glb", "height": 1.7,
+	{"id": "astronauta", "name": "Astronauta", "model": "astronauta.glb", "height": 1.7, "eyes": 1.31,
 			"portrait": "retratos/astronauta.webp", "light": "astronauta_luz.png", "license": "CC0 1.0, da Stuffin3D"},
-	{"id": "astronacho", "name": "Astro Nacho", "model": "astronacho.glb", "height": 1.75, "portrait": "retratos/astronacho.webp",
+	{"id": "astronacho", "name": "Astro Nacho", "model": "astronacho.glb", "height": 1.75, "eyes": 1.55, "portrait": "retratos/astronacho.webp",
 			"face": BLINK_AND_MOUTH, "license": AVATARS_100},
-	{"id": "cooltiger", "name": "Tigre", "model": "cooltiger.glb", "height": 1.88, "portrait": "retratos/cooltiger.webp",
+	{"id": "cooltiger", "name": "Tigre", "model": "cooltiger.glb", "height": 1.88, "eyes": 1.6, "portrait": "retratos/cooltiger.webp",
 			"face": BLINK_AND_MOUTH, "sway": TIGER_TAIL, "license": AVATARS_100},
-	{"id": "botbunny", "name": "Coelho Robô", "model": "botbunny.glb", "height": 1.72, "portrait": "retratos/botbunny.webp",
+	{"id": "botbunny", "name": "Coelho Robô", "model": "botbunny.glb", "height": 1.72, "eyes": 1.4, "portrait": "retratos/botbunny.webp",
 			"face": BLINK_AND_MOUTH, "sway": BUNNY_EARS, "license": AVATARS_100},
-	{"id": "goodknight", "name": "Cavaleiro", "model": "goodknight.glb", "height": 1.90, "portrait": "retratos/goodknight.webp",
+	{"id": "goodknight", "name": "Cavaleiro", "model": "goodknight.glb", "height": 1.90, "eyes": 1.74, "portrait": "retratos/goodknight.webp",
 			"face": BLINK_AND_MOUTH, "sway": KNIGHT_CAPE, "license": AVATARS_100},
-	{"id": "urbantv", "name": "Cabeça de TV", "model": "urbantv.glb", "height": 1.85, "portrait": "retratos/urbantv.webp",
+	{"id": "urbantv", "name": "Cabeça de TV", "model": "urbantv.glb", "height": 1.85, "eyes": 1.41, "portrait": "retratos/urbantv.webp",
 			"face": MOUTH, "license": AVATARS_100},
-	{"id": "mushroomfairy", "name": "Fada Cogumelo", "model": "mushroomfairy.glb", "height": 1.95, "portrait": "retratos/mushroomfairy.webp",
+	{"id": "mushroomfairy", "name": "Fada Cogumelo", "model": "mushroomfairy.glb", "height": 1.95, "eyes": 1.58, "portrait": "retratos/mushroomfairy.webp",
 			"face": MOUTH, "license": AVATARS_100},
-	{"id": "yetidude", "name": "Yeti", "model": "yetidude.glb", "height": 1.88, "portrait": "retratos/yetidude.webp",
+	{"id": "yetidude", "name": "Yeti", "model": "yetidude.glb", "height": 1.88, "eyes": 1.45, "portrait": "retratos/yetidude.webp",
 			"face": BLINK_AND_MOUTH, "sway": YETI_TAIL, "license": AVATARS_100},
-	{"id": "meganthefox", "name": "Raposa", "model": "meganthefox.glb", "height": 1.62, "portrait": "retratos/meganthefox.webp",
+	{"id": "meganthefox", "name": "Raposa", "model": "meganthefox.glb", "height": 1.62, "eyes": 1.28, "portrait": "retratos/meganthefox.webp",
 			"face": BLINK_AND_MOUTH, "sway": FOX_TAIL, "license": AVATARS_100},
-	{"id": "cyberpal", "name": "Cyberpunk", "model": "cyberpal.glb", "height": 1.74, "portrait": "retratos/cyberpal.webp",
+	{"id": "cyberpal", "name": "Cyberpunk", "model": "cyberpal.glb", "height": 1.74, "eyes": 1.24, "portrait": "retratos/cyberpal.webp",
 			"face": MOUTH, "license": AVATARS_100},
-	{"id": "sportmecha", "name": "Robô Atleta", "model": "sportmecha.glb", "height": 1.92, "portrait": "retratos/sportmecha.webp",
+	{"id": "sportmecha", "name": "Robô Atleta", "model": "sportmecha.glb", "height": 1.92, "eyes": 1.67, "portrait": "retratos/sportmecha.webp",
 			"face": BLINK_AND_MOUTH, "license": AVATARS_100},
-	{"id": "ghostpumpking", "name": "Fantasma Abóbora", "model": "ghostpumpking.glb", "height": 1.78, "portrait": "retratos/ghostpumpking.webp",
+	{"id": "ghostpumpking", "name": "Fantasma Abóbora", "model": "ghostpumpking.glb", "height": 1.78, "eyes": 1.5, "portrait": "retratos/ghostpumpking.webp",
 			"face": BLINK_AND_MOUTH, "license": AVATARS_100},
-	{"id": "cutesaurus", "name": "Dinossauro", "model": "cutesaurus.glb", "height": 1.55, "portrait": "retratos/cutesaurus.webp",
+	{"id": "cutesaurus", "name": "Dinossauro", "model": "cutesaurus.glb", "height": 1.55, "eyes": 1.33, "portrait": "retratos/cutesaurus.webp",
 			"face": BLINK_AND_MOUTH, "sway": DINO_TAIL, "license": AVATARS_100},
-	{"id": "chillpenguin", "name": "Pinguim", "model": "chillpenguin.glb", "height": 1.60, "portrait": "retratos/chillpenguin.webp",
+	{"id": "chillpenguin", "name": "Pinguim", "model": "chillpenguin.glb", "height": 1.60, "eyes": 1.38, "portrait": "retratos/chillpenguin.webp",
 			"face": MOUTH, "license": AVATARS_100},
-	{"id": "avocado", "name": "Abacate", "model": "avocado.glb", "height": 1.80, "portrait": "retratos/avocado.webp",
+	{"id": "avocado", "name": "Abacate", "model": "avocado.glb", "height": 1.80, "eyes": 1.02, "portrait": "retratos/avocado.webp",
 			"face": BLINK_AND_MOUTH, "license": AVATARS_100},
-	{"id": "skelly", "name": "Esqueleto", "model": "skelly.glb", "height": 1.72, "portrait": "retratos/skelly.webp",
+	{"id": "skelly", "name": "Esqueleto", "model": "skelly.glb", "height": 1.72, "eyes": 1.53, "portrait": "retratos/skelly.webp",
 			"face": MOUTH, "license": AVATARS_100},
 ]
 
@@ -74,6 +75,7 @@ func _run() -> void:
 		character.display_name = row["name"]
 		character.model = _path(row["model"])
 		character.height = row["height"]
+		character.eyes = row["eyes"]
 		character.portrait = _path(row.get("portrait", ""))
 		for expression: String in row.get("face", {}):
 			character.face_shapes[expression] = PackedStringArray(row["face"][expression])

@@ -143,6 +143,27 @@ static func mirror_resolution(level: String) -> Vector2i:
 	return Vector2i(960, 1800)
 
 
+## As bordas do reflexo.
+static func mirror_msaa(level: String) -> Viewport.MSAA:
+	match level:
+		"leve":
+			return Viewport.MSAA_DISABLED
+		"media":
+			return Viewport.MSAA_2X
+	return Viewport.MSAA_4X
+
+
+## O espaço (px) das sombras no reflexo. 0 = o espelho não vê as luzes da sala, só a do ambiente
+## e a do rosto: sem sombra, a do sol atravessaria a parede.
+static func mirror_shadows(level: String) -> int:
+	match level:
+		"leve":
+			return 0
+		"media":
+			return 1024
+	return 2048
+
+
 ## O retrato da vista da janela (Fase 17.3, WindowView): o tamanho (px, 2:1) e
 ## as bordas. As bordas são as mesmas da janela do jogo (apply_to_viewport):
 ## com o mesmo MSAA, os shaders que o retrato compila servem também para a

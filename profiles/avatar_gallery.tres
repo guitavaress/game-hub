@@ -9,6 +9,7 @@ id = "human"
 display_name = "Clássico"
 model = "res://assets/quaternius/animated_human.glb"
 height = 1.797
+eyes = 1.6
 portrait = "res://assets/models/avatar/personagens/retratos/human.webp"
 license = "CC0 1.0, de Quaternius"
 
@@ -17,6 +18,7 @@ script = ExtResource("1_ji4bs")
 id = "astronauta"
 display_name = "Astronauta"
 model = "res://assets/models/avatar/personagens/astronauta.glb"
+eyes = 1.31
 portrait = "res://assets/models/avatar/personagens/retratos/astronauta.webp"
 voice_light = "res://assets/models/avatar/personagens/astronauta_luz.png"
 license = "CC0 1.0, da Stuffin3D"
@@ -27,6 +29,7 @@ id = "astronacho"
 display_name = "Astro Nacho"
 model = "res://assets/models/avatar/personagens/astronacho.glb"
 height = 1.75
+eyes = 1.55
 portrait = "res://assets/models/avatar/personagens/retratos/astronacho.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -44,6 +47,7 @@ id = "cooltiger"
 display_name = "Tigre"
 model = "res://assets/models/avatar/personagens/cooltiger.glb"
 height = 1.88
+eyes = 1.6
 portrait = "res://assets/models/avatar/personagens/retratos/cooltiger.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -73,6 +77,7 @@ id = "botbunny"
 display_name = "Coelho Robô"
 model = "res://assets/models/avatar/personagens/botbunny.glb"
 height = 1.72
+eyes = 1.4
 portrait = "res://assets/models/avatar/personagens/retratos/botbunny.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -110,6 +115,7 @@ id = "goodknight"
 display_name = "Cavaleiro"
 model = "res://assets/models/avatar/personagens/goodknight.glb"
 height = 1.9
+eyes = 1.74
 portrait = "res://assets/models/avatar/personagens/retratos/goodknight.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -139,6 +145,7 @@ id = "urbantv"
 display_name = "Cabeça de TV"
 model = "res://assets/models/avatar/personagens/urbantv.glb"
 height = 1.85
+eyes = 1.41
 portrait = "res://assets/models/avatar/personagens/retratos/urbantv.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -155,6 +162,7 @@ id = "mushroomfairy"
 display_name = "Fada Cogumelo"
 model = "res://assets/models/avatar/personagens/mushroomfairy.glb"
 height = 1.95
+eyes = 1.58
 portrait = "res://assets/models/avatar/personagens/retratos/mushroomfairy.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -171,6 +179,7 @@ id = "yetidude"
 display_name = "Yeti"
 model = "res://assets/models/avatar/personagens/yetidude.glb"
 height = 1.88
+eyes = 1.45
 portrait = "res://assets/models/avatar/personagens/retratos/yetidude.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -200,6 +209,7 @@ id = "meganthefox"
 display_name = "Raposa"
 model = "res://assets/models/avatar/personagens/meganthefox.glb"
 height = 1.62
+eyes = 1.28
 portrait = "res://assets/models/avatar/personagens/retratos/meganthefox.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -229,6 +239,7 @@ id = "cyberpal"
 display_name = "Cyberpunk"
 model = "res://assets/models/avatar/personagens/cyberpal.glb"
 height = 1.74
+eyes = 1.24
 portrait = "res://assets/models/avatar/personagens/retratos/cyberpal.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -245,6 +256,7 @@ id = "sportmecha"
 display_name = "Robô Atleta"
 model = "res://assets/models/avatar/personagens/sportmecha.glb"
 height = 1.92
+eyes = 1.67
 portrait = "res://assets/models/avatar/personagens/retratos/sportmecha.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -262,6 +274,7 @@ id = "ghostpumpking"
 display_name = "Fantasma Abóbora"
 model = "res://assets/models/avatar/personagens/ghostpumpking.glb"
 height = 1.78
+eyes = 1.5
 portrait = "res://assets/models/avatar/personagens/retratos/ghostpumpking.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -279,6 +292,7 @@ id = "cutesaurus"
 display_name = "Dinossauro"
 model = "res://assets/models/avatar/personagens/cutesaurus.glb"
 height = 1.55
+eyes = 1.33
 portrait = "res://assets/models/avatar/personagens/retratos/cutesaurus.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -308,6 +322,7 @@ id = "chillpenguin"
 display_name = "Pinguim"
 model = "res://assets/models/avatar/personagens/chillpenguin.glb"
 height = 1.6
+eyes = 1.38
 portrait = "res://assets/models/avatar/personagens/retratos/chillpenguin.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -324,6 +339,7 @@ id = "avocado"
 display_name = "Abacate"
 model = "res://assets/models/avatar/personagens/avocado.glb"
 height = 1.8
+eyes = 1.02
 portrait = "res://assets/models/avatar/personagens/retratos/avocado.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),
@@ -341,6 +357,7 @@ id = "skelly"
 display_name = "Esqueleto"
 model = "res://assets/models/avatar/personagens/skelly.glb"
 height = 1.72
+eyes = 1.53
 portrait = "res://assets/models/avatar/personagens/retratos/skelly.webp"
 face_shapes = Dictionary[String, PackedStringArray]({
 "a": PackedStringArray("a"),

@@ -35,6 +35,9 @@ const LAP: StringName = &"lap"
 const BUILT_STANCE: float = 0.78
 ## E quanto o peito se inclina a mais para a mão que não chega: o braço de gente é mais curto.
 const BUILT_LEAN: float = deg_to_rad(14.0)
+## Parado em pé, o corpo dobra um pouco os joelhos: os olhos descem para esta parte da altura que
+## têm na pose em T (medido em 12 personagens: de 0,92 a 0,97).
+const STANDING: float = 0.95
 
 ## A chave pedida.
 var key: String
@@ -42,6 +45,8 @@ var key: String
 var root: Node3D
 ## Da sola ao topo da cabeça (m).
 var height: float
+## A altura dos olhos (m), em pé e parado.
+var eyes: float
 ## O modelo é pintado pelas cores da receita (o Clássico), e não pelos materiais dele?
 var uses_palette: bool
 ## A malha inteira de um personagem e a sem cabeça (Fase 25.3), que não fica na árvore. null no
@@ -126,16 +131,21 @@ static func at_hand(wanted: String) -> AvatarModel:
 ## tem uma ficha (CARD), a altura é a da ficha.
 static func from_scene(its_key: String, scene: PackedScene, its_height: float) -> AvatarModel:
 	var model := _build(its_key, scene, false, its_height)
+	var card := AvatarGallery.shared().find(its_key)
 	if scene.has_meta(CARD):
 		model.character = scene.get_meta(CARD)
 		model.height = model.character.height
+		card = model.character
 	model.lap = scene.get_meta(LAP, 0.0)
 	if is_built(its_key):
 		model.stance = BUILT_STANCE
 		model.lean = BUILT_LEAN
 		model.front = scene.get_meta(AvatarBuilder.FRONT)
 		model.painted = AvatarBuilder.own_paints(model.root)
-	model.height = clampf(model.height, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT)
+	var natural := model.height
+	model.height = clampf(natural, AvatarGallery.MIN_HEIGHT, AvatarGallery.MAX_HEIGHT)
+	var share := card.eyes / natural if card != null and card.eyes > 0.0 else AvatarBody.DEFAULT_EYES / AvatarBody.DEFAULT_HEIGHT
+	model.eyes = model.height * share
 	return model
 
 
@@ -249,6 +259,7 @@ static func _build(wanted: String, scene: PackedScene, palette: bool, its_height
 	model.root = scene.instantiate() as Node3D
 	model.uses_palette = palette
 	model.height = its_height
+	model.eyes = AvatarBody.DEFAULT_EYES
 	model._scene = scene
 	var cut := model.root.find_child(HEADLESS_NODE) as MeshInstance3D
 	if cut != null:

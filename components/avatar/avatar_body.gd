@@ -62,6 +62,8 @@ const IDLE_ANIMATION: String = AvatarClips.IDLE
 ## A altura (m) do Clássico, do topo da cabeça até a sola. O corpo sempre teve este tamanho
 ## na tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
 const DEFAULT_HEIGHT: float = 1.797
+## E a altura dos olhos dele, em pé e parado.
+const DEFAULT_EYES: float = 1.6
 ## Como o corpo faz sombra: normal, nenhuma, ou só a sombra (o corpo some e a
 ## sombra fica; é como a sombra com cabeça aparece mesmo na primeira pessoa).
 enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
@@ -101,6 +103,8 @@ const STILL_BLEND: float = 0.4
 var spec: AvatarSpec
 ## A altura do modelo de agora, do topo da cabeça até a sola, em metros.
 var height: float = DEFAULT_HEIGHT
+## E a dos olhos, em pé e parado: não muda com o passo nem com o gesto.
+var eyes: float = DEFAULT_EYES
 ## Se tiver, é desenhado por cima da pintura (o holograma de um amigo).
 var overlay_material: Material
 ## Falso = sem sombra (o FriendNpc). Para o resto, set_shadow_mode.
@@ -251,6 +255,7 @@ func _wear(model: AvatarModel) -> void:
 	_shown = model
 	_model = model.root
 	height = model.height
+	eyes = model.eyes
 	add_child(_model)
 	_meshes = []
 	for node in _model.find_children("*", "MeshInstance3D", true, false):

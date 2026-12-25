@@ -76,7 +76,7 @@ Nenhum personagem tem material que brilha sozinho. São três causas somadas:
 - **A galeria é dado:** `profiles/avatar_gallery.tres`, com um `AvatarCharacter` por personagem (nome, arquivo, altura, retrato, formas do rosto, licença). Personagem novo é uma linha a mais, sem código.
 - **A conversão mora em `tools/blender/`,** refazível, com as fontes fora do repositório. Ela entrega o esqueleto humanoide, os pés no chão, o centro no quadril, a altura entre 1,55 e 1,95 m e as imagens de até 1024 px.
   - **O teto da pintura** entra ali, como um fator de cor no material: a parte mais clara reflete no máximo 55%. A imagem não é regravada. O avatar trazido passa pela mesma conta ao abrir.
-- **A câmera do jogador não muda com a altura do avatar:** a cabeça da câmera fica em 1,6 m.
+- **A câmera do jogador fica na altura dos olhos do avatar** (mudou em 2026-12-25, depois do Release; antes ela ficava sempre em 1,6 m).
 - **A cabeça na 1ª pessoa:** todo modelo novo traz uma segunda malha sem os triângulos do pescoço e da cabeça, e o corpo mostra essa enquanto a cabeça está escondida. O Clássico continua encolhendo o osso do pescoço.
   Descartado: só encolher o osso. Num capacete ou numa cabeça larga, a malha estica da gola ao pescoço e tapa as pernas (revisão da 25.1).
 - **O espelho ganha um filme com curva suave e uma barra que não vela o vidro.** O brilho largo da cidade não muda.
@@ -290,6 +290,10 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - **O pacote:** o zip foi de 90 para 131 MB (+41, com teto de 60). Aberto na pasta, são 64 MB a mais.
   - **As provas:** a bateria completa, a `--matriz` com sete testes do corpo e do Provador nas 8 combinações, e a prova da troca de casa (4 trocas, 0 avisos).
   - **O brilho da camisa listrada (25.21.1):** a prova do pacote final mostrou a listra vermelha e a laranja soltando um halo no Provador. O teto da pintura olhava a luz média da cor, e um vermelho vivo passava muito do branco. Agora ele olha o canal mais forte: a parte estourada foi de 7% da foto para zero, e o pano branco ficou igual.
+- **Depois do Release (25.22), pelo seu teste de 2026-12-25:**
+  - **A altura dos olhos:** a câmera ficava a 1,60 m com qualquer avatar, e no espelho os olhos do astronauta apareciam uns 30 cm mais baixos. Agora ela fica nos olhos de cada um (de 1,24 a 1,74 m). O valor da galeria está na ficha (`AvatarCharacter.eyes`); num `.vrm` trazido vem do ponto de visão que o autor marcou e, sem ele, da piscada. O Abacate tem os olhos a 1,02 m, e a câmera para em 1,20 m por causa da grade do mirante.
+  - **A nitidez do espelho:** 960 × 1800 com bordas lisas na Alta (era 480 × 900 sem alisar), as luzes da sala com sombra e o mesmo filme de cor da tela. O brilho do vidro nunca passa do da barra, e os avatares claros não ganham halo. A Leve não vê as luzes da sala. Em frente ao espelho, no desktop: de 447 para 344 FPS (0,6 ms por quadro).
+  - **Achado no caminho:** a Godot não limpa uma tela escondida nova, e ela nasce com lixo de memória. O espelho agora se desenha uma vez a cada troca de qualidade, mesmo desligado. As manchas raras na tela inteira ao trocar a qualidade são outro defeito, que já existia na 0.25.0: estão em [ideias](../ideias/manchas-ao-trocar-a-qualidade.md).
 
 ## Riscos
 - **O rosto do Montar não agradar.** É o maior risco de gosto. A 25.12 é o portão, e a galeria já sai antes dela.
