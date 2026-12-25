@@ -1,6 +1,8 @@
 // A PINTURA ORIGINAL DO AVATAR (Fase 25.10), lida por todos os acabamentos: a imagem do
-// personagem ou, no Clássico, a cor de cada faixa do UV (como no avatar_palette.gdshader).
+// personagem; no Clássico, a cor de cada faixa do UV (como no avatar_palette.gdshader); e, no
+// montado, a de cada parte (avatar_built.gdshaderinc, que pede três linhas no vertex()).
 // Quem preenche os valores é o AvatarFinish.
+#include "res://components/avatar/avatar_built.gdshaderinc"
 
 uniform sampler2D paint : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -10,6 +12,7 @@ uniform float cut = 0.0;
 // Falso na qualidade Leve: sem o relevo da pintura, que lê a imagem mais vezes.
 uniform bool detail = true;
 
+uniform bool built = false;
 uniform bool zones = false;
 uniform vec4 zone_limits = vec4(0.2, 0.36, 0.5, 0.72);
 uniform vec3 skin_color : source_color = vec3(1.0);
@@ -32,6 +35,9 @@ vec3 zone_color(float v) {
 }
 
 vec4 painted(vec2 uv) {
+	if (built) {
+		return built_color(uv);
+	}
 	return zones ? vec4(zone_color(uv.y), 1.0) : texture(paint, uv) * tint;
 }
 

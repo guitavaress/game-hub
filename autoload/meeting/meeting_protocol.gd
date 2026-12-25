@@ -328,7 +328,8 @@ static func clean_pose(value: Variant) -> Dictionary:
 ## O avatar no formato do AvatarSpec.to_dict(), conferido e copiado:
 ## {"version": int, "body": texto, "colors": {parte: texto}} e, desde a receita 2 (Fase
 ## 25.1), "finish": int, "walk": int e "parts": PackedByteArray. A receita 1 não tem os
-## três: o que falta segue faltando. Chaves a mais são ignoradas. Quem confere se a cor é uma cor de verdade é o AvatarSpec.from_dict
+## três: o que falta segue faltando. As peças passam pelo mesmo AvatarSpec.clean_parts do config.cfg
+## (25.14). Chaves a mais são ignoradas. Quem confere se a cor é uma cor de verdade é o AvatarSpec.from_dict
 ## (do lado de quem desenha). Fora do formato: {}.
 static func clean_avatar(value: Variant) -> Dictionary:
 	if not value is Dictionary:
@@ -365,7 +366,8 @@ static func clean_avatar(value: Variant) -> Dictionary:
 		var parts: Variant = data["parts"]
 		if typeof(parts) != TYPE_PACKED_BYTE_ARRAY or (parts as PackedByteArray).size() > AvatarSpec.MAX_PARTS:
 			return {}
-		avatar["parts"] = parts
+		# O número de peça que não existe não recusa a pessoa: vira o padrão, sozinho.
+		avatar["parts"] = AvatarSpec.clean_parts(body, parts)
 	if var_to_bytes(avatar).size() > MAX_AVATAR_BYTES:
 		return {}
 	return avatar

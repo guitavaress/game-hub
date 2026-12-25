@@ -18,6 +18,21 @@ const FORMAT_VERSION: int = 2
 const CLASSIC: String = "human"
 ## Os corpos do avatar montado: só eles têm "parts".
 const BUILT_BODIES: Array[String] = ["man", "woman"]
+## AS PEÇAS DO AVATAR MONTADO (Fase 25.14): o que é cada um dos números do "parts", na ordem. É
+## contrato de rede e de dado salvo: a ordem não muda, e um campo novo ocupa um dos lugares que
+## sobram no fim (hoje dois, sempre zero). O zero quer dizer "não escolhi": o clean_parts() o
+## troca pelo padrão daquele corpo.
+##   shape, face, eyebrows, hair, outfit, shoes, hat: o número da peça no catálogo (AvatarParts);
+##   height: de 1 (1,55 m) a 41 (1,95 m), de centímetro em centímetro, da sola ao alto da cabeça;
+##   eyes, nose, mouth, chin, jaw, cheeks: de 1 (o mínimo) a 21 (o máximo); 11 é o meio.
+const PARTS: Array[String] = ["shape", "height", "face", "eyes", "nose", "mouth", "chin", "jaw", "cheeks",
+		"eyebrows", "hair", "outfit", "shoes", "hat"]
+const CONTROLS: Array[String] = ["eyes", "nose", "mouth", "chin", "jaw", "cheeks"]
+const HEIGHT_FROM: float = 1.55
+const MAX_HEIGHT_PART: int = 41
+const DEFAULT_HEIGHTS: Dictionary[String, int] = {"man": 26, "woman": 14}
+const MAX_CONTROL_PART: int = 21
+const MIDDLE_CONTROL_PART: int = 11
 ## As 5 partes com cor do Clássico, na ordem das faixas do UV do modelo (confirmadas por
 ## captura na 13.6): pele (rosto, braços, mãos e pés), olhos (com as
 ## sobrancelhas), cabelo, camiseta e calça. O modelo não tem sapatos: os pés
@@ -65,6 +80,55 @@ func set_color(zone: String, color: Color) -> void:
 		set(zone + "_color", color)
 
 
+## O número de uma peça (PARTS), já conferido. Fora do avatar montado, 0.
+func get_part(part: String) -> int:
+	var clean := clean_parts(body, parts)
+	return clean[PARTS.find(part)] if part in PARTS and not clean.is_empty() else 0
+
+
+## Troca uma peça. O número que não existe vira o padrão dela.
+func set_part(part: String, number: int) -> void:
+	var clean := clean_parts(body, parts)
+	if part in PARTS and not clean.is_empty():
+		clean[PARTS.find(part)] = number if number >= 0 and number <= 255 else 0
+		parts = clean_parts(body, clean)
+
+
+## A altura (m) que este número quer dizer, e a força (-1 a 1) de um controle do rosto.
+static func height_of(number: int) -> float:
+	return HEIGHT_FROM + 0.01 * (number - 1)
+
+
+static func strength_of(number: int) -> float:
+	return float(number - MIDDLE_CONTROL_PART) / (MIDDLE_CONTROL_PART - 1)
+
+
+## CONFERE AS PEÇAS, campo a campo: o config.cfg, a fila, os amigos guardados e a rede passam por
+## aqui, e por nenhum outro lugar. Devolve sempre os MAX_PARTS números, todos com um valor que
+## existe: o que falta, o que não existe e o que não serve a este corpo viram o padrão, cada um
+## sozinho. Fora do avatar montado (ou com bytes demais) não há peças.
+static func clean_parts(its_body: String, raw: PackedByteArray) -> PackedByteArray:
+	var clean := PackedByteArray()
+	if not its_body in BUILT_BODIES:
+		return clean
+	clean.resize(MAX_PARTS)
+	var fits := raw.size() <= MAX_PARTS
+	for i in PARTS.size():
+		var number := raw[i] if fits and i < raw.size() else 0
+		if PARTS[i] == "height":
+			clean[i] = number if number >= 1 and number <= MAX_HEIGHT_PART else DEFAULT_HEIGHTS[its_body]
+		elif PARTS[i] in CONTROLS:
+			clean[i] = number if number >= 1 and number <= MAX_CONTROL_PART else MIDDLE_CONTROL_PART
+		else:
+			var piece := AvatarParts.shared().find(PARTS[i], number)
+			if piece != null and its_body in piece.bodies:
+				clean[i] = number
+			else:
+				var options := AvatarParts.shared().options(PARTS[i], its_body)
+				clean[i] = options[0].number if not options.is_empty() else 0
+	return clean
+
+
 ## O dicionário que vai para a rede (cores em "#rrggbb").
 func to_dict() -> Dictionary:
 	var colors := {}
@@ -92,8 +156,7 @@ static func from_dict(data: Dictionary) -> AvatarSpec:
 		spec.body = wanted_body
 	spec.finish = _number(data.get("finish"), MAX_FINISH)
 	spec.walk = _number(data.get("walk"), MAX_WALK)
-	if spec.body in BUILT_BODIES:
-		spec.parts = _bytes(data.get("parts"))
+	spec.parts = clean_parts(spec.body, _bytes(data.get("parts")))
 	return spec
 
 

@@ -52,7 +52,7 @@ func photograph(spec: AvatarSpec) -> Image:
 		if not is_inside_tree() or Time.get_ticks_msec() > until:
 			body.queue_free()
 			return null
-	if AvatarModel.is_broken(spec.body):
+	if AvatarModel.is_broken(AvatarModel.key_of(spec)):
 		body.queue_free()
 		return null  # no lugar dele está o Clássico: não serve de retrato
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS

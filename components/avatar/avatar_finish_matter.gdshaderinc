@@ -32,7 +32,10 @@ struct Matter {
 };
 
 void vertex() {
-	accent = zones ? shirt_color : textureLod(paint, vec2(0.5), 20.0).rgb * tint.rgb;
+	built_part = COLOR.g;
+	built_mask = COLOR.r;
+	built_above = UV2.x;
+	accent = built ? outfit_tone : zones ? shirt_color : textureLod(paint, vec2(0.5), 20.0).rgb * tint.rgb;
 }
 
 // Uma cor da pintura no máximo de brilho e de cor. O cinza não tem cor: vale a "plain".
@@ -77,7 +80,7 @@ Matter matter(vec2 uv, vec3 normal, vec3 point, vec3 view, vec3 average, mat4 to
 	// A câmera do espelho é a única que não vê a camada 1, a da sala.
 	bool mirrored = (seen_layers & 1u) == 0u;
 	if (finish == 1) {
-		vec3 near_color = zones ? painted(uv).rgb : textureLod(paint, uv, 4.0).rgb * tint.rgb;
+		vec3 near_color = zones || built ? painted(uv).rgb : textureLod(paint, uv, 4.0).rgb * tint.rgb;
 		vec3 glow = vivid(near_color, vivid(average, NEON_PLAIN));
 		// Uma peça inteira preta (o remendo do pescoço) não acende.
 		glow *= smoothstep(0.03, 0.05, max(average.r, max(average.g, average.b)));
