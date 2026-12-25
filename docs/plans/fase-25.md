@@ -218,17 +218,21 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 25.13: As peças do Montar`
   - **Ficou assim:** 2 corpos, 4 formas, 6 rostos por corpo, 6 peles, 10 cabelos, 8 sobrancelhas, 8 roupas, 6 calçados, 3 chapéus e 6 controles do rosto. A pasta importada tem 24,1 MB, com teto de 25: peça nova com pintura grande pede uma decisão.
   - **Fica assim:** de muito perto sobra um pontinho de pele em algumas roupas (até 15 mm), e a barra da saia e do short dobra dura nos gestos sentados. A pessoa montada faz 8 desenhos a 10 m, contra 1 a 3 da galeria: juntar é da 25.14.
-- [ ] **25.14 O corpo montado** (grande: geometria e contrato · Opus, worker · high · trilha A · revisão de risco)
+- [x] **25.14 O corpo montado** — `8f25238`, 2026-12-25 (grande: geometria e contrato · Opus, worker · high · trilha A · revisão de risco)
   - Faz: a receita vira um corpo: módulos, forma, altura, rosto e cores. Os números das peças ficam fixos.
   - Arquivos: `components/avatar/avatar_builder.gd` (novo), `components/avatar/avatar_model.gd`, `profiles/avatar_spec.gd`, `autoload/meeting/meeting_protocol.gd`.
   - Teste: `tests/check_avatar_builder.gd` (novo): os extremos de cada campo, um número que não existe, a mesma receita nos dois lados da rede e o tamanho máximo. Os pés no chão nas quatro formas.
   - Commit: `Fase 25.14: O corpo montado`
-- [ ] **25.15 A aba Montar** (grande: interface · Opus, worker · high · trilha A)
+  - **Os consertos (25.14.1, `4345977`):** a revisão de risco achou dois defeitos graves. Uma peça que não abre derrubava o hub do pacote, e a visita montada surgia sem cabelo. Agora a peça estragada vira a peça padrão, e a visita surge e some inteira.
+  - **Fica assim:** no holograma, com o fedora e o cabelo comprido, sobram pontinhas claras na aba. A mulher de 1,55 m, a 30 quadros, para até 7 cm antes do puxador, e a porta abre igual. Num pulo, a coxa aparece um pouco pela saia. A primeira pessoa montada da sessão custa um quadro de 26 ms. Enquanto uma visita montada surge (0,6 s), um vidro ou um holograma atrás dela some no recorte do corpo.
+- [x] **25.15 A aba Montar** — `ab3a019`, 2026-12-25 (grande: interface · Opus, worker · high · trilha A)
   - Faz: Corpo, Rosto, Cabelo, Roupa e Cores, em páginas curtas, com cores prontas e um botão "Sortear". Tudo pelo mouse e pelo controle.
   - Arquivos: `ui/avatar_tab_build.gd` (novo), `ui/avatar_panel.gd`.
   - Teste: `check_avatar_panel` e `check_theme`.
   - Manual: montar uma pessoa parecida com você.
   - Commit: `Fase 25.15: A aba Montar`
+  - **Ficou assim:** são cinco páginas curtas. Quem abre pela primeira vez vê uma pessoa sorteada, e nada muda até clicar em "Usar esta pessoa". A 25.15.1 (`81a0e69`) junta as gravações do `config.cfg` numa só.
+  - **Fica assim:** na primeira vez que cada página abre, um quadro leva até 34 ms. O rosto aparece pequeno no espelho: a ideia de um retrato ao lado está em [docs/ideias](../ideias/camera-perto-do-rosto.md).
 - [x] **25.16 Meus avatares** — `532e9a1`, 2026-12-25 (pequena · Sonnet, worker · medium · trilha A)
   - Faz: a fila com 6 lugares no Provador, com retrato, para guardar, usar e apagar (apagar pede confirmação).
   - Arquivos: `autoload/avatars.gd`, `ui/avatar_closet.gd` (novo), `ui/avatar_panel.gd`.
