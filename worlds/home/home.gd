@@ -80,6 +80,9 @@ signal moved
 ## Camada de render do interior (de 1 a 20) e a máscara dela (bit).
 const INTERIOR_LAYER: int = 20
 const INTERIOR_LAYER_MASK: int = 1 << (INTERIOR_LAYER - 1)
+## A camada (15) que as luzes da sala levam a mais. Uma câmera só enxerga as luzes das camadas do
+## cull_mask dela, e a do espelho não vê a 1, que é também a da cidade: por esta, ela as vê.
+const MIRROR_LIGHT_MASK: int = 1 << 14
 ## Tamanho por dentro (largura x, altura, profundidade z), em metros (Fase
 ## 17.4b: 9 x 7 m com teto de 3 m, o tamanho de uma sala aconchegante; antes,
 ## 12 x 9 m com 3,4 m). TUDO o que encosta numa parede sai daqui: os lugares
@@ -1787,13 +1790,16 @@ func _add_occluder(piece: String, box_size: Vector3, center: Vector3) -> Occlude
 
 ## Tudo o que a casa desenha vai para a camada do interior (o sol do mundo
 ## não ilumina essa camada), menos o que já escolheu a sua (KEEP_LAYERS_META:
-## o retrato que só o espelho vê).
+## o retrato que só o espelho vê). E as luzes ganham a camada que o espelho enxerga, menos a que
+## já é só dele (a do rosto).
 const KEEP_LAYERS_META: StringName = &"keep_layers"
 
 
 func _put_on_interior_layer(node: Node) -> void:
 	if node is GeometryInstance3D and not node.has_meta(KEEP_LAYERS_META):
 		(node as GeometryInstance3D).layers = INTERIOR_LAYER_MASK
+	elif node is Light3D and (node as Light3D).layers & 1 != 0:
+		(node as Light3D).layers |= MIRROR_LIGHT_MASK
 	for child in node.get_children():
 		_put_on_interior_layer(child)
 

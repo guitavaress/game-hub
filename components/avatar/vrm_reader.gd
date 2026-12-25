@@ -1003,6 +1003,7 @@ func _build() -> Dictionary:
 	character.display_name = report["name"]
 	character.license = " · ".join([report["license"], report["author"]].filter(func(text: String) -> bool: return not text.is_empty()))
 	character.height = _bone_named[AvatarClips.HEAD_TOP].at.y
+	character.eyes = _eyes(place) * AvatarModel.STANDING
 	for expression in _shape_names():
 		character.face_shapes[expression] = PackedStringArray([expression])
 	return {"scene": scene, "character": character, "springs": springs}
@@ -1383,6 +1384,32 @@ func _add_tips(tall: float) -> void:
 			_add_bone(toes_name, foot, Vector3(foot.at.x, lerpf(box.position.y, foot.at.y, 0.25), lerpf(foot.at.z, front, 0.6)))
 		var toes := _bone_named[toes_name]
 		_add_bone(StringName(side + "Toe_End"), toes, Vector3(toes.at.x, box.position.y, maxf(front, toes.at.z + 0.02)))
+
+
+## A altura dos olhos na pose em T: o ponto de visão que o autor marcou. Muitos o deixam em zero:
+## aí vale o meio do que a piscada mexe; sem piscada, um pouco acima do osso da cabeça. É só um
+## acerto da câmera: um valor torto é como não ter, e não recusa o avatar.
+func _eyes(place: Transform3D) -> float:
+	var head := _bone_named[AvatarClips.HEAD]
+	var top := _bone_named[AvatarClips.HEAD_TOP].at.y
+	var mark: Variant = _loose(_vrm, "lookAt").get("offsetFromHeadBone")
+	if not _is_v1:
+		var offset := _loose(_loose(_vrm, "firstPerson"), "firstPersonBoneOffset")
+		mark = [offset.get("x"), offset.get("y"), offset.get("z")]
+	if mark is Array and mark.size() == 3 and mark.all(func(n: Variant) -> bool: return (n is float or n is int) and absf(n) < FAR):
+		var away := place.basis * (_world[head.node].basis * Vector3(mark[0], mark[1], mark[2]))
+		if away.length() > STILL and away.y > 0.0 and head.at.y + away.y < top:
+			return head.at.y + away.y
+	var low := INF
+	var high := -INF
+	for surface: Surface in _surfaces.values():
+		if surface.shapes.has("blink"):
+			var moved: PackedVector3Array = surface.shapes["blink"][0]
+			for i in moved.size():
+				if moved[i].length_squared() > STILL * STILL:
+					low = minf(low, surface.points[i].y)
+					high = maxf(high, surface.points[i].y)
+	return (low + high) / 2.0 if low < high else lerpf(head.at.y, top, 0.4)
 
 
 ## As expressões do corpo (todas as superfícies têm as mesmas).

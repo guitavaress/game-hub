@@ -107,6 +107,9 @@ var _done: bool = false
 var _surfaces: Dictionary[String, Array] = {}
 var _rests: Array[Transform3D] = []
 var _hips_height: float
+## A altura dos olhos e a do topo da cabeça, em T, antes de a pessoa ganhar a altura dela.
+var _eyes_height: float
+var _top_height: float
 ## AvatarModel.lap.
 var _lap: float = 0.0
 
@@ -381,6 +384,7 @@ func _set_bones(state: String, sole: float) -> void:
 		var parent := _mold.bone_parents[i]
 		_rests.append(globals[parent].affine_inverse() * globals[i] if parent >= 0 else globals[i])
 	_hips_height = globals[_mold.bone_names.find(AvatarClips.HIPS)].origin.y
+	_top_height = globals[_mold.bone_names.find(AvatarClips.HEAD_TOP)].origin.y
 
 
 ## Quanto (m) a coxa sai à frente do osso, no meio dela: sentado, é a altura do colo.
@@ -495,6 +499,10 @@ func _skin_layers(body: PackedVector3Array, outfit: AvatarPieceMesh, shoes: Avat
 func _face_layers(body: PackedVector3Array, head: Layer, at: int) -> Array[Layer]:
 	var eyes := _meshes["eyes"]
 	var points := _worn(eyes, body, eyes.scales[at])
+	var sum := 0.0
+	for point in points:
+		sum += point.y
+	_eyes_height = sum / points.size()
 	var normals := _normals(eyes, points)
 	var is_film := eyes.tint
 	var balls := _cut(_layer(eyes, Part.EYES, &"eyes", points, normals), func(a: int, _b: int, _c: int) -> bool: return is_film[a] == 0)
@@ -833,6 +841,7 @@ func _pack(made: Dictionary[String, ArrayMesh], front: ShaderMaterial) -> void:
 	var card := AvatarCharacter.new()
 	card.id = key
 	card.height = AvatarSpec.height_of(_number("height"))
+	card.eyes = card.height * _eyes_height / _top_height * AvatarModel.STANDING
 	# Aqui, e não numa constante: numa constante a Godot (4.7.2) guarda uma Array comum no lugar da
 	# PackedStringArray, e o AvatarFace, que confia no tipo, a derruba.
 	card.face_shapes = {"blink": PackedStringArray(["blink_left", "blink_right"]), "a": PackedStringArray(["a"])}

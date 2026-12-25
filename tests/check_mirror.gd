@@ -79,8 +79,8 @@ func _run() -> void:
 
 	print("== a luz do espelho (25.2) ==")
 	var film: Environment = mirror_camera.environment
-	_check("o filme do reflexo é uma curva, com folga acima do branco", film.tonemap_mode == Environment.TONE_MAPPER_REINHARDT
-			and film.tonemap_white > 1.0)
+	_check("o reflexo entrega a luz como ela é: o filme é o da tela", film.tonemap_mode == Environment.TONE_MAPPER_LINEAR
+			and is_equal_approx(film.tonemap_exposure, 1.0) and viewport.use_hdr_2d)
 	_check("sem glow nem exposição automática no reflexo", not film.glow_enabled
 			and not (mirror_camera.attributes as CameraAttributesPractical).auto_exposure_enabled)
 	var quality_now: String = app.get_quality()
@@ -107,6 +107,13 @@ func _run() -> void:
 	print("== ligado só quando importa ==")
 	player.teleport_to(home.get_spawn_transform())
 	player.set_indoors(true)
+	await _frames(4)
+	# Uma tela nova nasce com lixo de memória, e o vidro a mostra mesmo com o espelho desligado.
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	app.set_quality("media" if quality_now != "media" else "alta")
+	_check("longe: trocar a qualidade desenha o reflexo uma vez", viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	app.set_quality(quality_now)
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await _frames(4)
 	_check("no ponto de nascer (longe), desligado", not mirror.is_active()
 			and viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
@@ -176,12 +183,15 @@ func _run() -> void:
 	var quality_before: String = app.get_quality()
 	app.set_quality("alta")
 	await _frames(2)
-	_check("Alta: 480 × 900", viewport.size == Vector2i(480, 900))
+	_check("Alta: 960 × 1800, bordas lisas e sombra", viewport.size == Vector2i(960, 1800)
+			and viewport.msaa_3d == Viewport.MSAA_4X and viewport.positional_shadow_atlas_size > 0)
 	var modes_high := await _modes(6)
 	_check("Alta: desenha todo quadro", not modes_high.has(SubViewport.UPDATE_DISABLED))
 	app.set_quality("leve")
 	await _frames(2)
-	_check("Leve: 240 × 450", viewport.size == Vector2i(240, 450))
+	_check("Leve: 240 × 450, sem alisar nem sombra", viewport.size == Vector2i(240, 450)
+			and viewport.msaa_3d == Viewport.MSAA_DISABLED and viewport.positional_shadow_atlas_size == 0)
+	_check("Leve: das luzes, só a do rosto", _seen_lights(home, mirror) == [mirror.get_node("FaceLight")])
 	var modes_low := await _modes(6)
 	_check("Leve: um quadro sim, um não %s" % str(modes_low), modes_low.count(SubViewport.UPDATE_DISABLED) == 3
 			and modes_low.count(SubViewport.UPDATE_ONCE) == 3)
@@ -211,7 +221,10 @@ func _check_lights(home: Node3D, mirror: Node3D, camera: Camera3D, theme: String
 	var sconce: OmniLight3D = mirror.get_node("MirrorLight")
 	var face: OmniLight3D = mirror.get_node("FaceLight")
 	_check("%s: a luz da arandela continua na sala" % theme, sconce.layers & camera.cull_mask != 0)
-	# Uma câmera só vê as luzes das camadas do cull_mask dela: até a 25.2 nenhuma chegava ao reflexo.
+	# Uma câmera só vê as luzes das camadas do cull_mask dela, e a do espelho não vê a camada 1.
+	var room := home.find_children("*", "Light3D", true, false)
+	var seen := _seen_lights(home, mirror)
+	_check("%s: o espelho vê as luzes da sala (%d de %d)" % [theme, seen.size(), room.size()], room.size() > 5 and seen.size() == room.size())
 	_check("%s: a luz do rosto é só do espelho" % theme, face.layers & mask != 0 and face.layers & camera.cull_mask == 0)
 	_check("%s: a luz do provador não existe fora dele (25.4)" % theme, not mirror.has_node("FittingLight"))
 	_check("%s: ela acende o corpo do reflexo, sem máscara restrita (24.1)" % theme, face.light_cull_mask == ALL_LAYERS)
@@ -227,6 +240,12 @@ func _check_lights(home: Node3D, mirror: Node3D, camera: Camera3D, theme: String
 	_check("%s: a barra acesa, abaixo do glow (dia %.2f, noite %.2f)" % [theme, day_glow, night_glow],
 			day_glow > 0.0 and day_glow <= BAR_DAY_MAX and night_glow > 0.0 and night_glow <= BAR_NIGHT_MAX)
 	_check("%s: à noite a luz do rosto fica acesa (%.2f)" % [theme, night_light], face.visible and night_light > 0.0)
+
+
+## As luzes da casa que chegam ao reflexo.
+func _seen_lights(home: Node3D, mirror: Node3D) -> Array[Node]:
+	var mask: int = mirror.get_mirror_camera().cull_mask
+	return home.find_children("*", "Light3D", true, false).filter(func(light: Light3D) -> bool: return light.layers & mask != 0)
 
 
 ## O jogador a "meters" do vidro, olhando para ele (ou de costas).

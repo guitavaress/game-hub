@@ -15,6 +15,8 @@ extends Resource
 @export_file("*.glb") var model: String = ""
 ## Da sola ao topo da cabeça (m), de AvatarGallery.MIN_HEIGHT a MAX_HEIGHT.
 @export var height: float = 1.7
+## A altura dos olhos (m), em pé e parado: a câmera da primeira pessoa fica nela. 0 = não se sabe.
+@export var eyes: float = 0.0
 ## A imagem da grade ("" = ainda não há).
 @export_file("*.png", "*.webp") var portrait: String = ""
 ## As formas do rosto: a expressão ("blink", "a", "e", "i", "o", "u") → os nomes das formas

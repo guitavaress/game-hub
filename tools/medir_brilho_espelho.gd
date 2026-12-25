@@ -19,6 +19,7 @@ extends "res://tools/capturar_casa.gd"
 ##   Com a vista "custo" sozinha, mede só o tempo da placa de vídeo, sem fotos.
 ##
 ## Cada linha MEDIDA_BRILHO traz (de 0 a 255):
+##   (Desde a 25.22 a tela escondida guarda a luz sem filme: compare só rodadas dali em diante.)
 ##   branco    % dos pontos do corpo em branco puro (as três cores) na tela escondida do espelho
 ##   cortado   % com pelo menos uma cor no máximo: ali o tom já mudou
 ##   reflexo   o brilho médio do corpo na tela escondida

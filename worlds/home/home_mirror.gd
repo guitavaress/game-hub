@@ -2,18 +2,21 @@ class_name HomeMirror
 extends Node3D
 ## O ESPELHO da casa (Fase 13.10): você se vê nele, com o avatar escolhido.
 ##
-## Como funciona (resolução baixa e só de perto, decisão 4 do plano da fase):
+## Como funciona (só de perto, decisão 4 do plano da fase):
 ##   - o reflexo mostra o corpo INTEIRO do jogador (Fase 20.3: o PlayerAvatar,
 ##     pedido ao jogador do grupo "player"). Na primeira pessoa ele fica numa
 ##     camada que só o espelho enxerga (AvatarBody.REFLECTION_LAYER): o jogador
 ##     não vê a própria cabeça por dentro, mas o reflexo vê;
 ##   - uma segunda câmera fica no ponto "refletido" da câmera do jogador (atrás
 ##     da parede), virada de frente para o espelho, e desenha num SubViewport
-##     pequeno. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
+##     só dela. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
 ##     moldura, e o plano de corte fica no vidro: nada atrás da parede aparece;
 ##   - o vidro mostra essa imagem espelhada na horizontal;
-##   - Fase 25.2: o reflexo tem a luz ambiente da sala e uma luz só dele (a do
-##     rosto); as luminárias ele não vê, e assim fica barato;
+##   - o reflexo tem a luz ambiente da sala, as luzes dela com sombra (menos na
+##     Leve) e uma luz só dele, fraca, a do rosto (Fase 25.2);
+##   - ele entrega a luz como ela é, sem filme (HDR): o vidro passa pelo mesmo
+##     filme da tela, e a sala no espelho sai igual à sala de verdade. Só o que
+##     brilharia mais que a barra de luz da moldura é segurado (sem véu);
 ##   - Fase 23.5: o espelho não vê a cidade. Onde fica a janela, ele vê o
 ##     retrato que a casa põe atrás do vidro (na camada do reflexo), com o
 ##     vidro de verdade (as gotas, o véu) na frente;
@@ -61,13 +64,8 @@ const SCONCE_GLOW_LIGHT: float = 2.6
 ## A luz do rosto (Fase 25.2): só o espelho a vê. Fica ATRÁS do vidro e um pouco
 ## de lado, para chegar quase igual a quem está perto (o provador) e longe.
 const FACE_LIGHT_SPOT: Vector3 = Vector3(0.6, 1.8, -1.0)
-const FACE_LIGHT_ENERGY: float = 6.0
+const FACE_LIGHT_ENERGY: float = 3.0
 const FACE_LIGHT_RANGE: float = 5.0
-## O filme do reflexo (Fase 25.2): uma curva suave, em vez de cortar no branco. Até
-## FILM_WHITE vezes o branco ainda há detalhe; a exposição devolve aos tons médios o
-## que a curva tira (o corpo no vidro tem o brilho dele visto sem o espelho).
-const FILM_WHITE: float = 3.0
-const FILM_EXPOSURE: float = 1.35
 ## Até onde (m, do jogador ao vidro, medido no chão) o espelho desenha.
 const ACTIVE_DISTANCE: float = 4.5
 ## Até onde (m) a câmera do espelho enxerga além do vidro.
@@ -158,6 +156,7 @@ func _process(delta: float) -> void:
 		return
 	_place_camera(camera.global_position)
 	_apply_room_light()
+	(_glass.material_override as ShaderMaterial).set_shader_parameter("limit", _sconce_material.emission_energy_multiplier)
 	_frame += 1
 	if _every_other_frame and _frame % 2 == 1:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -376,11 +375,18 @@ func _on_settings_changed(section: String, key: String) -> void:
 		_apply_quality()
 
 
-## A resolução do reflexo, o "um quadro sim, um não" e o brilho da barra vêm da qualidade.
+## A resolução do reflexo, as bordas, as luzes da sala, o "um quadro sim, um não" e o brilho da barra vêm da qualidade.
 func _apply_quality() -> void:
 	var level := AppConfig.get_quality()
 	_viewport.size = GraphicsQuality.mirror_resolution(level)
+	_viewport.msaa_3d = GraphicsQuality.mirror_msaa(level)
+	_viewport.positional_shadow_atlas_size = GraphicsQuality.mirror_shadows(level)
+	_camera.set_cull_mask_value(15, _viewport.positional_shadow_atlas_size > 0)
 	_every_other_frame = GraphicsQuality.mirror_every_other_frame(level)
+	# Uma tela escondida nova nasce com lixo de memória (a Godot não a limpa), e em HDR ele pode
+	# brilhar sem limite. Um desenho já, mesmo com o espelho desligado, põe a sala no lugar.
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_frame = 1
 	# A casa guarda o brilho de dia da barra na marca dela e o acerta com a hora.
 	var glow := SCONCE_GLOW if GraphicsQuality.cinema_light(level) else SCONCE_GLOW_LIGHT
 	_sconce_material.set_meta(Home.GLOW_ENERGY_META, glow)
@@ -489,26 +495,19 @@ func _set_fitting_energy() -> void:
 	_fitting_light.light_energy = lerpf(FITTING_LIGHT_DAY, FITTING_LIGHT_NIGHT, home.get_night() if home != null else 1.0)
 
 
-## A "tela escondida" do reflexo e a câmera dela. Sem sombras, sem MSAA e com
-## um ambiente próprio, sem SSAO, brilho nem névoa (o mais barato possível).
+## A "tela escondida" do reflexo e a câmera dela, com um ambiente próprio: sem
+## SSAO, brilho nem névoa. O que muda com a qualidade está no _apply_quality.
 func _build_viewport() -> void:
 	_viewport = SubViewport.new()
 	_viewport.name = "Reflection"
-	_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_viewport.use_hdr_2d = true
 	_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	_viewport.positional_shadow_atlas_size = 0
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_viewport)
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_COLOR
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	# Só uma curva para os claros: a imagem do vidro passa de novo pelo "filme de
-	# cor" da tela (AgX). Com o AgX aqui também, o reflexo sairia escuro demais. Com
-	# o filme neutro (até a 25.2), todo claro virava um branco chapado.
-	_environment.tonemap_mode = Environment.TONE_MAPPER_REINHARDT
-	_environment.tonemap_white = FILM_WHITE
-	_environment.tonemap_exposure = FILM_EXPOSURE
 	_camera = Camera3D.new()
 	_camera.name = "MirrorCamera"
 	_camera.projection = Camera3D.PROJECTION_FRUSTUM

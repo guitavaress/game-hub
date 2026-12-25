@@ -29,7 +29,7 @@ extends Node3D
 ##     soltos do jogador e andam, sentam e deitam juntos: na primeira pessoa
 ##     você vê o seu corpo deitado (o sem cabeça), e o espelho vê o inteiro.
 ## O avatar é o do autoload Avatars. Ao mudar, os dois corpos trocam no mesmo quadro (o
-## AvatarModel avisa os dois juntos). A câmera não muda com a altura dele.
+## AvatarModel avisa os dois juntos), e o Player põe a câmera na altura dos olhos dele.
 ##
 ## No provador, walk_in_place() mostra o jeito de andar (Fase 25.20): os corpos andam no lugar
 ## por uns segundos, sem som.

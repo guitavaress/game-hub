@@ -136,11 +136,32 @@ func _check_patch(cut: MeshInstance3D, skeleton: Skeleton3D) -> void:
 	_check("o remendo da gola só segue o peito %s" % str(others), points > 0 and up > points * 0.9 and others.is_empty())
 
 
+## O meio do que a piscada mexe, na altura do modelo (0 = ele não pisca).
+func _blink_height(character: AvatarCharacter, whole: MeshInstance3D) -> float:
+	var mesh := whole.mesh as ArrayMesh
+	var low := INF
+	var high := -INF
+	for shape: String in character.face_shapes.get("blink", []):
+		var index := whole.find_blend_shape_by_name(shape)
+		for surface in mesh.get_surface_count():
+			var from: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var to: PackedVector3Array = mesh.surface_get_blend_shape_arrays(surface)[index][Mesh.ARRAY_VERTEX]
+			for i in from.size():
+				var moved := to[i] if mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE else to[i] - from[i]
+				if moved.length() > 0.002:
+					low = minf(low, from[i].y)
+					high = maxf(high, from[i].y)
+	return (low + high) / 2.0 if low < high else 0.0
+
+
 ## No tamanho do hub: o corpo de verdade, na pose de descanso.
 func _check_place(character: AvatarCharacter, skeleton: Skeleton3D, whole: MeshInstance3D) -> void:
 	_check("a altura do catálogo (%.2f m)" % character.height,
 			character.height >= AvatarGallery.MIN_HEIGHT and character.height <= AvatarGallery.MAX_HEIGHT)
 	var top := skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HEAD_TOP)).origin
+	var lids := _blink_height(character, whole) * character.height / top.y * AvatarModel.STANDING
+	_check("os olhos (%.2f m), onde ele pisca (%.2f)" % [character.eyes, lids], character.eyes > character.height * 0.5
+			and character.eyes < character.height and (lids == 0.0 or absf(character.eyes - lids) < 0.06))
 	var hips := skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HIPS)).origin
 	var grow := character.height / top.y
 	var box := whole.mesh.get_aabb()
