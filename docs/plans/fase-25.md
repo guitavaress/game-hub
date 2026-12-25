@@ -1,6 +1,6 @@
 # Fase 25: Avatares sem limite
 
-**Status:** feita (2026-12-25), na `main` pelo PR #19, com o [Release 0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0). As decisões saíram do grilling de 2026-12-23 (quatro rodadas), e no mesmo dia o dono pediu a fase inteira.
+**Status:** feita (2026-12-25), na `main` pelo PR #19, com os Releases [0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0) e [0.25.1](https://github.com/guitavaress/game-hub/releases/tag/v0.25.1). As decisões saíram do grilling de 2026-12-23 (quatro rodadas), e no mesmo dia o dono pediu a fase inteira.
 **Branch:** `fase-25`, criada da `main` em `036a35c` (depois do Release 0.24.0).
 
 ## Para o dono (até 10 linhas)
@@ -290,7 +290,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - **O pacote:** o zip foi de 90 para 131 MB (+41, com teto de 60). Aberto na pasta, são 64 MB a mais.
   - **As provas:** a bateria completa, a `--matriz` com sete testes do corpo e do Provador nas 8 combinações, e a prova da troca de casa (4 trocas, 0 avisos).
   - **O brilho da camisa listrada (25.21.1):** a prova do pacote final mostrou a listra vermelha e a laranja soltando um halo no Provador. O teto da pintura olhava a luz média da cor, e um vermelho vivo passava muito do branco. Agora ele olha o canal mais forte: a parte estourada foi de 7% da foto para zero, e o pano branco ficou igual.
-- **Depois do Release (25.22), pelo seu teste de 2026-12-25:**
+- **Depois do Release (25.22, `637e346`, na 0.25.1), pelo seu teste de 2026-12-25:**
   - **A altura dos olhos:** a câmera ficava a 1,60 m com qualquer avatar, e no espelho os olhos do astronauta apareciam uns 30 cm mais baixos. Agora ela fica nos olhos de cada um (de 1,24 a 1,74 m). O valor da galeria está na ficha (`AvatarCharacter.eyes`); num `.vrm` trazido vem do ponto de visão que o autor marcou e, sem ele, da piscada. O Abacate tem os olhos a 1,02 m, e a câmera para em 1,20 m por causa da grade do mirante.
   - **A nitidez do espelho:** 960 × 1800 com bordas lisas na Alta (era 480 × 900 sem alisar), as luzes da sala com sombra e o mesmo filme de cor da tela. O brilho do vidro nunca passa do da barra, e os avatares claros não ganham halo. A Leve não vê as luzes da sala. Em frente ao espelho, no desktop: de 447 para 344 FPS (0,6 ms por quadro).
   - **Achado no caminho:** a Godot não limpa uma tela escondida nova, e ela nasce com lixo de memória. O espelho agora se desenha uma vez a cada troca de qualidade, mesmo desligado. As manchas raras na tela inteira ao trocar a qualidade são outro defeito, que já existia na 0.25.0: estão em [ideias](../ideias/manchas-ao-trocar-a-qualidade.md).

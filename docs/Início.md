@@ -5,13 +5,13 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), na `main` pelo PR #19, com o [Release 0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0). Tem o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
+- **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), na `main` pelo PR #19, com os Releases [0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0) e [0.25.1](https://github.com/guitavaress/game-hub/releases/tag/v0.25.1). Tem o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
   - **O que muda:** o espelho vira um Provador com três abas. **Personagens** traz 16 avatares prontos e o Clássico. **Montar** faz uma pessoa do seu jeito. **Trazer** abre um arquivo `.vrm` seu.
   - **Em qualquer avatar:** o acabamento (neon, ouro, argila ou desenho) e o jeito de andar (normal, relaxado, formal ou feliz). Eles piscam e mexem a boca quando você fala. Na Alta, os rabos, a capa e o cabelo do trazido balançam.
   - **Meus avatares:** seis lugares, com retrato.
   - **Os amigos:** cada holograma é um personagem, com a plaquinha pequena. Depois de um encontro, ele usa o avatar que o amigo escolheu.
   - **O espelho à noite:** a imagem ficou limpa, sem a névoa da barra de luz.
-  - **Depois do Release (25.22, ainda sem versão nova):** a câmera fica na altura dos olhos do avatar, e o espelho ficou nítido e com a luz da sala.
+  - **Na 0.25.1 (25.22):** a câmera fica na altura dos olhos do avatar, e o espelho ficou nítido e com a luz da sala.
   - **Espera você:** o teste manual, no fim do [plano](plans/fase-25.md). O que só dá para provar à mão: a janela de arquivos com o hub em tela cheia, um controle de verdade, um arquivo saído agora do VRoid Studio, dois computadores e o notebook.
 - **Feita (2026-12-23):** [Fase 24, O corpo com peso](plans/fase-24.md), na `main` pelo PR #17, com o [Release 0.24.0](https://github.com/guitavaress/game-hub/releases/tag/v0.24.0). Tem o [spec](plans/fase-24-spec.md) e as palavras novas no [glossário](GLOSSARIO.md). As decisões são as das suas duas rodadas de respostas.
   - **O que muda:** o seu corpo, o das visitas e o dos hologramas andam com peso, pisam em cada degrau e giram com os pés. A mão vai à maçaneta e ao botão do elevador, e a tecla G abre uma roda com seis gestos.
