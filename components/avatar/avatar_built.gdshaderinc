@@ -42,7 +42,7 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 vec3 built_cloth(vec3 color, vec3 tone, float paint_light) {
 	vec3 dyed = tone * mix(1.0, dot(color, LUMA) / max(paint_light, 0.004), 0.85);
-	dyed *= min(1.0, 0.55 / max(dot(dyed, LUMA), 0.001));
+	dyed *= min(1.0, 0.55 / max(max(dyed.r, max(dyed.g, dyed.b)), 0.001));
 	return mix(color, dyed, built_mask);
 }
 

@@ -307,6 +307,10 @@ func _check_paints(catalogue: AvatarParts) -> void:
 		if bright > seen * 0.02 or piece.paint_light <= 0.0 or piece.paint_light > PAINT_CEILING:
 			over.append("%s: %.1f%% acima, luz média %.2f" % [piece.id, 100.0 * bright / seen, piece.paint_light])
 	_check("nenhuma pintura de pano passa do teto %s" % str(over), over.is_empty())
+	# Tingido, o teto olha o canal mais forte: pela luz média, a listra vermelha brilhava (25.21.1).
+	for path in ["res://assets/models/avatar/montar/cloth.gdshader", "res://components/avatar/avatar_built.gdshaderinc"]:
+		_check("o teto do pano tingido é pelo canal mais forte (%s)" % path.get_file(),
+				FileAccess.get_file_as_string(path).contains("max(dyed.r, max(dyed.g, dyed.b))"))
 	var cut: PackedStringArray = []
 	for piece in catalogue.pieces:
 		if piece.kind != "eyebrows" or piece.paint.is_empty():
