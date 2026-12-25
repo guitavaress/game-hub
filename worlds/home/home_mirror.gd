@@ -2,14 +2,14 @@ class_name HomeMirror
 extends Node3D
 ## O ESPELHO da casa (Fase 13.10): você se vê nele, com o avatar escolhido.
 ##
-## Como funciona (resolução baixa e só de perto, decisão 4 do plano da fase):
+## Como funciona (só de perto, decisão 4 do plano da fase):
 ##   - o reflexo mostra o corpo INTEIRO do jogador (Fase 20.3: o PlayerAvatar,
 ##     pedido ao jogador do grupo "player"). Na primeira pessoa ele fica numa
 ##     camada que só o espelho enxerga (AvatarBody.REFLECTION_LAYER): o jogador
 ##     não vê a própria cabeça por dentro, mas o reflexo vê;
 ##   - uma segunda câmera fica no ponto "refletido" da câmera do jogador (atrás
 ##     da parede), virada de frente para o espelho, e desenha num SubViewport
-##     pequeno. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
+##     só dela. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
 ##     moldura, e o plano de corte fica no vidro: nada atrás da parede aparece;
 ##   - o vidro mostra essa imagem espelhada na horizontal;
 ##   - Fase 25.2: o reflexo tem a luz ambiente da sala e uma luz só dele (a do

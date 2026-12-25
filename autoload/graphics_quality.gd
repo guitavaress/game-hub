@@ -133,14 +133,14 @@ static func terrain_casts_shadow(level: String) -> bool:
 
 
 ## Tamanho (px) da imagem do espelho da casa (Fase 13.10). Mesma proporção do
-## vidro (8:15): na Leve, 240 × 450.
+## vidro (8:15). De perto, o vidro ocupa a tela quase inteira: por isso a Alta tem 1800 de altura.
 static func mirror_resolution(level: String) -> Vector2i:
 	match level:
 		"leve":
 			return Vector2i(240, 450)
 		"media":
-			return Vector2i(320, 600)
-	return Vector2i(480, 900)
+			return Vector2i(640, 1200)
+	return Vector2i(960, 1800)
 
 
 ## O retrato da vista da janela (Fase 17.3, WindowView): o tamanho (px, 2:1) e

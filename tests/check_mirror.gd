@@ -176,7 +176,7 @@ func _run() -> void:
 	var quality_before: String = app.get_quality()
 	app.set_quality("alta")
 	await _frames(2)
-	_check("Alta: 480 × 900", viewport.size == Vector2i(480, 900))
+	_check("Alta: 960 × 1800", viewport.size == Vector2i(960, 1800))
 	var modes_high := await _modes(6)
 	_check("Alta: desenha todo quadro", not modes_high.has(SubViewport.UPDATE_DISABLED))
 	app.set_quality("leve")
