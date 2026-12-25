@@ -29,8 +29,23 @@ Depois, abra o editor da Godot (ou rode `--headless --import`) para ela importar
 | `gerar_cama.py` | `home/bed_loft.glb` (214 KiB) e `home/bed_cabin.glb` (273 KiB) | 23.11: as duas camas de casal. A do loft: de plataforma, cabeceira em gomos estofados, lençol e cobertor dobrado. A da cabana: de toras, colcha de retalhos acolchoada, a dobra do lençol e a manta de lã xadrez. Colchão, lençol, travesseiros e cobertas em malhas próprias. `-- loft` ou `-- cabana` (e um caminho) para gerar só uma | ~5 s as duas |
 | `gerar_arvore.py` | `trees/pine.glb` (795 KB), `trees/street_tree.glb` (449 KB) e `trees/forest_tree.glb` (764 KB) | 19.2: o pinheiro (abeto) de 10 m: tronco com raízes, verticilos de galhos e cartões de agulhas (a foto de um raminho feito de agulhas de verdade, com transparência). 19.3: a árvore de rua de 6 m (copa oval de folhas largas) e o pinheiro com agulhas finas e verde de abeto. 19.7: a árvore da floresta de 13 m (tronco alto, copa larga e irregular) | ~35 s cada; ~65 s com prévias |
 | `juntar_animacoes.py` | `avatar/movimentos.glb` (504 KB) e `assets/quaternius/animated_human.glb` (281 KB) | 24.5: os 18 movimentos do avatar, só esqueleto e clipes, e o corpo regravado com o descanso em T. Não modela nada: junta fontes CC0 de fora do repositório (veja abaixo) | ~5 s |
+| `avatar_vrm.py` | `avatar/personagens/*.glb` (0,3 a 2,7 MB) e as imagens deles | 25.3: os personagens da galeria. **Não usa o Blender:** é Python com numpy e Pillow (`python -I`). Lê um VRM 0.x de fora do repositório e grava o corpo com os ossos do hub, o teto da pintura, o piscar e a boca, e a malha sem cabeça (com o remendo da gola, em `COM_REMENDO`, e os ossos que saem a mais, em `TAMBEM_SAI`) | ~10 s os 16 |
+| `avatar_astronauta.py` | um `.glb` de passagem, fora do repositório | 25.3: os ossos, os pesos e o descanso em T do astronauta, que vem sem esqueleto, e a pintura do visor sem emendas. O `avatar_vrm.py` termina o serviço | ~5 s |
+| `avatar_montar.py` | `avatar/montar/` (as malhas em `.res`, as pinturas) e `profiles/avatar_parts.tres` | 25.13: as peças do avatar montado. **Não abre o Blender:** é Python com numpy, scipy e Pillow, e lê os dados do MakeHuman no perfil isolado do Blender (`BLENDER_USER_RESOURCES`). Veja abaixo | ~4 min |
 
 `comum.py` tem as peças que todos usam (17.8: também `orientar`/`tabua_entre`, para pôr uma tábua de um ponto a outro, e `caixa`, `cilindro` e `tubo`, as peças de metal torneadas): a pedra (caixa arredondada, ondulada por ruído, lascada por cortes planos e com as quinas chanfradas), a tábua, a tora e a acha rachada, o material de madeira procedural (anéis, fibras, casca, quinas gastas, carvão), o "assar" desse material numa textura pequena (cor e relevo), a oclusão de ambiente (os cantos escuros) assada nas cores dos vértices e a exportação.
+
+## As peças do avatar montado (25.13)
+Um comando refaz tudo. A pasta de trabalho fica fora do repositório:
+
+```
+BLENDER_USER_RESOURCES=<perfil isolado> python tools/blender/avatar_montar.py <pasta de trabalho>
+```
+
+- **A forma mora só no molde** (o corpo). Cada peça guarda em que três pontos do molde ela se apoia e é vestida na hora de montar: por isso serve aos 2 corpos, às 4 formas e a todo rosto.
+- Os passos, para refazer só um: `--so=formas,pinturas,furos,recursos`. O `furos` leva quase todo o tempo (veste cada roupa nas poses de verdade do hub e encolhe a pele que passaria do pano) e pede o `formas` antes. O `recursos` vem sempre por último.
+- Os módulos: `avatar_montar_lista.py` (as receitas e de que arquivo sai cada peça), `_molde.py` (o corpo e o esqueleto), `_pinturas.py`, `_chapeus.py` (o boné e o gorro, feitos por conta) e `_furos.py`. Quem grava os `.res` e o catálogo é o `tools/gerar_avatar_pecas.gd`, na Godot.
+- **Peça nova:** uma linha na lista, uma linha com um número novo **no fim** do `PIECES` do `gerar_avatar_pecas.gd` (o número é contrato de rede e não muda nunca), a mesma linha no `NUMBERS` do `check_avatar_parts` e a ficha no `LICENSE.txt` da pasta. Olhe a pintura de perto: várias do MakeHuman traziam marcas estampadas (`MARKS`, `_clean_shoes`).
 
 ## Os movimentos do avatar (24.5)
 O `juntar_animacoes.py` lê as fontes por argumento, porque elas ficam fora do repositório. O corpo original (com a pose de luta e os clipes de antes) está no git:

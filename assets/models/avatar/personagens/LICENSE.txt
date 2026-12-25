@@ -1,0 +1,97 @@
+Os personagens da galeria do hub (Fase 25). Todos são CC0 1.0 (domínio público,
+https://creativecommons.org/publicdomain/zero/1.0/).
+
+O que este projeto mudou em todos: o esqueleto com os nomes do hub, o corpo no centro e com os
+pés no chão, o material (um fator de cor escurece os muito claros), as imagens reduzidas para
+até 1024 px, só o piscar e a boca no rosto, e uma segunda malha sem a cabeça para a primeira
+pessoa. Os scripts são tools/blender/avatar_vrm.py e tools/blender/avatar_astronauta.py. Os
+retratos (retratos/*.webp) são fotos deles, tiradas por tools/gerar_retratos.gd.
+
+
+A. DA STUFFIN3D
+
+1. astronauta.glb (Astronauta): "Astronaut White Suit", da Stuffin3D
+   (https://stuffin3d.com/product/astronaut-white-suit), CC0 1.0. A página do modelo e a da
+   licença (https://stuffin3d.com/licence) foram conferidas em 2026-12-23: uso livre, também
+   comercial; modificar e redistribuir são permitidos; o crédito é dispensado, e o link é
+   bem-vindo. Ninguém é nomeado como autor além da Stuffin3D. O modelo foi feito com IA
+   (Z-Image e TRELLIS.2) e retocado no Blender pela Stuffin3D. Os ossos, os pesos, o descanso
+   em T e a pintura lisa do visor são deste projeto.
+   astronauta_luz.png é a máscara do visor (o que acende com a voz), tirada do próprio modelo
+   por tools/gerar_luz_visor.py.
+
+
+B. DA COLEÇÃO 100AVATARS (https://github.com/ToxSam/open-source-avatars)
+
+Os 15 são das séries R1, R2 e R3 da 100Avatars, criadas pela Polygonal Mind. Em 2026-12-23, a
+lista da coleção (data/projects.json) dizia CC0 para as três. Nenhum é da VIPE Heroes Genesis,
+da mesma lista, que é CC-BY; "VIPEDeployer" é só um nome escrito dentro de quatro arquivos.
+
+A ficha dentro de cada arquivo diz: licença CC0, uso permitido a todos, uso comercial permitido.
+Doze deles apontam também para uma segunda ficha (o endereço está na linha "segunda ficha"),
+lida em 2026-12-23: uso para todos, modificação permitida, crédito dispensado; ela só pede que o
+avatar não seja usado em conteúdo discriminatório. O "autor" é o texto do próprio arquivo; os
+endereços de carteira estão abreviados.
+
+2. astronacho.glb (Astro Nacho): "Astro Nacho"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmZHty1NTdWunDqCYG35jPQLkxgJWEoiu8nHGnYLhs1NCs
+
+3. cooltiger.glb (Tigre): "Cool Tiger"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmcW4ssc3ocNgkM1k5BEhsjZyVzT5vv6sNsnEjhY6r3Ez8
+
+4. botbunny.glb (Coelho Robô): "Bot Bunny"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmU5Ks8PVsWbDNqEw5noV4zrdNDVgYdjVDY6VWY9RB2GBu
+
+5. goodknight.glb (Cavaleiro): "Good Knight"
+   autor: VIPEDeployer / 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmQKotSCkeUvi7n7C5vWnEhNiknz5z5bZmJpXroKczFbUJ
+
+6. urbantv.glb (Cabeça de TV): "Urban TV"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmRb4hu2dEQuduqL6YRWTC9afWbDfX5AztMCyLGYw5KFq3
+
+7. mushroomfairy.glb (Fada Cogumelo): "Mushroom Fairy"
+   autor: VIPEDeployer / 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmZ4EW7NBRP41xa15cvBb6PpKCXCnQhqYAxurnWCh6Dw8Q
+
+8. yetidude.glb (Yeti): "Yeti Dude"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmbSCwX6f5byhgnEZc9jbax5W6rvrLHMS6tmaV4W8SiA17
+
+9. meganthefox.glb (Raposa): "Megan The Fox"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmPH7oys9G1zWgrimU9qd3D4KRTRrmNxqZDHQ9pe1Q9mcU
+
+10. cyberpal.glb (Cyberpunk): "Cyberpal"
+   autor: VIPEDeployer / 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmRwRUkZrBPt9JmXtuKbyQPB7u9qE12WKacCpBv2AFrtJW
+
+11. sportmecha.glb (Robô Atleta): "Sport Mecha"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmSByCi8BxEgYwwUEEhP4Jn2GxAK2nMBys1hwfuBU7LiJR
+
+12. ghostpumpking.glb (Fantasma Abóbora): "Ghost Pumpking"
+   autor: 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://QmVwdzU3zseQutmPCvPdxpd9aFmwvZRrrdJm3EUEpKBJC7
+
+13. cutesaurus.glb (Dinossauro): "Cute Saurus"
+   autor: VIPEDeployer / 0xded1...a36b; contato: opensourceavatars.com
+   segunda ficha: ipfs://Qmad2CmLnRf3KzRAWHFJmikYUofoQeaoEDbLjbFDAEFjHP
+
+14. chillpenguin.glb (Pinguim): "160_Chill Penguin"
+   autor: Polygonal Mind; contato: www.polygonalmind.com
+
+15. avocado.glb (Abacate): "88_Avocado"
+   autor: Polygonal Mind; contato: www.polygonalmind.com
+
+16. skelly.glb (Esqueleto): "Skelly"
+   autor: Polygonal Mind; contato: www.polygonalmind.com
+
+C. DESTE PROJETO
+
+ossos_humanoides.tres (o mapa dos nomes dos ossos), MIT.
+retratos/human.webp é a foto do Clássico, o "Animated Human" da Quaternius (CC0; veja
+assets/quaternius/LICENSE.txt).

@@ -154,8 +154,14 @@ func _run() -> void:
 	app._config.set_value("steam", "friends_enabled", true)
 	while not FS._pending_kind.is_empty():
 		await process_frame
+	# A resposta da Steam com 3 amigos, e nenhum deles online (Fase 25.1).
+	FS._set_friends([] as Array[SteamFriend])
+	FS._pending_kind = "friends"
+	FS._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), FRIEND_LIST_JSON.to_utf8_buffer())
+	_check("get_friend_ids() traz todos os amigos, também os offline", FS.get_friend_ids() == ids and FS.get_online_friends().is_empty())
 	problems.clear()
-	FS.restart()
+	FS.restart()  # também cancela o pedido das fichas, que a resposta de cima começou
+	_check("sem chave: get_friend_ids() fica vazio", FS.get_friend_ids().is_empty())
 	await process_frame
 	_check("sem chave: needs_key() é verdadeiro", FS.needs_key())
 	_check("sem chave: nenhum aviso ao HUD", problems.is_empty() and FS.get_problem().is_empty())

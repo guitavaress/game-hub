@@ -62,13 +62,14 @@ var _rest_height: float
 var _rest_basis: Basis
 
 
+## Lê o esqueleto do corpo. De novo quando ele troca de modelo (25.1): o olhar segue o mesmo.
 func setup(owner_body: AvatarBody, skeleton: Skeleton3D) -> void:
 	body = owner_body
 	_to_body = body.global_transform.affine_inverse() * skeleton.global_transform
 	var rest := _to_body * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HEAD))
 	_rest_height = rest.origin.y
 	_rest_basis = rest.basis.orthonormalized()
-	active = false
+	walk_head = Vector3.INF
 
 
 ## Começa a contar, a partir da frente do corpo.

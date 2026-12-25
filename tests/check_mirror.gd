@@ -12,9 +12,22 @@ extends SceneTree
 ##     (PlayerAvatar), e não vê o corpo de primeira pessoa.
 ##   - Fase 23.5: o espelho vê o retrato da janela num quadro só dele, no lugar
 ##     do vidro de verdade (a cidade não entra no espelho).
+##   - Fase 25.2: o filme do reflexo é uma curva (não corta no branco); a barra não
+##     passa do limiar do glow, em nenhum tema, hora nem depois de trocar de tema;
+##     e a luz do rosto é vista pela câmera do espelho, e só por ela.
+##   - Fase 25.4: com o provador aberto, desenha de qualquer distância; a luz do
+##     provador não existe fora dele.
 
 const CONFIG := "user://config.cfg"
 const REFLECTION_MASK := 1 << 18
+## A light_cull_mask de fábrica: acende todas as camadas.
+const ALL_LAYERS := 0xFFFFFFFF
+## O brilho da barra que ainda não vira véu (medido em tools/medir_brilho_espelho.gd): de
+## dia e à noite, quando o olho automático abre.
+const BAR_DAY_MAX := 1.0
+const BAR_NIGHT_MAX := 0.4
+## Na Leve (sem o olho automático), abaixo disto a barra parece apagada à noite.
+const BAR_LIGHT_NIGHT_MIN := 0.8
 ## As camadas do corpo de primeira pessoa (16 em casa, 17 fora).
 const FIRST_PERSON_MASK := (1 << 15) | (1 << 16)
 
@@ -64,6 +77,33 @@ func _run() -> void:
 	_check("o corpo do espelho é o inteiro do jogador", mirror.get_body() == player.get_avatar().get_full_body())
 	_check("o corpo do reflexo está só na camada do reflexo", _body_layers(mirror) == REFLECTION_MASK)
 
+	print("== a luz do espelho (25.2) ==")
+	var film: Environment = mirror_camera.environment
+	_check("o filme do reflexo é uma curva, com folga acima do branco", film.tonemap_mode == Environment.TONE_MAPPER_REINHARDT
+			and film.tonemap_white > 1.0)
+	_check("sem glow nem exposição automática no reflexo", not film.glow_enabled
+			and not (mirror_camera.attributes as CameraAttributesPractical).auto_exposure_enabled)
+	var quality_now: String = app.get_quality()
+	app.set_quality("alta")
+	_check_lights(home, mirror, camera, "loft")
+	app.set_home_theme("cabana")
+	await _frames(4)
+	_check_lights(home, mirror, camera, "cabana")
+	# A troca de qualidade com a casa montada: a força nova vale já, com a noite de agora.
+	var bar: StandardMaterial3D = (mirror.get_node("MirrorSconce") as MeshInstance3D).material_override
+	var night_now: float = home.get_night()
+	home.set_night(1.0)
+	app.set_quality("leve")
+	_check("Leve: à noite a barra continua parecendo acesa (%.2f)" % bar.emission_energy_multiplier,
+			bar.emission_energy_multiplier >= BAR_LIGHT_NIGHT_MIN)
+	app.set_quality("media")
+	_check("Média: de volta abaixo do glow (%.2f)" % bar.emission_energy_multiplier,
+			bar.emission_energy_multiplier <= BAR_NIGHT_MAX)
+	home.set_night(night_now)
+	app.set_quality(quality_now)
+	app.set_home_theme("")
+	await _frames(4)
+
 	print("== ligado só quando importa ==")
 	player.teleport_to(home.get_spawn_transform())
 	player.set_indoors(true)
@@ -101,6 +141,14 @@ func _run() -> void:
 	_stand_in_front(player, home, mirror, 4.8, false)
 	await _frames(4)
 	_check("com o jogador a 4,8 m, desligado", not mirror.is_active())
+	player.focus_on(mirror)
+	await create_timer(1.0).timeout
+	_check("mas o provador aberto dali liga o espelho (25.4)", mirror.is_focused() and mirror.is_active())
+	player.leave_focus(true)
+	# Quadros de desenho: depois de um quadro lento, vários passos da física cabem num só.
+	for i in 3:
+		await process_frame
+	_check("e, fechado, ele desliga", not mirror.is_active())
 	player.toggle_view()
 	_stand_in_front(player, home, mirror, 1.8, false)
 	await create_timer(0.6).timeout
@@ -155,6 +203,30 @@ func _run() -> void:
 	file.close()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## A barra e as luzes do espelho, de dia e à noite, com o tema de agora.
+func _check_lights(home: Node3D, mirror: Node3D, camera: Camera3D, theme: String) -> void:
+	var mask: int = mirror.get_mirror_camera().cull_mask
+	var sconce: OmniLight3D = mirror.get_node("MirrorLight")
+	var face: OmniLight3D = mirror.get_node("FaceLight")
+	_check("%s: a luz da arandela continua na sala" % theme, sconce.layers & camera.cull_mask != 0)
+	# Uma câmera só vê as luzes das camadas do cull_mask dela: até a 25.2 nenhuma chegava ao reflexo.
+	_check("%s: a luz do rosto é só do espelho" % theme, face.layers & mask != 0 and face.layers & camera.cull_mask == 0)
+	_check("%s: a luz do provador não existe fora dele (25.4)" % theme, not mirror.has_node("FittingLight"))
+	_check("%s: ela acende o corpo do reflexo, sem máscara restrita (24.1)" % theme, face.light_cull_mask == ALL_LAYERS)
+	var bar: StandardMaterial3D = (mirror.get_node("MirrorSconce") as MeshInstance3D).material_override
+	_check("%s: a base da barra é preta (acesa pela luz ao lado, ela viraria véu)" % theme, bar.albedo_color == Color.BLACK)
+	var night_before: float = home.get_night()
+	home.set_night(0.0)
+	var day_glow: float = bar.emission_energy_multiplier
+	home.set_night(1.0)
+	var night_glow: float = bar.emission_energy_multiplier
+	var night_light: float = face.light_energy
+	home.set_night(night_before)
+	_check("%s: a barra acesa, abaixo do glow (dia %.2f, noite %.2f)" % [theme, day_glow, night_glow],
+			day_glow > 0.0 and day_glow <= BAR_DAY_MAX and night_glow > 0.0 and night_glow <= BAR_NIGHT_MAX)
+	_check("%s: à noite a luz do rosto fica acesa (%.2f)" % [theme, night_light], face.visible and night_light > 0.0)
 
 
 ## O jogador a "meters" do vidro, olhando para ele (ou de costas).

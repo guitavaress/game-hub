@@ -25,8 +25,27 @@ extends Node3D
 ## Fase 24.11: o corpo faz GESTOS (AvatarGestures). play_gesture() pede um pelo número, e
 ## get_gesture() diz qual é o de agora. Andar, pular e deitar acabam com ele.
 ##
+## Fase 25.5: o corpo tem ROSTO (AvatarFace): pisca sozinho, e set_voice_level() mexe a boca.
+## Os dedos ficam relaxados em qualquer modelo (AvatarHand.relax).
+##
+## Fase 25.10: o corpo tem ACABAMENTO (AvatarFinish): o "finish" da receita veste a malha.
+##
+## Fase 25.14: o corpo pode ser MONTADO (AvatarBuilder). Chega pela mesma porta: a diferença é ter
+## várias malhas, e as cores serem de cada corpo.
+##
+## Fase 25.20: o corpo tem um JEITO DE ANDAR, o "walk" da receita (AvatarClips.WALKS). Quem
+## nunca anda mostra o seu na pose parada (set_still_pose).
+##
+## Fase 25.19: o cabelo, o rabo e a capa BALANÇAM (AvatarSway), no modelo que tem esses ossos.
+##
 ## Fase 23.12: o corpo senta e deita (set_rest), por poses feitas por código
 ## (AvatarRest), sem mudar as animações.
+##
+## Fase 25.1: o corpo TROCA DE MODELO com o hub rodando. Quem o usa só entrega outra receita
+## (apply_spec), a qualquer hora. O modelo novo carrega em segundo plano (AvatarModel), o de
+## antes fica até ele chegar, e só o último pedido vale. As peças deste arquivo mudam para o
+## esqueleto novo com o que sabem: o gesto, a fase do passo, a cama e a cabeça escondida
+## seguem de onde estavam.
 ##
 ## Uso (antes do add_child):
 ##   var body := AvatarBody.new()
@@ -34,14 +53,14 @@ extends Node3D
 ##   add_child(body)                            # ajusta e pinta aqui
 ##   body.play_idle()
 
-## Um modelo por corpo do AvatarSpec.BODIES.
-const BODY_SCENES: Dictionary[String, PackedScene] = {
-	"human": preload("res://assets/quaternius/animated_human.glb"),
-}
+## O esqueleto e as malhas são outros (o corpo trocou de modelo): quem os guardou pergunta
+## de novo. O AnimationPlayer é sempre o mesmo.
+signal model_changed
+
 const PALETTE_SHADER: Shader = preload("res://components/avatar/avatar_palette.gdshader")
 const IDLE_ANIMATION: String = AvatarClips.IDLE
-## A altura (m) do topo da cabeça até a sola. O corpo sempre teve este tamanho na
-## tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
+## A altura (m) do Clássico, do topo da cabeça até a sola. O corpo sempre teve este tamanho
+## na tela: até a 24.5 o número era 1,7, porque a conta media a pose agachada do modelo.
 const DEFAULT_HEIGHT: float = 1.797
 ## Como o corpo faz sombra: normal, nenhuma, ou só a sombra (o corpo some e a
 ## sombra fica; é como a sombra com cabeça aparece mesmo na primeira pessoa).
@@ -49,9 +68,9 @@ enum ShadowMode { NORMAL, OFF, SHADOWS_ONLY }
 
 ## A ORDEM DOS MODIFICADORES do esqueleto, depois do clipe: mora só aqui (cada um
 ## parte da pose que o anterior deixou). O "Look" é o tronco e a cabeça (24.9), e o "Hand",
-## a mão que alcança (24.10). Os pés no chão (24.8) são parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
+## a mão que alcança (24.10). O "Sway" é o cabelo que balança (25.19): depois de tudo que o arrasta. Os pés no chão (24.8) são parte do "Legs": o quadril só sabe quanto descer depois de saber onde os pés ficam.
 ## Deitado ou sentado, os do meio desligam.
-const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"HeadHider"]
+const MODIFIER_ORDER: Array[StringName] = [&"Rest", &"Legs", &"Look", &"Hand", &"Sway", &"HeadHider"]
 ## O DETALHE dos pés no chão (24.8): pela distância da câmera (o normal), sempre ou nunca.
 enum Detail { AUTO, FULL, SIMPLE }
 ## Quanto o osso da cabeça encolhe ao esconder (não é zero, que quebra a matriz).
@@ -72,14 +91,17 @@ const REFLECTION_LAYER: int = 19
 ## atravessar o telhado). A 18 já é das placas dos bairros (DistrictSign).
 const VIEW_LAYER: int = 17
 const INDOOR_VIEW_LAYER: int = 16
+## Quanto (s) as mãos levam para abrir no chão e voltar: menos que a saída do gesto.
+const OPEN_HANDS_SECONDS: float = 0.5
 
-## As cores (null = as padrão do AvatarSpec).
+## Quanto (s) leva a troca da pose parada (set_still_pose).
+const STILL_BLEND: float = 0.4
+
+## A receita (null = o Clássico, com as cores padrão). Depois do add_child, só o apply_spec a muda.
 var spec: AvatarSpec
-## Altura do topo da cabeça até a sola, em metros.
+## A altura do modelo de agora, do topo da cabeça até a sola, em metros.
 var height: float = DEFAULT_HEIGHT
-## Se tiver, troca a paleta (o holograma de um amigo sem avatar).
-var override_material: Material
-## Se tiver, é desenhado por cima da paleta (o holograma de um amigo com avatar).
+## Se tiver, é desenhado por cima da pintura (o holograma de um amigo).
 var overlay_material: Material
 ## Falso = sem sombra (o FriendNpc). Para o resto, set_shadow_mode.
 var cast_shadows: bool = true
@@ -89,6 +111,9 @@ var _head_hidden: bool = false
 var _head_modifier: HeadHider
 ## As poses de sentar e deitar (criado na primeira vez que o corpo deita).
 var _rest_modifier: AvatarRest
+## O modelo de agora e a chave do pedido (AvatarModel); são diferentes enquanto ele carrega.
+var _shown: AvatarModel
+var _wanted: String = ""
 var _model: Node3D
 var _skeleton: Skeleton3D
 var _animation_player: AnimationPlayer
@@ -104,6 +129,12 @@ var _legs: AvatarLegs
 var _look: AvatarLook
 ## A mão que alcança (criada no primeiro reach()).
 var _hand: AvatarHand
+## Quanto (0 a 1) as mãos estão abertas (25.5): só sentado no chão, com a palma no piso.
+var _open_hands: float = 0.0
+## O balanço (25.19): null no modelo que não tem o que balançar.
+var _sway: AvatarSway
+## O rosto (25.5): um filho interno, que não aparece entre os filhos do corpo.
+var _face: AvatarFace
 ## O gesto de agora (24.11), e a pose a que volta o corpo que nunca anda.
 var _gestures: AvatarGestures = AvatarGestures.new()
 var _still_clip: StringName = IDLE_ANIMATION
@@ -141,47 +172,209 @@ static func zone_index(v: float) -> int:
 
 
 func _ready() -> void:
-	var body_id := spec.body if spec != null else "human"
-	var scene: PackedScene = BODY_SCENES.get(body_id, BODY_SCENES["human"])
-	_model = scene.instantiate() as Node3D
-	add_child(_model)
-	for node in _model.find_children("*", "MeshInstance3D", true, false):
-		_meshes.append(node as MeshInstance3D)
-	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	# O corpo vem sem animação: os clipes são os mesmos para todos os corpos.
 	_animation_player = AnimationPlayer.new()
-	_model.add_child(_animation_player)
 	_animation_player.add_animation_library(&"", AvatarClips.library())
-
 	_palette = ShaderMaterial.new()
 	_palette.shader = PALETTE_SHADER
 	_palette.set_shader_parameter("zone_limits", Vector4(ZONE_LIMITS[0], ZONE_LIMITS[1],
 			ZONE_LIMITS[2], ZONE_LIMITS[3]))
-	apply_spec(spec)
-	for mesh in _meshes:
-		mesh.material_override = override_material if override_material != null else _palette
-		mesh.material_overlay = overlay_material
+	_head_modifier = HeadHider.new()
+	_head_modifier.active = _head_hidden
 	if not cast_shadows and _shadow_mode == ShadowMode.NORMAL:
 		_shadow_mode = ShadowMode.OFF
-	_apply_shadow_mode()
-	_head_modifier = HeadHider.new()
-	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
-	_head_modifier.active = _head_hidden
-	_add_modifier(&"HeadHider", _head_modifier)
-	_fit()
-	set_process(_motion != null or _look != null)
+	_face = AvatarFace.new()
+	_face.body = self
+	add_child(_face, false, Node.INTERNAL_MODE_BACK)
+	var model := AvatarModel.at_hand(AvatarModel.key_of(spec))
+	_wear(model if model != null else AvatarModel.at_hand(AvatarSpec.CLASSIC))
+	# O primeiro modelo ainda carrega: o Clássico só empresta o esqueleto, sem aparecer.
+	_model.visible = model != null
+	apply_spec(spec)
+	set_process(_motion != null or _look != null or _sway != null)
+	AvatarFinish.warm_up()
+	AvatarBuilder.warm_up()
+	_config().connect(&"settings_changed", _on_settings_changed)
+
+
+## Voltou para a árvore com um pedido que chegou enquanto estava fora.
+func _enter_tree() -> void:
+	if _shown != null and _shown.key != _wanted:
+		apply_spec.call_deferred(spec)
 
 
 func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Troca as cores na hora (o espelho chama a cada amostra clicada).
+## Troca a RECEITA, a qualquer hora. No mesmo modelo, as cores mudam já; noutro, tudo muda
+## quando ele chega (o Clássico e o que outro corpo já usa chegam na hora).
 func apply_spec(new_spec: AvatarSpec) -> void:
 	spec = new_spec
+	if _shown == null:
+		return  # antes do add_child: o _ready a usa
+	if _motion != null:
+		_motion.manner = _manner()  # não depende do modelo: vale já, mesmo com ele a caminho
+	_wanted = AvatarModel.key_of(spec)
+	AvatarModel.drop(_on_model_ready)  # o montado do pedido de antes não interessa mais
+	if _shown.key == _wanted:
+		_model.visible = true
+		_paint()
+		return
+	var model := AvatarModel.at_hand(_wanted) if is_inside_tree() else null
+	if model != null:
+		_wear(model)
+	elif is_inside_tree():
+		AvatarModel.ask(_wanted, _on_model_ready)
+
+
+## O modelo do último pedido ainda está carregando? (O de antes continua no lugar.)
+func is_loading() -> bool:
+	return _shown != null and _shown.key != _wanted
+
+
+## Um modelo pedido chegou. Se já não é o último pedido, ele não interessa.
+func _on_model_ready(key: String) -> void:
+	if key == _wanted and key != _shown.key and is_inside_tree():
+		_wear(AvatarModel.at_hand(key))
+
+
+## VESTE UM MODELO: ele entra no lugar do de antes, com a mesma aparência (camadas, sombra,
+## transparência, holograma), e as peças do corpo mudam para o esqueleto dele.
+func _wear(model: AvatarModel) -> void:
+	var old_model := _model
+	var old_mesh: MeshInstance3D = _meshes[0] if not _meshes.is_empty() else null
+	var old_twin: MeshInstance3D = _shadow_twins[0] if not _shadow_twins.is_empty() else null
+	var old_modifiers: Array[SkeletonModifier3D] = [_head_modifier]
+	if old_model != null:
+		old_modifiers.assign(_skeleton.get_children().filter(func(n: Node) -> bool: return n is SkeletonModifier3D and n != _sway))
+	_shown = model
+	_model = model.root
+	height = model.height
+	add_child(_model)
+	_meshes = []
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		_meshes.append(node as MeshInstance3D)
+	_shadow_twins = []
+	_cut_head()
+	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	for mesh in _meshes:
+		mesh.material_overlay = overlay_material
+		if overlay_material != null and model.front != null:
+			overlay_material.render_priority = 1  # por cima do cabelo, que também é transparente
+		if old_mesh != null:
+			mesh.transparency = old_mesh.transparency
+			_swap(mesh, old_mesh.layers)
+	_paint()
+	_setup_face()
+	AvatarHand.relax(_skeleton, _open_hands)
+	_apply_shadow_mode()
+	if old_twin != null:
+		set_shadow_twin_layers(old_twin.layers)
+		for twin in _shadow_twins:
+			twin.visible = old_twin.visible
+			twin.cast_shadow = old_twin.cast_shadow
+	_fit()
+	if old_model != null:
+		_animation_player.get_parent().remove_child(_animation_player)
+	_model.add_child(_animation_player)
+	for modifier in old_modifiers:
+		if modifier.get_parent() != null:
+			modifier.get_parent().remove_child(modifier)
+		_add_modifier(StringName(modifier.name) if old_model != null else &"HeadHider", modifier)
+	_head_modifier.bone = _skeleton.find_bone(HIDDEN_HEAD_BONE)
+	_setup_sway()
+	if old_model == null:
+		return
+	if _motion != null:
+		_motion.move_to(_model, _animation_player)
+		_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+		_legs.setup(self, _motion, _skeleton)
+		_legs.stance = model.stance
+	if _look != null:
+		_look.setup(self, _skeleton)
+	if _hand != null:
+		_hand.setup(self, _skeleton)
+		_hand.more_lean = model.lean
+	if _rest_modifier != null:
+		_rest_modifier.forget_skeleton()
+		_rest_modifier.lap = model.lap
+	remove_child(old_model)
+	old_model.queue_free()
+	# A pose já neste quadro: sem isto, o modelo apareceria um quadro com os braços em T.
+	if _motion != null:
+		_motion.pose_clips(0.0)
+		_skeleton.advance(0.0)
+	else:
+		_animation_player.advance(0.0)
+	model_changed.emit()
+
+
+## O balanço deste modelo. O de antes some com o esqueleto dele.
+func _setup_sway() -> void:
+	var character := AvatarGallery.shared().find(_shown.key)
+	var springs: Dictionary = _model.get_meta(AvatarSway.META, character.springs if character != null else {})
+	_sway = null
+	if springs.is_empty():
+		return
+	var sway := AvatarSway.new()
+	_add_modifier(&"Sway", sway)
+	if not sway.setup(self, _skeleton, springs):
+		sway.free()
+		return
+	_sway = sway
+	_sway.allowed = String(_config().call(&"get_quality")) == "alta"
+	if _motion == null:
+		set_process(true)  # o corpo que anda já conta o tempo dele
+
+
+## O balanço deste corpo (null sem correntes), para os testes e a medida.
+func get_sway() -> AvatarSway:
+	return _sway
+
+
+## Põe as cores da receita na paleta (só o Clássico a usa) e nos materiais do montado.
+func _paint() -> void:
 	var colors := spec if spec != null else AvatarSpec.new()
+	_shown.paint(colors)
 	for zone in AvatarSpec.ZONES:
 		_palette.set_shader_parameter(zone + "_color", colors.get_color(zone))
+	_apply_finish()
+
+
+## O ACABAMENTO da receita (Fase 25.10, AvatarFinish), em cada superfície da malha de agora.
+## Quem muda a receita, o modelo ou a malha (a sem cabeça tem outras superfícies) chama isto.
+## O que se desenha por cima (overlay_material) não é tocado.
+func _apply_finish() -> void:
+	var finish := spec.finish if spec != null else AvatarFinish.NONE
+	var simple := finish != AvatarFinish.NONE and not GraphicsQuality.cinema_light(_config().call(&"get_quality"))
+	var worn: Array[Material] = []
+	for mesh in _meshes:
+		AvatarFinish.wear(mesh, finish, _palette if _shown.uses_palette else null, simple, _shown.painted)
+		for surface in mesh.get_surface_override_material_count():
+			worn.append(mesh.get_surface_override_material(surface))
+	# O modelo também os guarda, para durarem mais que as malhas dele: ao apagar uma malha que é
+	# a única dona do material, a Godot acusa "material is null".
+	_model.set_meta(&"finish", worn)
+
+
+## Pelo caminho, e não pelo nome: um teste que usa o corpo compila antes dos autoloads. E pela
+## raiz: a receita também muda com o corpo fora da árvore.
+func _config() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root.get_node(^"AppConfig")
+
+
+## Na Leve, o acabamento é o mais simples; o balanço é só da Alta.
+func _on_settings_changed(section: String, key: String) -> void:
+	if section == "video" and key == "quality":
+		_apply_finish()
+		if _sway != null:
+			_sway.allowed = String(_config().call(&"get_quality")) == "alta"
+
+
+## O jeito de andar da receita.
+func _manner() -> int:
+	return spec.walk if spec != null else 0
 
 
 ## O material das cores (para o teste conferir cada parte).
@@ -227,6 +420,15 @@ func play_idle(start: float = 0.0) -> void:
 	_animation_player.seek(start * _animation_player.current_animation_length, true)
 
 
+## Troca a pose parada do corpo que nunca anda, aos poucos. Num gesto, ela vale quando ele acabar.
+func set_still_pose(clip: StringName) -> void:
+	if _motion != null:
+		return
+	_still_clip = clip
+	if _gestures.shown == AvatarGestures.NONE and _animation_player.current_animation != clip:
+		_animation_player.play(clip, STILL_BLEND)
+
+
 ## O MOVIMENTO DE AGORA (Fase 24.6), a cada quadro: a velocidade (m/s) no espaço do
 ## corpo (+Z para a frente, +X para a esquerda dele, Y para cima) e se está no chão.
 ## Se o corpo saltou de lugar desde a última vez, a pose vai junto com ele.
@@ -245,6 +447,8 @@ func settle() -> void:
 	_look.forget()
 	if _hand != null:
 		_hand.forget()
+	if _sway != null:
+		_sway.restart()
 	stop_gesture()
 	_gestures.forget()
 
@@ -422,23 +626,41 @@ func advance(delta: float) -> void:
 		_motion.advance(delta)
 	if _gestures.shown != AvatarGestures.NONE:
 		_advance_gesture(delta)
+	var open := move_toward(_open_hands, 1.0 if _gestures.id == AvatarGestures.SIT else 0.0, delta / OPEN_HANDS_SECONDS)
+	if open != _open_hands:
+		_open_hands = open
+		AvatarHand.relax(_skeleton, open)
 	if _look != null:
 		_look.advance(delta, _motion != null)
 	if _hand != null:
 		_hand.advance(delta)
+	if _sway != null:
+		_sway.advance(delta, is_visible_in_tree())
 	if _motion == null:
-		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar, mão nem gesto não há conta.
-		if (_look == null or not _look.active) and (_hand == null or not _hand.is_working()) \
+		# O corpo que nunca anda: a pose é a do AnimationPlayer, e sem olhar, mão, gesto nem balanço não há conta.
+		if _sway == null and (_look == null or not _look.active) and (_hand == null or not _hand.is_working()) \
 				and _gestures.shown == AvatarGestures.NONE:
 			set_process(false)
 		return
 	if is_visible_in_tree():
+		_mark_front()
 		_motion.pose_clips(delta)
 		_look.read_walk()
 		_skeleton.advance(delta)
 	else:
 		_legs.forget()
 		_look.walk_head = Vector3.INF
+
+
+## Um montado transparente (a visita que chega ou sai) marca primeiro o que está na frente. Opaco,
+## ou noutro modelo, nada muda.
+func _mark_front() -> void:
+	if _shown.front == null or overlay_material != null:
+		return
+	var front := _shown.front if _meshes[0].transparency > 0.0 else null
+	if _meshes[0].material_overlay != front:
+		for mesh in _meshes:
+			mesh.material_overlay = front
 
 
 ## O corpo pergunta como ELE está, e não o que aconteceu: qualquer caminho que o faça
@@ -461,6 +683,7 @@ func _make_hand() -> void:
 	if _hand == null:
 		_hand = AvatarHand.new()
 		_hand.setup(self, _skeleton)
+		_hand.more_lean = _shown.lean
 		_add_modifier(&"Hand", _hand)
 	if _motion == null:
 		set_process(true)  # o corpo que nunca anda dorme quando a mão volta
@@ -470,6 +693,7 @@ func _make_look() -> void:
 	if _look != null:
 		return
 	_look = AvatarLook.new()
+	_look.active = false
 	_look.setup(self, _skeleton)
 	_add_modifier(&"Look", _look)
 
@@ -479,8 +703,10 @@ func _make_motion() -> void:
 		return
 	_animation_player.stop()
 	_motion = AvatarMotion.new(_model, _animation_player, _gestures)
+	_motion.manner = _manner()
 	_legs = AvatarLegs.new()
 	_legs.setup(self, _motion, _skeleton)
+	_legs.stance = _shown.stance
 	_add_modifier(&"Legs", _legs)
 	_make_look()
 	_look.wake()
@@ -505,10 +731,47 @@ func _add_modifier(modifier_name: StringName, modifier: SkeletonModifier3D) -> v
 ## encolhe é um SkeletonModifier3D, que roda depois da animação (HeadHider, no
 ## fim do arquivo). O efeito vale só para o desenho do quadro (a pose guardada
 ## do osso não muda); desligar volta ao normal no quadro seguinte.
+## Fase 25.3: num personagem de cabeça grande, o osso encolhido estica a malha da gola até o
+## pescoço, e o cone tapa as pernas. Por isso o personagem também troca de malha (_cut_head).
 func set_head_hidden(on: bool) -> void:
+	if on == _head_hidden:
+		return
 	_head_hidden = on
 	if _head_modifier != null:
 		_head_modifier.active = on
+	if _shown != null:
+		_face.rest()  # enquanto a malha ainda tem as formas
+		_cut_head()
+		_setup_face()
+
+
+## Põe em cada malha a inteira ou a sem cabeça. A cópia da sombra vai junto: ela é deste corpo, e
+## a sombra e o reflexo com cabeça são do corpo inteiro do jogador (PlayerAvatar).
+func _cut_head() -> void:
+	if _shown.cuts.is_empty():
+		return
+	for list: Array[MeshInstance3D] in [_meshes, _shadow_twins]:
+		for i in list.size():
+			list[i].mesh = _shown.cuts[i][2 if _head_hidden else 0]
+			list[i].skin = _shown.cuts[i][3 if _head_hidden else 1]
+	_apply_finish()
+
+
+## O rosto acha as formas da malha de agora (a sem cabeça não tem nenhuma). A cópia da sombra
+## fica de fora: a sombra de um olho fechado é a mesma.
+func _setup_face() -> void:
+	_face.setup(_meshes, _shown.character if _shown.character != null else AvatarGallery.shared().find(_shown.key))
+
+
+## A FORÇA DA VOZ (0 a 1) de quem fala, a cada quadro: a boca acompanha. Zero a fecha.
+func set_voice_level(level: float) -> void:
+	if _face != null:
+		_face.set_voice_level(level)
+
+
+## O rosto deste corpo, para os testes e a medida.
+func get_face() -> AvatarFace:
+	return _face
 
 
 func is_head_hidden() -> bool:
@@ -523,6 +786,7 @@ func set_rest(amount: float, mattress_top: float = 0.45) -> void:
 			return
 		_rest_modifier = AvatarRest.new()
 		_rest_modifier.body = self
+		_rest_modifier.lap = _shown.lap
 		_add_modifier(&"Rest", _rest_modifier)
 	_rest_modifier.amount = clampf(amount, 0.0, 2.0)
 	_rest_modifier.mattress_top = mattress_top
@@ -559,6 +823,8 @@ func set_shadow_twin_layers(layers: int) -> void:
 			var twin := mesh.duplicate() as MeshInstance3D
 			twin.name = mesh.name + "Shadow"
 			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			# A sombra é a do corpo sem acabamento: a cópia pode ter outra malha depois.
+			AvatarFinish.wear(twin, AvatarFinish.NONE, _palette if _shown.uses_palette else null)
 			mesh.add_sibling(twin)
 			_shadow_twins.append(twin)
 	for twin in _shadow_twins:

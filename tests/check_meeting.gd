@@ -15,7 +15,16 @@ extends SceneTree
 ##   - uma casa mal-intencionada não quebra quem visita (conta falta);
 ##   - o gesto (Fase 24.12): o número de 0 a 15 vai e volta na pose e é repassado; fora da
 ##     faixa, de outro tipo, a mais ou a menos, a pose não vale, venha da casa ou da visita;
-##     a versão 2 é recusada nos dois sentidos, com o aviso de sempre;
+##     as versões 2 e 3 são recusadas nos dois sentidos, com o aviso de sempre;
+##   - o carimbo (Fase 25.9): 3 bytes ou vazio, nos três pacotes que o levam; o amigo é
+##     reconhecido dos dois lados, também com a lista chegando depois; repetido, o meu, de
+##     estranho, inventado ou que serve a dois amigos, não; o SteamID não aparece em nenhum
+##     pacote nem no que é impresso; só a receita do amigo é guardada, e continua lá com o hub
+##     reaberto; com os amigos desligados, o carimbo vai vazio;
+##   - quem grava (Fase 25.9.1): a impostora com o carimbo da amiga que saiu não muda o avatar
+##     guardado, nem uma casa que repete o número; no máximo duas gravações por encontro;
+##   - a troca de avatar (Fase 25.9.1): chega a todos e a quem entra depois; em rajada, só a
+##     última sai; igual, demais, estragada, fora de hora ou de quem não está, não vale;
 ##   - leave() dentro de um sinal, durante a entrada e duas vezes; abrir de novo;
 ##   - o limite de poses, o maior número de visita e a tranca que dobra;
 ##   - o autoload Meeting tem a API do contrato e a porta vem do config.cfg.
@@ -29,6 +38,14 @@ const LOCAL := "127.0.0.1"
 ## Os avatares de teste (cores inventadas).
 const AVATAR_A := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14", "hair": "#3b2a20", "shirt": "#aa0000", "pants": "#2f3b52"}}
 const AVATAR_B := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14", "hair": "#3b2a20", "shirt": "#00aa00", "pants": "#2f3b52"}}
+const NO_STAMP: PackedByteArray = []
+## SteamIDs falsos: quem convida, três visitas e um amigo que não está no encontro.
+const ID_HOST := "76561190000000001"
+const ID_ANA := "76561190000000002"
+const ID_BIA := "76561190000000003"
+const ID_CAIO := "76561190000000004"
+const ID_AWAY := "76561190000000005"
+const FRIENDS_FOLDER := "user://teste_encontro"
 ## Os arquivos do encontro (para as varreduras).
 const MEETING_FILES: Array[String] = [
 	"res://autoload/meeting.gd",
@@ -51,9 +68,11 @@ func _run() -> void:
 	await process_frame
 	_check_protocol()
 	_check_gesture_field()
+	_check_stamp_field()
 	await _check_two()
 	await _check_refusals()
-	await _check_version_two()
+	await _check_old_version(2)
+	await _check_old_version(3)
 	await _check_four()
 	await _check_garbage()
 	await _check_timeouts()
@@ -65,7 +84,17 @@ func _run() -> void:
 	await _check_pose_limit()
 	await _check_max_id()
 	await _check_lock_doubles()
+	await _check_friends_meet()
+	await _check_repeated_stamps()
+	await _check_evil_stamps()
+	await _check_leave_when_recognized()
+	_check_avatar_field()
+	await _check_avatar_change()
+	await _check_evil_avatar()
 	_check_autoload()
+	await _check_remembers()
+	await _check_writers()
+	await _check_writers_visiting()
 	_check_sources()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -142,7 +171,7 @@ func _check_protocol() -> void:
 ## pacotes que levam pose; a mesma, sem o defeito, passa.
 func _check_gesture_field() -> void:
 	print("== o gesto na pose ==")
-	_check("a versão do protocolo é a 3", Protocol.VERSION == 3)
+	_check("a versão do protocolo é a 4", Protocol.VERSION == 4)
 	var good := {"p": Vector3(1, 0, -2), "y": 0.5, "v": 0.0, "f": true}
 	var alone: Array = [Protocol.Kind.POSE, Vector3(1, 0, -2), 0.5, 0.0, true]
 	var relayed: Array = [Protocol.Kind.PEER_POSE, 2, Vector3(1, 0, -2), 0.5, 0.0, true]
@@ -295,14 +324,14 @@ func _check_refusals() -> void:
 	_drop(host)
 
 
-## Casa nova com visita da versão 2, e o contrário. Os pacotes do outro lado estão escritos
-## à mão, como a versão 2 os manda: [1, 2, código, avatar] e [2, 2].
-func _check_version_two() -> void:
-	print("== a versão 2 ==")
+## Casa nova com visita de uma versão velha, e o contrário. Os pacotes do outro lado estão
+## escritos à mão, como as versões 2 e 3 os mandam: [1, versão, código, avatar] e [2, 2].
+func _check_old_version(old: int) -> void:
+	print("== a versão %d ==" % old)
 	var host := _new_session()
 	host.host(0, AVATAR_A)
 	var old_guest := await _raw_client(host.get_port())
-	old_guest["transport"].send(1, var_to_bytes([1, 2, host.get_code(), AVATAR_B]), true)
+	old_guest["transport"].send(1, var_to_bytes([1, old, host.get_code(), AVATAR_B]), true)
 	await _pump(func() -> bool: return not old_guest["packets"].is_empty())
 	_check("a visita velha recebe a recusa que ela conhece", old_guest["packets"] == [var_to_bytes([2, 2])])
 	_check("não entra, nem conta como código errado", host.get_peers().is_empty() and host.get("_wrong_codes") == 0)
@@ -315,9 +344,9 @@ func _check_version_two() -> void:
 	var glog := _listen(guest)
 	guest.join("%s:%d" % [LOCAL, old_host["port"]], "1234", 1, AVATAR_B)
 	await _pump(func() -> bool: return not old_host["packets"].is_empty())
-	# A versão 2 só lê os dois primeiros campos de quem tem outra versão.
+	# As versões velhas só leem os dois primeiros campos de quem tem outra versão.
 	var hello: Array = bytes_to_var(old_host["packets"][0]) if not old_host["packets"].is_empty() else []
-	_check("a casa velha recebe uma apresentação que ela entende", hello.size() == 4 and hello.slice(0, 2) == [1, 3])
+	_check("a casa velha recebe uma apresentação que ela entende", hello.size() == 5 and hello.slice(0, 2) == [1, 4])
 	if not old_host["ids"].is_empty():
 		old_host["transport"].send(old_host["ids"][0], var_to_bytes([2, 2]), true)
 	await _pump(func() -> bool: return guest.get_state() == Session.State.OFF)
@@ -489,18 +518,18 @@ func _check_evil_host() -> void:
 	var id: int = evil["ids"][0]
 	var transport: RefCounted = evil["transport"]
 
-	transport.send(id, Protocol.welcome(2, {}, [[3, AVATAR_A]]), true)
+	transport.send(id, Protocol.welcome(2, {}, [[3, AVATAR_A, NO_STAMP]]), true)
 	await _pump(func() -> bool: return _strikes(guest) == 1)
 	_check("WELCOME sem quem convida: falta, e segue entrando", _strikes(guest) == 1 and guest.get_state() == Session.State.JOINING)
-	transport.send(id, Protocol.welcome(Protocol.HOST_ID, {}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	transport.send(id, Protocol.welcome(Protocol.HOST_ID, {}, [[Protocol.HOST_ID, AVATAR_A, NO_STAMP]]), true)
 	await _pump(func() -> bool: return _strikes(guest) == 2)
 	_check("WELCOME com o número de quem convida: falta", _strikes(guest) == 2 and guest.get_state() == Session.State.JOINING)
-	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A], [2, AVATAR_A]]), true)
+	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A, NO_STAMP], [2, AVATAR_A, NO_STAMP]]), true)
 	await _pump(func() -> bool: return _strikes(guest) == 3)
 	_check("WELCOME com o número da própria visita: falta", _strikes(guest) == 3 and guest.get_state() == Session.State.JOINING)
 	_check("nada disso virou presença", glog["joined"].is_empty() and guest.get_peers().is_empty())
 
-	transport.send(id, Protocol.welcome(2, {"theme": "loft"}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	transport.send(id, Protocol.welcome(2, {"theme": "loft"}, [[Protocol.HOST_ID, AVATAR_A, NO_STAMP]]), true)
 	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
 	_check("um WELCOME certo ainda entra", guest.get_state() == Session.State.VISITING and guest.get_peers() == [Protocol.HOST_ID])
 	transport.send(id, Protocol.peer_joined(3, AVATAR_A), true)
@@ -535,7 +564,7 @@ func _check_evil_host_crowd() -> void:
 		return
 	var id: int = evil["ids"][0]
 	var transport: RefCounted = evil["transport"]
-	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A], [3, AVATAR_A], [4, AVATAR_A]]), true)
+	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A, NO_STAMP], [3, AVATAR_A, NO_STAMP], [4, AVATAR_A, NO_STAMP]]), true)
 	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
 	_check("entrou numa casa cheia (3 pessoas)", guest.get_peers().size() == 3)
 	transport.send(id, Protocol.peer_joined(5, AVATAR_A), true)
@@ -563,7 +592,7 @@ func _check_evil_gesture() -> void:
 	await _pump(func() -> bool: return not evil["messages"].is_empty())
 	var id: int = evil["ids"][0] if not evil["ids"].is_empty() else -1
 	var transport: RefCounted = evil["transport"]
-	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	transport.send(id, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A, NO_STAMP]]), true)
 	for tail: Array in bad:
 		transport.send(id, var_to_bytes([Protocol.Kind.PEER_POSE, Protocol.HOST_ID, Vector3.ZERO, 0.0, 0.0, true] + tail), true)
 	transport.send(id, var_to_bytes([Protocol.Kind.PEER_POSE, Protocol.HOST_ID, Vector3.ZERO, 0.0, 0.0, true, 15]), true)
@@ -787,6 +816,776 @@ func _check_lock_doubles() -> void:
 	_drop(host)
 
 
+# --- O carimbo e o amigo reconhecido (Fase 25.9) ------------------------------
+
+func _bytes(size: int) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(size)
+	bytes.fill(7)
+	return bytes
+
+
+## O carimbo nos três pacotes que o levam. Cada caso ruim é um pacote certo com UM defeito.
+func _check_stamp_field() -> void:
+	print("== o carimbo no pacote ==")
+	var mine := Protocol.stamp("1234", ID_ANA)
+	# A conta, feita aqui de outro jeito: se o formato mudar, os hubs deixam de se reconhecer.
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(("game-hub/encontro/carimbo/1234/" + ID_ANA).to_utf8_buffer())
+	_check("são os 3 primeiros bytes do SHA-256", mine == context.finish().slice(0, 3))
+	_check("muda com o código e com a pessoa", mine != Protocol.stamp("1235", ID_ANA) and mine != Protocol.stamp("1234", ID_BIA))
+	_check("sem um SteamID de verdade, vazio", ["", "123", "abcdefghijklmnopq", ID_ANA + "0"].all(
+			func(id: String) -> bool: return Protocol.stamp("1234", id).is_empty()))
+
+	var hello: Array = [Protocol.Kind.HELLO, 4, "1234", AVATAR_A]
+	var joined: Array = [Protocol.Kind.PEER_JOINED, 2, AVATAR_A]
+	var passed: Array[String] = []
+	for good: PackedByteArray in [NO_STAMP, mine]:
+		var there: Array = [Protocol.parse(var_to_bytes(hello + [good])).get("stamp"), Protocol.parse(var_to_bytes(joined + [good])).get("stamp"),
+				Protocol.parse(var_to_bytes([Protocol.Kind.WELCOME, 2, {}, [[1, AVATAR_A, good]]])).get("stamps", {}).get(1)]
+		if there != [good, good, good]:
+			passed.append(str(good.size()))
+	_check("o vazio e o de 3 chegam iguais, nos três %s" % [passed], passed.is_empty())
+	_check("o formato é este: o carimbo no fim", bytes_to_var(Protocol.hello("1234", AVATAR_A, mine)) == hello + [mine]
+			and bytes_to_var(Protocol.peer_joined(2, AVATAR_A, mine)) == joined + [mine])
+	for bad: Variant in [_bytes(1), _bytes(2), _bytes(4), _bytes(16), _bytes(4096), mine.hex_encode(), "abc", "", ID_ANA,
+			ID_ANA.to_int(), 0, null, true, Array(mine), [], {}, PackedInt32Array([1, 2, 3, 4]), RefCounted.new()]:
+		if not Protocol.parse(var_to_bytes(hello + [bad])).is_empty() or not Protocol.parse(var_to_bytes(joined + [bad])).is_empty() \
+				or not Protocol.parse(var_to_bytes([Protocol.Kind.WELCOME, 2, {}, [[1, AVATAR_A, bad]]])).is_empty() or Protocol.is_valid_stamp(bad):
+			passed.append(type_string(typeof(bad)) + " " + str(bad).left(20))
+	_check("outro tamanho e outro tipo: o pacote não vale %s" % [passed], passed.is_empty())
+	_check("sem o carimbo (a forma da versão 3), não vale", Protocol.parse(var_to_bytes(hello)).is_empty()
+			and Protocol.parse(var_to_bytes(joined)).is_empty() and Protocol.parse(var_to_bytes([Protocol.Kind.WELCOME, 2, {}, [[1, AVATAR_A]]])).is_empty())
+	_check("com um campo a mais, não vale", Protocol.parse(var_to_bytes(hello + [mine, 0])).is_empty()
+			and Protocol.parse(var_to_bytes(joined + [mine, 0])).is_empty()
+			and Protocol.parse(var_to_bytes([Protocol.Kind.WELCOME, 2, {}, [[1, AVATAR_A, mine, 0]]])).is_empty())
+
+	# O maior WELCOME: a maior sala e três pessoas com o maior avatar que passa.
+	var big := {"version": 2, "body": "x".repeat(32), "colors": {}, "finish": 4, "walk": 3, "parts": _bytes(16)}
+	for i in 8:
+		big["colors"][("cor%d" % i).rpad(16, "x")] = "#".rpad(16, "a")
+	while var_to_bytes(big).size() > Protocol.MAX_AVATAR_BYTES:
+		big["colors"].erase(big["colors"].keys()[0])
+	var room := {}
+	while Protocol.is_valid_room(room.merged({"k%d" % room.size(): "s".repeat(100)})):
+		room["k%d" % room.size()] = "s".repeat(100)
+	var full := Protocol.welcome(5, room, [[1, big, mine], [2, big, mine], [3, big, mine]])
+	print("   o maior WELCOME: %d de %d bytes (avatar de %d, sala de %d)" % [full.size(), Protocol.MAX_PACKET_BYTES,
+			var_to_bytes(big).size(), var_to_bytes(room).size()])
+	_check("a prova é com o tamanho máximo", var_to_bytes(big).size() > 560 and var_to_bytes(room).size() > 900)
+	_check("a maior sala e três pessoas cabem no WELCOME", full.size() <= Protocol.MAX_PACKET_BYTES
+			and Protocol.parse(full).get("peers", {}).size() == 3 and Protocol.parse(full)["stamps"].size() == 3)
+	_check("mesmo no limite exato dos tetos", Protocol.MAX_ROOM_BYTES + 3 * (Protocol.MAX_AVATAR_BYTES + 64) + 64 <= Protocol.MAX_PACKET_BYTES)
+	_check("WELCOME com quatro pessoas não vale", Protocol.parse(Protocol.welcome(9, {}, [[1, AVATAR_A, mine], [2, AVATAR_A, NO_STAMP],
+			[3, AVATAR_A, NO_STAMP], [4, AVATAR_A, NO_STAMP]])).is_empty())
+
+
+## Uma sessão que anota em "sent" tudo o que manda.
+func _new_recorded(sent: Array) -> RefCounted:
+	var session: RefCounted = Session.new(func() -> RefCounted:
+		var transport := RecordingTransport.new()
+		transport.sent = sent
+		return transport)
+	_pollers.append(session)
+	return session
+
+
+class RecordingTransport:
+	extends "res://autoload/meeting/meeting_transport_enet.gd"
+	var sent: Array = []
+
+	func send(id: int, data: PackedByteArray, reliable: bool) -> void:
+		sent.append(data)
+		super(id, data, reliable)
+
+	func send_voice(id: int, data: PackedByteArray) -> void:
+		sent.append(data)
+		super(id, data)
+
+
+## Tudo o que a Godot imprime (print, aviso e erro), para procurar o que não podia sair.
+class Listener:
+	extends Logger
+	var lines: PackedStringArray = []
+	var _lock := Mutex.new()
+
+	func _log_message(message: String, _error: bool) -> void:
+		_add(message)
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor: bool,
+			_type: int, _traces: Array[ScriptBacktrace]) -> void:
+		_add(code + " " + rationale)
+
+	func _add(text: String) -> void:
+		_lock.lock()
+		lines.append(text)
+		_lock.unlock()
+
+
+## O SteamID em qualquer das formas em que poderia escapar: texto, o número de 64 bits, o
+## número da conta (a metade de baixo) e os bytes do texto em hexadecimal.
+func _leaks(data: PackedByteArray, steam_id: String) -> bool:
+	var whole := PackedByteArray()
+	whole.resize(8)
+	whole.encode_s64(0, steam_id.to_int())
+	var hex := data.hex_encode()
+	for shape: PackedByteArray in [steam_id.to_utf8_buffer(), whole, whole.slice(0, 4), steam_id.to_utf8_buffer().hex_encode().to_utf8_buffer()]:
+		var at := hex.find(shape.hex_encode())
+		if at >= 0:
+			return true
+	return false
+
+
+## Um encontro de quatro: cada um reconhece só quem está na própria lista.
+func _check_friends_meet() -> void:
+	print("== o amigo reconhecido ==")
+	_check("a procura acha o SteamID nas quatro formas", _leaks(var_to_bytes([ID_ANA]), ID_ANA) and _leaks(var_to_bytes([ID_ANA.to_int()]), ID_ANA)
+			and _leaks(var_to_bytes([ID_ANA.to_int() & 0xFFFFFFFF]), ID_ANA) and _leaks(ID_ANA.to_utf8_buffer().hex_encode().to_utf8_buffer(), ID_ANA)
+			and not _leaks(var_to_bytes([ID_BIA]), ID_ANA))
+	var ear := Listener.new()
+	OS.add_logger(ear)
+	var sent: Array = []
+	var host := _new_recorded(sent)
+	var hlog := _listen(host)
+	host.set_friends(PackedStringArray([ID_AWAY, ID_ANA]))
+	host.host(0, AVATAR_A, ID_HOST)
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+	var ana := _new_recorded(sent)
+	var alog := _listen(ana)
+	ana.set_friends(PackedStringArray([ID_HOST, ID_CAIO]))
+	ana.join(address, host.get_code(), 1, AVATAR_B, ID_ANA)
+	await _pump(func() -> bool: return ana.get_state() == Session.State.VISITING)
+	var ana_id: int = host.get_peers()[0]
+	_check("quem convida reconhece a amiga, uma vez, antes do peer_joined", hlog["friends"] == [[ana_id, ID_ANA]]
+			and host.get_peer_friend(ana_id) == ID_ANA)
+	_check("ela reconhece quem convidou", alog["friends"] == [[1, ID_HOST]] and ana.get_peer_friend(1) == ID_HOST)
+
+	var bia := _new_recorded(sent)  # sem SteamID, e a lista dela só chega depois
+	var blog := _listen(bia)
+	bia.join(address, host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return bia.get_state() == Session.State.VISITING)
+	var caio := _new_recorded(sent)
+	caio.join(address, host.get_code(), 1, AVATAR_B, ID_CAIO)
+	await _pump(func() -> bool: return ana.get_peers().size() == 3 and bia.get_peers().size() == 3 and caio.get_peers().size() == 3)
+	var bia_id: int = host.get_peers()[1]
+	var caio_id: int = host.get_peers()[2]
+	_check("quem não sabe o próprio SteamID não é reconhecido", host.get_peer_friend(bia_id) == "" and caio.get_peer_friend(bia_id) == "")
+	_check("quem não está na lista também não", host.get_peer_friend(caio_id) == "" and hlog["friends"].size() == 1)
+	_check("entre visitas: pelo PEER_JOINED", ana.get_peer_friend(caio_id) == ID_CAIO)
+	caio.set_friends(PackedStringArray([ID_ANA]))
+	_check("e pelo WELCOME", caio.get_peer_friend(ana_id) == ID_ANA)
+	_check("sem lista, ninguém", blog["friends"].is_empty() and bia.get_peer_friend(1) == "")
+	bia.set_friends(PackedStringArray([ID_CAIO, ID_HOST, "lixo", ""]))
+	_check("a lista que chega depois refaz a conta", bia.get_peer_friend(1) == ID_HOST and bia.get_peer_friend(caio_id) == ID_CAIO
+			and bia.get_peer_friend(ana_id) == "" and blog["friends"].size() == 2)
+	bia.set_friends(PackedStringArray([ID_CAIO, ID_HOST]))
+	_check("a mesma lista de novo não avisa nada", blog["friends"].size() == 2)
+	bia.set_friends(PackedStringArray([ID_CAIO]))
+	_check("quem saiu da lista deixa de ser reconhecido, com aviso", bia.get_peer_friend(1) == "" and blog["friends"].back() == [1, ""])
+
+	for session: RefCounted in [host, ana, bia, caio]:
+		session.send_pose({"p": Vector3.ZERO, "y": 0.0, "v": 0.0, "f": true, "g": 0})
+		session.send_voice(1, _bytes(40))
+	caio.leave()
+	await _pump(func() -> bool: return ana.get_peers().size() == 2)
+	_check("quem saiu não é mais ninguém", ana.get_peer_friend(caio_id) == "" and not alog["left"].is_empty())
+	# Uma recusa também passa pela rede.
+	var tryer := _new_recorded(sent)
+	tryer.join(address, "%04d" % ((host.get_code().to_int() + 1) % 10000), 1, AVATAR_B, ID_CAIO)
+	await _pump(func() -> bool: return tryer.get_state() == Session.State.OFF)
+	host.leave()
+	await _pump(func() -> bool: return ana.get_state() == Session.State.OFF and bia.get_state() == Session.State.OFF)
+	_check("no fim, ninguém fica reconhecido", ana.get_peer_friend(1) == "" and host.get_peer_friend(ana_id) == "")
+	OS.remove_logger(ear)
+	_check_no_leak("no encontro de quatro", sent, ear.lines)
+	for session: RefCounted in [host, ana, bia, caio, tryer]:
+		_drop(session)
+
+
+func _check_no_leak(where: String, sent: Array, lines: PackedStringArray) -> void:
+	var kinds := {}
+	var leaked := 0
+	for data: PackedByteArray in sent:
+		kinds[bytes_to_var(data)[0]] = true
+		for steam_id: String in [ID_HOST, ID_ANA, ID_BIA, ID_CAIO, ID_AWAY]:
+			leaked += 1 if _leaks(data, steam_id) else 0
+	_check("%s: o SteamID não está em nenhum dos %d pacotes (%d tipos)" % [where, sent.size(), kinds.size()],
+			leaked == 0 and kinds.has(Protocol.Kind.HELLO) and kinds.has(Protocol.Kind.WELCOME))
+	var printed := "\n".join(lines)
+	_check("%s: nem em nada do que foi impresso (%d linhas)" % [where, lines.size()], not lines.is_empty() and not printed.contains("7656119"))
+
+
+## Dois com o mesmo carimbo, e alguém com o carimbo do dono da casa.
+func _check_repeated_stamps() -> void:
+	print("== carimbo repetido ==")
+	var host := _new_session()
+	var hlog := _listen(host)
+	host.set_friends(PackedStringArray([ID_HOST, ID_ANA]))  # nem com o próprio SteamID na lista
+	host.host(0, AVATAR_A, ID_HOST)
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+	var ana := _new_session()
+	ana.join(address, host.get_code(), 1, AVATAR_B, ID_ANA)
+	var witness := _new_session()
+	witness.set_friends(PackedStringArray([ID_HOST, ID_ANA]))
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	witness.join(address, host.get_code(), 1, AVATAR_B, ID_BIA)
+	await _pump(func() -> bool: return witness.get_peers().size() == 2)
+	var ana_id: int = host.get_peers()[0]
+	_check("sozinha, a amiga é reconhecida pelos dois", host.get_peer_friend(ana_id) == ID_ANA and witness.get_peer_friend(ana_id) == ID_ANA)
+
+	var raw := await _raw_client(host.get_port())
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_A, Protocol.stamp(host.get_code(), ID_ANA)), true)
+	await _pump(func() -> bool: return witness.get_peers().size() == 3)
+	var copy_id: int = host.get_peers()[2]
+	_check("com o carimbo repetido, nenhum dos dois é a amiga (em casa)", host.get_peer_friend(ana_id) == "" and host.get_peer_friend(copy_id) == "")
+	_check("nem para a outra visita", witness.get_peer_friend(ana_id) == "" and witness.get_peer_friend(copy_id) == "")
+	_check("o falso nunca foi anunciado", hlog["friends"] == [[ana_id, ID_ANA], [ana_id, ""]])
+	_close_raw(raw)
+	await _pump(func() -> bool: return host.get_peers().size() == 2 and witness.get_peers().size() == 2)
+	_check("o falso sai, e a amiga volta a ser ela", host.get_peer_friend(ana_id) == ID_ANA and witness.get_peer_friend(ana_id) == ID_ANA)
+
+	raw = await _raw_client(host.get_port())
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_A, Protocol.stamp(host.get_code(), ID_HOST)), true)
+	await _pump(func() -> bool: return witness.get_peers().size() == 3)
+	copy_id = host.get_peers()[2]
+	_check("o carimbo do dono da casa: ele não reconhece ninguém", host.get_peer_friend(copy_id) == "" and host.get_peer_friend(ana_id) == ID_ANA)
+	_check("e a outra visita não reconhece nem o dono", witness.get_peer_friend(copy_id) == "" and witness.get_peer_friend(1) == "")
+	_close_raw(raw)
+	# Dois amigos da lista com o mesmo carimbo (acontece: são só 3 bytes): não dá para saber qual é.
+	var seen := {}
+	var twins: PackedStringArray = []
+	for i in 100000:
+		var steam_id := str(76561190000100000 + i)
+		var key := Protocol.stamp(host.get_code(), steam_id).hex_encode()
+		if seen.has(key):
+			twins = [seen[key], steam_id]
+			break
+		seen[key] = steam_id
+	raw = await _raw_client(host.get_port())
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_A, Protocol.stamp(host.get_code(), twins[0])), true)
+	await _pump(func() -> bool: return host.get_peers().size() == 3)
+	copy_id = host.get_peers()[2]
+	host.set_friends(PackedStringArray([twins[0], ID_ANA]))
+	_check("com um só deles na lista, é ele", host.get_peer_friend(copy_id) == twins[0])
+	host.set_friends(PackedStringArray([twins[0], twins[1], ID_ANA]))
+	_check("com os dois, não é ninguém", host.get_peer_friend(copy_id) == "" and host.get_peer_friend(ana_id) == ID_ANA)
+	_close_raw(raw)
+	host.leave()
+	for session: RefCounted in [host, ana, witness]:
+		session.leave()
+		_drop(session)
+
+
+## Carimbos tortos dos dois lados: nenhum entra, cada um conta uma falta, e o certo ainda vale.
+func _check_evil_stamps() -> void:
+	print("== carimbo mal-intencionado ==")
+	var host := _new_session()
+	var hlog := _listen(host)
+	host.set_friends(PackedStringArray([ID_ANA]))
+	host.host(0, AVATAR_A, ID_HOST)
+	var raw := await _raw_client(host.get_port())
+	var right := Protocol.stamp(host.get_code(), ID_ANA)
+	for bad: Variant in [_bytes(2), _bytes(16), _bytes(4096), right.hex_encode()]:
+		raw["transport"].send(1, var_to_bytes([Protocol.Kind.HELLO, 4, host.get_code(), AVATAR_B, bad]), true)
+	await _pump(func() -> bool: return false, 300)
+	_check("a casa não deixa entrar com carimbo de 2, 16, 4096 ou em texto", host.get_peers().is_empty() and hlog["joined"].is_empty()
+			and raw["messages"].is_empty() and not raw["closed"][0])
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_B, right), true)
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	_check("e o carimbo certo, depois deles, entra e é reconhecido", hlog["friends"].size() == 1 and hlog["friends"][0][1] == ID_ANA)
+	_close_raw(raw)
+	host.leave()
+	_drop(host)
+
+	var evil := _raw_host()
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.set_friends(PackedStringArray([ID_HOST, ID_BIA, ID_CAIO]))
+	guest.join("%s:%d" % [LOCAL, evil["port"]], "1234", 1, AVATAR_B, ID_ANA)
+	await _pump(func() -> bool: return not evil["messages"].is_empty())
+	var id: int = evil["ids"][0] if not evil["ids"].is_empty() else -1
+	var transport: RefCounted = evil["transport"]
+	transport.send(id, var_to_bytes([Protocol.Kind.WELCOME, 2, {}, [[1, AVATAR_A, _bytes(2)]]]), true)
+	transport.send(id, Protocol.welcome(9, {}, [[1, AVATAR_A, NO_STAMP], [3, AVATAR_A, NO_STAMP], [4, AVATAR_A, NO_STAMP], [5, AVATAR_A, NO_STAMP]]), true)
+	await _pump(func() -> bool: return _strikes(guest) == 2)
+	_check("da casa: carimbo torto e quatro pessoas são faltas, e a visita segue entrando", _strikes(guest) == 2
+			and guest.get_state() == Session.State.JOINING and glog["joined"].is_empty())
+	# A casa devolve à visita o carimbo dela mesma, o do dono e um repetido.
+	var own: PackedByteArray = evil["messages"][0].get("stamp", NO_STAMP)
+	transport.send(id, Protocol.welcome(2, {}, [[1, AVATAR_A, Protocol.stamp("1234", ID_HOST)], [3, AVATAR_A, own]]), true)
+	transport.send(id, var_to_bytes([Protocol.Kind.PEER_JOINED, 4, AVATAR_A, _bytes(16)]), true)
+	transport.send(id, Protocol.peer_joined(4, AVATAR_A, Protocol.stamp("1234", ID_HOST)), true)
+	await _pump(func() -> bool: return guest.get_peers().size() == 3)
+	_check("o meu carimbo de volta, e o do dono repetido: ninguém é reconhecido", own.size() == 3 and _strikes(guest) == 3
+			and [1, 3, 4].all(func(peer: int) -> bool: return guest.get_peer_friend(peer) == ""))
+	guest.set_friends(PackedStringArray([ID_ANA, ID_HOST]))
+	_check("nem com o meu SteamID na lista", [1, 3, 4].all(func(peer: int) -> bool: return guest.get_peer_friend(peer) == ""))
+	guest.leave()
+	_close_raw(evil)
+	_drop(guest)
+
+
+## Quem ouve o peer_friend_changed também pode sair ali dentro.
+func _check_leave_when_recognized() -> void:
+	print("== leave() ao reconhecer ==")
+	var host := _new_session()
+	host.host(0, AVATAR_A, ID_HOST)
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+	var ana := _new_session()
+	ana.join(address, host.get_code(), 1, AVATAR_B, ID_ANA)
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.set_friends(PackedStringArray([ID_HOST, ID_ANA]))
+	guest.peer_friend_changed.connect(func(_id: int) -> void: guest.leave())
+	guest.join(address, host.get_code(), 1, AVATAR_B, ID_BIA)
+	await _pump(func() -> bool: return guest.get_state() == Session.State.OFF)
+	_check("de visita: um aviso só, e nenhum peer_joined depois", guest.get_state() == Session.State.OFF
+			and glog["friends"].size() == 1 and glog["joined"].is_empty())
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	_drop(guest)
+	ana.leave()
+	await _pump(func() -> bool: return host.get_peers().is_empty())
+	host.set_friends(PackedStringArray([ID_ANA]))
+	var hlog := _listen(host)
+	host.peer_friend_changed.connect(func(_id: int) -> void: host.leave())
+	ana.join(address, host.get_code(), 1, AVATAR_B, ID_ANA)
+	await _pump(func() -> bool: return host.get_state() == Session.State.OFF)
+	_check("em casa: fecha, sem peer_joined de quem não está mais", host.get_state() == Session.State.OFF
+			and hlog["joined"].is_empty() and host.get_peers().is_empty())
+	ana.leave()
+	_drop(ana)
+	_drop(host)
+
+
+## Fecha a casa do Meeting e a abre de novo (outro encontro, outro código).
+func _next_meeting(guests: Array) -> String:
+	var meeting := root.get_node("Meeting")
+	meeting.leave()
+	await _pump(func() -> bool: return guests.all(func(guest: RefCounted) -> bool: return guest.get_state() == Session.State.OFF))
+	meeting.host()
+	return meeting.get_code()
+
+
+## O Meeting de verdade com arquivos e SteamID de teste. Devolve o que o _restore_meeting desfaz.
+func _borrow_meeting(friends: PackedStringArray) -> Dictionary:
+	var avatars := root.get_node("Avatars")
+	var config := root.get_node("AppConfig")
+	var service := root.get_node("FriendsService")
+	_clean_friends_folder()
+	var kept := {"folder": avatars.folder, "changed": [], "friends": avatars._friends.duplicate()}
+	avatars.folder = FRIENDS_FOLDER
+	config._config.set_value("steam", "steam_id", ID_HOST)
+	config._config.set_value("meeting", "port", _free_port())
+	service._friend_ids = friends
+	service.friends_changed.emit()
+	kept["listen"] = func(steam_id: String) -> void: kept["changed"].append(steam_id)
+	avatars.friend_changed.connect(kept["listen"])
+	return kept
+
+
+func _restore_meeting(kept: Dictionary) -> void:
+	var avatars := root.get_node("Avatars")
+	var config := root.get_node("AppConfig")
+	var service := root.get_node("FriendsService")
+	root.get_node("Meeting").leave()
+	avatars.friend_changed.disconnect(kept["listen"])
+	service._friend_ids = PackedStringArray()
+	service.friends_changed.emit()
+	config._config.erase_section_key("steam", "steam_id")
+	config._config.erase_section_key("meeting", "port")
+	avatars._friends = kept["friends"]
+	avatars.folder = kept["folder"]
+	_clean_friends_folder()
+
+
+func _shirt(color: String) -> Dictionary:
+	return {"version": 1, "body": "human", "colors": {"shirt": color}}
+
+
+# --- A troca de avatar (Fase 25.9.1) ------------------------------------------
+
+func _check_avatar_field() -> void:
+	print("== a troca de avatar no pacote ==")
+	_check("o formato é este", bytes_to_var(Protocol.new_avatar(AVATAR_A)) == [12, AVATAR_A]
+			and bytes_to_var(Protocol.peer_new_avatar(2, AVATAR_A)) == [13, 2, AVATAR_A])
+	_check("vai e volta igual", Protocol.parse(Protocol.new_avatar(AVATAR_A)) == {"kind": 12, "avatar": AVATAR_A}
+			and Protocol.parse(Protocol.peer_new_avatar(2, AVATAR_A)) == {"kind": 13, "id": 2, "avatar": AVATAR_A})
+	var passed: Array[String] = []
+	for bad: Variant in [[], [AVATAR_A, 0], [AVATAR_A, NO_STAMP], [{}], ["human"], [null], [{"version": 1, "body": "human"}],
+			[AVATAR_A.merged({"finish": 5})], [AVATAR_A.merged({"parts": _bytes(17)})], [RefCounted.new()]]:
+		if not Protocol.parse(var_to_bytes([12] + bad)).is_empty() or not Protocol.parse(var_to_bytes([13, 2] + bad)).is_empty():
+			passed.append(str(bad).left(40))
+	_check("campo a mais ou a menos e avatar torto: não vale %s" % [passed], passed.is_empty())
+	_check("número de visita torto: não vale", [0, -1, 1 << 21, "2", 2.0, null].all(func(id: Variant) -> bool:
+		return Protocol.parse(var_to_bytes([13, id, AVATAR_A])).is_empty()))
+
+
+## Quantas trocas de avatar há no que foi mandado.
+func _changes(sent: Array) -> int:
+	return sent.filter(func(data: PackedByteArray) -> bool: return bytes_to_var(data)[0] in [12, 13]).size()
+
+
+func _check_avatar_change() -> void:
+	print("== a troca de avatar ==")
+	var host_sent: Array = []
+	var ana_sent: Array = []
+	var host := _new_recorded(host_sent)
+	var hlog := _listen(host)
+	host.host(0, _shirt("#000001"), ID_HOST)
+	var address := "%s:%d" % [LOCAL, host.get_port()]
+	var ana := _new_recorded(ana_sent)
+	var alog := _listen(ana)
+	ana.join(address, host.get_code(), 1, _shirt("#000002"), ID_ANA)
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	var bia := _new_session()
+	var blog := _listen(bia)
+	bia.join(address, host.get_code(), 1, _shirt("#000003"), ID_BIA)
+	await _pump(func() -> bool: return bia.get_peers().size() == 2 and ana.get_peers().size() == 2)
+	var ana_id: int = host.get_peers()[0]
+	host.set_friends(PackedStringArray([ID_ANA]))
+
+	ana.set_avatar(_shirt("#0000a1"))
+	await _pump(func() -> bool: return bia.get_peer_avatar(ana_id) == _shirt("#0000a1"))
+	_check("a visita troca: a casa e a outra visita veem, uma vez", host.get_peer_avatar(ana_id) == _shirt("#0000a1")
+			and bia.get_peer_avatar(ana_id) == _shirt("#0000a1") and hlog["avatars"] == [ana_id] and blog["avatars"] == [ana_id])
+	_check("a troca não volta a quem a mandou, e quem ela é não muda", alog["avatars"].is_empty() and _strikes(ana) == 0
+			and host.get_peer_friend(ana_id) == ID_ANA)
+	host.set_avatar(_shirt("#0000b1"))
+	await _pump(func() -> bool: return ana.get_peer_avatar(1) == _shirt("#0000b1") and bia.get_peer_avatar(1) == _shirt("#0000b1"))
+	_check("quem convida troca: as duas visitas veem", alog["avatars"] == [1] and blog["avatars"] == [ana_id, 1])
+
+	# Uma rajada: nada sai antes do intervalo, e depois só a última.
+	var before := _changes(ana_sent)
+	for i in 20:
+		ana.set_avatar(_shirt("#0001%02d" % i))
+		host.set_avatar(_shirt("#0002%02d" % i))
+		await _pump(func() -> bool: return false, 10)
+	_check("em rajada, nada sai antes de 2 s", _changes(ana_sent) == before and host.get_peer_avatar(ana_id) == _shirt("#0000a1"))
+	# Quem entra agora já vê o avatar novo de quem convida, que as outras ainda nem receberam.
+	var late := _new_session()
+	var llog := _listen(late)
+	late.join(address, host.get_code(), 1, AVATAR_A, ID_CAIO)
+	await _pump(func() -> bool: return late.get_peers().size() == 3)
+	_check("quem chega depois já vê os novos", late.get_peer_avatar(1) == _shirt("#000219") and late.get_peer_avatar(ana_id) == _shirt("#0000a1"))
+	ana.clock_offset_ms += Session.AVATAR_INTERVAL_MS
+	host.clock_offset_ms += Session.AVATAR_INTERVAL_MS
+	await _pump(func() -> bool: return bia.get_peer_avatar(ana_id) == _shirt("#000119") and bia.get_peer_avatar(1) == _shirt("#000219"))
+	await _pump(func() -> bool: return false, 100)
+	_check("depois, sai só a última de cada um", _changes(ana_sent) == before + 1 and blog["avatars"].size() == 4
+			and bia.get_peer_avatar(ana_id) == _shirt("#000119") and bia.get_peer_avatar(1) == _shirt("#000219"))
+	_check("a troca que já veio na entrada não avisa nada", llog["avatars"] == [ana_id])
+
+	# Ir e voltar antes do intervalo não é troca; um avatar que não passa na conferência também não.
+	ana.set_avatar(_shirt("#123456"))
+	ana.set_avatar(_shirt("#000119"))
+	ana.set_avatar({"version": 1, "body": ""})
+	ana.clock_offset_ms += Session.AVATAR_INTERVAL_MS
+	await _pump(func() -> bool: return false, 100)
+	_check("voltar ao mesmo avatar não manda nada", _changes(ana_sent) == before + 1)
+
+	# Quem ouve a troca pode sair ali dentro.
+	bia.peer_avatar_changed.connect(func(_id: int) -> void: bia.leave())
+	host.peer_avatar_changed.connect(func(_id: int) -> void: host.leave())
+	ana.set_avatar(_shirt("#777777"))
+	ana.clock_offset_ms += Session.AVATAR_INTERVAL_MS
+	await _pump(func() -> bool: return [host, ana, bia, late].all(func(s: RefCounted) -> bool: return s.get_state() == Session.State.OFF))
+	_check("leave() dentro do aviso fecha tudo", host.get_state() == Session.State.OFF and ana.get_state() == Session.State.OFF
+			and bia.get_state() == Session.State.OFF and host.get_peers().is_empty())
+	for session: RefCounted in [host, ana, bia, late]:
+		session.leave()
+		_drop(session)
+
+
+func _check_evil_avatar() -> void:
+	print("== a troca de avatar mal-intencionada ==")
+	var host := _new_session()
+	var hlog := _listen(host)
+	host.host(0, AVATAR_A)
+	var witness := _new_session()
+	var wlog := _listen(witness)
+	witness.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, AVATAR_B)
+	await _pump(func() -> bool: return host.get_peers().size() == 1)
+	var raw := await _raw_client(host.get_port())
+	var links: Dictionary = host._links
+	await _pump(func() -> bool: return links.size() == 2)
+	var link: RefCounted = links[links.keys().filter(func(id: int) -> bool: return not host.get_peers().has(id))[0]]
+	raw["transport"].send(1, Protocol.new_avatar(AVATAR_B), true)
+	await _pump(func() -> bool: return link.strikes == 1)
+	_check("antes da entrada: falta, e ninguém muda", link.strikes == 1 and hlog["avatars"].is_empty() and host.get_peers().size() == 1)
+	raw["transport"].send(1, Protocol.hello(host.get_code(), AVATAR_B), true)
+	await _pump(func() -> bool: return witness.get_peers().size() == 2)
+	var raw_id: int = host.get_peers()[1]
+	raw["transport"].send(1, var_to_bytes([12, AVATAR_A, 0]), true)
+	raw["transport"].send(1, Protocol.peer_new_avatar(host.get_peers()[0], AVATAR_A), true)  # a voz da casa, na boca de uma visita
+	await _pump(func() -> bool: return link.strikes == 3)
+	_check("estragada, ou fingindo ser a casa: falta, e ninguém muda", link.strikes == 3 and hlog["avatars"].is_empty() and wlog["avatars"].is_empty())
+	raw["transport"].send(1, Protocol.new_avatar(AVATAR_B), true)
+	for i in 40:
+		raw["transport"].send(1, Protocol.new_avatar(_shirt("#0003%02d" % i)), true)
+	await _pump(func() -> bool: return false, 400)
+	_check("igual não é troca, e em rajada a casa aceita só 10 (com a igual), sem falta", hlog["avatars"].size() == 9
+			and wlog["avatars"].size() == 9 and link.strikes == 3 and host.get_peer_avatar(raw_id) == _shirt("#000308"))
+	host.clock_offset_ms += Session.AVATAR_WINDOW_MS
+	raw["transport"].send(1, Protocol.new_avatar(_shirt("#0000ff")), true)
+	await _pump(func() -> bool: return wlog["avatars"].size() == 10)
+	_check("passada a janela, ela troca de novo", witness.get_peer_avatar(raw_id) == _shirt("#0000ff"))
+	_close_raw(raw)
+	host.leave()
+	for session: RefCounted in [host, witness]:
+		session.leave()
+		_drop(session)
+
+	var evil := _raw_host()
+	var guest := _new_session()
+	var glog := _listen(guest)
+	guest.join("%s:%d" % [LOCAL, evil["port"]], "1234", 1, AVATAR_B)
+	await _pump(func() -> bool: return not evil["messages"].is_empty())
+	var id: int = evil["ids"][0]
+	var transport: RefCounted = evil["transport"]
+	transport.send(id, Protocol.peer_new_avatar(1, AVATAR_B), true)
+	await _pump(func() -> bool: return _strikes(guest) == 1)
+	_check("da casa, antes da entrada: falta", _strikes(guest) == 1 and guest.get_state() == Session.State.JOINING)
+	transport.send(id, Protocol.welcome(2, {}, [[1, AVATAR_A, NO_STAMP], [3, AVATAR_A, NO_STAMP]]), true)
+	transport.send(id, Protocol.peer_new_avatar(2, AVATAR_A), true)   # o meu próprio
+	transport.send(id, Protocol.peer_new_avatar(4, AVATAR_B), true)   # ninguém
+	transport.send(id, Protocol.new_avatar(AVATAR_B), true)           # a forma da visita
+	await _pump(func() -> bool: return _strikes(guest) == 4)
+	_check("o meu número, um ausente e a forma errada: faltas, e ninguém muda", _strikes(guest) == 4 and glog["avatars"].is_empty()
+			and guest.get_peers() == ([1, 3] as Array[int]))
+	for i in 40:
+		transport.send(id, Protocol.peer_new_avatar(1, _shirt("#0004%02d" % i)), true)
+	transport.send(id, Protocol.peer_new_avatar(3, AVATAR_B), true)
+	await _pump(func() -> bool: return guest.get_peer_avatar(3) == AVATAR_B)
+	_check("em rajada: só 10 de cada pessoa, sem falta", glog["avatars"].count(1) == 10 and glog["avatars"].count(3) == 1
+			and _strikes(guest) == 4 and guest.get_state() == Session.State.VISITING)
+	guest.leave()
+	_close_raw(evil)
+	_drop(guest)
+
+
+## Quem grava o avatar da amiga: só o primeiro número de visita que é ela, ao chegar e ao sair.
+func _check_writers() -> void:
+	print("== quem grava o avatar da amiga (em casa) ==")
+	var meeting := root.get_node("Meeting")
+	var avatars := root.get_node("Avatars")
+	var config := root.get_node("AppConfig")
+	var kept := _borrow_meeting(PackedStringArray([ID_ANA]))
+	var changed: Array = kept["changed"]
+	var stored := func() -> Color: return avatars.recipe_for_friend(ID_ANA).shirt_color
+	meeting.host()
+	var address := "%s:%d" % [LOCAL, config.get_meeting_port()]
+	var ana := _new_session()
+	ana.join(address, meeting.get_code(), 1, _shirt("#00aa00"), ID_ANA)
+	await _pump(func() -> bool: return meeting.get_peers().size() == 1)
+	_check("ao chegar, grava", changed.size() == 1 and stored.call() == Color("00aa00"))
+	for color: String in ["#00bb00", "#00cc00"]:
+		ana.set_avatar(_shirt(color))
+		ana.clock_offset_ms += Session.AVATAR_INTERVAL_MS
+		await _pump(func() -> bool: return meeting.get_peer_avatar(meeting.get_peers()[0]) == _shirt(color))
+	_check("trocando no meio, ainda não", changed.size() == 1)
+	ana.leave()
+	await _pump(func() -> bool: return meeting.get_peers().is_empty())
+	_check("ao sair, grava a última, uma vez", changed.size() == 2 and stored.call() == Color("00cc00"))
+
+	# A impostora: copia o carimbo da amiga que saiu, entra, troca e sai, várias vezes.
+	for i in 3:
+		var raw := await _raw_client(config.get_meeting_port())
+		raw["transport"].send(1, Protocol.hello(meeting.get_code(), _shirt("#ff000%d" % i), Protocol.stamp(meeting.get_code(), ID_ANA)), true)
+		await _pump(func() -> bool: return meeting.get_peers().size() == 1)
+		if i == 0:
+			_check("a impostora é tomada pela amiga (a plaquinha é uma dica)", meeting.get_peer_friend(meeting.get_peers()[0]) == ID_ANA)
+		raw["transport"].send(1, Protocol.new_avatar(_shirt("#ee000%d" % i)), true)
+		await _pump(func() -> bool: return meeting.get_peer_avatar(meeting.get_peers()[0]) == _shirt("#ee000%d" % i))
+		_close_raw(raw)
+		await _pump(func() -> bool: return meeting.get_peers().is_empty(), 9000)
+	_check("e não muda o avatar guardado, nem ao chegar, nem ao trocar, nem ao sair", changed.size() == 2 and stored.call() == Color("00cc00"))
+
+	# Nada fica para o outro encontro; e fechar a casa também grava a última.
+	await _next_meeting([ana])
+	ana.join(address, meeting.get_code(), 1, _shirt("#00dd00"), ID_ANA)
+	await _pump(func() -> bool: return meeting.get_peers().size() == 1)
+	_check("no encontro seguinte, ela grava de novo", changed.size() == 3 and stored.call() == Color("00dd00"))
+	ana.set_avatar(_shirt("#00ee00"))
+	await _pump(func() -> bool: return meeting.get_peer_avatar(meeting.get_peers()[0]) == _shirt("#00ee00"), 4000)
+	# Com a cópia presente, ninguém é reconhecido; quem grava continua sendo ela.
+	var copy := await _raw_client(config.get_meeting_port())
+	copy["transport"].send(1, Protocol.hello(meeting.get_code(), _shirt("#ff0000"), Protocol.stamp(meeting.get_code(), ID_ANA)), true)
+	await _pump(func() -> bool: return meeting.get_peers().size() == 2)
+	meeting.leave()
+	_check("a casa fecha: grava a última da amiga, e não a da cópia", changed.size() == 4 and stored.call() == Color("00ee00"))
+	_close_raw(copy)
+	await _pump(func() -> bool: return ana.get_state() == Session.State.OFF)
+
+	# O meu avatar: trocar no Provador chega à visita.
+	meeting.host()
+	ana.join(address, meeting.get_code(), 1, _shirt("#00ee00"), ID_ANA)
+	ana.set_friends(PackedStringArray([ID_HOST]))
+	await _pump(func() -> bool: return ana.get_state() == Session.State.VISITING)
+	_check("com os amigos ligados, a visita reconhece a casa", ana.get_peer_friend(1) == ID_HOST)
+	var mine: AvatarSpec = avatars.get_mine()
+	mine.finish = (mine.finish + 1) % 5
+	# Só na memória: o config.cfg não pode mudar.
+	var had: Variant = config._config.get_value("avatar", "finish", "")
+	config._config.set_value("avatar", "finish", mine.finish)
+	config.settings_changed.emit("avatar", "finish")
+	await _pump(func() -> bool: return ana.get_peer_avatar(1).get("finish") == mine.finish, 4000)
+	_check("o avatar novo de quem convida chega à visita (o Meeting ouve o mine_changed)", ana.get_peer_avatar(1).get("finish") == mine.finish)
+	if had is String:
+		config._config.erase_section_key("avatar", "finish")
+	else:
+		config._config.set_value("avatar", "finish", had)
+	config.settings_changed.emit("avatar", "finish")
+
+	# Com os amigos desligados no hub, o carimbo vai vazio.
+	config._config.set_value("steam", "friends_enabled", false)
+	await _next_meeting([ana])
+	ana.join(address, meeting.get_code(), 1, AVATAR_B, ID_ANA)
+	await _pump(func() -> bool: return ana.get_state() == Session.State.VISITING)
+	_check("amigos desligados: a casa vai sem carimbo, e a visita não a reconhece", ana.get_state() == Session.State.VISITING
+			and ana._stamps[1] == NO_STAMP and ana.get_peer_friend(1) == "")
+	config._config.erase_section_key("steam", "friends_enabled")
+	ana.leave()
+	_drop(ana)
+	_restore_meeting(kept)
+
+
+## De visita, a casa é que diz quem entra e quem sai: ela pode repetir o número e o carimbo.
+func _check_writers_visiting() -> void:
+	print("== quem grava o avatar da amiga (de visita) ==")
+	var meeting := root.get_node("Meeting")
+	var avatars := root.get_node("Avatars")
+	var kept := _borrow_meeting(PackedStringArray([ID_ANA]))
+	var changed: Array = kept["changed"]
+	var evil := _raw_host()
+	meeting.join("%s:%d" % [LOCAL, evil["port"]], "1234")
+	await _pump(func() -> bool: return not evil["messages"].is_empty())
+	var id: int = evil["ids"][0]
+	var transport: RefCounted = evil["transport"]
+	var stamp := Protocol.stamp("1234", ID_ANA)
+	_check("de visita, o carimbo é o meu", evil["messages"][0]["stamp"] == Protocol.stamp("1234", ID_HOST))
+	transport.send(id, Protocol.welcome(2, {}, [[1, AVATAR_A, NO_STAMP]]), true)
+	for i in 30:
+		transport.send(id, Protocol.peer_joined(3, _shirt("#0005%02d" % i), stamp), true)
+		transport.send(id, Protocol.peer_new_avatar(3, _shirt("#0006%02d" % i)), true)
+		transport.send(id, Protocol.peer_left(3), true)
+	transport.send(id, Protocol.room({"theme": "fim"}), true)
+	await _pump(func() -> bool: return meeting.get_room().get("theme") == "fim")
+	_check("o mesmo número entrando e saindo 30 vezes: duas gravações, as da primeira", changed.size() == 2
+			and avatars.recipe_for_friend(ID_ANA).shirt_color == Color("000600"))
+	meeting.leave()
+	_check("no fim, nenhuma a mais", changed.size() == 2)
+	_close_raw(evil)
+	_restore_meeting(kept)
+
+
+## O Meeting de verdade, com a lista do FriendsService e o arquivo do Avatars.
+func _check_remembers() -> void:
+	print("== a receita do amigo fica guardada ==")
+	var ear := Listener.new()
+	OS.add_logger(ear)
+	var meeting := root.get_node("Meeting")
+	var service := root.get_node("FriendsService")
+	var avatars := root.get_node("Avatars")
+	var config := root.get_node("AppConfig")
+	_clean_friends_folder()
+	var old_folder: String = avatars.folder
+	avatars.folder = FRIENDS_FOLDER
+	# Só na memória: nada é gravado no config.cfg.
+	config._config.set_value("steam", "steam_id", ID_HOST)
+	config._config.set_value("meeting", "port", _free_port())
+	var sent: Array = []
+	meeting._session._make_transport = func() -> RefCounted:
+		var transport := RecordingTransport.new()
+		transport.sent = sent
+		return transport
+	var changed: Array[String] = []
+	avatars.friend_changed.connect(func(steam_id: String) -> void: changed.append(steam_id))
+
+	_check("a casa abre", meeting.host() == OK)
+	var code: String = meeting.get_code()
+	# Peça fora da faixa e corpo desconhecido não derrubam nada; a chave a mais não é guardada.
+	var recipe := {"version": 2, "body": "astronauta", "colors": {"shirt": "#112233"}, "finish": 3, "walk": 1, "parts": PackedByteArray(), "senha": "x"}
+	var ana := _new_recorded(sent)
+	ana.set_friends(PackedStringArray([ID_HOST]))
+	var address := "%s:%d" % [LOCAL, config.get_meeting_port()]
+	ana.join(address, code, 1, recipe, ID_ANA)
+	var stranger := _new_recorded(sent)
+	await _pump(func() -> bool: return ana.get_state() == Session.State.VISITING)
+	stranger.join(address, code, 1, recipe, ID_BIA)
+	await _pump(func() -> bool: return stranger.get_state() == Session.State.VISITING and meeting.get_peers().size() == 2)
+	_check("a visita reconhece a casa (o Meeting manda o carimbo)", ana.get_peer_friend(1) == ID_HOST)
+	_check("sem a lista de amigos, nada é guardado", changed.is_empty() and not FileAccess.file_exists(FRIENDS_FOLDER.path_join("amigos.json")))
+	service._friend_ids = PackedStringArray([ID_ANA, ID_AWAY])
+	service.friends_changed.emit()
+	_check("a lista chega: só a amiga é guardada, uma vez", changed == [ID_ANA] and avatars._friends.keys() == [ID_ANA])
+	var kept: AvatarSpec = avatars.recipe_for_friend(ID_ANA)
+	_check("com o avatar que ela escolheu", kept.body == "astronauta" and kept.finish == 3 and kept.walk == 1 and kept.shirt_color == Color("112233"))
+	service.friends_changed.emit()
+	_check("a lista de minuto em minuto não grava de novo", changed == [ID_ANA])
+	var text := FileAccess.get_file_as_string(FRIENDS_FOLDER.path_join("amigos.json"))
+	_check("no arquivo, só a receita: sem a chave a mais e sem a desconhecida", text.contains("astronauta") and not text.contains("senha") and not text.contains(ID_BIA))
+
+	# Outro encontro, com outro avatar: a receita nova toma o lugar da antiga.
+	code = await _next_meeting([ana, stranger])
+	stranger.join(address, code, 1, recipe, ID_BIA)
+	await _pump(func() -> bool: return meeting.get_peers().size() == 1)
+	recipe["body"] = "woman"
+	recipe["parts"] = _bytes(17)  # peças demais: a casa não aceita
+	ana.join(address, code, 1, recipe, ID_ANA)
+	_check("peças fora da faixa nem saem daqui", ana._my_avatar.is_empty())
+	await _pump(func() -> bool: return false, 200)
+	_check("e a receita guardada continua a de antes", avatars.recipe_for_friend(ID_ANA).body == "astronauta" and meeting.get_peers().size() == 1)
+	ana.leave()
+	await _pump(func() -> bool: return false, 100)
+	recipe["body"] = "dragao"
+	recipe["parts"] = PackedByteArray()
+	ana.join(address, code, 1, recipe, ID_ANA)
+	await _pump(func() -> bool: return meeting.get_peers().size() == 2)
+	_check("corpo desconhecido vira o Clássico, com as cores", avatars.recipe_for_friend(ID_ANA).body == AvatarSpec.CLASSIC
+			and avatars.recipe_for_friend(ID_ANA).shirt_color == Color("112233"))
+	code = await _next_meeting([ana, stranger])
+	recipe["body"] = "meganthefox"
+	ana.join(address, code, 1, recipe, ID_ANA)
+	await _pump(func() -> bool: return meeting.get_peers().size() == 1)
+	_check("a receita nova troca a antiga", avatars.recipe_for_friend(ID_ANA).body == "meganthefox" and changed.size() == 3)
+	var reopened: Node = load("res://autoload/avatars.gd").new()
+	reopened.folder = FRIENDS_FOLDER
+	root.add_child(reopened)
+	_check("com o hub reaberto, continua a dela", reopened.recipe_for_friend(ID_ANA).body == "meganthefox" and reopened._friends.size() == 1)
+	reopened.free()
+
+	meeting.leave()
+	for session: RefCounted in [ana, stranger]:
+		session.leave()
+		_drop(session)
+	OS.remove_logger(ear)
+	_check_no_leak("com o Meeting", sent, ear.lines)
+	meeting._session._make_transport = func() -> RefCounted: return TransportEnet.new()
+	service._friend_ids = PackedStringArray()
+	service.friends_changed.emit()
+	config._config.erase_section_key("steam", "steam_id")
+	config._config.erase_section_key("meeting", "port")
+	avatars._friends.erase(ID_ANA)
+	avatars.folder = old_folder
+	_clean_friends_folder()
+
+
+func _free_port() -> int:
+	var transport: RefCounted = TransportEnet.new()
+	transport.listen(0, 1)
+	var port: int = transport.get_local_port()
+	transport.close()
+	return port
+
+
+func _clean_friends_folder() -> void:
+	for file in DirAccess.get_files_at(FRIENDS_FOLDER) if DirAccess.dir_exists_absolute(FRIENDS_FOLDER) else PackedStringArray():
+		DirAccess.remove_absolute(FRIENDS_FOLDER.path_join(file))
+	DirAccess.remove_absolute(FRIENDS_FOLDER)
+
+
 # --- O autoload e o código ---------------------------------------------------
 
 func _check_autoload() -> void:
@@ -796,9 +1595,9 @@ func _check_autoload() -> void:
 	if meeting == null:
 		return
 	for method in ["host", "join", "leave", "get_state", "get_address", "get_code", "get_peers",
-			"get_peer_avatar", "set_room", "get_room", "send_pose", "send_voice"]:
+			"get_peer_avatar", "get_peer_friend", "set_room", "get_room", "send_pose", "send_voice"]:
 		_check("Meeting.%s() existe" % method, meeting.has_method(method))
-	for signal_name in ["state_changed", "peer_joined", "peer_left", "peer_pose", "peer_voice", "room_changed", "problem"]:
+	for signal_name in ["state_changed", "peer_joined", "peer_left", "peer_pose", "peer_voice", "room_changed", "problem", "peer_friend_changed"]:
 		_check("sinal Meeting.%s existe" % signal_name, meeting.has_signal(signal_name))
 	_check("começa desligado", meeting.get_state() == 0 and meeting.get_address() == "" and meeting.get_code() == "")
 	_check("o estado tem os 4 nomes do contrato", meeting.State.keys() == ["OFF", "HOSTING", "JOINING", "VISITING"])
@@ -841,7 +1640,10 @@ func _drop(poller: RefCounted) -> void:
 ## Grava o que a sessão avisa (para o teste olhar depois).
 func _listen(session: RefCounted) -> Dictionary:
 	# events: "j<id>" e "l<id>" na ordem em que saíram; states: o estado a cada state_changed.
-	var record := {"joined": [], "left": [], "poses": [], "problems": [], "events": [], "states": []}
+	# friends: [id, quem a sessão diz que é], a cada peer_friend_changed.
+	var record := {"joined": [], "left": [], "poses": [], "problems": [], "events": [], "states": [], "friends": [], "avatars": []}
+	session.peer_friend_changed.connect(func(id: int) -> void: record["friends"].append([id, session.get_peer_friend(id)]))
+	session.peer_avatar_changed.connect(func(id: int) -> void: record["avatars"].append(id))
 	session.peer_joined.connect(func(id: int) -> void:
 		record["joined"].append(id)
 		record["events"].append("j%d" % id))

@@ -20,10 +20,11 @@ extends SceneTree
 ## O vsync fica desligado durante a medida (volta no fim).
 ##
 ## Uso (na raiz do projeto, COM janela, pela fila da Godot):
-##   bash tools/com_trava.sh "$GODOT" --path . -s tools/medir_encontro_casa.gd -- [qualidade] [segundos] [partes]
+##   bash tools/com_trava.sh "$GODOT" --path . -s tools/medir_encontro_casa.gd -- [qualidade] [segundos] [partes] [quem]
 ## qualidade: leve, media ou alta (padrão alta); segundos por trecho (padrão 10);
 ## partes: tudo (padrão), avatares (só as poses, sem voz), voz (só a voz) ou danca (só as
-## poses, com os quatro parados nos seus lugares fazendo a Dança 1; Fase 24.12).
+## poses, com os quatro parados nos seus lugares fazendo a Dança 1; Fase 24.12);
+## quem: classico (padrão) ou montado (as visitas são pessoas da aba Montar, sempre as mesmas; Fase 25.21).
 ## Nenhum microfone é aberto e nada é gravado. A qualidade do config.cfg volta no fim.
 
 const Session := preload("res://autoload/meeting/meeting_session.gd")
@@ -42,6 +43,8 @@ const CIRCLE: float = 1.6
 const SPEED: float = 1.4
 
 var _phase: float = 0.0
+## O sorteio das visitas montadas; null = as visitas usam o Clássico.
+var _people: RefCounted = null
 
 
 func _initialize() -> void:
@@ -57,6 +60,8 @@ func _run() -> void:
 	var with_poses := parts != "voz"
 	var dancing := parts == "danca"
 	var with_voice := parts != "avatares" and not dancing
+	if args.size() > 3 and String(args[3]) == "montado":
+		_people = load("res://ui/avatar_random.gd").new(2125)
 	var config := root.get_node("AppConfig")
 	var original_quality: String = config.get_quality()
 	config.set_quality(quality)
@@ -173,6 +178,8 @@ func _run() -> void:
 
 
 func _avatar(shirt: String) -> Dictionary:
+	if _people != null:
+		return _people.call("person").call("to_dict")
 	return {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14",
 			"hair": "#3b2a20", "shirt": shirt, "pants": "#2f3b52"}}
 

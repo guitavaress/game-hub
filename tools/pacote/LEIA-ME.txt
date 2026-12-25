@@ -10,9 +10,9 @@ Estratégia, Terror...). Entre na porta de um prédio e o jogo abre pela Steam.
 Quando você fecha o jogo, o hub volta na mesma porta.
 
 Você começa em casa. Lá tem uma estante com os seus jogos, um mural dos amigos,
-um espelho para trocar de roupa e uma janela que mostra a cidade. A casa fica
-dentro da cidade: o loft, no alto de uma torre na praça (desça de elevador), ou
-a cabana, no pé da montanha. Troque em Esc > Casa.
+um espelho para escolher o seu avatar e uma janela que mostra a cidade. A casa
+fica dentro da cidade: o loft, no alto de uma torre na praça (desça de
+elevador), ou a cabana, no pé da montanha. Troque em Esc > Casa.
 
 É um projeto pessoal, em teste. Ele não tem ligação com a Valve.
 
@@ -89,6 +89,21 @@ cidade ao vivo.
 
 Na Alta e na Média, a tela tem vinheta e grão leves, como num filme. Para
 tirar, desligue "Efeito de câmera", logo abaixo da Qualidade.
+
+
+O SEU AVATAR
+------------
+Olhe para o espelho da casa e aperte E. O Provador abre, com três abas:
+  Personagens ...... 16 prontos, mais o Clássico, que dá para pintar e vestir
+  Montar ........... faça uma pessoa: corpo, rosto, cabelo, roupa e cores.
+                     "Sortear" faz uma inteira
+  Trazer ........... abra um arquivo .vrm seu, como os do VRoid Studio
+                     (até 100 MB). Ele fica só no seu computador: numa
+                     visita, o amigo vê o seu último avatar do hub
+A troca é na hora. Em "Acabamento", qualquer um vira neon, ouro, argila ou
+desenho; em "Andar", você escolhe o jeito de andar. "Meus avatares" guarda
+seis: clique no + para guardar o que você está usando.
+Para fechar, aperte Esc.
 
 
 VISITAR UM AMIGO

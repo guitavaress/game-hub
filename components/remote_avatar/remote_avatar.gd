@@ -5,10 +5,12 @@ extends Node3D
 ##
 ## Uso:
 ##   var remoto := RemoteAvatar.new()
-##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict()
+##   remoto.setup(avatar_dict)        # o formato do AvatarSpec.to_dict(); de novo = trocou de avatar
 ##   casa.add_child(remoto)
 ##   remoto.push_pose({"p": Vector3, "y": float, "v": float, "f": bool, "g": int})
 ##   remoto.attach_voice(alto_falante)  # opcional (Fase 21.8): a voz sai da cabeça
+##                                     # e mexe a boca (25.6: get_level() dele, se tiver)
+##   remoto.attach_plate(plaquinha)     # opcional (Fase 25.9): fica acima da cabeça
 ##
 ## A pose é a do contrato: "p" = posição local (relativa ao pai, nos pés), "y" =
 ## giro em volta do eixo vertical, "v" = velocidade horizontal (m/s), "f" = no chão,
@@ -44,8 +46,18 @@ const MIN_PATH: float = 0.02
 const MAX_FALL: float = 4.8
 ## A altura da boca, acima dos pés (m): onde a voz sai (o corpo tem 1,7 m).
 const VOICE_HEIGHT: float = 1.55
+## O vão entre o alto da cabeça e a plaquinha (m), o mesmo dos hologramas.
+const PLATE_GAP: float = 0.1
+## Quão depressa a plaquinha acompanha a cabeça (por segundo). Devagar: ela desce com quem
+## senta ou deita, mas não balança com o passo nem com a dança.
+const PLATE_FOLLOW: float = 3.0
 
 var _body: AvatarBody
+var _plate: Node3D
+## Onde está a cabeça, já com a pose da cama e dos gestos (muda com o modelo do corpo).
+var _head: BoneAttachment3D
+## Do osso da cabeça até a plaquinha (m), com o corpo em pé.
+var _plate_rise: float = 0.0
 ## Relógio próprio (s), somado a cada quadro: o teste o avança por step().
 var _clock: float = 0.0
 ## Amostras {"t": s, "p": Vector3, "y": float, "v": float, "f": bool, "g": int}, em ordem de tempo.
@@ -77,14 +89,10 @@ func _process(delta: float) -> void:
 	step(delta)
 
 
-## Pinta pelo dicionário do avatar (o formato do AvatarSpec.to_dict()). O
-## AvatarSpec.from_dict já trata tudo que é inválido (corpo, cor, tipo errado).
+## O avatar desta pessoa, pelo dicionário (o formato do AvatarSpec.to_dict()), antes ou depois
+## do add_child. O AvatarSpec.from_dict já trata tudo que é inválido (corpo, cor, tipo errado).
 func setup(avatar: Dictionary) -> void:
-	var spec := AvatarSpec.from_dict(avatar)
-	if _body.is_node_ready():
-		_body.apply_spec(spec)
-	else:
-		_body.spec = spec
+	_body.apply_spec(AvatarSpec.from_dict(avatar))
 
 
 ## Recebe uma pose. Campo faltando, de tipo errado ou número inválido: ignora.
@@ -120,9 +128,39 @@ func attach_voice(speaker: Node3D) -> void:
 ## O alto-falante preso agora (null sem voz), para o teste.
 func get_voice() -> Node3D:
 	for child in get_children():
-		if child != _body and child is Node3D:
+		if child != _body and child != _plate and child is Node3D:
 			return child
 	return null
+
+
+## Prende a plaquinha acima da cabeça. Ela vem pronta: o avatar não sabe o que ela mostra,
+## só a leva junto, na altura do personagem que ele usa agora. Chame depois do add_child.
+func attach_plate(plate: Node3D) -> void:
+	_plate = plate
+	add_child(plate)
+	_body.model_changed.connect(_find_head)
+	_find_head()
+	plate.position = Vector3(0.0, _body.height + PLATE_GAP, 0.0)
+
+
+## O corpo trocou de modelo (o esqueleto é outro): acha a cabeça. A plaquinha vai até ela aos
+## poucos: quem troca de avatar na cama ou sentado não a faz saltar.
+func _find_head() -> void:
+	var skeleton := _body.get_skeleton()
+	_head = BoneAttachment3D.new()
+	_head.bone_name = AvatarClips.HEAD
+	skeleton.add_child(_head)
+	var bone := skeleton.find_bone(AvatarClips.HEAD)
+	var standing := to_local(skeleton.global_transform * skeleton.get_bone_global_rest(bone).origin).y
+	_plate_rise = _body.height - standing + PLATE_GAP
+
+
+## A plaquinha segue a cabeça: na cama ou no chão, ela desce junto.
+func _follow_head(delta: float) -> void:
+	if _plate == null or _head == null or not _head.is_inside_tree():
+		return
+	var wanted := to_local(_head.global_position) + Vector3.UP * _plate_rise
+	_plate.position = _plate.position.lerp(wanted, 1.0 - exp(-PLATE_FOLLOW * delta))
 
 
 ## As camadas de desenho do corpo (a casa usa).
@@ -136,6 +174,7 @@ func set_render_layers(layers: int) -> void:
 ## Avança o relógio e atualiza o corpo (o _process chama; o teste também).
 func step(delta: float) -> void:
 	_clock += delta
+	_move_mouth()
 	if _samples.is_empty():
 		return
 	_apply_sample(_clock - INTERP_DELAY)
@@ -146,6 +185,15 @@ func step(delta: float) -> void:
 	if _alpha > 0.0:
 		_body.move(_shown_velocity, _shown_floor)
 	_update_gesture(AvatarGestures.NONE if silent else _shown_gesture)
+	_follow_head(delta)
+
+
+## A boca (ou a luz do capacete) segue a força do alto-falante preso. Sem ele
+## (a pessoa saiu), 0.
+func _move_mouth() -> void:
+	var speaker := get_voice()
+	var loud: bool = speaker != null and speaker.has_method(&"get_level")
+	_body.set_voice_level(float(speaker.call(&"get_level")) if loud else 0.0)
 
 
 ## A opacidade atual (0 a 1), para o teste.

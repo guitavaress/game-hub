@@ -3,7 +3,32 @@ extends SceneTree
 ## suavização entre poses, o passo pela velocidade e pelo caminho, e fade sem pose.
 ## O gesto (Fase 24.12): cada número toca, uma vez só, com a rede boa e com a ruim; o
 ## desconhecido vale 0; quem some para de dançar; quem chega depois já vê a dança.
+## A voz (Fase 25.6): a boca segue a força do alto-falante preso, e fecha quando ele sai.
+## A troca de avatar (Fase 25.9.1): quem está deitado, sentado ou dançando continua na pose, sem
+## sumir nenhum quadro; a plaquinha não salta, e a voz é a mesma.
 ## Usa o step() do RemoteAvatar (relógio próprio), então não depende do tempo real.
+
+## Um alto-falante que só diz a força que o teste mandar.
+class FakeSpeaker:
+	extends Node3D
+	var level: float = 0.0
+
+	func get_level() -> float:
+		return level
+
+
+## Olha a cena no fim de cada quadro, depois de todos os outros nós (a pose já está pronta).
+class LastLook:
+	extends Node
+	var each: Callable
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		if each.is_valid():
+			each.call()
+
 
 var failures := 0
 
@@ -24,6 +49,9 @@ func _run() -> void:
 	await _check_bad_network()
 	await _check_gesture_state()
 	await _check_dance_together()
+	await _check_voice_mouth()
+	await _check_plate()
+	await _check_swap()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -238,6 +266,136 @@ func _check_fade() -> void:
 	r.queue_free()
 
 
+# --- A plaquinha (Fase 25.9) --------------------------------------------------------------
+
+## A plaquinha é um nó qualquer aqui: o avatar só a leva junto. Corre em quadros de verdade:
+## o esqueleto só acaba a pose (a da cama, a dos gestos) no fim do quadro.
+func _check_plate() -> void:
+	print("== A plaquinha ==")
+	var r := await _make()
+	var plate := Node3D.new()
+	r.attach_plate(plate)
+	var speaker := Node3D.new()
+	r.attach_voice(speaker)
+	_check("a voz continua sendo a voz, com a plaquinha presa antes", r.get_voice() == speaker)
+	for body: String in ["human", "astronauta", "cutesaurus"]:
+		r.setup({"version": 2, "body": body, "colors": {}})
+		while r.get_body().is_loading():
+			await process_frame
+		plate.position.y = 5.0  # de propósito fora do lugar: ela tem de voltar sozinha
+		await _live(r, 2.5)
+		var over := plate.position.y - r.get_body().height
+		_check("%s (%.2f m): a plaquinha fica logo acima dele, no meio (%.2f m)" % [body, r.get_body().height, over],
+				absf(over - RemoteAvatar.PLATE_GAP) < 0.08 and Vector2(plate.position.x, plate.position.z).length() < 0.2)
+	r.setup({})
+	var height := r.get_body().height
+
+	# Andando, ela não sacode: o passo balança a cabeça, e ela só acompanha.
+	await _live(r, 1.5, 3.0)
+	var plate_span: Array[float] = [INF, -INF]
+	var head_span: Array[float] = [INF, -INF]
+	await _live(r, 1.5, 3.0, func() -> void:
+		var head := r.to_local(r._head.global_position).y
+		plate_span.assign([minf(plate_span[0], plate.position.y), maxf(plate_span[1], plate.position.y)])
+		head_span.assign([minf(head_span[0], head), maxf(head_span[1], head)]))
+	print("   andando, a cabeça varia %.1f cm e a plaquinha %.1f cm" % [(head_span[1] - head_span[0]) * 100.0,
+			(plate_span[1] - plate_span[0]) * 100.0])
+	_check("andando, a cabeça balança e a plaquinha quase não", head_span[1] - head_span[0] > 0.02
+			and plate_span[1] - plate_span[0] < 0.5 * (head_span[1] - head_span[0]))
+
+	# Deitado (a pose da cama): ela desce e vai para cima da cabeça, no -Z do corpo.
+	r.get_body().set_rest(2.0, 0.45)
+	await _live(r, 2.5)
+	_check("deitado, ela desce até a cabeça %s" % plate.position, plate.position.y < height * 0.65
+			and plate.position.y > 0.45 and plate.position.z < -0.3)
+	r.get_body().set_rest(0.0)
+	await _live(r, 2.5)
+	_check("em pé de novo, ela volta", absf(plate.position.y - height - RemoteAvatar.PLATE_GAP) < 0.08)
+	r.queue_free()
+
+
+## TROCAR DE AVATAR no meio da pose, quadro a quadro. O corpo novo é maior ou menor, e chega
+## do disco alguns quadros depois do pedido.
+func _check_swap() -> void:
+	print("== A troca de avatar ==")
+	for case: Array in [["em pé", 0.0, 0], ["deitado", 2.0, 0], ["sentado no chão", 0.0, 6], ["dançando", 0.0, 3]]:
+		var r := await _make({"version": 2, "body": "human", "colors": {}})
+		var body := r.get_body()
+		body.set_render_layers(5)
+		var plate := Node3D.new()
+		r.attach_plate(plate)
+		var speaker := FakeSpeaker.new()
+		r.attach_voice(speaker)
+		body.set_rest(case[1], 0.45)
+		await _live(r, 2.5, 0.0, Callable(), case[2])
+		var seen := {"hidden": 0, "jump": 0.0, "plate": plate.position, "gesture": 0}
+		var heads := {}  # personagem -> a altura da cabeça (m) em cada quadro
+		var watch := func() -> void:
+			var meshes := body.get_meshes()
+			if not r.visible or not body._model.visible or meshes.is_empty() or meshes[0].transparency > 0.01 or meshes[0].layers != 5:
+				seen["hidden"] += 1
+			seen["jump"] = maxf(seen["jump"], plate.position.distance_to(seen["plate"]))
+			seen["plate"] = plate.position
+			seen["gesture"] += 0 if body.get_gesture() == case[2] and body.get_rest() == case[1] else 1
+			var key: String = body._shown.key
+			heads.get_or_add(key, []).append(r.to_local(r._head.global_position).y)
+		var eye := LastLook.new()
+		eye.each = watch
+		root.add_child(eye)
+		var phase := body.get_gesture_phase()
+		for look: String in ["cutesaurus", "astronauta", "human"]:
+			r.setup({"version": 2, "body": look, "colors": {}, "finish": 2, "walk": 1, "parts": PackedByteArray()})
+			await _live(r, 1.2, 0.0, Callable(), case[2])
+		eye.free()
+		# Cada personagem se compara com ele mesmo no fim: nenhum quadro em pé no meio da cama.
+		var off := 0.0
+		for key: String in heads:
+			for height: float in heads[key]:
+				off = maxf(off, absf(height - float(heads[key].back())))
+		print("   %s: a cabeça sai no máximo %.1f cm do lugar dela; a plaquinha anda no máximo %.1f cm num quadro" % [case[0],
+				off * 100.0, seen["jump"] * 100.0])
+		_check("%s: não some nenhum quadro, nas mesmas camadas" % case[0], seen["hidden"] == 0 and not body.is_loading())
+		_check("%s: continua na pose, em todos os quadros" % case[0], seen["gesture"] == 0
+				and heads.size() == 3 and off < 0.15)
+		_check("%s: a plaquinha não salta" % case[0], seen["jump"] < 0.05)
+		_check("%s: a voz e a plaquinha são as mesmas" % case[0], r.get_voice() == speaker and plate.get_parent() == r)
+		if case[2] == 3:
+			_check("a dança não recomeça (a fase segue: de %.2f para %.2f)" % [phase, body.get_gesture_phase()], body.get_gesture() == 3)
+		r.queue_free()
+
+	# Dançando junto: quem troca de corpo não sai do compasso.
+	var first := await _visitor()
+	var second := await _visitor(Vector3(2.0, 0.0, 0.0))
+	var dance := func(_t: float) -> Dictionary: return _still(3)
+	_run_net([first], 1.3, dance)
+	_run_net([second], 1.0, func(_t: float) -> Dictionary: return _still(3, Vector3(2.0, 0.0, 0.0)))
+	_run_net([first], 1.0, dance)
+	var apart := absf(wrapf(first.get_body().get_gesture_phase() - second.get_body().get_gesture_phase(), -0.5, 0.5))
+	second.setup({"version": 2, "body": "cutesaurus", "colors": {}})
+	while second.get_body().is_loading():
+		await process_frame
+	_run_net([first], 0.5, dance)
+	_run_net([second], 0.5, func(_t: float) -> Dictionary: return _still(3, Vector3(2.0, 0.0, 0.0)))
+	var after := absf(wrapf(first.get_body().get_gesture_phase() - second.get_body().get_gesture_phase(), -0.5, 0.5))
+	_check("dançando junto, a troca não muda o compasso (%.4f antes, %.4f depois)" % [apart, after], absf(after - apart) < 0.001
+			and second.get_body().get_gesture() == 3)
+	first.free()
+	second.free()
+
+
+## Deixa a visita viver "seconds" segundos, parada no lugar, com uma pose a cada 0,05 s.
+func _live(r: RemoteAvatar, seconds: float, speed: float = 0.0, each: Callable = Callable(), gesture: int = 0) -> void:
+	var start := Time.get_ticks_msec()
+	var last := -100
+	while Time.get_ticks_msec() - start < seconds * 1000.0:
+		if Time.get_ticks_msec() - last >= 50:
+			last = Time.get_ticks_msec()
+			r.push_pose({"p": Vector3.ZERO, "y": 0.0, "v": speed, "f": true, "g": gesture})
+		await process_frame
+		if each.is_valid():
+			each.call()
+
+
 # --- O gesto (Fase 24.12) -----------------------------------------------------------------
 
 ## Uma visita que só anda quando o teste manda, já em pé e à vista.
@@ -436,6 +594,45 @@ func _check_dance_together() -> void:
 				and first.get_body().get_gesture() == second.get_body().get_gesture())
 		first.free()
 		second.free()
+
+
+func _check_voice_mouth() -> void:
+	print("== A boca com a voz ==")
+	var spec := AvatarSpec.new()
+	spec.body = "astronacho"
+	var r := await _make(spec.to_dict())
+	while r.get_body()._shown.key != "astronacho":
+		await process_frame
+	r.get_body().set_detail(AvatarBody.Detail.FULL)
+	var speaker := FakeSpeaker.new()
+	r.attach_voice(speaker)
+	var mouth := func() -> float:
+		var mesh := r.get_body().get_meshes()[0]
+		return mesh.get_blend_shape_value(mesh.find_blend_shape_by_name("a"))
+	var talk := func(level: float, seconds: float) -> void:
+		speaker.level = level
+		var start := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - start < seconds * 1000.0:
+			r.push_pose(_still(0))
+			await process_frame
+	await talk.call(0.0, 0.3)
+	_check("em silêncio, a boca fica fechada", mouth.call() == 0.0)
+	await talk.call(1.0, 0.4)
+	var loud: float = mouth.call()
+	await talk.call(0.3, 0.5)
+	var low: float = mouth.call()
+	_check("fala alta abre mais (%.2f) que a baixa (%.2f), e a baixa ainda abre" % [loud, low], loud > 0.5 and low > 0.1 and low < 0.3)
+	await talk.call(0.0, 0.8)
+	_check("calou: fecha", mouth.call() == 0.0)
+	await talk.call(1.0, 0.4)
+	r.remove_child(speaker)
+	speaker.free()
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 800:
+		r.push_pose(_still(0))
+		await process_frame
+	_check("quem saiu (sem alto-falante): a boca fecha", mouth.call() == 0.0)
+	r.queue_free()
 
 
 func _casts_shadow(r: RemoteAvatar) -> bool:

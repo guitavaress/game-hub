@@ -8,6 +8,7 @@
 - `autoload/app_launcher.gd` — AppLauncher: abre um app comum (navegador, terminal...) e percebe quando ele
 - `autoload/app_library.gd` — AppLibrary: a lista dos programas instalados (autoload), a "estante de apps".
 - `autoload/app_sessions.gd` — AppSessions: liga "app aberto" a "janela do compositor" (autoload, Fase 14.21)
+- `autoload/avatars.gd` — Avatars: QUEM USA QUAL AVATAR (Fase 25.1, autoload). O jogador, o Provador, o encontro e
 - `autoload/desk_layout.gd` — O ARRANJO DAS JANELAS nos monitores da mesa (Fase 14.29). GDScript puro, sem
 - `autoload/desktop_app.gd` — Ficha de um programa instalado (um app comum, não um jogo da Steam).
 - `autoload/feedback_report.gd` — Resumo local: só lê os campos permitidos; nunca envia nem grava dados.
@@ -56,14 +57,21 @@
 - `components/ambient_emitter/ambient_emitter.gd` — Som ambiente em 3D: ouvido de perto e sumindo com a distância.
 - `components/ambient_emitter/category_ambience.gd` — "Categoria de jogo -> som ambiente".
 - `components/avatar/avatar_body.gd` — O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
+- `components/avatar/avatar_builder.gd` — O MONTADOR (Fase 25.14): a receita de uma pessoa (o corpo e os números do AvatarSpec.PARTS)
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
+- `components/avatar/avatar_face.gd` — O ROSTO (Fase 25.5): pisca sozinho e mexe a boca com a voz (set_voice_level). As formas de
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
+- `components/avatar/avatar_finish.gd` — OS ACABAMENTOS de um avatar (Fase 25.10): neon, ouro, argila e contorno de desenho, por
 - `components/avatar/avatar_gestures.gd` — OS GESTOS (Fase 24.11): a tabela, que a roda, o corpo e a rede leem, e o gesto que UM
 - `components/avatar/avatar_hand.gd` — A MÃO QUE ALCANÇA (Fase 24.10): leva a mão mais perto até um ponto do mundo (o puxador
 - `components/avatar/avatar_legs.gd` — O QUADRIL E AS PERNAS (Fase 24.6): põe nos ossos o que o AvatarMotion
 - `components/avatar/avatar_look.gd` — O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
+- `components/avatar/avatar_model.gd` — QUAL CORPO MOSTRAR (Fase 25.1): escolhe o modelo de uma receita e o carrega. Só o
 - `components/avatar/avatar_motion.gd` — O MOVIMENTO DO CORPO (Fase 24.6): as contas do peso. Recebe a velocidade e se está
 - `components/avatar/avatar_rest.gd` — AS POSES DE SENTAR E DEITAR do avatar (Fase 23.12). O modelo da Quaternius não
+- `components/avatar/avatar_studio.gd` — O ESTÚDIO DOS RETRATOS (Fase 25.16): um mundo só dele, com a mesma câmera e a mesma luz
+- `components/avatar/avatar_sway.gd` — O BALANÇO DO CORPO (Fase 25.19): o cabelo, a orelha, o rabo e a capa, com o simulador de
+- `components/avatar/vrm_reader.gd` — LER UM VRM (Fase 25.17): o avatar que a pessoa traz de fora, em VRM 0.x ou 1.0, vira um corpo
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do
@@ -71,10 +79,11 @@
 - `components/desk_monitor_3d/desk_monitor_view.gd` — O CONTEÚDO de um monitor da mesa (Fase 14.19, 14.28): desenha a imagem da
 - `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
 - `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
-- `components/friend_npc/friend_npc.gd` — Um amigo da Steam "em pessoa", como HOLOGRAMA: um corpo de gente (modelo
+- `components/friend_npc/friend_npc.gd` — Um amigo da Steam "em pessoa", como HOLOGRAMA: o personagem dele (25.8), com as
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
 - `components/library_stats/library_stats.gd` — Os NÚMEROS da biblioteca (Fase 13.5): horas totais, os mais jogados, horas
+- `components/name_plate/name_plate.gd` — A PLAQUINHA (Fase 25.7): a foto, o nome e o estado de alguém, acima da cabeça.
 - `components/portal_shell/arch_shell.gd` — Casca de ARCO (Fase 7.4): um arco de pedra simples na frente do espaço, com
 - `components/portal_shell/portal_shell.gd` — O "INVÓLUCRO" da porta de um jogo (Fase 7.4): o que se vê em volta do
 - `components/remote_avatar/remote_avatar.gd` — O AVATAR DE OUTRA PESSOA (Fase 21.4): mostra o corpo de quem está num encontro.
@@ -93,7 +102,12 @@
 
 ## ui/
 
-- `ui/avatar_panel.gd` — O PAINEL DO PROVADOR (Fase 13.11): aparece à direita da tela quando o jogador
+- `ui/avatar_closet.gd` — A FILA "MEUS AVATARES" (Fase 25.16): a linha do Provador, comum a todas as abas, com os
+- `ui/avatar_panel.gd` — O PROVADOR NA TELA (Fase 13.11; em abas desde a 25.4): a moldura que aparece à direita
+- `ui/avatar_random.gd` — O SORTEIO da aba Montar (Fase 25.15): inventa uma pessoa inteira que combina.
+- `ui/avatar_tab_build.gd` — A ABA MONTAR do Provador (Fase 25.15): uma pessoa feita por você, em cinco páginas curtas
+- `ui/avatar_tab_characters.gd` — A ABA PERSONAGENS do Provador (Fase 25.4): a grade com o retrato e o nome de cada avatar da
+- `ui/avatar_tab_import.gd` — A ABA TRAZER do Provador (Fase 25.18): usar um avatar VRM do seu computador.
 - `ui/compass.gd` — BÚSSOLA (Fase 8): uma faixa no topo da tela com os pontos cardeais (N, L,
 - `ui/controls_hint.gd` — Cartão de controles da PRIMEIRA VEZ (Fase 10.7): uma faixa no pé da tela
 - `ui/district_title.gd` — Título ao entrar num BAIRRO (Fase 11.11): o nome grande, na cor néon, e
@@ -202,7 +216,14 @@
 
 - `profiles/ambience_spec.gd` — Um som ambiente de um bairro (parte do DistrictProfile, Fase 7.2).
 - `profiles/avatar_catalog.gd` — O CATÁLOGO do provador (Fase 13.11): as cores prontas de cada parte do
-- `profiles/avatar_spec.gd` — O AVATAR como dado (Fase 13.6): qual corpo e a cor de cada parte. Vale para
+- `profiles/avatar_character.gd` — Um PERSONAGEM da galeria (Fase 25.1): a ficha de um avatar pronto. É só dado: quem monta
+- `profiles/avatar_gallery.gd` — A GALERIA (Fase 25.1): os personagens que vêm com o hub, na ordem da grade, com o Clássico
+- `profiles/avatar_parts.gd` — O CATÁLOGO DO MONTAR (Fase 25.13): tudo o que dá para escolher no avatar montado, na ordem em
+- `profiles/avatar_parts_drawing.gd` — O DESENHO de uma parte do avatar montado (Fase 25.13): os triângulos e o que cada ponto
+- `profiles/avatar_parts_mesh.gd` — A MALHA de uma peça do avatar montado (Fase 25.13). Ela não tem formas: cada ponto diz em que
+- `profiles/avatar_parts_mold.gd` — O MOLDE do avatar montado (Fase 25.13): o corpo de que tudo sai. Só ele tem forma; as peças se
+- `profiles/avatar_parts_piece.gd` — Uma OPÇÃO do avatar montado (Fase 25.13): a ficha de uma forma, um rosto, um cabelo, uma roupa...
+- `profiles/avatar_spec.gd` — A RECEITA de um avatar (Fase 13.6; o formato 2 é da 25.1): qual corpo, as cores, o
 - `profiles/biome_spec.gd` — Aparência e ambiente de um bioma. O perfil só guarda dados.
 - `profiles/day_cycle_spec.gd` — O DIA como uma lista de momentos (Fase 19.4): madrugada, nascer do sol,
 - `profiles/day_moment.gd` — Um MOMENTO do dia (Fase 19.4): a hora e como a cidade fica nela (o sol, o
@@ -229,18 +250,23 @@
 - `tools/filmar_corpo.gd` — Filma o corpo do jogador em cada situação (Fase 24.14), pelo Movie Maker da Godot.
 - `tools/folha_capturas.gd` — Junta várias capturas numa folha só, em grade, para o agente ler uma imagem
 - `tools/gerar_avatar_catalogo.gd` — Gera profiles/avatar_catalog.tres (Fase 13.11) pela própria Godot, para não
+- `tools/gerar_avatar_galeria.gd` — Gera profiles/avatar_gallery.tres (Fase 25.1) pela própria Godot.
+- `tools/gerar_avatar_pecas.gd` — Os RECURSOS das peças do avatar montado (Fase 25.13). Quem chama é o tools/blender/avatar_montar.py:
 - `tools/gerar_bioma.gd` — Gera os biomas como dado (profiles/biomes/<id>.tres), uma função por bioma.
 - `tools/gerar_cabana.gd` — Gera profiles/homes/cabana.tres (Fase 13.12) pela própria Godot, do zero,
 - `tools/gerar_ciclo_do_dia.gd` — Gera o dia em momentos (Fase 19.4): profiles/day_cycle.tres.
 - `tools/gerar_estrelas.gd` — Gera as duas imagens do céu noturno usadas pelo Sky3D, no lugar da Via
 - `tools/gerar_layouts_casa.gd` — Acrescenta ao profiles/home_catalog.tres as três disposições dos móveis
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
+- `tools/gerar_miniaturas_montar.gd` — Tira as MINIATURAS da aba Montar (Fase 25.15): uma foto pequena por peça do catálogo
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
+- `tools/gerar_retratos.gd` — Tira os RETRATOS da galeria (Fase 25.3): uma foto de meio corpo por personagem, no estúdio
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
 - `tools/linux/testar_compositor.gd` — Teste manual do compositor (Fase 14): um quadro 3D com um app dentro.
 - `tools/make_tree_impostor.gd` — Gera o ATLAS das árvores impostoras: fotografa uma árvore realista (modelo
 - `tools/medir_arvores.gd` — A MEDIDA das árvores (Fase 19.2; 19.3: o jogo como está, com o TreeModel
+- `tools/medir_brilho_espelho.gd` — MEDE O BRILHO DO ESPELHO da casa (Fase 25.2): quanto do corpo estoura em branco no
 - `tools/medir_desempenho.gd` — Mede o desempenho da cidade andando (Fase 8). Rode COM JANELA, à mão:
 - `tools/medir_encontro_casa.gd` — MEDIDA DO ENCONTRO NA CASA (Fase 21.10): a casa com 3 visitantes custa
 - `tools/medir_sonda.gd` — MEDE quanto a luz ambiente da sonda da sala muda a imagem (Fase 23.5.2), para

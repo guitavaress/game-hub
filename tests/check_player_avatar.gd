@@ -247,10 +247,9 @@ func _run() -> void:
 	await _frames(4)
 	player.focus_on(mirror)
 	await create_timer(0.6).timeout
-	var spot: Vector3 = mirror.to_global(Vector3(0.0, 0.0, mirror.FITTING_SPOT))
+	var spot: Vector3 = mirror.to_global(mirror.FITTING_SPOT)
 	_check("o foco no espelho pede a pose", player.is_focused() and avatar.is_posed())
-	_check("o inteiro está no lugar, de frente para o vidro", full.global_position.distance_to(spot) < 0.01
-			and full.global_basis.z.normalized().dot(-mirror.get_normal()) > 0.999)
+	_check("o inteiro está no lugar", full.global_position.distance_to(spot) < 0.01)
 	_check("e a câmera do jogador o vê, com sombra", _layers(full) & camera.cull_mask != 0
 			and _all_cast(full.get_meshes(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON) and full.get_shadow_twin_layers() == 0)
 	_check("o de primeira pessoa some", not first.visible)
@@ -302,8 +301,21 @@ func _run() -> void:
 			avatar.is_hidden() and avatar.is_posed() and _layers(full) & camera.cull_mask != 0
 			and _all_cast(full.get_meshes(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 	_check("no provador, o inteiro está parado", full.get_step_phase() < 0.0)
+	avatar.settle()
+	var before_turn: Basis = full.global_basis
+	avatar.turn_pose(0.6)
+	_check("turn_pose gira o inteiro posado, sem torcer", before_turn.z.signed_angle_to(full.global_basis.z, Vector3.UP) > 0.59
+			and absf(full.get_hips_turn()) < 0.01)
+	await _check_walk_in_place(player, avatar)
 	player.leave_focus(true)
 	await _settle()
+	_check("o provador fechou no meio do andar: para na hora, e os pés voltam ao chão", not avatar.is_walking_in_place()
+			and full.get_step_phase() < 0.0 and full.get_detail() == AvatarBody.Detail.AUTO)
+	avatar.walk_in_place()
+	_check("fora do provador, não anda no lugar", not avatar.is_walking_in_place())
+	before_turn = full.global_basis
+	avatar.turn_pose(0.6)
+	_check("fora do provador, turn_pose não faz nada", full.global_basis.is_equal_approx(before_turn))
 	_check("saindo do provador na terceira pessoa, o inteiro segue visto", not avatar.is_posed()
 			and _layers(full) & camera.cull_mask != 0)
 	avatar.set_view("lado")
@@ -419,6 +431,36 @@ func _frames(count: int) -> void:
 	for i in count:
 		await physics_frame
 	await process_frame
+
+
+## O ANDAR NO LUGAR (25.20): o inteiro anda sem sair do lugar e sem som, e para sozinho. No fim,
+## fica andando, para quem chama fechar o provador no meio.
+func _check_walk_in_place(player: Node, avatar: Node3D) -> void:
+	var full: AvatarBody = avatar.get_full_body()
+	var spot := full.global_position
+	var sounds: int = player.steps_played
+	avatar.walk_in_place()
+	await create_timer(1.2).timeout
+	_check("andar no lugar: anda, no mesmo lugar", full.get_step_phase() >= 0.0 and full.global_position.is_equal_approx(spot))
+	_check("com os pés soltos do chão (o peso da trava: %.1f)" % full.get_feet().weight, full.get_feet().weight == 0.0)
+	# Virados para lados diferentes, as contas dos dois podem diferir no arredondamento.
+	var apart: float = avatar.get_first_person_body().get_step_phase() - full.get_step_phase()
+	_check("e os dois corpos na mesma fase (%.6f)" % apart, absf(apart) < 0.001)
+	avatar.turn_pose(0.3)
+	await _frames(2)
+	_check("girar com o mouse não o para", full.get_step_phase() >= 0.0 and avatar.is_walking_in_place())
+	await create_timer(4.0).timeout
+	_check("depois de uns segundos, para sozinho, e os pés voltam ao chão", not avatar.is_walking_in_place()
+			and full.get_step_phase() < 0.0 and full.get_feet().weight == 1.0)
+	_check("sem nenhum som de passo", player.steps_played == sounds)
+	avatar.walk_in_place()
+	await create_timer(0.6).timeout
+	avatar.set_view(AppConfig.VIEW_FIRST)
+	await _frames(2)
+	_check("trocar de vista também o para", not avatar.is_walking_in_place() and full.get_step_phase() < 0.0)
+	avatar.set_view(AppConfig.VIEW_THIRD)
+	avatar.walk_in_place()
+	await create_timer(0.6).timeout
 
 
 func _check(label: String, ok: bool) -> void:

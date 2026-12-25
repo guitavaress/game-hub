@@ -18,7 +18,10 @@ extends SceneTree
 ##     própria voz de volta valem falta; mais de 60 por segundo são jogados fora;
 ##   - um hub da versão 1 (com dois canais) é recusado pela versão;
 ##   - só autoload/voice/ cita as classes do TwoVoIP, e a voz não grava nada;
-##   - o volume salvo fora da faixa volta ao padrão.
+##   - o volume salvo fora da faixa volta ao padrão;
+##   - a força da voz (Fase 25.6): a do alto-falante segue o que se ouve (e não o que
+##     chegou), dá 0 no silêncio, com a fila vazia e no stop(); a do microfone dá 0
+##     fechado, zera ao fechar e mexe só a boca do seu corpo inteiro.
 
 const Session := preload("res://autoload/meeting/meeting_session.gd")
 const Protocol := preload("res://autoload/meeting/meeting_protocol.gd")
@@ -68,6 +71,7 @@ func _run() -> void:
 	_check_volume_config()
 	await _check_capture()
 	await _check_speaker()
+	await _check_level()
 	await _check_distance()
 	_check_remote_avatar()
 	await _check_meeting_voice()
@@ -89,7 +93,7 @@ func _run() -> void:
 
 func _check_protocol() -> void:
 	print("== protocolo ==")
-	_check("a versão do protocolo é a 3", Protocol.VERSION == 3)
+	_check("a versão do protocolo é a 4", Protocol.VERSION == 4)
 	_check("BYE continua 9; VOICE e PEER_VOICE são 10 e 11", Protocol.Kind.BYE == 9
 			and Protocol.Kind.VOICE == 10 and Protocol.Kind.PEER_VOICE == 11)
 	var bytes := PackedByteArray([1, 2, 3, 4, 5])
@@ -371,6 +375,91 @@ func _push_big_ignored(speaker: Node3D) -> bool:
 	return _push_ignored(speaker, big)
 
 
+# --- A força da voz -----------------------------------------------------------
+
+func _check_level() -> void:
+	print("== a força da voz ==")
+	_check("a conta: nada dá 0, o máximo dá 1, além dele ainda 1", Speaker.level_of(0.0) == 0.0
+			and Speaker.level_of(1.0) == 1.0 and Speaker.level_of(9.0) == 1.0 and Speaker.level_of(NAN) == 0.0
+			and Speaker.level_of(INF) == 0.0 and Speaker.level_of(-1.0) == 0.0)
+	var loud := await _encode(1.0, 30)
+	var low := await _encode(0.05, 30)
+	var silent := await _encode(0.0, 30, true)
+	var speaker: Node3D = Speaker.new()
+	root.add_child(speaker)
+	_check("sem nada, 0", speaker.get_level() == 0.0)
+	# Dois pacotes: chegaram, mas a fila ainda não solta o som. Ninguém ouve: 0.
+	speaker.push(0, loud[0])
+	speaker.push(1, loud[1])
+	var most := await _most_level(speaker, [], 0.3)
+	_check("o que chegou e ainda não toca não mexe (%.2f, fila %.0f)" % [most, speaker.get_queue_packets()],
+			most == 0.0 and speaker.get_queue_packets() >= 2.0)
+	speaker.stop()
+	root.remove_child(speaker)
+	speaker.free()
+
+	for row: Array in [["grito", loud, 0.9, 1.0], ["voz baixa", low, 0.15, 0.7], ["silêncio", silent, 0.0, 0.0]]:
+		var one: Node3D = Speaker.new()
+		root.add_child(one)
+		var heard := await _most_level(one, row[1], 0.9)
+		_check("%s: %.2f (de %.2f a %.2f)" % [row[0], heard, row[2], row[3]], heard >= row[2] and heard <= row[3])
+		await _most_level(one, [], 0.8)
+		_check("  a fila secou: volta a 0", one.get_queue_packets() == 0.0 and one.get_level() == 0.0)
+		root.remove_child(one)
+		one.free()
+
+	var cut: Node3D = Speaker.new()
+	root.add_child(cut)
+	var before := await _most_level(cut, loud, 0.4, true)
+	cut.stop()
+	_check("o stop() zera na hora (antes %.2f)" % before, before > 0.0 and cut.get_level() == 0.0)
+	root.remove_child(cut)
+	cut.free()
+
+
+## Pacotes de um tom desta amplitude (sem limpeza). O silêncio só sai na "segura" da porta,
+## depois de uma fala.
+func _encode(amplitude: float, count: int, after_talk: bool = false) -> Array:
+	var capture: RefCounted = Capture.new()
+	capture.use_microphone = false
+	capture.clean = false
+	capture.start()
+	if after_talk:
+		capture.feed(_tone(CHUNK))
+		await _take(capture, 1)
+	var packets: Array = []
+	for i in count:
+		var frames := _tone(CHUNK)
+		for k in CHUNK:
+			frames[k] *= amplitude / 0.4
+		capture.feed(frames)
+		var got: Array = await _take(capture, 1)
+		if not got.is_empty():
+			packets.append(got[0][1])
+		if after_talk and packets.size() >= Capture.HOLD_FRAMES - 1:
+			break
+	capture.stop()
+	# Os 2 primeiros do silêncio ainda levam a cauda do tom (o atraso do Opus).
+	return packets.slice(2) if after_talk else packets
+
+
+## Manda um pacote a cada 20 ms, como na rede, por "seconds"; devolve a maior força vista.
+## Com "stop_loud", volta assim que ela passa de 0.
+func _most_level(speaker: Node3D, packets: Array, seconds: float, stop_loud: bool = false) -> float:
+	var most := 0.0
+	var sent := 0
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < seconds * 1000.0:
+		while sent < packets.size() and Time.get_ticks_msec() - start >= sent * 20:
+			speaker.push(sent, packets[sent])
+			sent += 1
+		await process_frame
+		most = maxf(most, speaker.get_level())
+		if stop_loud and speaker.get_level() > 0.0:
+			break
+	return most
+
+
 # --- O volume cai com a distância --------------------------------------------
 
 func _check_distance() -> void:
@@ -488,6 +577,8 @@ func _check_meeting_voice() -> void:
 	voice.use_meeting(guest)
 	voice.use_capture(fake)
 	_check("o encontro novo começa com o microfone fechado", not voice.is_mic_open() and not hud.is_shown())
+	_check("microfone fechado: a sua força é 0, e perguntar não o abre", voice.get_mic_level() == 0.0
+			and not voice.is_mic_open())
 	_check("com o encontro, o microfone abre", voice.set_mic_open(true) and voice.is_mic_open())
 	_check("o HUD mostra o microfone aberto", hud.is_shown())
 	var guest_id: int = guest.get("_my_id")
@@ -497,11 +588,14 @@ func _check_meeting_voice() -> void:
 		await _pump_frames(1)
 	await _pump(func() -> bool: return _voices_from(other_log, guest_id) >= 10)
 	_check("a voz da visita sai (%d pacotes)" % (voice.get_sent_count() - sent_before), voice.get_sent_count() - sent_before == 10)
+	var mine: float = voice.get_mic_level()
+	_check("falando, a sua força passa de 0 e não de 1 (%.2f)" % mine, mine > 0.0 and mine <= 1.0)
 	_check("quem convida ouve a visita", _voices_from(host_log, guest_id) == 10)
 	_check("a outra visita ouve, repassada por quem convida", _voices_from(other_log, guest_id) == 10)
 	_check("a voz não volta a quem mandou", guest_log["voices"].is_empty())
 
 	voice.set_mic_open(false)
+	_check("fechar zera a força na hora", voice.get_mic_level() == 0.0 and fake.get_level() == 0.0)
 	_check("mudo: o microfone fecha e o HUD apaga", not voice.is_mic_open() and not hud.is_shown())
 	var sent_muted: int = voice.get_sent_count()
 	for i in 5:
@@ -509,6 +603,8 @@ func _check_meeting_voice() -> void:
 		await _pump_frames(1)
 	await _pump(func() -> bool: return false, 300)
 	_check("mudo, nenhum pacote sai", voice.get_sent_count() == sent_muted and _voices_from(host_log, guest_id) == 10)
+
+	await _check_my_mouth(voice, fake)
 
 	# O hub dormindo (um jogo ou app abriu, pelo hub ou por fora): o microfone fecha sozinho.
 	var hub_window := root.get_node("HubWindow")
@@ -549,6 +645,42 @@ func _check_meeting_voice() -> void:
 	_drop(guest)
 	_drop(other)
 	hud.queue_free()
+
+
+## A sua boca: o corpo inteiro (o do espelho e da terceira pessoa) segue o microfone aberto.
+func _check_my_mouth(voice: Node, fake: RefCounted) -> void:
+	var rig: Node3D = load("res://player/player_avatar.gd").new()
+	root.add_child(rig)
+	var spec := AvatarSpec.new()
+	spec.body = "astronacho"
+	var full: AvatarBody = rig.get_full_body()
+	var first: AvatarBody = rig.get_first_person_body()
+	for body: AvatarBody in [first, full]:
+		body.set_detail(AvatarBody.Detail.FULL)
+		body.apply_spec(spec)
+	while full._shown.key != "astronacho" or first._shown.key != "astronacho":
+		await process_frame
+	await create_timer(0.3).timeout
+	_check("microfone fechado: a sua boca fica fechada", _mouth_of(full) == 0.0)
+	voice.set_mic_open(true)
+	var open := 0.0
+	for i in 25:
+		fake.feed(_tone(CHUNK))
+		await create_timer(0.02).timeout
+		open = maxf(open, _mouth_of(full))
+	_check("falando, a boca do corpo inteiro mexe (%.2f); a do sem cabeça, não" % open, open > 0.2 and _mouth_of(first) == 0.0)
+	voice.set_mic_open(false)
+	await create_timer(0.8).timeout
+	_check("microfone fechado de novo: a boca fecha", _mouth_of(full) == 0.0)
+	rig.queue_free()
+	# Volta no começo de um quadro, como quem segue o teste espera (o Voice ainda vai rodar).
+	await process_frame
+
+
+func _mouth_of(body: AvatarBody) -> float:
+	var mesh := body.get_meshes()[0]
+	var index := mesh.find_blend_shape_by_name("a")
+	return mesh.get_blend_shape_value(index) if index >= 0 else 0.0
 
 
 func _voices_from(record: Dictionary, id: int) -> int:
@@ -647,7 +779,7 @@ func _check_evil_host_voice() -> void:
 	await _pump(func() -> bool: return false, 200)
 	_check("voz antes do WELCOME: ignorada, sem falta", _strikes(guest) == 0 and glog["voices"].is_empty()
 			and guest.get_state() == Session.State.JOINING)
-	t.send(link, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A]]), true)
+	t.send(link, Protocol.welcome(2, {}, [[Protocol.HOST_ID, AVATAR_A, PackedByteArray()]]), true)
 	await _pump(func() -> bool: return guest.get_state() == Session.State.VISITING)
 	t.send_voice(link, Protocol.peer_voice(Protocol.HOST_ID, 1, PackedByteArray([1, 2, 3])))
 	await _pump(func() -> bool: return not glog["voices"].is_empty())

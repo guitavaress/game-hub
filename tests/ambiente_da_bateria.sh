@@ -15,9 +15,11 @@
 # importação do projeto) continua com as de sempre. A pasta é
 #   <git-common-dir>/game-hub-bateria-dados        (a Steam de teste)
 #   <git-common-dir>/game-hub-bateria-dados-real   (--biblioteca-real)
-# uma só para todos os worktrees e estável entre rodadas. São duas para as
+# comum a todos os worktrees e estável entre rodadas. São duas para as
 # capas e tags baixadas da rede numa rodada com a Steam de verdade nunca
-# aparecerem numa rodada com a Steam de teste.
+# aparecerem numa rodada com a Steam de teste. Cada PISTA da bateria (tools/trava.sh)
+# tem a sua, com "-p1" a "-p4" no fim: dois testes ao mesmo tempo nunca dividem um
+# config.cfg.
 #
 # Todas as funções esperam estar na raiz do projeto.
 
@@ -75,15 +77,12 @@ ligar_steam() {
 }
 
 # A Steam de teste SEM horas (a matriz, E.5): uma cópia da fixture, fora do
-# repositório (<git-common-dir>/game-hub-bateria-steam-sem-horas), sem a pasta
-# userdata/ (onde mora o localconfig.vdf com as horas). Sem ele, a Steam
-# responde "horas desconhecidas" (-1) para todo jogo, como num PC sem usuário
-# logado; é o mesmo "sem horas" da FakeLibrary (19.9). Os jogos, as capas e as
-# tags são os mesmos. A cópia é refeita a cada chamada (a fixture pode mudar).
+# repositório (na pasta da rodada, $RODADA), sem a pasta userdata/ (onde mora o
+# localconfig.vdf com as horas). Sem ele, a Steam responde "horas desconhecidas"
+# (-1) para todo jogo, como num PC sem usuário logado; é o mesmo "sem horas" da
+# FakeLibrary (19.9). Os jogos, as capas e as tags são os mesmos.
 steam_sem_horas() {
-	local destino
-	destino="$(pasta_comum)/game-hub-bateria-steam-sem-horas"
-	rm -rf "$destino"
+	local destino="$RODADA/steam-sem-horas"
 	if ! cp -r tests/fixtures/steam_bateria "$destino" || ! rm -rf "$destino/userdata"; then
 		echo "Não consegui montar a Steam de teste sem horas em $destino."
 		return 1
@@ -92,7 +91,8 @@ steam_sem_horas() {
 	export GAME_HUB_STEAM_ROOT
 }
 
-# Prepara o user:// da bateria (depois de achar_godot e ligar_steam). Define
+# Prepara o user:// da bateria (depois de achar_godot e ligar_steam). $1 = a
+# pista ("" para quem roda sozinho, ou de 1 a 4). Define
 # DADOS_BATERIA (a pasta trocada), GODOT_BATERIA (o comando da Godot com a
 # troca) e USER_BATERIA (o user:// de verdade, que a própria Godot informa).
 # Para se a troca não pegou: aí o user:// seria o do dono, e a bateria não roda.
@@ -106,6 +106,7 @@ preparar_user_da_bateria() {
 	local base sufixo="" linha nome sonda
 	base="$(pasta_comum)"
 	[ "$BIBLIOTECA" = "real" ] && sufixo="-real"
+	[ -n "$1" ] && sufixo="$sufixo-p$1"
 	mkdir -p "$base/game-hub-bateria-dados$sufixo" || return 1
 	DADOS_BATERIA="$(caminho_absoluto "$base/game-hub-bateria-dados$sufixo")"
 	# Pasta vazia faria a conferência lá embaixo aceitar qualquer caminho (L1).
@@ -163,6 +164,8 @@ semear_config() {
 		echo "Não consegui copiar $CONFIG_BATERIA para o user:// da bateria."
 		return 1
 	fi
+	# A janela que um teste deixou gravada: sem isto, a captura e a medida abrem do tamanho dela.
+	rm -f "$USER_BATERIA/window.cfg"
 }
 
 # true se o config.cfg do user:// da bateria não é mais a cópia fixa.
@@ -172,12 +175,10 @@ config_mudou() {
 
 # A configuração inicial de uma combinação da matriz (E.5): a cópia fixa com a
 # qualidade ($1: "leve", "media" ou "alta") e a vista ($2: "first" ou "third")
-# trocadas, e mais nada. Ela é escrita em $DADOS_BATERIA/matriz/ (fora do
+# trocadas, e mais nada. Ela é escrita na pasta da rodada ($RODADA, fora do
 # repositório) e passa a ser a CONFIG_BATERIA. Para se a troca não pegar.
 config_da_matriz() {
-	local pasta="$DADOS_BATERIA/matriz" arquivo
-	mkdir -p "$pasta" || return 1
-	arquivo="$pasta/config_${1}_${2}.cfg"
+	local arquivo="$RODADA/config_${1}_${2}.cfg"
 	sed -e "s/^quality=\"[a-z]*\"/quality=\"$1\"/" -e "s/^view=\"[a-z]*\"/view=\"$2\"/" \
 		tests/config_da_bateria.cfg >"$arquivo" || return 1
 	if ! grep -q "^quality=\"$1\"" "$arquivo" || ! grep -q "^view=\"$2\"" "$arquivo"; then

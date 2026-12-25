@@ -25,6 +25,12 @@ extends SceneTree
 ##   - o corpo escondido segue na mesma fase, e volta no lugar certo;
 ##   - o detalhe: longe da câmera os pés não fazem conta nenhuma, no máximo quatro corpos
 ##     fazem, e na fronteira nada pisca nem estala;
+##   - o jeito de andar (25.20), em cada um dos três: as mesmas situações, com os mesmos limites,
+##     no Clássico e em personagens de pernas e braços bem diferentes; os mesmos passos do normal,
+##     com o pé no mesmo lugar; o tronco e os braços mudam andando e somem na corrida; trocar no
+##     meio do passo não estala;
+##   - o passo pelo tamanho da perna (25.20.1): os personagens de perna curta cumprem os mesmos
+##     limites, e trocar de modelo no meio do passo não pula a fase nem repete um passo;
 ##   - a própria régua: sem a trava, o escorregão passa do limite; com a cadência travada
 ##     em 1, a perna estica demais.
 
@@ -75,6 +81,12 @@ const TUGS: Dictionary[String, Array] = {
 	"arrancar (3,5), 1ª": [4.0, 8.0],
 	"arrancar (6,5), 1ª": [8.0, 18.0],
 }
+## O jeito de andar (25.20), em personagens de proporções bem diferentes, e onde eles andam.
+## As pernas vão de 28 cm (o Dinossauro) a 72 (o Tigre).
+const CHARACTERS: Array[String] = ["cutesaurus", "astronauta", "ghostpumpking", "chillpenguin", "avocado", "skelly", "cooltiger"]
+const CHARACTER_PLACES: Array[String] = ["andar em casa (1,8)", "andar na rua (3,5)", "rampa de 20° (1,8)", "escada, descer (1,8)"]
+## Quanto (cm) o sobe e desce do jeito soma à queda do quadril num quadro de 1/60 s.
+const BOUNCE_FALL := 0.5
 ## Onde se para, em vários pontos (m, do começo da pista): a escada, a guia e a placa.
 const RESTS: Dictionary[String, Vector2] = {
 	"escada, descer": Vector2(1.5, 2.9),
@@ -104,6 +116,8 @@ const STAIR_TOP := 1.7
 const STAIR_RAMP := 1.0
 const STAIR_FALL := 0.51
 const STEP := Vector2(0.28, 0.17)
+## Até isto (m) para dentro da face de um degrau ou da guia, a sola só encosta nela.
+const EDGE := 0.005
 ## Depois de quanto tempo (s) na mesma velocidade o passo é firme.
 const STEADY_SECONDS := 0.4
 
@@ -192,20 +206,30 @@ class Walker:
 	var hips: Transform3D
 	var head: Transform3D
 
-	func _init(root: Node, name: String, from: Vector3 = Vector3.ZERO) -> void:
+	func _init(root: Node, name: String, from: Vector3 = Vector3.ZERO, manner: int = 0, who: String = AvatarSpec.CLASSIC) -> void:
 		label = name
 		start = from
 		for kind: String in ["guia", "rampa", "trilha", "escada", "placa"]:
 			if kind in name:
 				track = kind
 		body = AvatarBody.new()
+		body.spec = AvatarSpec.new()
+		body.spec.body = who
+		body.spec.walk = manner
 		body.position = from + Vector3.UP * _body_height(0.0)
 		root.add_child(body)
 		body.set_detail(AvatarBody.Detail.FULL)
 		body.settle()
 		body.set_process(false)  # depois do settle, que o liga: quem anda o tempo é o teste
 		skeleton = body.get_skeleton()
-		_find_soles()
+		if who == AvatarSpec.CLASSIC:
+			_find_soles()
+		else:
+			# A malha de um personagem não tem a sola reta: vale a sola que os pés usam.
+			for i in 2:
+				var foot := body.get_feet().feet[i]
+				soles.append([[[AvatarClips.LEFT_FOOT, AvatarClips.RIGHT_FOOT][i], foot.heel],
+						[[AvatarClips.LEFT_TOES, AvatarClips.RIGHT_TOES][i], foot.ball]])
 		skeleton.skeleton_updated.connect(_measure)
 
 	## Troca as contas do corpo (LockedCadence, Weightless).
@@ -268,6 +292,13 @@ class Walker:
 				return STAIR_FALL * (1.0 - clampf(_down_stairs(ahead) / STAIR_RAMP, 0.0, 1.0))
 		return 0.0
 
+	## Quanto (m) um ponto dentro da guia ou da escada está para dentro da face dela.
+	func _into_step(ahead: float) -> float:
+		if track == "guia":
+			return minf(ahead - CURB.x, CURB.y - ahead)
+		var past := _down_stairs(ahead)
+		return -past if past < 0.0 else STEP.x - fposmod(past, STEP.x)
+
 	## Quanto (m) depois do bico da varanda, no sentido de quem desce.
 	func _down_stairs(ahead: float) -> float:
 		return STAIR_TOP + STAIR_RAMP - ahead if "subir" in label else ahead - STAIR_TOP
@@ -286,11 +317,15 @@ class Walker:
 		points.clear()
 		for sole in soles:
 			for part: Array in sole:
-				points.append(bone(part[0]) * (part[1] as Vector3))
+				# A sola está em metros, e o esqueleto de um personagem pode ter escala.
+				points.append(bone(part[0]).orthonormalized() * (part[1] as Vector3))
 		hips = bone(AvatarClips.HIPS)
 		head = bone(AvatarClips.HEAD)
 		for i in 4:
 			var above := _above(points[i])
+			if above < 0.0 and track in ["guia", "escada"]:
+				# Encostar na quina não é afundar. Mais para dentro que isso, vale a altura toda.
+				above = 0.0 if _into_step(points[i].z - start.z) < EDGE else above
 			if above < lowest:
 				lowest = above
 				lowest_at = time
@@ -372,6 +407,7 @@ func _run() -> void:
 	for label in SITUATIONS:
 		var counts := steps[label]
 		_check("%s: %s passos a %s quadros" % [label, counts, RATES], counts.max() - counts.min() <= 1)
+	await _check_manners(steps)
 	await _check_ruler()
 	for rate in RATES:
 		await _check_tugs(rate)
@@ -434,6 +470,218 @@ func _check_situations(rate: int, steps: Dictionary[String, Array]) -> void:
 			steps[walker.label] = []
 		steps[walker.label].append(walker.strides)
 		walker.body.queue_free()
+
+
+# --- O jeito de andar ------------------------------------------------------------------------
+
+func _check_manners(steps: Dictionary[String, Array]) -> void:
+	print("== O jeito de andar, no Clássico ==")
+	var manners := range(1, AvatarClips.WALKS.size())
+	for k in RATES.size():
+		var expected: Dictionary[String, int] = {}
+		for label in SITUATIONS:
+			expected[label] = steps[label][k]
+		await _check_manner_places([AvatarSpec.CLASSIC], manners, RATES[k], SITUATIONS.keys(), expected)
+	print("== O jeito de andar, nos personagens ==")
+	var keepers: Array[AvatarBody] = []  # seguram os modelos: os corpos já nascem com eles
+	for who in CHARACTERS:
+		var keeper := AvatarBody.new()
+		keeper.spec = AvatarSpec.new()
+		keeper.spec.body = who
+		keeper.visible = false
+		root.add_child(keeper)
+		while keeper.is_loading():
+			await process_frame
+		keepers.append(keeper)
+	for rate in RATES:
+		await _check_manner_places(CHARACTERS, range(AvatarClips.WALKS.size()), rate, CHARACTER_PLACES, {})
+	for keeper in keepers:
+		keeper.queue_free()
+	await _check_manner_pose()
+	await _check_manner_change()
+	await _check_leg_change()
+
+
+## Um corpo por avatar, jeito e lugar, todos juntos (é mais rápido, e um não enxerga o outro). Os
+## limites são os do normal.
+func _check_manner_places(avatars: Array[String], manners: Array, rate: int, places: Array, expected: Dictionary[String, int]) -> void:
+	var delta := 1.0 / rate
+	var groups: Dictionary[String, Array] = {}
+	var moving: Array[Walker] = []
+	for who in avatars:
+		for manner: int in manners:
+			var group: Array[Walker] = []
+			for label: String in places:
+				group.append(Walker.new(root, label, _lane(label), manner, who))
+			groups["%s, %s" % [who, AvatarClips.WALKS[manner]["name"]]] = group
+			moving.append_array(group)
+	while not moving.is_empty():
+		for walker in moving:
+			_drive(walker, delta)
+		await _tick(moving, delta)
+		moving = moving.filter(func(w: Walker) -> bool: return w.time < float(SITUATIONS[w.label][0]))
+	await process_frame
+	for title in groups:
+		_judge_manner(title, groups[title], rate, expected)
+	for walker: Walker in groups.values().reduce(func(all: Array, group: Array) -> Array: return all + group, []):
+		walker.body.queue_free()
+
+
+func _judge_manner(title: String, walkers: Array, rate: int, expected: Dictionary[String, int]) -> void:
+	var slip: Walker = walkers[0]
+	var deep: Walker = walkers[0]
+	var bad: Array[String] = []
+	for walker: Walker in walkers:
+		slip = walker if walker.slip > slip.slip else slip
+		deep = walker if walker.lowest < deep.lowest else deep
+		if walker.poses < 30 or walker.knee < -15.0:
+			bad.append("%s: %d poses, joelho %.0f°" % [walker.label, walker.poses, walker.knee])
+		if expected.is_empty():
+			continue  # os limites do corpo e da perna são medidas do Clássico
+		var limits := SITUATIONS[walker.label]
+		if walker.strain * 100.0 > limits[1] or walker.drop * 100.0 > limits[2] or walker.fall * 100.0 > limits[3] + BOUNCE_FALL:
+			bad.append("%s: pé a %.1f cm, quadril %.1f e %.1f num quadro" % [walker.label, walker.strain * 100.0, walker.drop * 100.0, walker.fall * 100.0])
+		if walker.strides != expected[walker.label]:
+			bad.append("%s: %d passos, e o normal %d" % [walker.label, walker.strides, expected[walker.label]])
+	_check("%s, a %d quadros: escorrega até %.1f cm (%s) e afunda até %.1f (%s)" % [title, rate, slip.slip * 100.0, slip.label,
+			maxf(-deep.lowest, 0.0) * 100.0, deep.label], slip.slip * 100.0 <= MAX_SLIP and deep.lowest * 100.0 > -MAX_SINK)
+	_check("  o corpo e as pernas dentro dos limites %s" % str(bad), bad.is_empty())
+
+
+## Contra o normal, lado a lado: o pé no mesmo lugar, e o tronco e os braços diferentes, andando em
+## casa, na rua e parado. Na corrida, nada sobra do jeito.
+func _check_manner_pose() -> void:
+	print("== O que o jeito muda ==")
+	var delta := 1.0 / 60.0
+	for speed: float in [0.0, 1.8, 3.5, 6.5]:
+		var walkers: Array[Walker] = []
+		for manner in AvatarClips.WALKS.size():
+			walkers.append(Walker.new(root, "jeito", Vector3(manner * 2.0 - 60.0, 0.0, -60.0), manner))
+		var feet: Array[float] = [0.0, 0.0, 0.0, 0.0]
+		var upper: Array[float] = [0.0, 0.0, 0.0, 0.0]
+		var apart := INF
+		for i in 150:
+			for walker in walkers:
+				walker.velocity.z = move_toward(walker.velocity.z, speed, speed / 0.3 * delta)
+			await _tick(walkers, delta)
+			if i < 40:
+				continue
+			for manner in range(1, walkers.size()):
+				for k in 2:
+					var foot := walkers[manner].body.get_feet().feet[k]
+					var normal := walkers[0].body.get_feet().feet[k]
+					if foot.down and normal.down:
+						feet[manner] = maxf(feet[manner], (foot.spot - walkers[manner].start).distance_to(normal.spot - walkers[0].start))
+				upper[manner] = maxf(upper[manner], _upper_gap(walkers[manner], walkers[0]))
+		for manner in range(1, walkers.size()):
+			for other in range(1, manner):
+				apart = minf(apart, _upper_gap(walkers[manner], walkers[other]))
+		var gaps := upper.slice(1)
+		if speed > AvatarMotion.MANNER_SPEEDS.y:
+			_check("a %.1f m/s, a corrida é a mesma (%.1f° de diferença)" % [speed, gaps.max()], gaps.max() < 1.0)
+		else:
+			_check("a %.1f m/s, cada jeito muda o tronco e os braços (%.0f°, %.0f° e %.0f°), e um não é o outro (%.0f°)" % [speed,
+					gaps[0], gaps[1], gaps[2], apart], gaps.min() > 12.0 and apart > 8.0)
+		_check("  e o pé fica onde o normal pisa (%.2f cm)" % (feet.max() * 100.0), feet.max() < 0.005)
+		for walker in walkers:
+			walker.body.queue_free()
+
+
+## O maior giro (graus) entre os ossos de cima de dois corpos.
+func _upper_gap(a: Walker, b: Walker) -> float:
+	var most := 0.0
+	for bone in AvatarClips.UPPER_BONES:
+		var index := a.skeleton.find_bone(bone)
+		most = maxf(most, rad_to_deg(a.skeleton.get_bone_pose_rotation(index).angle_to(b.skeleton.get_bone_pose_rotation(index))))
+	return most
+
+
+## Trocar de jeito parado e andando: por quadro, nenhum osso gira mais que um tanto a mais do que
+## já giraria. O modelo e o esqueleto continuam os mesmos, e a fase do passo também.
+func _check_manner_change() -> void:
+	print("== Trocar de jeito ==")
+	var delta := 1.0 / 60.0
+	for speed: float in [0.0, 1.8]:
+		var walker := Walker.new(root, "troca", Vector3(-80.0, 0.0, -60.0))
+		var plain := Walker.new(root, "sem troca", Vector3(-84.0, 0.0, -60.0))
+		var both: Array[Walker] = [walker, plain]
+		var skeleton := walker.skeleton
+		var before: Dictionary[StringName, Quaternion] = {}
+		var most := 0.0
+		for i in 240:
+			for each in both:
+				each.velocity.z = move_toward(each.velocity.z, speed, 6.0 * delta)
+			if i in [60, 65, 120, 180]:  # a segunda, no meio da primeira
+				var spec := AvatarSpec.new()
+				spec.walk = {60: 1, 65: 3, 120: 2, 180: 0}[i]
+				walker.body.apply_spec(spec)
+			await _tick(both, delta)
+			for bone in AvatarClips.UPPER_BONES:
+				var now := skeleton.get_bone_pose_rotation(skeleton.find_bone(bone))
+				if i > 40:
+					most = maxf(most, rad_to_deg(now.angle_to(before[bone])))
+				before[bone] = now
+		_check("a %.1f m/s, nada estala (%.1f° num quadro, no osso que mais gira)" % [speed, most], most < 9.0)
+		# Parado, a respiração do Idle pode voltar noutro ponto da volta: só uns graus.
+		var gap := _upper_gap(walker, plain)
+		_check("  o corpo é o mesmo, na mesma fase, e de volta ao normal (%.1f°)" % gap, walker.body.get_skeleton() == skeleton
+				and walker.body.get_step_phase() == plain.body.get_step_phase() and gap < (0.1 if speed > 0.0 else 6.0))
+		for each in both:
+			each.body.queue_free()
+
+
+## O passo pela perna (25.20.1): a curta dá mais passos na mesma velocidade, a longa fica com os do
+## Clássico, e trocar de modelo no meio do passo não pula a fase nem dá um passo a mais.
+func _check_leg_change() -> void:
+	print("== O passo pelo tamanho da perna ==")
+	var scales: Dictionary[String, float] = {}
+	for who: String in ["human", "astronacho", "cooltiger", "astronauta", "cutesaurus"]:
+		var body := AvatarBody.new()
+		body.spec = AvatarSpec.new()
+		body.spec.body = who
+		root.add_child(body)
+		while body.is_loading():
+			await process_frame
+		body.settle()
+		scales[who] = body._motion.step_scale
+		body.queue_free()
+	_check("o Clássico e quem tem a perna maior (Astro Nacho) têm o passo do clipe", scales["human"] == 1.0 and scales["astronacho"] == 1.0)
+	_check("a perna mais curta encurta mais o passo (Tigre %.2f, Astronauta %.2f, Dinossauro %.2f)" % [scales["cooltiger"], scales["astronauta"], scales["cutesaurus"]],
+			scales["cooltiger"] < 1.0 and scales["astronauta"] < scales["cooltiger"] and scales["cutesaurus"] < scales["astronauta"])
+	_check("uma perna de 5 cm não vira hélice (%.2f, o de 25 cm)" % AvatarLegs.step_scale_of(0.05),
+			AvatarLegs.step_scale_of(0.05) == AvatarLegs.step_scale_of(0.25) and AvatarLegs.step_scale_of(0.05) > 0.5)
+	var keeper := AvatarBody.new()  # segura o modelo: a troca é na hora
+	keeper.spec = AvatarSpec.new()
+	keeper.spec.body = "astronauta"
+	root.add_child(keeper)
+	while keeper.is_loading():
+		await process_frame
+	var delta := 1.0 / 60.0
+	for at: int in [90, 97, 104, 111, 118]:  # em vários pontos da volta
+		var walker := Walker.new(root, "troca de perna", Vector3(-90.0, 0.0, -60.0))
+		walker.skeleton.skeleton_updated.disconnect(walker._measure)  # a troca joga fora este esqueleto
+		var most := 0.0
+		var closest := 999
+		var last := -1
+		for i in 240:
+			walker.velocity.z = move_toward(walker.velocity.z, 1.8, 6.0 * delta)
+			if i in [at, at + 40]:
+				var spec := AvatarSpec.new()
+				spec.body = "astronauta" if i == at else AvatarSpec.CLASSIC
+				walker.body.apply_spec(spec)
+			var before := walker.body.get_step_phase()
+			var steps := walker.steps
+			walker.step(delta)
+			if before >= 0.0:
+				most = maxf(most, fposmod(walker.body.get_step_phase() - before, 1.0) / (walker.body._motion.cadence * delta))
+			if walker.steps > steps:
+				closest = mini(closest, i - last) if last >= 0 else closest
+				last = i
+			await process_frame
+		_check("trocar no quadro %d: a fase anda no ritmo (%.2f do esperado) e nenhum passo se repete (o menor intervalo, %d quadros)" % [at, most, closest],
+				most < 1.01 and closest >= 17)
+		walker.body.queue_free()
+	keeper.queue_free()
 
 
 ## A régua pega um passo errado? Sem a trava, o pé patina; com a cadência travada em 1, a

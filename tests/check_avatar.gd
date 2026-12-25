@@ -5,6 +5,10 @@ extends SceneTree
 ##   - AvatarBody: ~1,8 m, olhando para +Z, Idle em loop; o move() anda na cadência da
 ##     velocidade, pula e volta (24.6; o passo no chão é do check_passo);
 ##   - animate (20.1): Idle/Walk/Run/Jump pela velocidade, cadência, cabeça e sombra;
+##   - as mãos (25.5): em toda a galeria, os dedos relaxados parado, andando e correndo, e
+##     fechados só na barra;
+##   - o balanço (25.19): o rabo fica para trás e volta, igual a 20 e a 300 quadros por segundo; só
+##     na Alta e perto; recomeça num salto; e o Clássico não tem a peça;
 ##   - cada parte (faixa do UV) é a parte certa do corpo e recebe a cor certa;
 ##   - FriendNpc com e sem avatar.
 ## Guarda o config.cfg antes e devolve no fim (arquivo e memória do AppConfig).
@@ -24,6 +28,8 @@ func _run() -> void:
 	_check_config()
 	await _check_body()
 	await _check_motion()
+	await _check_hands()
+	await _check_sway()
 	await _check_layer_swap()
 	_check_no_direct_layers()
 	_check_zones()
@@ -48,8 +54,8 @@ func _check_spec() -> void:
 	var spec := _sample_spec()
 	var data := spec.to_dict()
 	print("   ", data)
-	_check("formato: version 1, body human e as 5 cores", data["version"] == 1 and data["body"] == "human"
-			and data["colors"].keys() == ["skin", "eyes", "hair", "shirt", "pants"])
+	_check("formato: version 2, body human, as 5 cores e as 3 do avatar montado", data["version"] == 2 and data["body"] == "human"
+			and data["colors"].keys() == ["skin", "eyes", "hair", "shirt", "pants", "outfit", "shoes", "hat"])
 	_check("cor como \"#rrggbb\"", data["colors"]["skin"] == "#8d5524")
 	var back := AvatarSpec.from_dict(data)
 	_check("to_dict -> from_dict devolve o mesmo", back.to_dict() == data)
@@ -174,6 +180,17 @@ func _check_motion() -> void:
 			slow > 0.3 and slow < medium and medium < fast and fast < 2.0)
 	_check("de lado, as pernas dão o passo de quem anda para a frente", is_equal_approx(_cadence(body, Vector3(3.0, 0.0, 0.0)), medium))
 
+	# 25.20: o jeito de andar vem da receita, e não muda a cadência nem remonta o corpo.
+	var model := body.get_skeleton()
+	for walk in range(1, AvatarClips.WALKS.size()):
+		var spec := AvatarSpec.new()
+		spec.walk = walk
+		body.apply_spec(spec)
+		_check("%s: a mesma cadência em casa, na rua e correndo, no mesmo esqueleto" % AvatarClips.WALKS[walk]["name"],
+				is_equal_approx(_cadence(body, Vector3(0.0, 0.0, 0.8)), slow) and is_equal_approx(_cadence(body, Vector3(0.0, 0.0, 3.0)), medium)
+				and is_equal_approx(_cadence(body, Vector3(0.0, 0.0, 9.0)), fast) and body.get_skeleton() == model and body._motion._manner == walk)
+	body.apply_spec(AvatarSpec.new())
+
 	# 20.3.1: uma queda curta (descer uma guia) segue no passo; o pulo só entra depois
 	# de AIR_GRACE segundos, ou já, se o corpo sobe.
 	var ahead := Vector3(0.0, -0.5, 5.0)
@@ -271,6 +288,237 @@ func _check_motion() -> void:
 	quiet.queue_free()
 	await process_frame
 
+
+## 25.5: os dedos de cada personagem, lidos depois dos modificadores: o quanto (graus) cada
+## junta dobra a partir do descanso.
+func _check_hands() -> void:
+	print("== As mãos (25.5) ==")
+	var library := AvatarClips.library()
+	var left_over := 0
+	for clip in library.get_animation_list():
+		var animation := library.get_animation(clip)
+		for i in animation.get_track_count():
+			left_over += 1 if AvatarHand.is_finger(animation.track_get_path(i).get_concatenated_subnames()) else 0
+	_check("nenhum clipe mexe um dedo", library.get_animation_list().size() == AvatarClips.CLIPS.size() and left_over == 0)
+	for character in AvatarGallery.shared().characters:
+		var body := AvatarBody.new()
+		body.spec = AvatarSpec.new()
+		body.spec.body = character.id
+		root.add_child(body)
+		while body._shown.key != character.id:
+			await process_frame
+		body.set_process(false)
+		var seen := {}
+		var skeleton := body.get_skeleton()
+		skeleton.skeleton_updated.connect(func() -> void: seen.assign(_bends(skeleton)))
+		var worst := 0.0
+		for speed: float in [0.0, 1.6, 5.3]:
+			for i in 6:
+				body.move(Vector3(0.0, 0.0, speed), true)
+				body.set_process(false)
+				body.advance(0.05)
+				await process_frame  # a pose sai no fim do quadro
+				worst = maxf(worst, _off(seen, AvatarHand.RELAXED))
+		var handle := Node3D.new()
+		handle.transform = Transform3D(Basis.looking_at(Vector3.BACK), Vector3(0.22, 1.05, 0.5))
+		root.add_child(handle)
+		body.reach(handle)
+		for i in 20:
+			body.move(Vector3.ZERO, true)
+			body.advance(0.05)
+			await process_frame
+		var held := _off(seen.duplicate(), AvatarHand.ON_BAR, "Left")
+		var other := _off(seen, AvatarHand.RELAXED, "Right")
+		body.release_hand()
+		for i in 20:
+			body.move(Vector3.ZERO, true)
+			body.advance(0.05)
+			await process_frame
+		_check("%s (%d juntas): relaxada parado, andando e correndo; fecha na barra, a outra não, e volta" % [character.id, seen.size()],
+				seen.size() >= 6 and worst < 0.5 and held < 0.5 and other < 0.5 and _off(seen, AvatarHand.RELAXED) < 0.5)
+		handle.queue_free()
+		body.queue_free()
+	var fingers := AvatarHand.RELAXED.values()
+	_check("os cinco dedos relaxados são diferentes, e nenhum fica reto", fingers.size() == 5 and fingers.all(func(bend: Vector3) -> bool:
+			return bend.x > 0.0 and bend.y > 0.0 and bend.z > 0.0 and fingers.count(bend) == 1))
+	await process_frame
+
+
+## 25.19: o rabo do Tigre, com o corpo no lugar em que o teste o põe.
+func _check_sway() -> void:
+	print("== o balanço ==")
+	var classic := AvatarBody.new()
+	root.add_child(classic)
+	_check("o Clássico não ganha a peça", classic.get_sway() == null and classic.get_skeleton().get_node_or_null(^"Sway") == null and not classic.is_processing())
+	classic.free()
+	var body := AvatarBody.new()
+	body.spec = AvatarSpec.new()
+	body.spec.body = "cooltiger"
+	root.add_child(body)
+	while body.is_loading():
+		await process_frame
+	body.set_process(false)
+	body.set_detail(AvatarBody.Detail.FULL)
+	var sway := body.get_sway()
+	_check("o Tigre tem uma corrente, a do rabo", sway != null and sway.get_setting_count() == 1 and sway.get_joint_count(0) == 6)
+	if sway == null:
+		body.free()
+		return
+	body.settle()
+	var order: Array[int] = []
+	body.reach(body)
+	body.release_hand()
+	for child in body.get_skeleton().get_children():
+		if child is SkeletonModifier3D:
+			order.append(AvatarBody.MODIFIER_ORDER.find(child.name))
+	var sorted := order.duplicate()
+	sorted.sort()
+	_check("entra depois da cabeça e da mão, e antes do esconder a cabeça %s" % str(order), order == sorted and -1 not in order
+			and order.has(AvatarBody.MODIFIER_ORDER.find(&"Sway")))
+
+	var tip := _watch_tail(body)
+	await _check_sway_rates()
+
+	# O salto, o giro e a sala que anda: no quadro seguinte, o rabo está onde a pose o põe.
+	for i in 60:
+		await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+	var home: Vector3 = tip[0]
+	for jump: Transform3D in [Transform3D(Basis.IDENTITY, Vector3(40.0, 3.0, -9.0)), Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO),
+			Transform3D(Basis(Vector3.UP, 1.3), Vector3(9.0, 0.0, -4.0))]:
+		body.global_transform = jump * body.global_transform
+		body.settle()
+		var worst := 0.0
+		for i in 20:
+			await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+			worst = maxf(worst, tip[0].distance_to(home))
+		_check("salto de %.0f m e %.0f graus: o rabo sai do lugar %.1f cm" % [jump.origin.length(), rad_to_deg(jump.basis.get_euler().y), worst * 100.0], worst < 0.05)
+
+	# A qualidade e a distância, aos poucos.
+	var app := root.get_node("AppConfig")
+	var quality: String = app.get_quality()
+	for level: String in ["media", "leve"]:
+		app.set_quality(level)
+		var most := 0.0
+		for i in 40:
+			var before := sway.influence
+			await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+			most = maxf(most, absf(sway.influence - before))
+		_check("na %s, ele para aos poucos" % level, not sway.active and sway.influence == 0.0 and most < 0.06)
+		app.set_quality("alta")
+		await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+		_check("e volta aos poucos", sway.active and sway.influence > 0.0 and sway.influence < 0.06)
+		for i in 40:
+			await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+	app.set_quality(quality)
+	body.set_detail(AvatarBody.Detail.AUTO)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var shown: Array[bool] = []
+	for away: float in [AvatarSway.NEAR - 1.0, AvatarSway.NEAR + 1.0, AvatarSway.FAR + 1.0, AvatarSway.NEAR + 1.0, AvatarSway.NEAR - 1.0]:
+		camera.global_position = body.global_position + Vector3(0.0, 0.0, away)
+		for i in 40:
+			await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+		shown.append(sway.active)
+	_check("a distância tem folga: entre NEAR e FAR fica como estava %s" % str(shown), shown == ([true, true, false, false, true] as Array[bool]))
+	body.visible = false
+	await _sway_step(body, Vector3.ZERO, 1.0 / 60.0)
+	_check("escondido, não gasta nada", not sway.active)
+	body.visible = true
+	body.set_head_hidden(true)
+	_check("esconder a cabeça ainda é a última peça", body.get_skeleton().get_children().filter(func(n: Node) -> bool: return n is SkeletonModifier3D)[-1].name == &"HeadHider")
+	camera.free()
+
+	# Outro modelo: a peça de antes some.
+	body.apply_spec(AvatarSpec.new())
+	await process_frame
+	_check("ao trocar para o Clássico, ela some", body.get_sway() == null and body.get_skeleton().get_node_or_null(^"Sway") == null)
+	body.free()
+
+
+## A ponta do rabo no espaço do corpo, lida depois do último modificador, a cada quadro.
+func _watch_tail(body: AvatarBody) -> Array:
+	var tip := [Vector3.ZERO]
+	var skeleton := body.get_skeleton()
+	skeleton.skeleton_updated.connect(func() -> void:
+		if skeleton.is_inside_tree():
+			tip[0] = body.global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"Tail05"))).origin)
+	return tip
+
+
+## O mesmo caminho em cada taxa de quadros. O corpo é o que nunca anda, com a pose parada e o tempo
+## dado aqui: num que anda, arrastá-lo mexe também o quadril (os pés ficam no chão).
+func _check_sway_rates() -> void:
+	var body := AvatarBody.new()
+	body.spec = AvatarSpec.new()
+	body.spec.body = "cooltiger"
+	root.add_child(body)
+	while body.is_loading():
+		await process_frame
+	body.set_detail(AvatarBody.Detail.FULL)
+	body.set_process(false)
+	var skeleton := body.get_skeleton()
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	var tip := _watch_tail(body)
+	var home := Vector3.ZERO
+	var paths: Array[PackedVector3Array] = []
+	for rate: int in [60, 20, 300]:
+		var path := PackedVector3Array()
+		for i in rate * 3:
+			# Um segundo parado, um indo para o lado, e um parado.
+			var time := (i + 1.0) / rate - 1.0
+			body.position.x = 1.8 * clampf(time, 0.0, 1.0)
+			if i == 0:
+				body.get_sway().restart()
+			body.advance(1.0 / rate)
+			skeleton.advance(1.0 / rate)
+			await process_frame
+			if i + 1 == rate:
+				home = tip[0]
+			elif i >= rate and (i + 1) % (rate / 10) == 0:
+				path.append(tip[0])
+		paths.append(path)
+	var behind: float = home.x - paths[0][9].x
+	_check("indo para o lado, a ponta do rabo fica %.0f cm para trás, e volta" % (behind * 100.0), behind > 0.08 and paths[0][19].distance_to(home) < 0.03)
+	for k in [1, 2]:
+		var worst := 0.0
+		for i in paths[0].size():
+			worst = maxf(worst, paths[0][i].distance_to(paths[k][i]))
+		_check("a %d quadros por segundo, o mesmo caminho que a 60 (até %.1f cm; no fim da ida, %.1f)" % [[60, 20, 300][k], worst * 100.0,
+				paths[k][9].distance_to(paths[0][9]) * 100.0], worst < behind * 0.3 and paths[k][9].distance_to(paths[0][9]) < 0.02)
+	body.free()
+
+
+func _sway_step(body: AvatarBody, velocity: Vector3, delta: float) -> void:
+	body.set_process(false)  # o tempo é só o do teste
+	body.move(velocity, true)
+	body.advance(delta)
+	await process_frame
+
+
+## Quanto (graus) dobra cada junta que este esqueleto tem.
+func _bends(skeleton: Skeleton3D) -> Dictionary:
+	var found := {}
+	for side: String in ["Left", "Right"]:
+		for finger: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
+			var joints: Array = ["Metacarpal", "Proximal", "Distal"] if finger == "Thumb" else ["Proximal", "Intermediate", "Distal"]
+			for i in 3:
+				var bone := skeleton.find_bone(side + finger + joints[i])
+				if bone >= 0:
+					var turn := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion().inverse() * skeleton.get_bone_pose_rotation(bone)
+					found[[side, finger, i]] = rad_to_deg(2.0 * atan2(turn.x, turn.w))
+	return found
+
+
+## O mais longe (graus) que alguma junta está desta pose.
+func _off(bends: Dictionary, pose: Dictionary[String, Vector3], only: String = "") -> float:
+	var worst := 0.0
+	for key: Array in bends:
+		if only == "" or key[0] == only:
+			worst = maxf(worst, absf(bends[key] - pose[key[1]][key[2]]))
+	return worst
+
+
 ## Meio segundo neste movimento, a 60 quadros, até assentar; devolve as voltas por
 ## segundo que o passo dá depois disso.
 func _cadence(body: AvatarBody, velocity: Vector3) -> float:
@@ -362,7 +610,7 @@ func _check_no_direct_layers() -> void:
 ## Cada faixa do UV é a parte do corpo do nome: confere pelos ossos dos vértices.
 func _check_zones() -> void:
 	print("== as 5 partes do modelo ==")
-	var model: Node = AvatarBody.BODY_SCENES["human"].instantiate()
+	var model: Node = AvatarModel.CLASSIC_SCENE.instantiate()
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var arrays := mesh.mesh.surface_get_arrays(0)
@@ -411,31 +659,31 @@ func _share(count: Dictionary, words: Array) -> float:
 func _check_friend_npc() -> void:
 	print("== FriendNpc ==")
 	var npc_script = load("res://components/friend_npc/friend_npc.gd")
-	var plain = npc_script.new()
-	plain.friend = _fake_friend("76561190000000003", "Bia")
-	root.add_child(plain)
+	# Um amigo que escolheu o Clássico, com as cores dele (o que um encontro guardaria).
+	var chosen := _sample_spec()
+	chosen.body = AvatarSpec.CLASSIC
+	root.get_node("FriendsService")._friend_ids = PackedStringArray(["76561190000000004"])
+	root.get_node("Avatars").remember_friend("76561190000000004", chosen.to_dict())
 	var colored = npc_script.new()
 	colored.friend = _fake_friend("76561190000000004", "Davi")
-	colored.avatar = _sample_spec()
-	colored.position = Vector3(3.0, 0.0, 0.0)
 	root.add_child(colored)
 	await process_frame
 
-	var plain_mesh: MeshInstance3D = plain._body.find_children("*", "MeshInstance3D", true, false)[0]
-	_check("sem avatar: só o holograma, sem sombra",
-			(plain_mesh.material_override as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER
-			and plain_mesh.material_overlay == null
-			and plain_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var colored_mesh: MeshInstance3D = colored._body.find_children("*", "MeshInstance3D", true, false)[0]
-	_check("com avatar: as cores com o holograma por cima",
+	_check("com o Clássico: as cores com o holograma por cima, sem sombra",
 			colored_mesh.material_override == colored._body.get_palette()
-			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER)
-	_check("com avatar: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
+			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER
+			and colored_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_check("com o Clássico: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
 			.is_equal_approx(Color("d4a017")))
-	var top: Vector3 = _bone(plain._skeleton, AvatarClips.HEAD_TOP)
-	_check("o holograma continua com ~1,8 m", absf(top.y - plain._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
-	plain.queue_free()
+	var top: Vector3 = _bone(colored._body.get_skeleton(), AvatarClips.HEAD_TOP)
+	_check("o holograma continua com ~1,8 m", absf(top.y - colored._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
 	colored.queue_free()
+	root.get_node("FriendsService")._friend_ids = PackedStringArray()
+	# A escolha guardada no user:// da bateria passaria para os outros testes.
+	var avatars := root.get_node("Avatars")
+	avatars._friends.clear()
+	DirAccess.remove_absolute(avatars.folder.path_join(avatars.FRIENDS_FILE))
 	await process_frame
 
 

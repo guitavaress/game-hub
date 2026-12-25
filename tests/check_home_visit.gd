@@ -15,6 +15,11 @@ extends SceneTree
 ##   - o gesto (Fase 24.12): o jogador dança na casa dele, e a casa da visita o vê dançar;
 ##     a visita que dança perto entra no compasso dele, e quem chega depois já vê a dança;
 ##     na 1ª pessoa, sentado no chão de costas para a parede ou para a cama, a visita o vê ali;
+##   - a plaquinha (Fase 25.9): "Visita" para quem não se conhece; o nome e a foto da lista da
+##     Steam para o amigo, também com a lista e a foto chegando depois; a opção a esconde; o
+##     espelho não a mostra; nenhum nó leva o SteamID no nome;
+##   - a troca de avatar (Fase 25.9.1): o corpo muda no lugar, dos dois lados, sem trocar o
+##     visitante; e o jogador de visita abre o Provador do espelho da casa vestida;
 ##   - o config.cfg não muda.
 ## Guarda o config.cfg no começo e devolve no fim. Nenhum endereço ou código é impresso.
 
@@ -25,6 +30,9 @@ const CONFIG := "user://config.cfg"
 const INTERIOR_MASK := 1 << 19
 const REFLECTION_MASK := 1 << 18
 const LOCAL := "127.0.0.1"
+## SteamIDs falsos.
+const ID_HOST := "76561190000000001"
+const ID_GUEST := "76561190000000002"
 const AVATAR_A := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14", "hair": "#3b2a20", "shirt": "#aa0000", "pants": "#2f3b52"}}
 const AVATAR_B := {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "#2b1d14", "hair": "#3b2a20", "shirt": "#00aa00", "pants": "#2f3b52"}}
 ## A "casa de quem convida" (no lugar do config.cfg dele).
@@ -46,10 +54,12 @@ func _run() -> void:
 	await process_frame
 	_visit_script = load("res://worlds/home/home_visit.gd")
 	var app := root.get_node("AppConfig")
+	load("res://tests/quiet_friends.gd").install(root)
 	var had_config := FileAccess.file_exists(CONFIG)
 	var backup := FileAccess.get_file_as_bytes(CONFIG) if had_config else PackedByteArray()
 	for setter in ["set_home_theme", "set_home_layout", "set_home_wall_color", "set_home_neon_color"]:
 		app.call(setter, "")
+	root.get_node("AppConfig").set_view("first")  # quem senta no chão só recua na 1ª pessoa
 	var config_before := FileAccess.get_file_as_bytes(CONFIG)
 
 	print("== montagem ==")
@@ -80,7 +90,7 @@ func _run() -> void:
 	_check("quem visita começa com a própria sala", guest_home.get_profile().id == "loft")
 
 	print("== abrir a casa ==")
-	_check("abrir a casa dá OK", host.host(0, AVATAR_A) == OK)
+	_check("abrir a casa dá OK", host.host(0, AVATAR_A, ID_HOST) == OK)
 	await _pump(func() -> bool: return true)
 	var room: Dictionary = host.get_room()
 	_check("quem convida publica a sala", room == HOST_CHOICES)
@@ -89,7 +99,7 @@ func _run() -> void:
 	_check("a placa não mostra endereço nem código", _door_is_private(host_home, host))
 
 	print("== a visita entra ==")
-	guest.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, AVATAR_B)
+	guest.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, AVATAR_B, ID_GUEST)
 	await _pump(func() -> bool:
 		return (guest.get_state() == Session.State.VISITING and host_visit.get_visitor_count() == 1
 				and guest_visit.get_visitor_count() == 1 and guest_home.get_profile().id == "cabana"))
@@ -126,6 +136,7 @@ func _run() -> void:
 	_check("a placa de quem visita: de visita", guest_home.get_door_status() == "De visita")
 	_check("a placa não mostra endereço nem código (de visita)", _door_is_private(guest_home, host))
 
+	_check_plates(host_home, guest_home, host, guest_id)
 	await _check_dance(host_home, guest_home, host, guest)
 	guest_id = host.get_peers()[0]  # ela saiu e entrou de novo
 
@@ -173,6 +184,36 @@ func _run() -> void:
 			and guest_home.get_layout().id == "padrao")
 	_check("o config.cfg não mudou (nomes inválidos)", FileAccess.get_file_as_bytes(CONFIG) == config_before)
 
+	print("== o acabamento da visita ==")
+	guest.leave()
+	await _pump(func() -> bool: return host_visit.get_visitor_count() == 0)
+	guest.join("%s:%d" % [LOCAL, host.get_port()], host.get_code(), 1, {"version": 2, "body": "human", "colors": AVATAR_B["colors"],
+			"finish": AvatarSpec.MAX_FINISH, "walk": 0, "parts": PackedByteArray()}, ID_GUEST)
+	await _pump(func() -> bool: return host_visit.get_visitor_count() == 1 and guest_visit.get_visitor_count() == 1)
+	guest_id = host.get_peers()[0]
+	var dressed: MeshInstance3D = host_visit.get_visitor(guest_id).get_body().get_meshes()[0]
+	var plain: MeshInstance3D = guest_visit.get_visitor(1).get_body().get_meshes()[0]
+	_check("quem convida vê o acabamento da visita (o Desenho)", dressed.get_surface_override_material(0) is ShaderMaterial
+			and (dressed.get_surface_override_material(0) as ShaderMaterial).shader == load("res://components/avatar/avatar_finish_toon.gdshader"))
+	_check("e quem não pôs nenhum fica sem", plain.get_surface_override_material(0) == null)
+
+	print("== a troca de avatar ==")
+	var before_swap: Node3D = host_visit.get_visitor(guest_id)
+	var voice_before: Node3D = before_swap.get_voice()
+	var plate_before: Node3D = host_visit._plates[guest_id]
+	guest.set_avatar({"version": 2, "body": "cutesaurus", "colors": {}, "finish": 0, "walk": 2, "parts": PackedByteArray()})
+	host.set_avatar(AVATAR_B)
+	await _pump(func() -> bool:
+		return (before_swap.get_body()._shown.key == "cutesaurus"
+				and guest_visit.get_visitor(1).get_body().get_palette().get_shader_parameter("shirt_color") == Color("#00aa00")))
+	_check("quem convida vê o corpo novo da visita", before_swap.get_body()._shown.key == "cutesaurus" and before_swap.get_body().spec.walk == 2)
+	_check("e a visita vê as cores novas de quem convida",
+			guest_visit.get_visitor(1).get_body().get_palette().get_shader_parameter("shirt_color") == Color("#00aa00"))
+	_check("o visitante, a voz e a plaquinha são os mesmos", host_visit.get_visitor(guest_id) == before_swap
+			and before_swap.get_voice() == voice_before and host_visit._plates[guest_id] == plate_before)
+	_check("o corpo novo continua no interior e no reflexo", before_swap.get_body().get_meshes()[0].layers == INTERIOR_MASK | REFLECTION_MASK)
+	await _check_dressing_room(guest_home, guest)
+
 	print("== a visita sai ==")
 	guest.leave()
 	await _pump(func() -> bool: return host_visit.get_visitor_count() == 0 and guest_home.get_profile().id == "loft")
@@ -204,6 +245,75 @@ func _run() -> void:
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+## A plaquinha de cada um: o nome e a foto vêm da lista de quem olha.
+func _check_plates(host_home: Node3D, guest_home: Node3D, host: Variant, guest_id: int) -> void:
+	print("== a plaquinha ==")
+	var service := root.get_node("FriendsService")
+	var app := root.get_node("AppConfig")
+	var plate: Node3D = host_home.get_visit()._plates[guest_id]
+	var other: Node3D = guest_home.get_visit()._plates[1]
+	_check("sem se conhecerem: \"Visita\", sem foto", _plate_says(plate) == ["Visita", "", false] and _plate_says(other) == ["Visita", "", false])
+	var friend := SteamFriend.new()
+	friend.steam_id = ID_GUEST
+	friend.name = "Bia Falsa"
+	friend.status = SteamFriend.Status.OFFLINE  # invisível na Steam: continua tendo nome
+	friend.avatar_url = "falso.jpg"
+	service._friends = [friend] as Array[SteamFriend]
+	service._avatar_downloads[ID_GUEST] = null  # como se a foto já estivesse baixando (nada vai à rede)
+	host.set_friends(PackedStringArray([ID_GUEST]))
+	_check("a lista chega: o nome aparece, ainda sem a foto", _plate_says(plate) == ["Bia Falsa", "", false])
+	var photo := ImageTexture.create_from_image(Image.create_empty(64, 64, false, Image.FORMAT_RGB8))
+	service._avatars[ID_GUEST] = photo
+	service.avatar_ready.emit("76561190000000009", photo)
+	_check("a foto de outra pessoa não mexe nela", _plate_says(plate) == ["Bia Falsa", "", false])
+	service.avatar_ready.emit(ID_GUEST, photo)
+	_check("a foto chega depois e entra", _plate_says(plate) == ["Bia Falsa", "", true] and plate._photo.texture == photo)
+	_check("cada um vê pela própria lista: do outro lado, ainda \"Visita\"", _plate_says(other) == ["Visita", "", false])
+	friend.avatar_url = "https://x/" + SteamFriend.DEFAULT_AVATAR_HASH + ".jpg"
+	host_home.get_visit()._update_plate(guest_id)
+	_check("quem não tem foto na Steam fica só com o nome", _plate_says(plate) == ["Bia Falsa", "", false])
+
+	var body: Node3D = host_home.get_visit().get_visitor(guest_id).get_body()
+	_check("fica acima da cabeça", plate.global_position.y > body.global_position.y + body.height)
+	_check("é a mesma dos hologramas: some a 5 m", plate._plate.visibility_range_end == 5.0 and plate.size.y < 0.4)
+	var mirror_camera: Camera3D = host_home.get_furniture("espelho").get_mirror_camera()
+	_check("o espelho não a mostra (sairia ao contrário)", mirror_camera.cull_mask & plate._plate.layers == 0)
+	# Só na memória: o config.cfg não pode mudar.
+	app._config.set_value("steam", "friend_plates", false)
+	app.settings_changed.emit("steam", "friend_plates")
+	_check("a opção das Configurações a esconde", not plate.visible and not other.visible)
+	app._config.erase_section_key("steam", "friend_plates")
+	app.settings_changed.emit("steam", "friend_plates")
+	_check("e a traz de volta", plate.visible and other.visible)
+	_check("nenhum nó leva o SteamID no nome", root.find_children("*7656119*", "", true, false).is_empty())
+	host.set_friends(PackedStringArray())
+	_check("fora da lista, volta a \"Visita\", sem a foto", _plate_says(plate) == ["Visita", "", false])
+	service._friends = [] as Array[SteamFriend]
+	service._avatars.erase(ID_GUEST)
+	service._avatar_downloads.erase(ID_GUEST)
+
+
+## De visita, o espelho abre o Provador: a casa é a de quem visita, só vestida com a sala do outro.
+func _check_dressing_room(guest_home: Node3D, guest: Variant) -> void:
+	var player: Node3D = load("res://player/player.tscn").instantiate()
+	root.add_child(player)
+	var mirror: Node3D = guest_home.get_furniture("espelho")
+	player.teleport_to(mirror.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 1.5)))
+	player.set_indoors(true, guest_home.outside_hidden_layers)
+	for i in 10:
+		await process_frame
+	mirror.interact(player)
+	await _pump(func() -> bool: return mirror._focused)
+	_check("de visita, o jogador abre o Provador na casa vestida", mirror._focused and guest.get_state() == Session.State.VISITING)
+	player.leave_focus()
+	await _pump(func() -> bool: return not mirror._focused)
+	player.free()
+
+
+func _plate_says(plate: Node3D) -> Array:
+	return [plate._name_label.text, plate._state_label.text, plate._photo.visible]
 
 
 ## O jogador de verdade na casa de quem convida: o gesto sai dele, passa pela rede e chega ao

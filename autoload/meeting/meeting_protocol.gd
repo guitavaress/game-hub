@@ -13,10 +13,10 @@ extends RefCounted
 ## pacote é descartado. Nada daqui é carregado como recurso ou arquivo.
 ##
 ## Os pacotes (o "->" diz quem manda para quem):
-##   HELLO        visita -> casa    [1, versão, código, avatar]
+##   HELLO        visita -> casa    [1, versão, código, avatar, carimbo]
 ##   REFUSE       casa -> visita    [2, motivo]
-##   WELCOME      casa -> visita    [3, seu_id, sala, [[id, avatar], ...]]
-##   PEER_JOINED  casa -> visitas   [4, id, avatar]
+##   WELCOME      casa -> visita    [3, seu_id, sala, [[id, avatar, carimbo], ...]]
+##   PEER_JOINED  casa -> visitas   [4, id, avatar, carimbo]
 ##   PEER_LEFT    casa -> visitas   [5, id]
 ##   ROOM         casa -> visitas   [6, sala]
 ##   POSE         visita -> casa    [7, posição, giro, velocidade, no_chão, gesto]
@@ -24,19 +24,27 @@ extends RefCounted
 ##   BYE          os dois lados     [9]
 ##   VOICE        visita -> casa    [10, quadro, bytes]      (Fase 21.8)
 ##   PEER_VOICE   casa -> visitas   [11, id, quadro, bytes]  (Fase 21.8)
+##   AVATAR       visita -> casa    [12, avatar]             (Fase 25.9.1)
+##   PEER_AVATAR  casa -> visitas   [13, id, avatar]         (Fase 25.9.1)
 ## A voz: "quadro" é o número do pedaço de 20 ms (0 a 65535, dá a volta) e
 ## "bytes" é o pacote Opus, que quem convida repassa sem abrir. Quem toca é o
 ## autoload Voice; aqui só se confere o tamanho e a faixa.
 ## O gesto (Fase 24.12) é só um número, de 0 (nenhum) a MAX_GESTURE. Ele é um estado, e
 ## vai em toda pose: um pacote perdido se conserta no seguinte, e quem chega depois já vê
 ## a dança. Aqui só se confere a faixa; o que cada número quer dizer é do corpo.
+## O carimbo (Fase 25.9) é uma dica de quem é a pessoa, para quem já a tem na lista de amigos:
+## um pedaço do resumo do código do encontro com o SteamID dela (ver stamp()). Não é segredo
+## nem prova. Vem com STAMP_BYTES bytes, ou vazio quando o hub não diz quem é.
+## A troca de avatar (Fase 25.9.1) não leva carimbo: quem é a pessoa não muda.
 ## O HELLO e o REFUSE nunca mudam de forma (só ganham campos no fim): é por eles
 ## que duas versões diferentes do hub se entendem o bastante para recusar.
 
 ## Versão do protocolo. Mude quando um pacote mudar de forma.
 ## 2 (Fase 21.8): a voz (VOICE e PEER_VOICE) e o terceiro canal do ENet.
 ## 3 (Fase 24.12): o gesto, no fim da pose.
-const VERSION: int = 3
+## 4 (Fase 25.9): o carimbo, no fim do HELLO, do PEER_JOINED e de cada pessoa do WELCOME; e
+## a troca de avatar (AVATAR e PEER_AVATAR).
+const VERSION: int = 4
 ## Quantas pessoas cabem num encontro (quem convida + 3 visitas).
 const MAX_PEOPLE: int = 4
 ## O número de quem convida. As visitas recebem 2, 3, 4... (sem repetir).
@@ -54,6 +62,13 @@ const MAX_ROOM_BYTES: int = 1024
 const MAX_AVATAR_BYTES: int = 640
 ## O pacote com mais campos é o PEER_POSE (7).
 const MAX_FIELDS: int = 7
+
+## O carimbo: o tamanho dele e o texto fixo que abre a conta. Mudar um dos dois muda todos os
+## carimbos: pede outra VERSION. O tamanho é pequeno de propósito: quem testasse todas as contas
+## da Steam acharia umas 256 com o mesmo carimbo, e não uma só. E a chance de um estranho
+## parecer um amigo de quem tem 300 é de 1 em 56 mil.
+const STAMP_BYTES: int = 3
+const STAMP_DOMAIN: String = "game-hub/encontro/carimbo"
 
 ## A voz: o maior pacote Opus aceito (o normal é de 40 a 75 bytes) e o maior
 ## número de quadro (2 bytes: dá a volta em 65535).
@@ -82,28 +97,28 @@ const MAX_COLOR_TEXT: int = 16
 
 ## Os tipos de pacote (o primeiro campo).
 enum Kind { HELLO = 1, REFUSE = 2, WELCOME = 3, PEER_JOINED = 4, PEER_LEFT = 5, ROOM = 6, POSE = 7, PEER_POSE = 8, BYE = 9,
-		VOICE = 10, PEER_VOICE = 11 }
+		VOICE = 10, PEER_VOICE = 11, AVATAR = 12, PEER_AVATAR = 13 }
 ## Por que a casa recusou a entrada.
 enum Refusal { CODE = 1, VERSION = 2, FULL = 3, LOCKED = 4 }
 
 
 # --- Montar os pacotes -------------------------------------------------------
 
-static func hello(code: String, avatar: Dictionary) -> PackedByteArray:
-	return _encode([Kind.HELLO, VERSION, code, avatar])
+static func hello(code: String, avatar: Dictionary, my_stamp: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	return _encode([Kind.HELLO, VERSION, code, avatar, my_stamp])
 
 
 static func refuse(reason: Refusal) -> PackedByteArray:
 	return _encode([Kind.REFUSE, int(reason)])
 
 
-## peers: [[id, avatar], ...] de quem já está no encontro (com quem convida).
+## peers: [[id, avatar, carimbo], ...] de quem já está no encontro (com quem convida).
 static func welcome(your_id: int, room: Dictionary, peers: Array) -> PackedByteArray:
 	return _encode([Kind.WELCOME, your_id, room, peers])
 
 
-static func peer_joined(id: int, avatar: Dictionary) -> PackedByteArray:
-	return _encode([Kind.PEER_JOINED, id, avatar])
+static func peer_joined(id: int, avatar: Dictionary, peer_stamp: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	return _encode([Kind.PEER_JOINED, id, avatar, peer_stamp])
 
 
 static func peer_left(id: int) -> PackedByteArray:
@@ -136,6 +151,15 @@ static func peer_voice(id: int, frame: int, bytes: PackedByteArray) -> PackedByt
 	return _encode([Kind.PEER_VOICE, id, frame, bytes])
 
 
+## data: já limpo por clean_avatar().
+static func new_avatar(data: Dictionary) -> PackedByteArray:
+	return _encode([Kind.AVATAR, data])
+
+
+static func peer_new_avatar(id: int, data: Dictionary) -> PackedByteArray:
+	return _encode([Kind.PEER_AVATAR, id, data])
+
+
 static func _encode(message: Array) -> PackedByteArray:
 	return var_to_bytes(message)
 
@@ -144,10 +168,11 @@ static func _encode(message: Array) -> PackedByteArray:
 
 ## Lê um pacote sem confiar nele. Devolve {"kind": tipo, ...campos limpos}, ou {}
 ## se qualquer coisa estiver fora do formato (aí o pacote é descartado).
-## Campos de cada tipo: HELLO {version, code, avatar} (com versão diferente, só
-## {version}); REFUSE {reason}; WELCOME {your_id, room, peers: {id: avatar}};
-## PEER_JOINED {id, avatar}; PEER_LEFT {id}; ROOM {room}; POSE {pose};
-## PEER_POSE {id, pose}; BYE nenhum; VOICE {frame, bytes}; PEER_VOICE {id, frame, bytes}.
+## Campos de cada tipo: HELLO {version, code, avatar, stamp} (com versão diferente, só
+## {version}); REFUSE {reason}; WELCOME {your_id, room, peers: {id: avatar}, stamps: {id:
+## carimbo}}; PEER_JOINED {id, avatar, stamp}; PEER_LEFT {id}; ROOM {room}; POSE {pose};
+## PEER_POSE {id, pose}; BYE nenhum; VOICE {frame, bytes}; PEER_VOICE {id, frame, bytes};
+## AVATAR {avatar}; PEER_AVATAR {id, avatar}.
 static func parse(data: PackedByteArray) -> Dictionary:
 	if data.size() < 8 or data.size() > MAX_PACKET_BYTES:
 		return {}
@@ -175,10 +200,10 @@ static func parse(data: PackedByteArray) -> Dictionary:
 		Kind.WELCOME:
 			return _parse_welcome(message)
 		Kind.PEER_JOINED:
-			if message.size() == 3 and is_valid_id(message[1]):
+			if message.size() == 4 and is_valid_id(message[1]) and is_valid_stamp(message[3]):
 				var avatar := clean_avatar(message[2])
 				if not avatar.is_empty():
-					return {"kind": kind, "id": message[1], "avatar": avatar}
+					return {"kind": kind, "id": message[1], "avatar": avatar, "stamp": message[3]}
 		Kind.PEER_LEFT:
 			if message.size() == 2 and is_valid_id(message[1]):
 				return {"kind": kind, "id": message[1]}
@@ -204,6 +229,16 @@ static func parse(data: PackedByteArray) -> Dictionary:
 		Kind.PEER_VOICE:
 			if message.size() == 4 and is_valid_id(message[1]) and is_valid_voice(message[2], message[3]):
 				return {"kind": kind, "id": message[1], "frame": message[2], "bytes": message[3]}
+		Kind.AVATAR:
+			if message.size() == 2:
+				var avatar := clean_avatar(message[1])
+				if not avatar.is_empty():
+					return {"kind": kind, "avatar": avatar}
+		Kind.PEER_AVATAR:
+			if message.size() == 3 and is_valid_id(message[1]):
+				var avatar := clean_avatar(message[2])
+				if not avatar.is_empty():
+					return {"kind": kind, "id": message[1], "avatar": avatar}
 	return {}
 
 
@@ -214,12 +249,12 @@ static func _parse_hello(message: Array) -> Dictionary:
 	if version != VERSION:
 		# Outra versão: o resto pode ter outra forma. Basta saber a versão para recusar.
 		return {"kind": Kind.HELLO, "version": version}
-	if message.size() != 4 or not message[2] is String or not is_valid_code(message[2]):
+	if message.size() != 5 or not message[2] is String or not is_valid_code(message[2]) or not is_valid_stamp(message[4]):
 		return {}
 	var avatar := clean_avatar(message[3])
 	if avatar.is_empty():
 		return {}
-	return {"kind": Kind.HELLO, "version": version, "code": message[2], "avatar": avatar}
+	return {"kind": Kind.HELLO, "version": version, "code": message[2], "avatar": avatar, "stamp": message[4]}
 
 
 static func _parse_welcome(message: Array) -> Dictionary:
@@ -231,17 +266,20 @@ static func _parse_welcome(message: Array) -> Dictionary:
 	if list.is_typed() or list.size() > MAX_PEOPLE - 1:
 		return {}
 	var peers := {}
+	var stamps := {}
 	for entry: Variant in list:
-		if not entry is Array or (entry as Array).is_typed() or (entry as Array).size() != 2:
+		if not entry is Array or (entry as Array).is_typed() or (entry as Array).size() != 3:
 			return {}
 		var id: Variant = entry[0]
-		if not is_valid_id(id) or peers.has(id):
+		if not is_valid_id(id) or peers.has(id) or not is_valid_stamp(entry[2]):
 			return {}
 		var avatar := clean_avatar(entry[1])
 		if avatar.is_empty():
 			return {}
 		peers[id] = avatar
-	return {"kind": Kind.WELCOME, "your_id": message[1], "room": (message[2] as Dictionary).duplicate(true), "peers": peers}
+		stamps[id] = entry[2]
+	return {"kind": Kind.WELCOME, "your_id": message[1], "room": (message[2] as Dictionary).duplicate(true),
+			"peers": peers, "stamps": stamps}
 
 
 ## Lê os 5 campos da pose a partir de start. Tipos exatos e faixas, ou {}.
@@ -288,8 +326,10 @@ static func clean_pose(value: Variant) -> Dictionary:
 
 
 ## O avatar no formato do AvatarSpec.to_dict(), conferido e copiado:
-## {"version": int, "body": texto, "colors": {parte: texto}}. Chaves a mais são
-## ignoradas. Quem confere se a cor é uma cor de verdade é o AvatarSpec.from_dict
+## {"version": int, "body": texto, "colors": {parte: texto}} e, desde a receita 2 (Fase
+## 25.1), "finish": int, "walk": int e "parts": PackedByteArray. A receita 1 não tem os
+## três: o que falta segue faltando. As peças passam pelo mesmo AvatarSpec.clean_parts do config.cfg
+## (25.14). Chaves a mais são ignoradas. Quem confere se a cor é uma cor de verdade é o AvatarSpec.from_dict
 ## (do lado de quem desenha). Fora do formato: {}.
 static func clean_avatar(value: Variant) -> Dictionary:
 	if not value is Dictionary:
@@ -315,6 +355,19 @@ static func clean_avatar(value: Variant) -> Dictionary:
 			return {}
 		clean_colors[key] = color
 	var avatar := {"version": version, "body": body, "colors": clean_colors}
+	var numbers := {"finish": AvatarSpec.MAX_FINISH, "walk": AvatarSpec.MAX_WALK}
+	for key: String in numbers:
+		if data.has(key):
+			var number: Variant = data[key]
+			if typeof(number) != TYPE_INT or number < 0 or number > numbers[key]:
+				return {}
+			avatar[key] = number
+	if data.has("parts"):
+		var parts: Variant = data["parts"]
+		if typeof(parts) != TYPE_PACKED_BYTE_ARRAY or (parts as PackedByteArray).size() > AvatarSpec.MAX_PARTS:
+			return {}
+		# O número de peça que não existe não recusa a pessoa: vira o padrão, sozinho.
+		avatar["parts"] = AvatarSpec.clean_parts(body, parts)
 	if var_to_bytes(avatar).size() > MAX_AVATAR_BYTES:
 		return {}
 	return avatar
@@ -376,6 +429,23 @@ static func is_valid_voice(frame: Variant, bytes: Variant) -> bool:
 		return false
 	var size: int = (bytes as PackedByteArray).size()
 	return size >= 1 and size <= MAX_VOICE_BYTES
+
+
+## O CARIMBO de uma pessoa neste encontro: os primeiros STAMP_BYTES do SHA-256 do texto fixo,
+## do código e do SteamID. Quem tem o amigo na lista faz a mesma conta e o reconhece. É uma
+## dica, e não um segredo nem uma prova: quem está no encontro pode copiar o carimbo de outro,
+## e quem já desconfia de uma pessoa pode conferir se é ela. Com encontros de códigos
+## diferentes, dá para cruzar os carimbos e descobrir a conta. Sem um SteamID de verdade (17
+## dígitos), vazio.
+static func stamp(code: String, steam_id: String) -> PackedByteArray:
+	if steam_id.length() != 17 or not steam_id.is_valid_int():
+		return PackedByteArray()
+	return ("%s/%s/%s" % [STAMP_DOMAIN, code, steam_id]).sha256_buffer().slice(0, STAMP_BYTES)
+
+
+## Um carimbo que pode chegar: vazio ou com o tamanho exato, e sempre em bytes.
+static func is_valid_stamp(value: Variant) -> bool:
+	return typeof(value) == TYPE_PACKED_BYTE_ARRAY and (value as PackedByteArray).size() in [0, STAMP_BYTES]
 
 
 ## 4 dígitos, de 0 a 9 (sem sinal, espaço nem letra).

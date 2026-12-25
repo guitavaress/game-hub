@@ -21,6 +21,11 @@ extends Node3D
 ##     casa se veste no máximo uma vez por quadro;
 ##   - entrega a cada visitante o alto-falante da voz dele (Voice.speaker_for,
 ##     Fase 21.8): a voz sai da cabeça do avatar;
+##   - põe a plaquinha (NamePlate, Fase 25.9) em cada visitante: o amigo reconhecido
+##     (Meeting.get_peer_friend) mostra o nome e a foto da SUA lista da Steam; os
+##     outros, só "Visita";
+##   - quem troca de avatar no meio do encontro (Fase 25.9.1) troca de corpo no lugar: o
+##     RemoteAvatar é o mesmo, com a pose, a voz e a plaquinha;
 ##   - escreve o estado na placa da porta (Home.set_visit_status), sem endereço,
 ##     código nem nome de ninguém.
 ##
@@ -43,6 +48,7 @@ var pose_source: Callable = Callable()
 ## (as duas têm os mesmos sinais e as mesmas perguntas).
 var _meeting: Object
 var _visitors: Dictionary[int, RemoteAvatar] = {}
+var _plates: Dictionary[int, NamePlate] = {}
 ## A sala vestida agora ({} = a própria, a do config.cfg).
 var _dressed: Dictionary = {}
 ## Chegou room_changed (ou state_changed) desde o último quadro.
@@ -56,6 +62,7 @@ func _ready() -> void:
 		use_meeting(get_node_or_null("/root/Meeting"))
 	if home != null:
 		home.choices_changed.connect(_on_choices_changed)
+	FriendsService.avatar_ready.connect(_on_photo_ready)
 
 
 ## Liga a casa a outro encontro (o teste usa uma MeetingSession). As visitas do
@@ -71,6 +78,8 @@ func use_meeting(meeting: Object) -> void:
 	_meeting.connect("peer_joined", _on_peer_joined)
 	_meeting.connect("peer_left", _on_peer_left)
 	_meeting.connect("peer_pose", _on_peer_pose)
+	_meeting.connect("peer_friend_changed", _update_plate)
+	_meeting.connect("peer_avatar_changed", _on_peer_avatar_changed)
 	_meeting.connect("room_changed", _on_room_changed)
 	for id: int in _meeting.call("get_peers"):
 		_on_peer_joined(id)
@@ -263,7 +272,35 @@ func _on_peer_joined(id: int) -> void:
 	if voice != null:
 		visitor.attach_voice(voice.call("speaker_for", id))
 	_visitors[id] = visitor
+	_plates[id] = NamePlate.new()
+	visitor.attach_plate(_plates[id])
+	_update_plate(id)
 	_update_door()
+
+
+## O nome e a foto vêm sempre da sua lista de amigos, e nunca da rede.
+func _update_plate(id: int) -> void:
+	if not _plates.has(id):
+		return  # ainda está chegando: o peer_joined vem logo depois
+	var friend := FriendsService.get_friend(_meeting.call("get_peer_friend", id))
+	var photo: Texture2D = null
+	if friend != null and friend.has_custom_avatar():
+		photo = FriendsService.get_avatar(friend)
+	_plates[id].set_text(friend.name if friend != null else "Visita", "", NamePlate.NAME_COLOR)
+	_plates[id].set_photo(photo)
+
+
+## A foto de um amigo acabou de baixar.
+func _on_photo_ready(steam_id: String, _texture: Texture2D) -> void:
+	for id in _plates:
+		if _meeting.call("get_peer_friend", id) == steam_id:
+			_update_plate(id)
+
+
+func _on_peer_avatar_changed(id: int) -> void:
+	var visitor: RemoteAvatar = _visitors.get(id)
+	if visitor != null:
+		visitor.setup(_meeting.call("get_peer_avatar", id))
 
 
 func _on_peer_left(id: int) -> void:
@@ -280,6 +317,7 @@ func _on_peer_pose(id: int, pose: Dictionary) -> void:
 func _remove_visitor(id: int) -> void:
 	var visitor: RemoteAvatar = _visitors.get(id)
 	_visitors.erase(id)
+	_plates.erase(id)
 	if visitor != null:
 		remove_child(visitor)
 		visitor.queue_free()
@@ -343,6 +381,7 @@ func _disconnect_meeting() -> void:
 	if _meeting == null:
 		return
 	for pair: Array in [["state_changed", _on_state_changed], ["peer_joined", _on_peer_joined],
-			["peer_left", _on_peer_left], ["peer_pose", _on_peer_pose], ["room_changed", _on_room_changed]]:
+			["peer_left", _on_peer_left], ["peer_pose", _on_peer_pose], ["room_changed", _on_room_changed],
+			["peer_friend_changed", _update_plate], ["peer_avatar_changed", _on_peer_avatar_changed]]:
 		if _meeting.is_connected(pair[0], pair[1]):
 			_meeting.disconnect(pair[0], pair[1])

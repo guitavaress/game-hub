@@ -8,7 +8,7 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 | Nome | Modelo | Papel |
 |---|---|---|
 | **Opus** | Claude Opus 5.6 (`claude-opus-5-6`) | coordenar a fase, planejar, fazer as subetapas grandes (integração, geometria, shader), a revisão visual e a revisão de risco |
-| **Sonnet** | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | as subetapas pequenas, de escopo fechado |
+| **Sonnet** | Claude Sonnet 5.6 (`claude-sonnet-5-6`) | as subetapas pequenas, de escopo fechado |
 | **Haiku** | Claude Haiku 5.5 (`claude-haiku-5-5`) | o mecânico e a leitura: explorar arquivos, rodar a bateria e relatar, texto de README e ROADMAP, licenças e créditos |
 
 | Momento | Quem | Esforço | Onde |
@@ -42,7 +42,7 @@ Com o Orca aberto (`orca status` confere), escreva o prompt num arquivo fora do 
 ```bash
 # worker num worktree novo, sempre a partir da branch da fase
 orca worktree create --repo path:C:/Projetos/game-hub --name <nome> --branch worktree/<nome> \
-  --base-branch fase-N --agent claude --model claude-sonnet-5-5 --effort medium \
+  --base-branch fase-N --agent claude --model claude-sonnet-5-6 --effort medium \
   --prompt "$(cat <arquivo>)" --json
 # worker no checkout principal (trilha A)
 orca agent launch --agent claude --worktree path:C:/Projetos/game-hub \
@@ -59,7 +59,7 @@ orca agent launch --agent claude --worktree path:C:/Projetos/game-hub \
 - **Sobras em `C:/Users/gui_t/orca/workspaces/.orca-preparing/`** (travadas, com HEAD solto) saem só se o processo do Orca que as travou não existe mais (o número depois de `orca-create-preparation:v1:` em `.git/worktrees/*/locked`) e se estão limpas: `git worktree unlock <pasta>`, `git worktree remove <pasta>`, `git worktree prune`.
 
 ## A fila da Godot
-O `user://` real é um só para todos os worktrees, e a fila deixa uma Godot de teste por vez. O `run_tests.sh` entra nela sozinho; capturas, medidas e todo `godot -s` à mão rodam por `bash tools/com_trava.sh <comando...>`. Quem chega com a vez ocupada avisa e espera sozinho. Detalhes em [tests/README.md](../tests/README.md).
+Os testes da bateria rodam em **até 4 pistas ao mesmo tempo**, somando todos os worktrees, cada uma com o seu `user://`; o `run_tests.sh` e o `godot_da_bateria.sh --headless` entram nelas sozinhos. Capturas, medidas e todo `godot -s` à mão rodam por `bash tools/com_trava.sh <comando...>`, com a máquina só para eles: esperam só os testes que já começaram, e não a bateria inteira. Quem chega com a vez ocupada avisa e espera. Quem mexe na fila roda `bash tools/testar_pistas.sh`. Detalhes em [tests/README.md](../tests/README.md).
 
 **A prova com janela da troca de casa (Fase 24.1).** A bateria roda sem janela, e sem janela a Godot não acusa o defeito de camada e luz que fecha o hub ao trocar a casa. Por isso, **no desktop, antes de cada merge que mexe em corpo (`AvatarBody`, `PlayerAvatar`), luz da casa ou camada de desenho**, rode `bash tools/provar_troca_de_casa.sh` (com janela, ~1 minuto, na fila, sempre às 22h do hub: de dia as luzes da praça estão apagadas e o defeito não aparece). Ela termina com `PROVA OK` ou com `FALHOU` e o motivo (aviso "did not unpair", queda, praça sem luz acesa ou falta da linha final).
 

@@ -2,6 +2,32 @@
 
 As palavras do mundo do hub, como o dono e os agentes as usam. Cada palavra tem um sentido só. Este arquivo não guarda decisão nem detalhe de código: isso mora nos planos (`docs/plans/`) e nas [invariantes](INVARIANTES.md).
 
+## A cidade
+
+**Conta**:
+Todos os jogos que o jogador tem na Steam, instalados ou não.
+_Evite_: biblioteca (serve para os dois sentidos), catálogo
+
+**Disco**:
+Os jogos da **Conta** que estão instalados e abrem na hora.
+_Evite_: biblioteca, instalados
+
+**Porta acesa**:
+A porta de um jogo que está no **Disco**: entrar nela abre o jogo.
+_Evite_: porta ativa, prédio pronto
+
+**Porta apagada**:
+A porta de um jogo da **Conta** que não está no **Disco**: a casa já está de pé, e dali se pede a instalação.
+_Evite_: terreno, tapume, canteiro de obra
+
+**Equipe da luz**:
+Os robozinhos que instalam a luz numa **Porta apagada** enquanto o jogo baixa. Quando terminam, ela vira **Porta acesa**.
+_Evite_: obra, andaime, NPC
+
+**Prédio gigante**:
+A maior construção de um bairro, visível de longe, onde ficam os jogos da **Conta** que não têm casa própria.
+_Evite_: castelo (é só o da vila), marco (o marco é outra peça, e cresce com as horas)
+
 ## A casa
 
 **Casa**:
@@ -83,3 +109,37 @@ _Evite_: menu de emotes, menu rápido
 **Dançar junto**:
 Dois **Corpos** próximos na mesma dança e no mesmo compasso.
 _Evite_: dança em grupo, sincronizar
+
+## O avatar
+
+**Avatar**:
+A aparência escolhida para o **Corpo**. Ela vem de um de três caminhos: um **Personagem**, um **Avatar montado** ou um **Avatar trazido**.
+_Evite_: boneco, skin
+
+**Personagem**:
+Um **Avatar** pronto, que se escolhe sem montar nada: o tigre, o robô, o astronauta.
+_Evite_: preset, modelo, skin
+
+**Galeria**:
+O conjunto dos **Personagens** que vêm com o hub.
+_Evite_: catálogo, loja
+
+**Avatar montado**:
+O **Avatar** que o jogador faz peça por peça: o corpo, o rosto, o cabelo e a roupa.
+_Evite_: customizado, avatar padrão
+
+**Avatar trazido**:
+O **Avatar** que vem de um arquivo do próprio jogador.
+_Evite_: importado, VRM (é o formato do arquivo)
+
+**Acabamento**:
+O material que cobre o **Avatar** inteiro e serve em qualquer um: neon, ouro, argila ou contorno de desenho.
+_Evite_: filtro, efeito, shader
+
+**Plaquinha**:
+A foto, o nome e o estado de um amigo, acima da cabeça dele.
+_Evite_: bubble, balão, etiqueta
+
+**Provador**:
+O espelho da **Casa** em uso para trocar de **Avatar**.
+_Evite_: guarda-roupa, editor, vestiário

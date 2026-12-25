@@ -40,6 +40,10 @@ steam_id=""
 
 ; false = não mostrar amigos (e não avisar sobre a chave).
 friends_enabled=true
+
+; Foto e nome acima da cabeça dos amigos: true ou false. Desligado, ainda dá
+; para ver quem é olhando para o amigo.
+friend_plates=true
 """
 
 ## Seção de áudio (fase 6), acrescentada do mesmo jeito.
@@ -132,6 +136,7 @@ const AVATAR_SECTION_TEXT: String = """
 [avatar]
 
 ; O seu avatar: o corpo e a cor de cada parte, como "#rrggbb".
+; O corpo: "human" (o Clássico) ou um personagem, como "astronauta".
 ; Vazio = a cor padrão. As partes: pele (skin: rosto, braços, mãos e pés),
 ; olhos e sobrancelhas (eyes), cabelo (hair), camiseta (shirt) e calça (pants).
 body="human"
@@ -141,6 +146,12 @@ hair=""
 shirt=""
 pants=""
 """
+## Num config.cfg novo, o avatar é o astronauta (Fase 25.1). O arquivo de antes que não tem a
+## seção é de quem já usava o hub: ganha a de cima, com o Clássico.
+const FIRST_AVATAR_LINE: String = "body=\"astronauta\""
+
+## As linhas da seção [avatar] que não são cores.
+const AVATAR_KEYS: Array[String] = ["body", "finish", "walk", "parts"]
 
 ## Seção dos apps (Fase 14.2), acrescentada do mesmo jeito.
 const APPS_SECTION_TEXT: String = """
@@ -508,28 +519,44 @@ func set_home_neon_color(html: String) -> void:
 
 
 ## O avatar (seção [avatar], Fase 13.6), no formato do AvatarSpec.to_dict():
-##   {"version": 1, "body": "human", "colors": {"skin": "#c68e64", "eyes": "", ...}}
-## O AppConfig guarda só os textos e não sabe quais são as partes: "colors"
-## traz cada linha da seção que não seja "body" ("" = a cor padrão). Quem
-## entende as cores é o AvatarSpec.from_dict.
+##   {"version": 2, "body": "human", "colors": {"skin": "#c68e64", ...},
+##    "finish": 0, "walk": 0, "parts": "0a1b"}
+## Só o autoload Avatars usa esta função e a de baixo. O AppConfig não sabe quais são as cores:
+## "colors" traz cada linha escrita da seção que não seja uma das outras chaves (vazia = a cor
+## padrão, e fica de fora). As peças moram em hexadecimal. Quem confere é o AvatarSpec.from_dict.
 func get_avatar() -> Dictionary:
 	var colors := {}
 	if _config.has_section("avatar"):
 		for key in _config.get_section_keys("avatar"):
-			if key != "body":
-				colors[key] = str(_config.get_value("avatar", key, "")).strip_edges()
+			var color := str(_config.get_value("avatar", key, "")).strip_edges()
+			if not key in AVATAR_KEYS and not color.is_empty():
+				colors[key] = color
 	var body := str(_config.get_value("avatar", "body", "human")).strip_edges().to_lower()
-	return {"version": 1, "body": body, "colors": colors}
+	return {"version": 2, "body": body, "colors": colors, "finish": _config.get_value("avatar", "finish", 0),
+			"walk": _config.get_value("avatar", "walk", 0), "parts": _config.get_value("avatar", "parts", "")}
 
 
-## Grava o avatar (o mesmo formato do get_avatar), uma linha por cor, e avisa
-## uma vez só: settings_changed("avatar", "colors").
+## Grava o avatar inteiro (o formato do AvatarSpec.to_dict), uma linha por cor, e avisa
+## uma vez só: settings_changed("avatar", "colors"). A cor que não veio volta à padrão.
 func set_avatar(data: Dictionary) -> void:
-	_set_option("avatar", "body", str(data.get("body", "human")).strip_edges().to_lower(), false)
-	var colors: Variant = data.get("colors", {})
-	if colors is Dictionary:
-		for key: Variant in colors:
-			_set_option("avatar", str(key), str(colors[key]).strip_edges(), false)
+	var parts: Variant = data.get("parts", "")
+	var rows := {
+		"body": str(data.get("body", "human")).strip_edges().to_lower(),
+		"finish": int(data.get("finish", 0)),
+		"walk": int(data.get("walk", 0)),
+		"parts": parts.hex_encode() if parts is PackedByteArray else str(parts),
+	}
+	if _config.has_section("avatar"):
+		for key in _config.get_section_keys("avatar"):
+			if not rows.has(key):
+				rows[key] = ""
+	var colors: Dictionary = data.get("colors", {})
+	for key: String in colors:
+		rows[key] = str(colors[key]).strip_edges()
+	for key: String in rows.keys():
+		if var_to_str(_config.get_value("avatar", key, "")) == var_to_str(rows[key]):
+			rows.erase(key)  # só as linhas que mudaram
+	_set_options("avatar", rows)
 	settings_changed.emit("avatar", "colors")
 
 
@@ -602,6 +629,16 @@ func are_friends_enabled() -> bool:
 	return bool(_config.get_value("steam", "friends_enabled", true))
 
 
+## Foto e nome acima dos amigos? (Fase 25.7.) Padrão: sim, também para quem tem
+## um config.cfg de antes da opção existir (sem a linha).
+func get_friend_plates() -> bool:
+	return bool(_config.get_value("steam", "friend_plates", true))
+
+
+func set_friend_plates(on: bool) -> void:
+	_set_option("steam", "friend_plates", on)
+
+
 ## Grava as opções de amigos (pelo menu de pausa). A chave é SEGREDO: vai só
 ## para o config.cfg deste PC, nunca para a tela nem para o log.
 func set_friends_settings(api_key: String, steam_id: String, enabled: bool) -> void:
@@ -634,19 +671,32 @@ func get_category_override(app_id: int) -> String:
 
 ## Muda uma opção: na memória, no arquivo (só a linha dela) e avisa.
 func _set_option(section: String, key: String, value: Variant, notify: bool = true) -> void:
-	_config.set_value(section, key, value)
-	if not _read_only:
-		_write_option_to_file(section, key, value)
+	_set_options(section, {key: value})
 	if notify:
 		settings_changed.emit(section, key)
 
 
-## Troca no arquivo SÓ a linha "chave=valor" da opção, dentro da seção certa.
+## Muda várias opções de uma seção (chave → valor), com UMA gravação do arquivo. Quem chama avisa.
+func _set_options(section: String, values: Dictionary) -> void:
+	for key: String in values:
+		_config.set_value(section, key, values[key])
+	if _read_only or values.is_empty():
+		return
+	var text := FileAccess.get_file_as_string(CONFIG_PATH)
+	if FileAccess.get_open_error() != OK:
+		# Gravar agora apagaria o resto do arquivo.
+		push_warning("Não consegui ler %s: a mudança só vale até fechar o hub." % CONFIG_PATH)
+		return
+	for key: String in values:
+		text = "\n".join(_with_option(text.split("\n"), section, key, values[key]))
+	_save_text(text)
+
+
+## Troca SÓ a linha "chave=valor" da opção, dentro da seção certa.
 ## Se a opção não existir, ela entra logo abaixo do nome da seção; se a seção
 ## não existir, ela entra no fim. Os comentários ficam como estão.
-func _write_option_to_file(section: String, key: String, value: Variant) -> void:
+func _with_option(lines: PackedStringArray, section: String, key: String, value: Variant) -> PackedStringArray:
 	var line_text := "%s=%s" % [key, var_to_str(value)]
-	var lines := FileAccess.get_file_as_string(CONFIG_PATH).split("\n")
 	var section_line := -1
 	var current := ""
 	for i in lines.size():
@@ -657,21 +707,20 @@ func _write_option_to_file(section: String, key: String, value: Variant) -> void
 				section_line = i
 		elif current == section and (line.begins_with(key + "=") or line.begins_with(key + " =")):
 			lines[i] = line_text
-			_save_lines(lines)
-			return
+			return lines
 	if section_line == -1:
 		lines.append_array(["", "[%s]" % section, "", line_text])
 	else:
 		lines.insert(section_line + 1, line_text)
-	_save_lines(lines)
+	return lines
 
 
-func _save_lines(lines: PackedStringArray) -> void:
+func _save_text(text: String) -> void:
 	var file := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
 	if file == null:
 		push_warning("Não consegui gravar %s." % CONFIG_PATH)
 		return
-	file.store_string("\n".join(lines))
+	file.store_string(text)
 	file.close()
 
 
@@ -680,7 +729,7 @@ func _write_default_file() -> void:
 	if file == null:
 		push_warning("Não consegui criar %s." % CONFIG_PATH)
 		return
-	file.store_string(DEFAULT_CONFIG_TEXT)
+	file.store_string(DEFAULT_CONFIG_TEXT + AVATAR_SECTION_TEXT.replace("body=\"human\"", FIRST_AVATAR_LINE))
 	file.close()
 
 

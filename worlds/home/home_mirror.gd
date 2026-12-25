@@ -12,6 +12,8 @@ extends Node3D
 ##     pequeno. O recorte dela (projeção FRUSTUM com deslocamento) bate com a
 ##     moldura, e o plano de corte fica no vidro: nada atrás da parede aparece;
 ##   - o vidro mostra essa imagem espelhada na horizontal;
+##   - Fase 25.2: o reflexo tem a luz ambiente da sala e uma luz só dele (a do
+##     rosto); as luminárias ele não vê, e assim fica barato;
 ##   - Fase 23.5: o espelho não vê a cidade. Onde fica a janela, ele vê o
 ##     retrato que a casa põe atrás do vidro (na camada do reflexo), com o
 ##     vidro de verdade (as gotas, o véu) na frente;
@@ -19,12 +21,17 @@ extends Node3D
 ##     vidro, na frente dele e com o vidro na tela. Fora disso fica desligado e
 ##     o vidro guarda a última imagem. Na Leve, desenha um quadro sim, um não.
 ##
-## O PROVADOR (Fase 13.11): olhar o espelho e apertar E foca nele
-## (player.focus_on): a câmera recua e se afasta para o lado, o seu avatar fica
-## parado em frente ao vidro (o corpo pede a pose: hold_pose; a câmera do
-## jogador também o vê) e o painel (AvatarPanel) aparece à direita, com os
-## visuais e as cores prontas. Esc volta. Quem tem o foco é o espelho, que cumpre
-## o mesmo contrato da tela do computador (get_camera_pose e set_focused).
+## O PROVADOR (Fase 13.11; a 25.4 o virou para você): olhar o espelho e apertar E
+## foca nele (player.focus_on). Quem tem o foco é o espelho, que cumpre o mesmo
+## contrato da tela do computador (get_camera_pose e set_focused):
+##   - a câmera vai a um lugar e não se mexe mais. Ela fica de lado, para o corpo não
+##     tapar o reflexo: da esquerda para a direita, o avatar inteiro, o espelho com as
+##     costas dele e o painel (AvatarPanel). O lugar sai do FOV e do formato da tela;
+##   - o seu avatar fica em frente ao vidro (hold_pose; a câmera do jogador também o
+##     vê), vira-se para você e gira com o mouse (arrastando) ou com o analógico direito,
+##     com um pouco de inércia;
+##   - a luz do provador só existe nesse tempo;
+##   - Esc (ou B) volta, e o corpo volta ao jogador.
 ##
 ## Convenção: a origem fica no chão, no meio do espelho, e a FRENTE (+Z) aponta
 ## para dentro da sala.
@@ -43,17 +50,53 @@ const FRAME_WOOD: Color = Color(0.22, 0.14, 0.08)
 ## cantos escuros, e o espelho precisa de luz para quem se olha nele.
 const SCONCE_COLOR: Color = Color(1.0, 0.78, 0.55)
 const SCONCE_ENERGY: float = 1.1
+## O brilho da barra (Fase 25.2), de dia; à noite a casa o baixa sozinha
+## (Home.GLOW_NIGHT_SCALE). Parece acesa e fica abaixo do que o glow espalha (só
+## por volta das 18h30 passa um pouco): acima disso, o halo vira um véu por cima
+## do vidro (a medida: tools/medir_brilho_espelho.gd).
+const SCONCE_GLOW: float = 0.9
+## Na Leve não há olho automático que abra à noite nem glow largo: com o brilho de
+## cima, a barra pareceria apagada.
+const SCONCE_GLOW_LIGHT: float = 2.6
+## A luz do rosto (Fase 25.2): só o espelho a vê. Fica ATRÁS do vidro e um pouco
+## de lado, para chegar quase igual a quem está perto (o provador) e longe.
+const FACE_LIGHT_SPOT: Vector3 = Vector3(0.6, 1.8, -1.0)
+const FACE_LIGHT_ENERGY: float = 6.0
+const FACE_LIGHT_RANGE: float = 5.0
+## O filme do reflexo (Fase 25.2): uma curva suave, em vez de cortar no branco. Até
+## FILM_WHITE vezes o branco ainda há detalhe; a exposição devolve aos tons médios o
+## que a curva tira (o corpo no vidro tem o brilho dele visto sem o espelho).
+const FILM_WHITE: float = 3.0
+const FILM_EXPOSURE: float = 1.35
 ## Até onde (m, do jogador ao vidro, medido no chão) o espelho desenha.
 const ACTIVE_DISTANCE: float = 4.5
 ## Até onde (m) a câmera do espelho enxerga além do vidro.
 const MIRROR_FAR: float = 12.0
-## Provador: de quanto (m) a câmera recua do vidro, quanto ela se afasta para o
-## lado (o espelho fica à esquerda, e o painel à direita) e a altura dela.
-const FOCUS_DISTANCE: float = 2.4
-const FOCUS_SIDE: float = 1.0
-const FOCUS_HEIGHT: float = 1.25
-## Onde o avatar fica parado no provador, na frente do vidro.
-const FITTING_SPOT: float = 1.1
+## Onde o avatar fica no provador: em frente ao vidro e um pouco para o lado.
+const FITTING_SPOT: Vector3 = Vector3(-0.4, 0.0, 1.2)
+## De que lado do corpo a câmera fica (graus, a partir da frente do vidro), a altura
+## dela e quanto (m) da altura cabe no quadro na distância do corpo: o avatar mais alto,
+## com o chapéu, e uma folga.
+const VIEW_ANGLE: float = 45.0
+const VIEW_HEIGHT: float = 1.02
+const VIEW_TALL: float = 2.65
+## O giro do avatar: a virada da chegada (rad/s), o arrasto (rad por pixel), o analógico
+## no fim do curso (rad/s), quanto (s) a inércia leva para sumir quase toda e a maior
+## velocidade dela (rad/s): um puxão no mouse não faz o avatar rodopiar.
+const ENTER_TURN_SPEED: float = 3.6
+const DRAG_TURN: float = 0.01
+const STICK_TURN: float = 3.5
+const SPIN_TIME: float = 0.18
+const SPIN_MAX: float = 5.0
+## A luz do provador, a partir dos pés do corpo e virada com a câmera: do alto e um
+## pouco de lado, para o rosto ter volume. A força é menor de dia, quando a sala já é clara.
+const FITTING_LIGHT_SPOT: Vector3 = Vector3(-0.7, 2.3, 1.7)
+const FITTING_LIGHT_DAY: float = 0.6
+const FITTING_LIGHT_NIGHT: float = 2.6
+## Um personagem de cada tipo de material (o comum, o transparente e o com relevo e metal).
+## Na primeira vez num computador, a placa leva uns 100 ms para preparar cada tipo, e a tela
+## trava. O espelho os prepara ao nascer, no primeiro segundo da abertura do hub.
+const WARM_UP: Array[String] = ["skelly", "astronacho", "astronauta"]
 ## Dica do E no cartão.
 const ACTION_TEXT: String = "{interact} para trocar de roupa"
 const GLASS_SHADER: Shader = preload("res://worlds/home/home_mirror.gdshader")
@@ -62,12 +105,21 @@ var _viewport: SubViewport
 var _camera: Camera3D
 var _environment: Environment
 var _glass: MeshInstance3D
+var _sconce_material: StandardMaterial3D
 var _active: bool = false
 var _every_other_frame: bool = false
 var _frame: int = 0
 var _focused: bool = false
 var _player: Node = null
 var _panel: AvatarPanel
+var _fitting_light: SpotLight3D
+## O giro do avatar no provador: quanto (rad) falta da virada da chegada, e a
+## velocidade (rad/s) de agora.
+var _enter_turn: float = 0.0
+var _spin: float = 0.0
+## Os materiais dos personagens já foram preparados? Vale para o hub inteiro: outra casa
+## tem outro espelho, mas a placa já os conhece.
+static var _warm: bool = false
 
 
 func _ready() -> void:
@@ -78,9 +130,11 @@ func _ready() -> void:
 	_build_look_area()
 	_panel = AvatarPanel.new()
 	_panel.name = "AvatarPanel"
+	_panel.walk_chosen.connect(_on_walk_chosen)
 	add_child(_panel)
 	_apply_quality()
 	AppConfig.settings_changed.connect(_on_settings_changed)
+	_warm_up()
 
 
 ## Esc no provador volta para a sala (a tela do computador faz o mesmo).
@@ -93,7 +147,9 @@ func _input(event: InputEvent) -> void:
 			_player.leave_focus()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _focused:
+		_turn_avatar(delta)
 	var player := _find_player()
 	var camera := player.get_viewport().get_camera_3d() if player != null else null
 	var on := camera != null and _should_draw(player, camera)
@@ -121,11 +177,20 @@ func interact(player: Node) -> void:
 		player.focus_on(self)
 
 
-## Onde a câmera fica no provador: de frente para o vidro, recuada e deslocada
-## para o lado, para o painel não cobrir o espelho.
-func get_camera_pose(_fov_degrees: float, _aspect: float) -> Transform3D:
-	var spot := to_global(Vector3(FOCUS_SIDE, FOCUS_HEIGHT, FOCUS_DISTANCE))
-	return Transform3D(global_basis.orthonormalized(), spot)
+## Onde a câmera fica no provador. A distância sai do FOV (o corpo inteiro cabe na
+## altura), e o giro dela põe o corpo no meio do que o painel deixa livre.
+func get_camera_pose(fov_degrees: float, aspect: float) -> Transform3D:
+	var tall := tan(deg_to_rad(fov_degrees) / 2.0)
+	var aside := atan((_panel.free_share() - 1.0) * tall * aspect)
+	var away := VIEW_TALL / 2.0 / tall / cos(aside)
+	var spot := FITTING_SPOT + _to_viewer() * away + Vector3.UP * VIEW_HEIGHT
+	var look := Basis(Vector3.UP, deg_to_rad(VIEW_ANGLE) + aside)
+	return global_transform.orthonormalized() * Transform3D(look, spot)
+
+
+## Do corpo no provador para a câmera, no chão (no espaço do espelho).
+static func _to_viewer() -> Vector3:
+	return Vector3.BACK.rotated(Vector3.UP, deg_to_rad(VIEW_ANGLE))
 
 
 func set_focused(on: bool, player: Node = null) -> void:
@@ -135,14 +200,52 @@ func set_focused(on: bool, player: Node = null) -> void:
 	var avatar := _avatar_of(player if on else _player)
 	if avatar != null:
 		if on:
-			# O avatar fica parado na frente do vidro, de frente para ele (a
-			# câmera do jogador está noutro lugar). +Z do corpo = para o vidro.
-			avatar.hold_pose(Transform3D(Basis.looking_at(get_normal()), to_global(Vector3(0.0, 0.0, FITTING_SPOT))))
+			# Chega de frente para o vidro (+Z do corpo = para o vidro) e vira-se para a
+			# câmera pelo lado mais curto (_turn_avatar).
+			avatar.hold_pose(Transform3D(Basis.looking_at(get_normal()), to_global(FITTING_SPOT)))
+			_enter_turn = deg_to_rad(VIEW_ANGLE - 180.0)
+			_spin = 0.0
 		else:
 			avatar.release_pose()
 	_player = player if on else null
+	if on:
+		_build_fitting_light()
+	else:
+		_fitting_light.queue_free()
 	_panel.show_panel(on)
 	focus_changed.emit(on)
+
+
+## Um quadro do provador: a virada da chegada, com os pés, até você mexer; depois, o
+## mouse leva o corpo junto, o analógico pede uma velocidade, e a inércia faz o resto.
+func _turn_avatar(delta: float) -> void:
+	var avatar := _avatar_of(_player)
+	if avatar == null or delta <= 0.0:
+		return
+	_panel.set_loading(avatar.get_full_body().is_loading())
+	_set_fitting_energy()
+	var stick := Input.get_axis("look_left", "look_right")
+	var dragging := _panel.is_dragging()
+	var drag := _panel.take_drag() * DRAG_TURN
+	if dragging or drag != 0.0 or stick != 0.0:
+		_enter_turn = 0.0
+	if _enter_turn != 0.0:
+		var step := clampf(_enter_turn, -ENTER_TURN_SPEED * delta, ENTER_TURN_SPEED * delta)
+		_enter_turn -= step
+		avatar.turn_pose(step, true)
+		return
+	var goal := clampf(drag / delta, -SPIN_MAX, SPIN_MAX) if dragging else stick * STICK_TURN
+	_spin = lerpf(_spin, goal, 1.0 - exp(-delta / (0.05 if dragging or stick != 0.0 else SPIN_TIME)))
+	var turn := drag if dragging or drag != 0.0 else _spin * delta
+	if absf(turn) > 0.0001:
+		avatar.turn_pose(turn)
+
+
+## Um jeito de andar escolhido no painel: o avatar anda no lugar, para mostrá-lo.
+func _on_walk_chosen() -> void:
+	var avatar := _avatar_of(_player)
+	if avatar != null:
+		avatar.walk_in_place()
 
 
 func is_focused() -> bool:
@@ -199,7 +302,8 @@ func _should_draw(player: Node3D, camera: Camera3D) -> bool:
 		return false
 	var body := player.global_position
 	body.y = center.y  # a distância no chão (a altura do olho não importa)
-	if (body - center).dot(get_normal()) < 0.1 or body.distance_to(center) > ACTIVE_DISTANCE:
+	# No provador, quem está na frente do vidro é o avatar, esteja o jogador onde estiver.
+	if not _focused and ((body - center).dot(get_normal()) < 0.1 or body.distance_to(center) > ACTIVE_DISTANCE):
 		return false
 	for corner in _glass_corners():
 		if camera.is_position_in_frustum(corner):
@@ -272,11 +376,18 @@ func _on_settings_changed(section: String, key: String) -> void:
 		_apply_quality()
 
 
-## Resolução do reflexo e o "um quadro sim, um não" vêm da qualidade.
+## A resolução do reflexo, o "um quadro sim, um não" e o brilho da barra vêm da qualidade.
 func _apply_quality() -> void:
 	var level := AppConfig.get_quality()
 	_viewport.size = GraphicsQuality.mirror_resolution(level)
 	_every_other_frame = GraphicsQuality.mirror_every_other_frame(level)
+	# A casa guarda o brilho de dia da barra na marca dela e o acerta com a hora.
+	var glow := SCONCE_GLOW if GraphicsQuality.cinema_light(level) else SCONCE_GLOW_LIGHT
+	_sconce_material.set_meta(Home.GLOW_ENERGY_META, glow)
+	_sconce_material.emission_energy_multiplier = glow
+	var home := get_parent() as Home
+	if home != null and home.is_node_ready():
+		home.set_night(home.get_night())
 
 
 # --- Montagem -------------------------------------------------------------------
@@ -301,9 +412,21 @@ func _build_frame() -> void:
 
 ## A arandela: uma barra acesa logo acima da moldura e a luz quente que ela faz,
 ## na frente do vidro (sem sombra).
+## Fase 25.2: a cor de base da barra é PRETA. A luz fica a um palmo dela, e uma
+## base clara, acesa por essa luz, passava do limiar do glow com qualquer brilho.
+## A LUZ DO ROSTO (25.2): uma câmera só enxerga as luzes das camadas ("layers") do
+## cull_mask dela, e a do espelho não vê a camada 1, a de fábrica. Nenhuma luz da
+## sala chegava ao reflexo: o corpo só tinha a luz ambiente, chapado e azulado.
+## Esta fica só na camada do reflexo: acende o que se vê no vidro, e a sala não
+## clareia. A light_cull_mask fica a de fábrica (longe do defeito da 24.1).
 func _build_sconce(top: float) -> void:
+	_sconce_material = StandardMaterial3D.new()
+	_sconce_material.albedo_color = Color.BLACK
+	_sconce_material.metallic_specular = 0.0
+	_sconce_material.emission_enabled = true
+	_sconce_material.emission = SCONCE_COLOR  # a força: _apply_quality
 	HomeDecor.make_box(self, "MirrorSconce", Vector3(GLASS_SIZE.x * 0.7, 0.04, 0.08),
-			Vector3(0.0, top + 0.08, 0.06), HomeMaterials.glow(SCONCE_COLOR, 3.0), false)
+			Vector3(0.0, top + 0.08, 0.06), _sconce_material, false)
 	var light := OmniLight3D.new()
 	light.name = "MirrorLight"
 	light.light_color = SCONCE_COLOR
@@ -311,6 +434,59 @@ func _build_sconce(top: float) -> void:
 	light.omni_range = 3.2
 	light.position = Vector3(0.0, top, 0.45)
 	add_child(light)
+	var face := OmniLight3D.new()
+	face.name = "FaceLight"
+	face.light_color = SCONCE_COLOR
+	face.light_energy = FACE_LIGHT_ENERGY
+	face.light_specular = 0.0  # sem um ponto de brilho de uma luz que ninguém vê
+	face.omni_range = FACE_LIGHT_RANGE
+	face.position = FACE_LIGHT_SPOT
+	face.layers = AvatarBody.reflection_layers()
+	add_child(face)
+
+
+## Prepara os materiais dos personagens (WARM_UP) num corpo que ninguém vê e que some em
+## seguida.
+func _warm_up() -> void:
+	if _warm:
+		return
+	_warm = true
+	var body := AvatarBody.new()
+	body.name = "WarmUp"
+	body.visible = false
+	add_child(body)
+	for id in WARM_UP:
+		var spec := AvatarSpec.new()
+		spec.body = id
+		body.apply_spec(spec)
+		while body.is_loading():
+			if not is_inside_tree():
+				return
+			await get_tree().process_frame
+	body.queue_free()
+
+
+## A LUZ DO PROVADOR (25.4): virado para você, o avatar fica de costas para a arandela, e a
+## luz do rosto só existe no reflexo. Esta vem do lado da câmera e só existe com o provador
+## aberto (a casa, que escala as luminárias dela com a hora, não a conhece). Sem sombra e
+## com a máscara de fábrica: ela acende a sala também, e não cria o par de luz e camada da
+## 24.1. O espelho não a vê.
+func _build_fitting_light() -> void:
+	_fitting_light = SpotLight3D.new()
+	_fitting_light.name = "FittingLight"
+	_fitting_light.light_color = SCONCE_COLOR.lerp(Color.WHITE, 0.6)
+	_fitting_light.light_specular = 0.2
+	_fitting_light.spot_range = 5.0
+	_fitting_light.spot_angle = 32.0
+	_set_fitting_energy()
+	add_child(_fitting_light)
+	var from := FITTING_SPOT + FITTING_LIGHT_SPOT.rotated(Vector3.UP, deg_to_rad(VIEW_ANGLE))
+	_fitting_light.transform = Transform3D(Basis.looking_at(FITTING_SPOT + Vector3.UP - from), from)
+
+
+func _set_fitting_energy() -> void:
+	var home := get_parent() as Home
+	_fitting_light.light_energy = lerpf(FITTING_LIGHT_DAY, FITTING_LIGHT_NIGHT, home.get_night() if home != null else 1.0)
 
 
 ## A "tela escondida" do reflexo e a câmera dela. Sem sombras, sem MSAA e com
@@ -327,9 +503,12 @@ func _build_viewport() -> void:
 	_environment.background_mode = Environment.BG_COLOR
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	# Filme neutro: a imagem do vidro passa de novo pelo "filme de cor" da tela
-	# (AgX). Com o AgX aqui também, o reflexo sairia escuro demais.
-	_environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# Só uma curva para os claros: a imagem do vidro passa de novo pelo "filme de
+	# cor" da tela (AgX). Com o AgX aqui também, o reflexo sairia escuro demais. Com
+	# o filme neutro (até a 25.2), todo claro virava um branco chapado.
+	_environment.tonemap_mode = Environment.TONE_MAPPER_REINHARDT
+	_environment.tonemap_white = FILM_WHITE
+	_environment.tonemap_exposure = FILM_EXPOSURE
 	_camera = Camera3D.new()
 	_camera.name = "MirrorCamera"
 	_camera.projection = Camera3D.PROJECTION_FRUSTUM

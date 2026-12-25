@@ -28,7 +28,14 @@ extends Node3D
 ##   - a cama (Fase 23.12): hold_rest() e release_rest(). Os dois corpos ficam
 ##     soltos do jogador e andam, sentam e deitam juntos: na primeira pessoa
 ##     você vê o seu corpo deitado (o sem cabeça), e o espelho vê o inteiro.
-## As cores vêm do config.cfg ([avatar]) e mudam na hora.
+## O avatar é o do autoload Avatars. Ao mudar, os dois corpos trocam no mesmo quadro (o
+## AvatarModel avisa os dois juntos). A câmera não muda com a altura dele.
+##
+## No provador, walk_in_place() mostra o jeito de andar (Fase 25.20): os corpos andam no lugar
+## por uns segundos, sem som.
+##
+## A VOZ (Fase 25.6): com o microfone aberto, o corpo inteiro (espelho e terceira
+## pessoa) mexe a boca com a sua fala. O de primeira pessoa não tem cabeça.
 
 ## Quanto (m) os corpos ficam para trás da câmera na primeira pessoa: olhando
 ## para baixo, a câmera fica na frente do pescoço, e não dentro dele, e vê o
@@ -48,6 +55,11 @@ const COME_SECONDS: float = 0.35
 const GO_BACK_SECONDS: float = 1.0
 ## E sentado no chão (24.11): a câmera fica de pé, e veria o pescoço aberto lá embaixo.
 const SIT_BACK: float = 0.36
+## O andar no lugar (walk_in_place): quantos segundos, a que velocidade (m/s, a de casa) e com que
+## aceleração (m/s²).
+const SHOW_SECONDS: float = 4.0
+const SHOW_SPEED: float = 1.8
+const SHOW_ACCELERATION: float = 7.0
 var _first: AvatarBody
 var _full: AvatarBody
 var _view: String = AppConfig.VIEW_FIRST
@@ -59,17 +71,26 @@ var _posed: bool = false
 ## Na cama (hold_rest) e a velocidade com que o corpo anda até ela.
 var _resting: bool = false
 var _rest_speed: float = 0.0
+## O andar no lugar: quanto (s) falta e a velocidade de agora. Desde que ele começa até o fim do
+## provador, os passos não têm som (o pé que se ajeita no fim também não).
+var _show_left: float = 0.0
+var _show_speed: float = 0.0
+var _silent: bool = false
 ## Quanto (0 a 1) o corpo saiu de trás da câmera.
 var _come: float = 0.0
 
 
 func _ready() -> void:
-	var spec := AvatarSpec.from_dict(AppConfig.get_avatar())
+	var spec := Avatars.get_mine()
 	_first = _make_body("FirstPersonBody", spec)
 	_first.set_head_hidden(true)
 	_full = _make_body("FullBody", spec)
-	AppConfig.settings_changed.connect(_on_settings_changed)
+	Avatars.mine_changed.connect(_on_mine_changed)
 	_apply()
+
+
+func _process(_delta: float) -> void:
+	_full.set_voice_level(Voice.get_mic_level())
 
 
 ## O movimento do jogador (a velocidade no mundo e se está no chão), a cada quadro. Os
@@ -77,11 +98,13 @@ func _ready() -> void:
 ## fase do passo. No provador os dois ficam parados; na cama, quem manda é ela.
 func move(velocity: Vector3, on_floor: bool) -> void:
 	_speed = Vector2(velocity.x, velocity.z).length()
+	if _silent:
+		_advance_show(get_process_delta_time())
 	for body: AvatarBody in [_first, _full]:
 		if _resting:
 			body.move(Vector3(0.0, 0.0, _rest_speed), true)
 		elif _posed:
-			body.move(Vector3.ZERO, true)
+			body.move(Vector3(0.0, 0.0, _show_speed), true)
 		else:
 			body.move(body.global_basis.inverse() * velocity, on_floor)
 	var reaching := is_reaching() or get_gesture() == AvatarGestures.POINT
@@ -153,7 +176,7 @@ func settle() -> void:
 ## O PÉ TOCOU O CHÃO desde a última chamada? O Player pergunta a cada quadro de
 ## física e toca o som do passo: o som cai junto com o pé.
 func take_step() -> bool:
-	return _full.take_step()
+	return _full.take_step() and not _silent
 
 
 ## Dentro ou fora de casa: troca as camadas (quem acende o corpo muda).
@@ -187,6 +210,7 @@ func set_view(view: String) -> void:
 		return
 	if view != _view:
 		_view = view
+		_stop_show()
 		_apply()
 
 
@@ -198,6 +222,7 @@ func get_view() -> String:
 ## visto pela câmera do jogador e pelo espelho, até o release_pose().
 func hold_pose(spot: Transform3D) -> void:
 	_posed = true
+	_stop_show()
 	_full.top_level = true
 	_full.global_transform = spot
 	# Parado desde o primeiro quadro, sem misturar com o passo de antes.
@@ -205,11 +230,55 @@ func hold_pose(spot: Transform3D) -> void:
 	_apply()
 
 
+## GIRA o corpo parado no provador (Fase 25.4), em radianos (positivo = para a direita de quem
+## o vê de frente). "stepping" = ele se vira com os pés, como gente (é a chegada); sem isso,
+## gira inteiro, como num prato (o mouse e o analógico).
+func turn_pose(angle: float, stepping: bool = false) -> void:
+	if not _posed:
+		return
+	_full.global_basis = Basis(Vector3.UP, angle) * _full.global_basis
+	if not stepping:
+		_full.settle()
+
+
+## ANDA NO LUGAR por uns segundos, no provador, para mostrar o jeito de andar (Fase 25.20). Para
+## sozinho; pedir de novo recomeça a contagem. Os pés vão pelo clipe: presos no chão que não anda,
+## eles esticariam a perna.
+func walk_in_place() -> void:
+	if not _posed:
+		return
+	_silent = true
+	_show_left = SHOW_SECONDS
+	_full.set_detail(AvatarBody.Detail.SIMPLE)
+
+
+func is_walking_in_place() -> bool:
+	return _show_left > 0.0
+
+
+func _advance_show(delta: float) -> void:
+	_show_left = maxf(_show_left - delta, 0.0)
+	_show_speed = move_toward(_show_speed, SHOW_SPEED if _show_left > 0.0 else 0.0, SHOW_ACCELERATION * delta)
+	if _show_speed == 0.0:
+		_full.set_detail(AvatarBody.Detail.AUTO)
+
+
+## Para já: o provador fechou, ou a vista mudou.
+func _stop_show() -> void:
+	if not _silent:
+		return
+	_show_left = 0.0
+	_show_speed = 0.0
+	_silent = false
+	_full.set_detail(AvatarBody.Detail.AUTO)
+
+
 ## Fim do provador: o inteiro volta a seguir o jogador.
 func release_pose() -> void:
 	if not _posed:
 		return
 	_posed = false
+	_stop_show()
 	_full.top_level = false
 	settle()
 	_apply()
@@ -324,8 +393,7 @@ func _place_bodies() -> void:
 	_full.transform = Transform3D(Basis(Vector3.UP, PI), back.rotated(Vector3.UP, _full.get_hips_turn()))
 
 
-func _on_settings_changed(section: String, _key: String) -> void:
-	if section == "avatar":
-		var spec := AvatarSpec.from_dict(AppConfig.get_avatar())
-		_first.apply_spec(spec)
-		_full.apply_spec(spec)
+func _on_mine_changed() -> void:
+	var spec := Avatars.get_mine()
+	_first.apply_spec(spec)
+	_full.apply_spec(spec)

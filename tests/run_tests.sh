@@ -38,23 +38,32 @@
 # config.cfg de quem roda: todo teste que grava uma opção a devolve no fim.
 # O ambiente (Godot, Steam de teste, user://) mora em tests/ambiente_da_bateria.sh;
 # para rodar um teste à mão nele: bash tools/godot_da_bateria.sh.
+#
+# AS PISTAS (2026-12-24): até 4 testes rodam ao mesmo tempo, cada um com o seu
+# user:// (tools/trava.sh). Por isso as linhas saem na ordem em que acabam. Quem
+# falha numa pista roda de novo no fim, sozinho, antes de contar como falha: com
+# o PC cheio, um teste sensível ao tempo pode falhar à toa. GAME_HUB_PISTAS=1
+# volta a rodar um por um.
 
 cd "$(dirname "$0")/.." || exit 1
 source tests/ambiente_da_bateria.sh
 achar_godot || exit 1
 
-# Trava: uma Godot de teste por vez (a máquina e a pasta da bateria são uma só
-# para todos os worktrees). Se outra Godot de teste ou captura estiver rodando,
-# esta espera sozinha.
-# A trava é a mesma das capturas (tools/com_trava.sh), funciona no Git Bash do
-# Windows e no Linux, e se solta no fim, em erro e em Ctrl+C. Se já vier de um
-# com_trava.sh (GODOT_HUB_TRAVA), não trava de novo.
-if [ -z "$GODOT_HUB_TRAVA" ]; then
-	exec bash tools/com_trava.sh bash "tests/$(basename "$0")" "$@"
-fi
+source tools/trava.sh
+
+# A pasta desta rodada (os resultados e as cópias da matriz), fora do repositório.
+# As que sobraram de uma rodada derrubada saem depois de um dia.
+find "$(pasta_comum)" -maxdepth 1 -name 'game-hub-rodada.*' -mmin +1440 -exec rm -rf {} + 2>/dev/null
+RODADA="$(caminho_absoluto "$(mktemp -d "$(pasta_comum)/game-hub-rodada.XXXXXX")")"
+[ -n "$RODADA" ] || { echo "Não consegui criar a pasta da rodada."; exit 1; }
+trap 'soltar_trava "$TRAVA" $$; rm -rf "$RODADA"' EXIT
+# Ctrl+C ou kill: para de lançar. O teste que já está numa pista acaba, e só então
+# ela é solta (a Godot dele ainda usa a pasta de dados).
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # A Steam da bateria: a de mentira (padrão) ou a deste PC (--biblioteca-real).
-# A matriz liga a Steam de cada combinação mais abaixo.
+# A matriz troca a Steam de cada combinação mais abaixo.
 MATRIZ=0
 if [ "$1" = "--matriz" ]; then
 	shift
@@ -120,27 +129,44 @@ else
 	TESTS=$(ls tests/check_*.gd | xargs -n1 basename | sed 's/\.gd$//')
 fi
 
+# Os que medem o tempo do PC: rodam sozinhos no fim, com as pistas vazias.
+SOZINHOS=" check_perf_tool check_mountain_measure "
+
+# Roda um trecho com a máquina só para ele (dentro de um com_trava.sh, já está).
+ficar_sozinho() { [ -n "$GODOT_HUB_TRAVA" ] || tomar_trava; }
+deixar_de_ficar_sozinho() { [ -n "$GODOT_HUB_TRAVA" ] || soltar_trava "$TRAVA" $$; }
+
 # 1. Importa o projeto e procura erros de script. (A importação é do editor:
-#    roda com o ambiente de sempre, sem o user:// da bateria.)
+#    roda com o ambiente de sempre, sem o user:// da bateria, e sozinha.)
+ficar_sozinho
 echo "== importando o projeto =="
 errors=$(timeout 300 "$GODOT" --headless --path . --import 2>&1 | grep -iE "script error|parse error" | head -5)
+deixar_de_ficar_sozinho
 if [ -n "$errors" ]; then
 	echo "$errors"
 	echo "RESULTADO GERAL: erro de script ao importar"
 	exit 1
 fi
 
-# 2. O user:// da bateria (veja o topo). Se a troca não pegar, para aqui.
-if ! preparar_user_da_bateria; then
-	echo "RESULTADO GERAL: user:// da bateria não isolado"
-	exit 1
-fi
-echo "== user:// da bateria: $USER_BATERIA =="
+# 2. O user:// de uma pista ($1), com a conferência do ambiente_da_bateria.sh uma
+#    vez por rodada. Se a troca não pegar, a bateria para: a marca "parar" avisa.
+usar_pista() {
+	local pronta="$RODADA/pista$1"
+	if [ ! -f "$pronta" ]; then
+		if ! preparar_user_da_bateria "$1"; then
+			: >"$RODADA/parar"
+			return 1
+		fi
+		declare -p DADOS_BATERIA USER_BATERIA GODOT_BATERIA | sed 's/^declare /declare -g /' >"$pronta"
+	fi
+	source "$pronta"
+}
+echo "== $PISTAS pista(s) =="
 
 # 3. Roda cada teste. Cada um imprime "RESULTADO: TUDO OK" (ou as falhas).
 #
 #    Instáveis (Fase Ambiente, E.2): se um teste dá FALHOU, ele roda de novo UMA
-#    vez. Se passar, conta como ok, mas aparece como "INSTÁVEL (passou na 2ª)",
+#    vez, sozinho, no fim. Se passar, conta como ok, mas aparece como "INSTÁVEL (passou na 2ª)",
 #    entra na lista do fim e vira uma linha no registro
 #    <git-common-dir>/game-hub-instaveis.tsv (um só para todos os worktrees, fora
 #    do repositório). A conta de um teste vale desde o último commit que mudou
@@ -148,7 +174,6 @@ echo "== user:// da bateria: $USER_BATERIA =="
 #    dela, o teste falha de vez. ERRO DE SCRIPT nunca é repetido nem é instável.
 REGISTRO="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/game-hub-instaveis.tsv"
 MAX_INSTAVEIS=3
-instaveis=()
 
 # Roda um teste uma vez, com o config.cfg fixo, e deixa o resultado em $out e
 # $status.
@@ -158,8 +183,10 @@ rodar_teste() {
 	# Estes medem quadro a quadro, com o tempo do jogo (veja o _set_rate do check_cabeca).
 	[[ " check_cabeca check_maos check_gestos " == *" $t "* ]] && engine=(--fixed-fps 60)
 	if ! semear_config; then
-		echo "RESULTADO GERAL: config.cfg da bateria não copiado (antes de $t)"
-		exit 1
+		: >"$RODADA/parar"
+		status="FALHOU"
+		out="RESULTADO: o config.cfg da bateria não foi copiado"
+		return
 	fi
 	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless "${engine[@]}" --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
@@ -185,55 +212,103 @@ contar_instaveis() {
 	awk -F'\t' -v t="$t" -v d="$desde" '$2 == t && $1 >= d { n++ } END { print n + 0 }' "$REGISTRO"
 }
 
-# Roda um teste com a regra dos instáveis e a conferência do config.cfg, e deixa
-# o resultado final em $status, $out e $mudou. $ROTULO (a combinação da matriz,
-# ou nada) vai junto do nome na lista dos instáveis.
-rodar_com_repeticao() {
-	local t="$1" primeira vezes
-	rodar_teste "$t"
-	if [ "$status" = "FALHOU" ]; then
-		primeira="$out"
-		rodar_teste "$t"
-		if [ "$status" = "ok" ]; then
-			printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$t" \
-				"$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
-				"$(git rev-parse --short HEAD 2>/dev/null)" >>"$REGISTRO"
-			vezes=$(contar_instaveis "$t")
-			if [ "$vezes" -ge "$MAX_INSTAVEIS" ]; then
-				status="FALHOU (instável pela ${vezes}ª vez: vira correção)"
-			else
-				status="INSTÁVEL (passou na 2ª)"
-				instaveis+=("$t$ROTULO")
-			fi
-			out="$primeira"
-		fi
-	fi
-	# O teste deixou o config.cfg diferente da cópia fixa? (Vale a última
-	# rodada; não repete: quem muda, muda nas duas.) Se passou, vira falha.
+# O teste deixou o config.cfg diferente da cópia fixa? Se passou, vira falha.
+conferir_config() {
 	mudou=""
 	if config_mudou; then
 		mudou=" (mudou o config.cfg)"
-		# (O instável acabou de entrar na lista: sai dela, porque agora falha.)
-		[ "$status" = "INSTÁVEL (passou na 2ª)" ] && unset 'instaveis[-1]'
-		if [ "$status" = "ok" ] || [ "$status" = "INSTÁVEL (passou na 2ª)" ]; then
+		if [ "$status" = "ok" ]; then
 			status="FALHOU"
 			out="o teste passou, mas não devolveu o config.cfg (compare com tests/config_da_bateria.cfg)"
+			return 1
 		fi
+	fi
+	return 0
+}
+
+# A segunda vez, sozinho, de um teste que deu FALHOU numa pista.
+repetir() {
+	local t="$1" primeira="$2" vezes
+	rodar_teste "$t"
+	conferir_config || return
+	[ "$status" = "ok" ] || return
+	printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$t" \
+		"$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+		"$(git rev-parse --short HEAD 2>/dev/null)" >>"$REGISTRO"
+	out="$primeira"
+	vezes=$(contar_instaveis "$t")
+	if [ "$vezes" -ge "$MAX_INSTAVEIS" ]; then
+		status="FALHOU (instável pela ${vezes}ª vez: vira correção)"
+	else
+		status="INSTÁVEL (passou na 2ª)"
 	fi
 }
 
-# Mostra a linha de um teste da bateria comum e conta as falhas.
-mostrar_resultado() {
-	local t="$1"
-	if [ "$status" = "INSTÁVEL (passou na 2ª)" ]; then
-		echo "$t: $status"
-	elif [ "$status" != "ok" ]; then
-		failed=$((failed + 1))
-		echo "$t: $status$mudou"
-		echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO|config.cfg" | head -8 | sed 's/^/    /'
-	else
-		echo "$t: ok"
+# Guarda o resultado de um teste ($status, $out e $mudou) e mostra a linha dele.
+# $1 = o teste. Tudo sai num printf só: duas pistas não misturam as linhas.
+anotar() {
+	local t="$1" nota detalhe=""
+	nota="$RODADA/$t${ROTULO//\//-}"
+	printf '%s\n' "$status" >"$nota.status"
+	if [ "$status" != "ok" ] && [ "$status" != "INSTÁVEL (passou na 2ª)" ]; then
+		detalhe=$'\n'"$(echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO|config.cfg" | head -8 | sed 's/^/    /')"
+		printf '%s%s: %s%s%s\n' "$t" "$ROTULO" "$status" "$mudou" "$detalhe" >"$nota.detalhe"
 	fi
+	printf '%s: %s%s%s (%s s)%s\n' "$t" "$status" "$mudou" "$ROTULO" "$((SECONDS - T0))" "$detalhe"
+}
+
+# Lança um teste na primeira pista livre. $ROTULO (a combinação da matriz, ou nada)
+# vai junto do nome. Quem falha fica para o fim, com a saída da primeira vez.
+lancar() {
+	local t="$1"
+	tomar_pista
+	(
+		trap 'exit 130' INT
+		trap 'exit 143' TERM
+		trap 'soltar_trava "$TRAVA.pista$PISTA" $BASHPID' EXIT
+		echo $BASHPID >"$TRAVA.pista$PISTA/pid"
+		T0=$SECONDS
+		usar_pista "$PISTA" || exit 1
+		rodar_teste "$t"
+		if [ "$status" = "FALHOU" ]; then
+			printf '%s' "$out" >"$RODADA/$t${ROTULO//\//-}.primeira"
+			exit 0
+		fi
+		conferir_config
+		anotar "$t"
+	) &
+}
+
+# Espera as pistas desta rodada e roda, com a máquina só para eles, os que falharam
+# e os que medem tempo. $FILA: uma linha por teste, com a combinação da matriz.
+FILA=()
+por_na_fila() {
+	FILA+=("$1|$ROTULO|$CONFIG_BATERIA|$GAME_HUB_STEAM_ROOT|$GAME_HUB_MATRIZ_HORAS")
+	[[ "$SOZINHOS" == *" $1 "* ]] || lancar "$1"
+}
+fechar_rodada() {
+	local item t primeira sozinho=0
+	wait
+	[ -f "$RODADA/parar" ] && { echo "RESULTADO GERAL: user:// da bateria não preparado"; exit 1; }
+	for item in "${FILA[@]}"; do
+		IFS='|' read -r t ROTULO CONFIG_BATERIA GAME_HUB_STEAM_ROOT GAME_HUB_MATRIZ_HORAS <<<"$item"
+		primeira="$RODADA/$t${ROTULO//\//-}.primeira"
+		[ -f "$primeira" ] || [[ "$SOZINHOS" == *" $t "* ]] || continue
+		[ $sozinho -eq 0 ] && ficar_sozinho
+		sozinho=1
+		T0=$SECONDS
+		usar_pista 1 || { echo "RESULTADO GERAL: user:// da bateria não preparado"; exit 1; }
+		if [ ! -f "$primeira" ]; then
+			rodar_teste "$t"
+			[ "$status" = "FALHOU" ] || conferir_config
+			printf '%s' "$out" >"$primeira"
+		else
+			status="FALHOU"
+		fi
+		[ "$status" = "FALHOU" ] && repetir "$t" "$(cat "$primeira")"
+		anotar "$t"
+	done
+	[ $sozinho -eq 0 ] || deixar_de_ficar_sozinho
 }
 
 # Por que um teste é pulado numa combinação da matriz (vazio = roda). $1 = o
@@ -258,54 +333,44 @@ celula() {
 	esac
 }
 
-failed=0
+inicio=$SECONDS
 if [ $MATRIZ -eq 0 ]; then
 	ROTULO=""
-	for t in $TESTS; do
-		rodar_com_repeticao "$t"
-		mostrar_resultado "$t"
-	done
+	for t in $TESTS; do por_na_fila "$t"; done
+	fechar_rodada
 else
-	# 3m. A MATRIZ (E.5): as 8 combinações, uma depois da outra; dentro de cada
-	#     uma, os testes do grupo. Cada combinação troca a cópia fixa do
-	#     config.cfg (qualidade e vista) e a Steam de teste (com ou sem horas).
+	# 3m. A MATRIZ (E.5): as 8 combinações do grupo, também pelas pistas. Cada
+	#     combinação troca a cópia fixa do config.cfg (qualidade e vista) e a Steam
+	#     de teste (com ou sem horas).
 	#     A variável GAME_HUB_MATRIZ_HORAS ("sem"/"com") fica à mão de um teste
 	#     que monte a própria biblioteca e queira seguir a combinação.
-	inicio_matriz=$SECONDS
 	COMBOS=()
-	declare -A RESULTADO MOTIVO
-	detalhes=""
+	declare -A MOTIVO
+	steam_com="$GAME_HUB_STEAM_ROOT"
+	ligar_steam sem_horas || exit 1
+	steam_sem="$GAME_HUB_STEAM_ROOT"
 	for q in leve alta; do
 		for h in sem com; do
 			for v in first third; do
 				combo="$q/$h/$v"
 				COMBOS+=("$combo")
-				if [ "$h" = "sem" ]; then ligar_steam sem_horas || exit 1; else ligar_steam || exit 1; fi
+				[ "$h" = "sem" ] && GAME_HUB_STEAM_ROOT="$steam_sem" || GAME_HUB_STEAM_ROOT="$steam_com"
 				export GAME_HUB_MATRIZ_HORAS="$h"
 				config_da_matriz "$q" "$v" || exit 1
 				ROTULO=" [$combo]"
-				echo "== combinação $combo (qualidade $q, $h horas, vista $v) =="
 				for t in $TESTS; do
 					motivo=$(motivo_para_pular "$t" "$q" "$h" "$v")
 					if [ -n "$motivo" ]; then
-						RESULTADO["$t|$combo"]="pulado"
+						echo "pulado" >"$RODADA/$t${ROTULO//\//-}.status"
 						MOTIVO["$t"]="pulado $h horas: $motivo"
-						echo "$t: pulado ($motivo)"
 						continue
 					fi
-					t0=$SECONDS
-					rodar_com_repeticao "$t"
-					RESULTADO["$t|$combo"]="$status"
-					echo "$t: $status$mudou ($((SECONDS - t0)) s)"
-					if [ "$status" != "ok" ] && [ "$status" != "INSTÁVEL (passou na 2ª)" ]; then
-						failed=$((failed + 1))
-						detalhes+="$t [$combo]: $status$mudou"$'\n'
-						detalhes+="$(echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO|config.cfg" | head -8 | sed 's/^/    /')"$'\n'
-					fi
+					por_na_fila "$t"
 				done
 			done
 		done
 	done
+	fechar_rodada
 	CONFIG_BATERIA="tests/config_da_bateria.cfg"
 	unset GAME_HUB_MATRIZ_HORAS
 
@@ -325,22 +390,20 @@ else
 	for t in $TESTS; do
 		printf "%-${largura}s" "$t"
 		for combo in "${COMBOS[@]}"; do
-			printf " %-9s" "$(celula "${RESULTADO[$t|$combo]}")"
+			printf " %-9s" "$(celula "$(cat "$RODADA/$t [${combo//\//-}].status" 2>/dev/null)")"
 		done
 		echo
 	done
 	for t in $TESTS; do
 		[ -n "${MOTIVO[$t]}" ] && echo "  - $t: ${MOTIVO[$t]}"
 	done
-	if [ -n "$detalhes" ]; then
+	if compgen -G "$RODADA/*.detalhe" >/dev/null; then
 		echo
 		echo "O que falhou:"
-		printf '%s' "$detalhes"
+		cat "$RODADA"/*.detalhe
 	fi
-	tempo=$((SECONDS - inicio_matriz))
-	echo
-	echo "Tempo da matriz: $((tempo / 60)) min $((tempo % 60)) s"
 fi
+failed=$(compgen -G "$RODADA/*.detalhe" | wc -l)
 
 # 4. O compositor nativo (Fase 14, parte 2): os testes do Rust e as licenças
 #    dos crates. Só na bateria inteira, no Linux, com o Rust instalado e depois
@@ -368,10 +431,20 @@ if [ $# -eq 0 ] && [ $MATRIZ -eq 0 ]; then
 fi
 
 echo
-if [ ${#instaveis[@]} -gt 0 ]; then
+echo "Tempo: $(((SECONDS - inicio) / 60)) min $(((SECONDS - inicio) % 60)) s"
+instaveis=$(grep -l "^INSTÁVEL" "$RODADA"/*.status 2>/dev/null)
+if [ -n "$instaveis" ]; then
 	echo "Instáveis desta rodada (passaram na 2ª; registro em $REGISTRO):"
-	for t in "${instaveis[@]}"; do echo "    $t"; done
+	echo "$instaveis" | sed 's|.*/|    |; s|\.status$||'
 fi
+# Um teste que não deixou resultado (a pista morreu no meio) nunca passa calado.
+for item in "${FILA[@]}"; do
+	IFS='|' read -r t ROTULO _ <<<"$item"
+	if [ ! -f "$RODADA/$t${ROTULO//\//-}.status" ]; then
+		echo "$t$ROTULO: SEM RESULTADO"
+		failed=$((failed + 1))
+	fi
+done
 if [ $failed -eq 0 ]; then
 	echo "RESULTADO GERAL: TUDO OK"
 else

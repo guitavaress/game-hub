@@ -11,6 +11,10 @@ extends RefCounted
 ## ossos) fica parada, que é a parte cara. É por isso que os dois corpos do jogador,
 ## que recebem o mesmo movimento, estão sempre na mesma fase do passo.
 ##
+## O JEITO DE ANDAR (Fase 25.20): "manner" é o "walk" da receita (AvatarClips.WALKS). Ele só
+## muda a postura e o balanço dos braços, por cima do passo de sempre: a velocidade, a cadência,
+## os apoios e as pernas são iguais nos quatro. Na corrida ele some.
+##
 ## O que é direção mora no MUNDO (o quadril, o caminho, a velocidade de antes): a
 ## câmera vira na hora e o corpo espera. Um salto de lugar leva tudo junto (feed).
 
@@ -68,6 +72,12 @@ const TWIST_MAX: float = deg_to_rad(62.0)
 
 ## Os passos para a frente, do mais lento ao mais rápido.
 const FORWARD: Array[StringName] = [AvatarClips.WALK, AvatarClips.RUN, AvatarClips.SPRINT]
+## O jeito vale inteiro até a primeira velocidade (m/s) e some até a segunda, a da corrida.
+const MANNER_SPEEDS: Vector2 = Vector2(3.0, 5.33)
+## Quanto (s) um jeito leva para sair, e o outro para entrar.
+const MANNER_TIME: float = 0.2
+## Depois de o pé pisar, em que parte da volta o corpo está mais baixo (o "bounce" do jeito).
+const BOUNCE_LAG: float = 0.03
 ## De um gesto para o outro (24.11), quanto (s) dura a troca dos clipes.
 const GESTURE_SWITCH: float = 0.4
 const JUMP_PARTS: Array[StringName] = [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR, AvatarClips.JUMP_LAND]
@@ -81,6 +91,9 @@ var hips_yaw: float = 0.0
 var step_yaw: float = 0.0
 ## O tamanho do passo, em relação ao do clipe.
 var stride: float = 1.0
+## Quanto do chão do clipe uma volta anda neste corpo: 1 na perna do Clássico, menos na mais
+## curta, que dá mais passos na mesma velocidade. O AvatarLegs mede (step_scale_of).
+var step_scale: float = 1.0
 ## Para onde (X e Z do mundo) e quanto (rad) o corpo se inclina.
 var lean: Vector2 = Vector2.ZERO
 var sink: float = 0.0
@@ -88,6 +101,8 @@ var sink: float = 0.0
 var contacts: Array[float] = [0.0, 0.0]
 var holds: Array[float] = [1.0, 1.0]
 var cadence: float = 0.0
+## O jeito de andar pedido (0 = o normal).
+var manner: int = 0
 ## Muda a cada recomeço (settle): os pés esquecem onde estavam.
 var restarts: int = 0
 
@@ -95,6 +110,13 @@ var _tree: AnimationTree
 ## O gesto do corpo (24.11), a peça que troca um clipe pelo outro e o clipe de agora.
 var _gestures: AvatarGestures
 var _switch: AnimationNodeTransition
+## O jeito que o corpo mostra, quanto dele (0 a 1), e as peças que tocam os clipes dele.
+var _manner: int = 0
+var _manner_share: float = 0.0
+var _manner_step: AnimationNodeAnimation
+var _manner_stand: AnimationNodeAnimation
+## O afundar do peso, sem o sobe e desce do jeito.
+var _weight_sink: float = 0.0
 var _gesture_clip: StringName = &""
 var _place: Transform3D = Transform3D.IDENTITY
 var _velocity: Vector3 = Vector3.ZERO
@@ -123,9 +145,16 @@ func _init(model: Node3D, player: AnimationPlayer, gestures: AvatarGestures = Av
 	_tree.name = "MotionTree"
 	_tree.tree_root = _make_tree(player)
 	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	move_to(model, player)
+	_tree.active = true
+
+
+## Leva a árvore dos clipes a outro modelo (25.1), com tudo o que está tocando.
+func move_to(model: Node3D, player: AnimationPlayer) -> void:
+	if _tree.get_parent() != null:
+		_tree.get_parent().remove_child(_tree)
 	model.add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(player)
-	_tree.active = true
 
 
 ## O movimento de agora: "place" é o corpo no mundo, "velocity" é no espaço dele.
@@ -228,12 +257,16 @@ func advance(delta: float) -> void:
 	_update_step(delta, flat, speed)
 	_update_heading(delta, front, flat)
 	_update_air(delta)
+	_update_manner(delta)
 	_update_weight(delta, flat)
+	sink = _weight_sink + _bounce()
 
 
 ## Toca os clipes na mistura de agora (só para o corpo que alguém vê).
 func pose_clips(delta: float) -> void:
 	_tree.set(&"parameters/forward/blend_position", _before.length())
+	_tree.set(&"parameters/manner/blend_amount", _manner_now())
+	_tree.set(&"parameters/stand/blend_amount", smoothstep(0.0, 1.0, _manner_share))
 	_tree.set(&"parameters/way/blend_amount", _back)
 	_tree.set(&"parameters/step/seek_request", _phase)
 	_tree.set(&"parameters/walk/blend_amount", smoothstep(0.0, 1.0, walk))
@@ -264,8 +297,10 @@ func _restart(front: float, flat: Vector2, speed: float) -> void:
 	_acceleration = Vector2.ZERO
 	lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
-	sink = 0.0
+	_weight_sink = 0.0
 	_sink_speed = 0.0
+	_show_manner()
+	_manner_share = 1.0 if _manner > 0 else 0.0
 	_hips_speed = 0.0
 	_turning = false
 	_crooked = 0.0
@@ -338,7 +373,7 @@ func _gait(speed: float) -> Dictionary:
 		stays.append(lerpf(lerpf(_hold(slow, foot), _hold(fast, foot), weight), _hold(AvatarClips.WALK_BACK, foot), _back))
 	return {
 		"stride": lerpf(lerpf(AvatarClips.stride(slow), AvatarClips.stride(fast), weight),
-				AvatarClips.stride(AvatarClips.WALK_BACK), _back),
+				AvatarClips.stride(AvatarClips.WALK_BACK), _back) * step_scale,
 		"contacts": lands,
 		"holds": stays,
 	}
@@ -356,6 +391,40 @@ static func _hold(clip: StringName, foot: int) -> float:
 
 static func _number(clip: StringName, key: String) -> float:
 	return float(AvatarClips.CLIPS[clip][key])
+
+
+# --- O jeito de andar ---------------------------------------------------------------------
+
+## Um jeito sai de todo antes de o outro entrar, e o corpo passa pelo normal: nada estala.
+func _update_manner(delta: float) -> void:
+	if _manner == manner:
+		_manner_share = move_toward(_manner_share, 1.0 if _manner > 0 else 0.0, delta / MANNER_TIME)
+		return
+	_manner_share = move_toward(_manner_share, 0.0, delta / MANNER_TIME)
+	if _manner_share == 0.0:
+		_show_manner()
+
+
+func _show_manner() -> void:
+	if _manner == manner:
+		return
+	_manner = manner
+	_manner_step.animation = AvatarClips.WALKS[_manner]["step"]
+	_manner_stand.animation = AvatarClips.WALKS[_manner]["stand"]
+
+
+## Quanto (0 a 1) do jeito aparece no passo, a esta velocidade.
+func _manner_now() -> float:
+	return smoothstep(0.0, 1.0, _manner_share) * (1.0 - smoothstep(MANNER_SPEEDS.x, MANNER_SPEEDS.y, _before.length()))
+
+
+## O sobe e desce do jeito (m, sempre para baixo): o fundo é logo depois de cada pé pisar.
+func _bounce() -> float:
+	var most: float = AvatarClips.WALKS[_manner]["bounce"]
+	if most == 0.0:
+		return 0.0
+	var since := _phase - contacts[1] - BOUNCE_LAG
+	return -most * (0.5 + 0.5 * cos(since * 2.0 * TAU)) * _manner_now() * walk * (1.0 - air) * (1.0 - _back)
 
 
 # --- Para onde o quadril e as pernas apontam ------------------------------------------------
@@ -443,9 +512,9 @@ func _update_weight(delta: float, flat: Vector2) -> void:
 	# Só arrancar e frear afundam (na curva, a força é de lado).
 	var along := absf(_acceleration.dot(flat.normalized())) if flat.length() > 0.01 else push
 	var low := -BRAKE_SINK * tanh(along / LEAN_ACCELERATION) * (1.0 - air)
-	var bounce := _spring(sink - low, _sink_speed, SINK_TIME, delta)
-	sink = low + bounce.x
-	_sink_speed = bounce.y
+	var spring := _spring(_weight_sink - low, _sink_speed, SINK_TIME, delta)
+	_weight_sink = low + spring.x
+	_sink_speed = spring.y
 
 
 # --- Ajudantes ----------------------------------------------------------------------------------
@@ -475,7 +544,8 @@ static func yaw_of(basis: Basis) -> float:
 
 # --- A árvore dos clipes ---------------------------------------------------------------------------
 
-## parado ↔ (frente ↔ ré, na fase do passo) ↔ gesto ↔ pulo.
+## parado ↔ (frente ↔ ré, na fase do passo) ↔ gesto ↔ pulo. O jeito de andar entra por cima do
+## parado ("stand") e da frente ("manner", só nos ossos dele).
 func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 	var tree := AnimationNodeBlendTree.new()
 	var forward := AnimationNodeBlendSpace1D.new()
@@ -489,16 +559,33 @@ func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 		jump.add_input(part)
 	tree.add_node(&"idle", _clip_node(AvatarClips.IDLE))
 	tree.add_node(&"forward", forward)
+	_manner_step = _step_node(AvatarClips.WALK)
+	_manner_stand = _clip_node(AvatarClips.IDLE)
+	var upper := AnimationNodeBlend2.new()
+	upper.filter_enabled = true
+	var walk_clip := player.get_animation(AvatarClips.WALK)
+	for i in walk_clip.get_track_count():
+		var path := walk_clip.track_get_path(i)
+		if StringName(path.get_concatenated_subnames()) in AvatarClips.UPPER_BONES:
+			upper.set_filter_path(path, true)
+	tree.add_node(&"manner_step", _manner_step)
+	tree.add_node(&"manner", upper)
+	tree.add_node(&"manner_stand", _manner_stand)
+	tree.add_node(&"stand", AnimationNodeBlend2.new())
+	tree.connect_node(&"manner", 0, &"forward")
+	tree.connect_node(&"manner", 1, &"manner_step")
+	tree.connect_node(&"stand", 0, &"idle")
+	tree.connect_node(&"stand", 1, &"manner_stand")
 	tree.add_node(&"back", _step_node(AvatarClips.WALK_BACK))
 	tree.add_node(&"way", AnimationNodeBlend2.new())
 	tree.add_node(&"step", AnimationNodeTimeSeek.new())
 	tree.add_node(&"walk", AnimationNodeBlend2.new())
 	tree.add_node(&"jump", jump)
 	tree.add_node(&"air", AnimationNodeBlend2.new())
-	tree.connect_node(&"way", 0, &"forward")
+	tree.connect_node(&"way", 0, &"manner")
 	tree.connect_node(&"way", 1, &"back")
 	tree.connect_node(&"step", 0, &"way")
-	tree.connect_node(&"walk", 0, &"idle")
+	tree.connect_node(&"walk", 0, &"stand")
 	tree.connect_node(&"walk", 1, &"step")
 	for i in JUMP_PARTS.size():
 		tree.add_node(JUMP_PARTS[i], _clip_node(JUMP_PARTS[i]))

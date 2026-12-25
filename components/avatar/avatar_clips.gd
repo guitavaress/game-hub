@@ -22,6 +22,12 @@ const WALK: StringName = &"Walk"
 const RUN: StringName = &"Run"
 const SPRINT: StringName = &"Sprint"
 const WALK_BACK: StringName = &"WalkBack"
+const WALK_RELAXED: StringName = &"WalkRelaxed"
+const WALK_FORMAL: StringName = &"WalkFormal"
+const WALK_HAPPY: StringName = &"WalkHappy"
+const IDLE_RELAXED: StringName = &"IdleRelaxed"
+const IDLE_FORMAL: StringName = &"IdleFormal"
+const IDLE_HAPPY: StringName = &"IdleHappy"
 const JUMP_START: StringName = &"JumpStart"
 const JUMP_AIR: StringName = &"JumpAir"
 const JUMP_LAND: StringName = &"JumpLand"
@@ -51,6 +57,15 @@ const CLIPS: Dictionary[StringName, Dictionary] = {
 			"left": [0.900, 0.250], "right": [0.500, 0.150]},
 	WALK_BACK: {"use": "andar de ré", "loop": true, "speed": 1.12, "cycle": 1.0,
 			"left": [0.733, 0.467], "right": [0.233, 0.467]},
+	WALK_RELAXED: {"use": "andar relaxado (só do tronco para cima)", "loop": true, "speed": 1.67, "cycle": 1.0333,
+			"left": [0.806, 0.516], "right": [0.290, 0.548]},
+	WALK_FORMAL: {"use": "andar formal (só do tronco para cima)", "loop": true, "speed": 1.67, "cycle": 1.0333,
+			"left": [0.806, 0.516], "right": [0.290, 0.548]},
+	WALK_HAPPY: {"use": "andar feliz (só do tronco para cima)", "loop": true, "speed": 1.67, "cycle": 1.0333,
+			"left": [0.806, 0.516], "right": [0.290, 0.548]},
+	IDLE_RELAXED: {"use": "parado, relaxado", "loop": true},
+	IDLE_FORMAL: {"use": "parado, formal", "loop": true},
+	IDLE_HAPPY: {"use": "parado, feliz", "loop": true},
 	JUMP_START: {"use": "pulo: saída", "loop": false},
 	JUMP_AIR: {"use": "pulo: no ar", "loop": true},
 	JUMP_LAND: {"use": "pulo: pouso", "loop": false},
@@ -60,6 +75,21 @@ const CLIPS: Dictionary[StringName, Dictionary] = {
 	DANCE_1: {"use": "dança 1", "loop": true},
 	DANCE_2: {"use": "dança 2", "loop": true},
 }
+
+# --- O jeito de andar (Fase 25.20) -------------------------------------------------------
+
+## Os jeitos, na ordem do "walk" da receita (AvatarSpec). O número é contrato de rede e de dado
+## salvo: a ordem não muda nunca, e jeito novo só no fim.
+##   step   o clipe do passo: dele só valem o tronco, a cabeça e os braços (UPPER_BONES). As
+##          pernas são sempre as do WALK, e por isso o pé pisa igual em todos;
+##   stand  a pose parada;
+##   bounce quanto (m) o corpo desce a mais em cada passo.
+const WALKS: Array[Dictionary] = [
+	{"name": "Normal", "step": WALK, "stand": IDLE, "bounce": 0.0},
+	{"name": "Relaxado", "step": WALK_RELAXED, "stand": IDLE_RELAXED, "bounce": 0.0},
+	{"name": "Formal", "step": WALK_FORMAL, "stand": IDLE_FORMAL, "bounce": 0.0},
+	{"name": "Feliz", "step": WALK_HAPPY, "stand": IDLE_HAPPY, "bounce": 0.035},
+]
 
 # --- Os ossos ------------------------------------------------------------------------
 
@@ -89,13 +119,19 @@ const RIGHT_TOES: StringName = &"RightToes"
 const HEAD_TOP: StringName = &"HeadTop_End"
 const LEFT_TOE_TIP: StringName = &"LeftToe_End"
 
-## Os ossos que todo clipe mexe (os dedos das mãos ficam de fora da lista).
+## Os ossos que todo clipe mexe. Os dedos das mãos não: a pose deles é do AvatarHand (25.5).
 const BONES: Array[StringName] = [
 	HIPS, SPINE, CHEST, UPPER_CHEST, NECK, HEAD,
 	LEFT_SHOULDER, LEFT_UPPER_ARM, LEFT_LOWER_ARM, LEFT_HAND,
 	RIGHT_SHOULDER, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM, RIGHT_HAND,
 	LEFT_UPPER_LEG, LEFT_LOWER_LEG, LEFT_FOOT, LEFT_TOES,
 	RIGHT_UPPER_LEG, RIGHT_LOWER_LEG, RIGHT_FOOT, RIGHT_TOES,
+]
+## Os que o jeito de andar muda: do tronco para cima.
+const UPPER_BONES: Array[StringName] = [
+	SPINE, CHEST, UPPER_CHEST, NECK, HEAD,
+	LEFT_SHOULDER, LEFT_UPPER_ARM, LEFT_LOWER_ARM, LEFT_HAND,
+	RIGHT_SHOULDER, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM, RIGHT_HAND,
 ]
 
 
@@ -116,12 +152,20 @@ static func contacts(clip: StringName) -> Array[float]:
 
 
 ## Os clipes, prontos para um AnimationPlayer. A mesma biblioteca serve a todos os
-## corpos (é um recurso só, lido e nunca mudado).
+## corpos (é um recurso só, lido e nunca mudado depois daqui).
+##
+## Fase 25.5: as faixas dos dedos saem na carga. Os clipes só mexiam o polegar e o indicador (a
+## mão do Clássico é um bloco), e num corpo de cinco dedos o indicador fechava sozinho.
 static func library() -> AnimationLibrary:
 	if _library == null:
 		var scene := LIBRARY.instantiate()
 		var player := scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		_library = player.get_animation_library(&"")
+		for clip in _library.get_animation_list():
+			var animation := _library.get_animation(clip)
+			for i in range(animation.get_track_count() - 1, -1, -1):
+				if AvatarHand.is_finger(animation.track_get_path(i).get_concatenated_subnames()):
+					animation.remove_track(i)
 		scene.free()
 	return _library
 
