@@ -198,12 +198,14 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     5. **O peso** de tudo no pacote.
   - Entrega: folhas de foto, a amostra jogável atualizada e o veredito por pergunta.
   - **Marco do dono:** ver o rosto e as roupas e dizer "segue" ou o que ajustar.
-- [ ] **25.13 As peças do Montar** (grande: modelos 3D · Opus, worker · high · trilha B)
+- [x] **25.13 As peças do Montar** — `97ad2b2`, 2026-12-25 (grande: modelos 3D · Opus, worker · high · trilha B)
   - Faz: o conversor refazível e os módulos: 2 corpos, 6 rostos por corpo, 6 peles, 10 cabelos, 8 conjuntos, calçados e chapéus, com a tabela das juntas.
     - A ficha de licença é lida **por peça**. A `culturalibre_heroine_boots_4` (CC-BY) fica fora.
   - Arquivos: `tools/blender/avatar_montar.py` (novo), `assets/models/avatar/montar/` (novo), `profiles/avatar_parts.gd`/`.tres` (novos), `README.md`.
   - Teste: `tests/check_avatar_parts.gd` (novo): toda peça tem o mesmo esqueleto, as formas e a licença anotada. A pasta importada cabe em 18 MB.
   - Commit: `Fase 25.13: As peças do Montar`
+  - **Ficou assim:** 2 corpos, 4 formas, 6 rostos por corpo, 6 peles, 10 cabelos, 8 sobrancelhas, 8 roupas, 6 calçados, 3 chapéus e 6 controles do rosto. A pasta importada tem 24,1 MB, com teto de 25: peça nova com pintura grande pede uma decisão.
+  - **Fica assim:** de muito perto sobra um pontinho de pele em algumas roupas (até 15 mm), e a barra da saia e do short dobra dura nos gestos sentados. A pessoa montada faz 8 desenhos a 10 m, contra 1 a 3 da galeria: juntar é da 25.14.
 - [ ] **25.14 O corpo montado** (grande: geometria e contrato · Opus, worker · high · trilha A · revisão de risco)
   - Faz: a receita vira um corpo: módulos, forma, altura, rosto e cores. Os números das peças ficam fixos.
   - Arquivos: `components/avatar/avatar_builder.gd` (novo), `components/avatar/avatar_model.gd`, `profiles/avatar_spec.gd`, `autoload/meeting/meeting_protocol.gd`.
@@ -215,7 +217,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_avatar_panel` e `check_theme`.
   - Manual: montar uma pessoa parecida com você.
   - Commit: `Fase 25.15: A aba Montar`
-- [ ] **25.16 Meus avatares** (pequena · Sonnet, worker · medium · trilha A)
+- [x] **25.16 Meus avatares** — `532e9a1`, 2026-12-25 (pequena · Sonnet, worker · medium · trilha A)
   - Faz: a fila com 6 lugares no Provador, com retrato, para guardar, usar e apagar (apagar pede confirmação).
   - Arquivos: `autoload/avatars.gd`, `ui/avatar_closet.gd` (novo), `ui/avatar_panel.gd`.
   - Teste: `check_avatars` e `check_avatar_panel`: cheio, vazio e com o arquivo estragado.
@@ -229,17 +231,20 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 25.17: Ler um VRM`
   - **A revisão de risco** achou quatro graves, corrigidos na 25.17.1 (`78044f1`): fechar o hub no meio da leitura deixava o programa preso; um esqueleto torto era aceito sem corpo; uma imagem que mentia o tamanho gastava 1 GB de memória; e um arquivo feito para travar levava minutos. O prazo subiu para 15 s na 25.17.2, por causa do notebook.
   - **Fica assim:** imagem WebP é recusada; um arquivo com os pesos todos zerados abre com os pés 10 cm abaixo do chão; não foi medido no notebook nem no Linux.
-- [ ] **25.18 A aba Trazer** (pequena · Sonnet, worker · medium · trilha A)
+- [x] **25.18 A aba Trazer** — `7a9e854`, 2026-12-25 (pequena · Sonnet, worker · medium · trilha A)
   - Faz: o botão que abre a janela de arquivos, a cópia em `user://avatars/`, o nome e a licença do arquivo na tela, a recusa explicada e o lugar na fila. Um aviso diz que o amigo vê o seu último avatar do hub.
   - Arquivos: `ui/avatar_tab_import.gd` (novo), `autoload/avatars.gd`.
   - Teste: `check_avatar_panel` e `check_avatars`: a receita da rede nunca cita o arquivo; apagar da fila apaga a cópia.
   - Manual: trazer um avatar do VRoid Studio.
   - Commit: `Fase 25.18: A aba Trazer`
-- [ ] **25.19 O cabelo que balança** (grande: física no corpo · Opus, worker · medium · trilha B)
+  - **Os acertos:** a 25.18.1 fez o retrato encher o lugar da fila e alinhou as linhas do Provador; na 25.18.2, o estúdio de retratos passou a existir só enquanto há foto a tirar.
+  - **Falta provar à mão:** a janela de arquivos do Windows e do Linux com o hub em tela cheia, um controle de verdade e um arquivo saído agora do VRoid Studio.
+- [x] **25.19 O cabelo que balança** — `6c880b2`, 2026-12-25 (grande: física no corpo · Opus, worker · medium · trilha B)
   - Faz: o balanço do cabelo e da roupa do VRM no `SpringBoneSimulator3D`, só na Alta e só perto da câmera. Vale para o avatar trazido e para os personagens que têm esses ossos.
   - Arquivos: `components/avatar/avatar_sway.gd` (novo), `components/avatar/vrm_reader.gd`, `components/avatar/avatar_body.gd`.
   - Teste: `check_vrm` (as correntes certas; nada na Leve) e o custo com 4 pessoas.
   - Commit: `Fase 25.19: O cabelo que balança`
+  - **Ficou assim:** além do avatar trazido, balançam o rabo do Tigre, da Raposa, do Dinossauro e do Yeti, as orelhas do Coelho Robô e a capa do Cavaleiro, só na Alta e a menos de 8 m. Quatro pessoas custam cerca de 0,1 ms. O rabo e a capa não batem no corpo: num giro brusco podem atravessar uma perna por um instante.
 - [x] **25.20 O jeito de andar** — `fabd646`, 2026-12-24 (grande: movimento · Opus, worker · high · trilha B · **a primeira a sair, se a fase apertar**)
   - Faz: normal, relaxado, formal e feliz, em qualquer avatar, com os clipes CC0 já baixados na Fase 24. O amigo vê o seu jeito.
   - Arquivos: `tools/blender/juntar_animacoes.py`, `assets/models/avatar/movimentos.glb`, `components/avatar/avatar_clips.gd`, `components/avatar/avatar_motion.gd`, `ui/avatar_panel.gd`.
