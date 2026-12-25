@@ -272,7 +272,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_passo`: os casos que a 25.20 deixou com teto próprio passam para o limite comum.
   - Commit: `Fase 25.20.1: As pernas curtas no degrau`
   - **Resultado (2026-12-24):** o passo encolhe com a raiz do tamanho da perna, e o pé que não alcança sobe até sair do degrau. O Dinossauro escorregava 26 cm até no plano e passou a 0,8. O Clássico ficou igual, byte a byte. Dos 867 casos medidos na galeria, os que passam do limite caíram de 113 para 14. Os que ficam são raros e curtos: o Dinossauro na escada, a Raposa freando da corrida na trilha (só a 30 quadros) e três pernas compridas num degrau (defeito de antes). A bateria não os acusa.
-- [ ] **25.21 A medida e o fechamento** (pequena · coordenadora · trilha B)
+- [x] **25.21 A medida e o fechamento** — `abb0917`, 2026-12-25 (pequena · coordenadora · trilha B)
   - Faz: o mesmo da 25.11, para o Montar e o Trazer, e o fechamento da fase.
   - Commit: `Fase 25.21: O fechamento da fase`
   - **A medida final** (desktop, Alta, 200 jogos, 1600 × 900, sem vsync, três rodadas alternadas; mediana do FPS médio, a `main` contra a fase inteira):
