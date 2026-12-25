@@ -1,6 +1,6 @@
 # Fase 25: Avatares sem limite
 
-**Status:** em andamento. As decisões saíram do grilling de 2026-12-23 (quatro rodadas), e no mesmo dia o dono pediu a fase inteira.
+**Status:** feita (2026-12-25). As decisões saíram do grilling de 2026-12-23 (quatro rodadas), e no mesmo dia o dono pediu a fase inteira.
 **Branch:** `fase-25`, criada da `main` em `036a35c` (depois do Release 0.24.0).
 
 ## Para o dono (até 10 linhas)
@@ -8,10 +8,9 @@
 - **O rosto vive:** o avatar pisca, e a boca mexe com a voz.
 - **Os amigos:** cada holograma vira um personagem, com a foto e o nome acima da cabeça, na metade do tamanho de antes. Depois de um encontro, o holograma do amigo usa o avatar que ele escolheu.
 - **O brilho exagerado:** achei três causas, e o conserto é uma das primeiras entregas (25.2).
-- **Duas versões:** a 0.25.0 com a galeria, e a 0.25.1 com o Montar e o Trazer.
-- **Você decide no meio:** a 25.12 mostra o rosto do Montar pronto, e o resto dele só anda depois do seu "segue".
-- **Agora:** a base dos avatares (25.1) e a luz do espelho (25.2).
-- **Decisões que esperam você:** nenhuma por enquanto.
+- **Uma versão só:** a 0.25.0 sai com as três abas (o seu pedido de 2026-12-24; o plano previa duas).
+- **Agora:** tudo pronto. Falta o seu teste manual, no fim deste plano.
+- **Decisões que esperam você:** nenhuma.
 
 ## Contexto
 É o [item 12 da ROADMAP](../ROADMAP.md#12-avatares-sem-limite). Hoje o avatar é um corpo só, facetado, com cinco cores. A Fase 24 deixou o esqueleto e os movimentos no padrão humanoide, e a amostra provou que eles servem em corpos muito diferentes.
@@ -239,7 +238,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_avatars` e `check_avatar_panel`: cheio, vazio e com o arquivo estragado.
   - Commit: `Fase 25.16: Meus avatares`
 
-**Parte 3: o Trazer (Release 0.25.1)**
+**Parte 3: o Trazer**
 - [x] **25.17 Ler um VRM** — `78044f1`, 2026-12-24 (grande: arquivo de fora · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o leitor confere o arquivo, traduz os ossos do VRM 0.x e 1.0 para os do hub, traz o piscar e a boca, aplica o teto da pintura e devolve o corpo ou o motivo da recusa.
   - Arquivos: `components/avatar/vrm_reader.gd` (novo), `components/avatar/avatar_model.gd`.
@@ -273,9 +272,23 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_passo`: os casos que a 25.20 deixou com teto próprio passam para o limite comum.
   - Commit: `Fase 25.20.1: As pernas curtas no degrau`
   - **Resultado (2026-12-24):** o passo encolhe com a raiz do tamanho da perna, e o pé que não alcança sobe até sair do degrau. O Dinossauro escorregava 26 cm até no plano e passou a 0,8. O Clássico ficou igual, byte a byte. Dos 867 casos medidos na galeria, os que passam do limite caíram de 113 para 14. Os que ficam são raros e curtos: o Dinossauro na escada, a Raposa freando da corrida na trilha (só a 30 quadros) e três pernas compridas num degrau (defeito de antes). A bateria não os acusa.
-- [ ] **25.21 A medida e o Release 0.25.1** (pequena · coordenadora · trilha B)
+- [ ] **25.21 A medida e o fechamento** (pequena · coordenadora · trilha B)
   - Faz: o mesmo da 25.11, para o Montar e o Trazer, e o fechamento da fase.
   - Commit: `Fase 25.21: O fechamento da fase`
+  - **A medida final** (desktop, Alta, 200 jogos, 1600 × 900, sem vsync, três rodadas alternadas; mediana do FPS médio, a `main` contra a fase inteira):
+
+    | Trecho | 13h | 22h |
+    |---|---|---|
+    | Rua | 257 → 259 (+1%) | 245 → 241 (−2%) |
+    | Casa | 276 → 282 (+2%) | 259 → 257 (−1%) |
+    | Espelho | 297 → 307 (+3%) | 288 → 283 (−2%) |
+    | Montanha | 330 → 331 (0%) | 302 → 303 (0%) |
+    | Casa com 3 visitas de Clássico | 243 → 238 (−2%) | |
+
+    Andar pela cidade e pela casa custa o mesmo de antes. A cidade demora 0,3 s a mais para montar (8,1 → 8,4 s).
+  - **O que custa:** receber gente montada. A casa com três visitas de Clássico faz 237 FPS; com três pessoas do Montar, 209 (−12%, 0,6 ms por quadro). A ferramenta ganhou a opção `montado` para medir isso.
+  - **O pacote:** o zip foi de 90 para 131 MB (+41, com teto de 60). Aberto na pasta, são 64 MB a mais.
+  - **As provas:** a bateria completa, a `--matriz` com sete testes do corpo e do Provador nas 8 combinações, e a prova da troca de casa (4 trocas, 0 avisos).
 
 ## Riscos
 - **O rosto do Montar não agradar.** É o maior risco de gosto. A 25.12 é o portão, e a galeria já sai antes dela.

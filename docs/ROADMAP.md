@@ -39,7 +39,7 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 
 | De | Para | Passa quando |
 |---|---|---|
-| **Agora:** a Fase 25 fecha, e você usa o hub por sete dias | A vila do RPG | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
+| **Agora:** a Fase 25 está feita, e você usa o hub por sete dias | A vila do RPG | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
 | **A vila do RPG** (Fase 26) | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
 | **A internet e o segundo bairro** | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
 
@@ -65,7 +65,7 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 26), com o plano aprovado em `plans/fase-N.md`.
 
 **A ordem de agora** (2026-12-24). A lista abaixo segue o número de cada item, e não a ordem:
-1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md) e fecha como está, sem nada novo dentro;
+1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md): feita em 2026-12-25;
 2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). Em paralelo, a prova do [item 9](#9-visitar-amigos-pela-internet);
 3. o [item 9](#9-visitar-amigos-pela-internet) de verdade;
 4. o [item 6](#6-amigos-andando-pela-cidade) e o segundo bairro.
@@ -292,7 +292,7 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** você aprova um vídeo curto de cada situação, comparado com a abertura do trailer, e a bateria confere que o pé não escorrega mais que poucos centímetros nem afunda no degrau. Os vídeos saem do Movie Maker da Godot (determinístico e sem janela): sair andando, parar, virar parado, subir e descer escada, rampa, correr e frear, olhar em volta, abrir a porta e um gesto.
 
 ### 12. Avatares sem limite
-**Em andamento (desde 2026-12-23):** é a [Fase 25](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md). As decisões do plano valem mais do que a lista abaixo, que é a do pedido original. O que mudou: a galeria de personagens vem primeiro, só entra CC0, o godot-vrm saiu (a Godot já abre o VRM), e o corpo padrão não vira VRM.
+**Feita (2026-12-25).** É a [Fase 25](plans/fase-25.md), com o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md). As decisões do plano valem mais do que a lista abaixo, que é a do pedido original. O que mudou: a galeria de personagens vem primeiro, só entra CC0, o godot-vrm saiu (a Godot já abre o VRM), e o corpo padrão não vira VRM.
 
 **Vem depois do [item 11](#11-o-corpo-com-peso)** (escolha do dono em 2026-12-19).
 

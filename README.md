@@ -20,7 +20,11 @@ Luz quente, um sofá, um canto de leitura e **a cidade de verdade na janela**. A
 
 **Você tem corpo, e ele tem peso.** Olhando para baixo, você vê o seu avatar andando, e ele faz sombra no chão. Ele arranca, inclina na curva e freia; cada pé fica onde pisou, no degrau e na calçada; a cabeça olha para onde você olha. Chegando na porta de casa, a mão pega o puxador; no elevador, ela aperta o botão. Aperte **V** (ou o analógico direito no controle) para passar à **terceira pessoa**: a câmera vai para trás do ombro, você vê o avatar andar, correr e pular, e ela se aproxima sozinha quando bate numa parede, num prédio, numa árvore ou no teto da casa. A escolha fica guardada para a próxima vez.
 
-**Escolha quem você é.** Aperte **E** no espelho e o **Provador** abre: um astronauta, um tigre, um robô-coelho, um cavaleiro, uma TV de pernas, uma fada-cogumelo, um abacate, um esqueleto... São 16 personagens, mais o **Clássico**, que você pinta e veste. A troca é na hora. Qualquer um pode virar **neon, ouro, argila ou desenho**. Eles piscam, e a boca mexe quando você fala.
+**Escolha quem você é.** Aperte **E** no espelho e o **Provador** abre: um astronauta, um tigre, um robô-coelho, um cavaleiro, uma TV de pernas, uma fada-cogumelo, um abacate, um esqueleto... São 16 personagens, mais o **Clássico**, que você pinta e veste. A troca é na hora. Qualquer um pode virar **neon, ouro, argila ou desenho**, e anda do seu jeito: normal, relaxado, formal ou feliz. Eles piscam, e a boca mexe quando você fala.
+
+**Ou monte uma pessoa.** A aba **Montar** tem corpo, rosto, cabelo, roupa e cores: dois corpos, quatro formas, a altura, 10 cabelos, 8 roupas, calçados e chapéus. Está sem ideia? **Sortear** faz uma pessoa inteira. Numa visita, o amigo vê a pessoa que você montou.
+
+**Ou traga o seu.** A aba **Trazer** abre um arquivo **.vrm** do seu computador, como os que o VRoid Studio exporta. O hub confere o arquivo, mostra o autor e a licença, e você anda com ele. Ele fica só no seu computador: o amigo vê o seu último avatar do hub. Em **Meus avatares** cabem seis, cada um com o seu retrato. Na Alta, o cabelo, os rabos e a capa balançam.
 
 **Segure G para fazer um gesto** (**↓** no controle): acenar, apontar, duas danças, comemorar ou sentar no chão. Escolha com o mouse e solte. Quem dança a mesma dança ao seu lado entra no compasso.
 
