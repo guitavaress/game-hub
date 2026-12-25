@@ -8,7 +8,7 @@ uniform float strength = 1.0;
 
 void fragment() {
 	ALBEDO = tone;
-	ALPHA = clamp(texture(strands, UV).r * strength, 0.0, 1.0);
+	ALPHA *= clamp(texture(strands, UV).r * strength, 0.0, 1.0);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.1;
 }

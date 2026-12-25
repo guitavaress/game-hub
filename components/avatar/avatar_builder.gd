@@ -53,10 +53,12 @@ const CLOTH_SHADER: Shader = preload("res://assets/models/avatar/montar/cloth.gd
 const HAIR_SHADER: Shader = preload("res://assets/models/avatar/montar/hair.gdshader")
 const FAR_SHADER: Shader = preload("res://components/avatar/avatar_far.gdshader")
 const FAR_HAIR_SHADER: Shader = preload("res://components/avatar/avatar_far_hair.gdshader")
+const FRONT_SHADER: Shader = preload("res://components/avatar/avatar_front.gdshader")
 
-## O que a cena leva consigo: nela, a ficha (AvatarModel.CARD), a altura do colo (AvatarModel.LAP) e
-## as peças, para a próxima troca não ler o disco; em cada malha, o que ela mostra sem a cabeça: [malha, a pele do esqueleto].
+## O que a cena leva consigo: nela, a ficha (AvatarModel.CARD), a altura do colo (AvatarModel.LAP), o
+## material da frente (FRONT) e as peças, para a próxima troca não ler o disco; em cada malha, o que ela mostra sem a cabeça: [malha, a pele do esqueleto].
 const SOURCES: StringName = &"sources"
+const FRONT: StringName = &"front"
 const NO_HEAD: StringName = &"no_head"
 ## Em cada material: de que parte ele é, e os valores do avatar_built.gdshaderinc (para o acabamento).
 const PIECE: StringName = &"piece"
@@ -83,7 +85,7 @@ class Layer:
 
 
 var key: String
-## O resultado: a cena, ou null. "failed" = faltou uma peça; sem ele, alguém desistiu no meio.
+## O resultado: a cena, ou null. "failed" = nem com as peças padrão deu; sem ele, alguém desistiu no meio.
 var scene: PackedScene
 var failed: bool = false
 
@@ -122,7 +124,7 @@ static func warm_up() -> void:
 	_warm = Node3D.new()
 	_warm.name = "AvatarBuilderWarmUp"
 	_warm.visible = false
-	for shader: Shader in [SKIN_SHADER, EYE_SHADER, CORNEA_SHADER, FUZZ_SHADER, MOUTH_SHADER, CLOTH_SHADER, HAIR_SHADER, FAR_SHADER, FAR_HAIR_SHADER]:
+	for shader: Shader in [SKIN_SHADER, EYE_SHADER, CORNEA_SHADER, FUZZ_SHADER, MOUTH_SHADER, CLOTH_SHADER, HAIR_SHADER, FAR_SHADER, FAR_HAIR_SHADER, FRONT_SHADER]:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = QuadMesh.new()
 		mesh.material_override = ShaderMaterial.new()
@@ -220,23 +222,35 @@ func _leave(task: int) -> void:
 
 func _fail(why: String) -> void:
 	failed = true
-	push_warning("O avatar montado não ficou pronto: %s." % why)
+	push_warning("O avatar montado: %s." % why)
 
 
 func _number(part: String) -> int:
 	return _parts[AvatarSpec.PARTS.find(part)]
 
 
-## Traz do disco o que ainda não está na memória. Falso = não deu, ou ninguém quer mais.
+## Traz do disco o que ainda não está na memória. A peça que não abre dá lugar à padrão daquele
+## campo. Falso = nem assim deu, ou ninguém quer mais.
 func _load(tree: SceneTree) -> bool:
-	var paths: Array[String] = [_catalogue.mold, SKIN_PAINT, PORES, FACE_ZONES]
-	for kind in _pieces:
-		for path: String in [_pieces[kind].mesh, _pieces[kind].paint, _pieces[kind].relief]:
-			if not path.is_empty() and not path in paths:
-				paths.append(path)
-	# Uma por vez: as pinturas chegam à placa de vídeo espalhadas pelos quadros, e sem janela a Godot
-	# (4.7.2) se perde com duas threads criando texturas juntas.
+	if not await _open(tree, [_catalogue.mold, SKIN_PAINT, PORES, FACE_ZONES]):
+		return false
+	for kind: String in _pieces.keys():
+		while not await _open(tree, [_pieces[kind].mesh, _pieces[kind].paint, _pieces[kind].relief]):
+			var part := AvatarSpec.PARTS.find(kind)
+			var plain := _catalogue.find(kind, AvatarSpec.clean_parts(_body, PackedByteArray())[part]) if part >= 0 else null
+			if not failed or plain == null or plain == _pieces[kind]:
+				return false  # ninguém quer mais, ou não há outra
+			failed = false
+			_pieces[kind] = plain
+	return _is_wanted.call()
+
+
+## Abre estes arquivos (menos os vazios). Um por vez: as pinturas chegam à placa de vídeo espalhadas
+## pelos quadros, e sem janela a Godot (4.7.2) se perde com duas threads criando texturas juntas.
+func _open(tree: SceneTree, paths: Array[String]) -> bool:
 	for path in paths:
+		if path.is_empty() or _loaded.has(path):
+			continue
 		if ResourceLoader.has_cached(path):
 			_loaded[path] = load(path)
 			continue
@@ -246,11 +260,12 @@ func _load(tree: SceneTree) -> bool:
 			# Também na falha: é o que faz a Godot soltar o pedido.
 			_loaded[path] = ResourceLoader.load_threaded_get(path)
 		if _loaded.get(path) == null:
+			_loaded.erase(path)
 			_fail("%s não abriu" % path.get_file())
 			return false
 		if not _is_wanted.call():
 			return false
-	return _is_wanted.call()
+	return true
 
 
 # --- 2. As contas (noutra thread: só leem as peças) ------------------------------------------
@@ -551,7 +566,11 @@ func _hair_layer(body: PackedVector3Array, at: int) -> Layer:
 	layer.above.resize(mesh.source.size())
 	for i in mesh.source.size() if not heights.is_empty() else 0:
 		layer.above[i] = Vector2(heights[mesh.source[i]], 0.0)
-	return layer
+	if heights.is_empty():
+		return layer
+	# O triângulo que o shader cortaria inteiro (hair.gdshader) sai da malha: o holograma, que não
+	# conhece o corte, mostrava uma faixa por cima do chapéu. Sobram duas pontas na aba do "fedora".
+	return _cut(layer, func(a: int, b: int, c: int) -> bool: return minf(layer.above[a].x, minf(layer.above[b].x, layer.above[c].x)) < 0.004)
 
 
 ## O CORPO SEM A CABEÇA: a pele abaixo do corte e o tampo do pescoço. A borda do tampo segue os
@@ -752,7 +771,7 @@ func _make(tree: SceneTree) -> void:
 			mesh.surface_set_material(mesh.get_surface_count() - 1, paints[row[3]])
 	await tree.process_frame
 	if _is_wanted.call():
-		_pack(made)
+		_pack(made, paints[FRONT])
 
 
 ## Os materiais-modelo: as pinturas desta pessoa, ainda sem as cores dela.
@@ -790,6 +809,11 @@ func _materials() -> Dictionary[StringName, ShaderMaterial]:
 	# O que o acabamento sabe vestir. A boca, os cílios e a película do olho ficam como são.
 	for piece: StringName in [&"skin", &"head", &"eyes", &"eyebrows", &"hair", &"outfit", &"shoes", &"hat", &"far", &"far_hair"]:
 		paints[piece].set_meta(BUILT, built)
+	# A ordem de quem está transparente: a frente, o que é opaco e, por cima, os fios e a película.
+	paints[FRONT] = _material(FRONT, FRONT_SHADER, built)
+	paints[FRONT].render_priority = -2
+	for piece: StringName in [&"skin", &"head", &"eyes", &"teeth", &"tongue", &"outfit", &"shoes", &"hat", &"far"]:
+		paints[piece].render_priority = -1
 	return paints
 
 
@@ -803,7 +827,7 @@ static func _material(piece: StringName, shader: Shader, values: Dictionary) -> 
 	return material
 
 
-func _pack(made: Dictionary[String, ArrayMesh]) -> void:
+func _pack(made: Dictionary[String, ArrayMesh], front: ShaderMaterial) -> void:
 	var top := Node3D.new()
 	top.name = "Avatar"
 	var card := AvatarCharacter.new()
@@ -849,6 +873,7 @@ func _pack(made: Dictionary[String, ArrayMesh]) -> void:
 	scene.pack(top)
 	scene.set_meta(AvatarModel.CARD, card)
 	scene.set_meta(AvatarModel.LAP, _lap)
+	scene.set_meta(FRONT, front)
 	scene.set_meta(SOURCES, _loaded.values())
 	top.free()
 

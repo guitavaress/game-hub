@@ -66,6 +66,8 @@ const THUMB_JOINTS: Array[String] = ["Metacarpal", "Proximal", "Distal"]
 const PRESS_META: StringName = &"press_with_finger"
 
 var body: AvatarBody
+## Quanto (rad) o peito ainda se inclina se, mesmo assim, o braço não chega (AvatarModel.lean).
+var more_lean: float = 0.0
 
 var _target: Node3D
 ## Para onde aponta (ZERO = não aponta).
@@ -197,15 +199,25 @@ func _process_modification_with_delta(_delta: float) -> void:
 
 
 ## O peito gira até o ombro apontar para o ponto (no máximo TWIST) e se inclina para ele,
-## conforme o ADVANCE.
+## conforme o ADVANCE. No montado, ele se inclina mais o quanto faltar ao braço (more_lean).
 func _advance_shoulder(skeleton: Skeleton3D, weight: float) -> void:
 	var way := Vector3(_place.origin.x, 0.0, _place.origin.z)
-	weight *= smoothstep(ADVANCE.x, ADVANCE.y, way.length())
+	var ready := weight * smoothstep(ADVANCE.x, ADVANCE.y, way.length())
 	way = way.normalized()
 	var ahead := atan2(way.x, way.z) - _side * PI / 2.0
-	var turn := Basis(Vector3.UP.cross(way), LEAN * weight) * Basis(Vector3.UP, clampf(wrapf(ahead, -PI, PI), -TWIST, TWIST) * weight)
+	var turn := Basis(Vector3.UP.cross(way), LEAN * ready) * Basis(Vector3.UP, clampf(wrapf(ahead, -PI, PI), -TWIST, TWIST) * ready)
 	_turn(skeleton, AvatarClips.CHEST, turn)
 	_turn(skeleton, AvatarClips.NECK, turn.inverse())
+	if more_lean <= 0.0 or _target == null:
+		return
+	var shoulder := _pose(skeleton, _shoulder_bone()).origin
+	var arm := _rest(skeleton, _shoulder_bone()).origin.distance_to(_rest(skeleton, get_hand_bone()).origin) * STRETCH
+	var wrist := _place.origin - _hand_basis() * _rest(skeleton, get_hand_bone()).basis * get_contact()
+	var missing := maxf(0.0, wrist.distance_to(shoulder) - arm)
+	var bend := minf(more_lean, missing / (shoulder.y - _pose(skeleton, AvatarClips.CHEST).origin.y)) * weight
+	var more := Basis(Vector3.UP.cross(way), bend)
+	_turn(skeleton, AvatarClips.CHEST, more)
+	_turn(skeleton, AvatarClips.NECK, more.inverse())
 
 
 ## O braço por IK de dois ossos, da pose de agora até o ponto.
