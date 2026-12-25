@@ -3,6 +3,7 @@ extends SceneTree
 ##   - AvatarSpec: a receita 1 vira o Clássico com as mesmas cores; cada campo estranho,
 ##     sozinho, vira o padrão; a maior receita cabe na rede e chega inteira;
 ##   - config.cfg: ida e volta; o arquivo novo começa com o astronauta, e o antigo, não;
+##   - e trocar o avatar inteiro grava o arquivo uma vez só, igual a gravar linha por linha;
 ##   - Avatars: a fila e os amigos num arquivo à parte, com JSON estragado, grande demais ou
 ##     cortado no meio da troca; só guarda quem é amigo;
 ##   - AvatarBody: trocar de modelo não perde nada (modificadores, cabeça, sombra, camadas,
@@ -40,6 +41,7 @@ func _run() -> void:
 	_check_files()
 	_check_queue()
 	_check_last_built()
+	_check_one_write()
 	_check_lottery()
 	_check_gallery()
 	await _check_first_model()
@@ -425,6 +427,99 @@ func _check_last_built() -> void:
 	app.set_avatar(original)
 	_store(CONFIG, backup)
 	_clean_folder()
+
+
+## A RÉGUA: como o hub gravava uma linha até a 25.15, lendo e regravando o arquivo inteiro. É uma
+## cópia parada de propósito: não a troque por uma chamada ao AppConfig.
+func _old_write(section: String, key: String, value: Variant) -> void:
+	var line_text := "%s=%s" % [key, var_to_str(value)]
+	var lines := FileAccess.get_file_as_string(CONFIG).split("\n")
+	var section_line := -1
+	var current := ""
+	for i in lines.size():
+		var line := lines[i].strip_edges()
+		if line.begins_with("[") and line.ends_with("]"):
+			current = line.substr(1, line.length() - 2)
+			if current == section:
+				section_line = i
+		elif current == section and (line.begins_with(key + "=") or line.begins_with(key + " =")):
+			lines[i] = line_text
+			_store(CONFIG, "\n".join(lines))
+			return
+	if section_line == -1:
+		lines.append_array(["", "[%s]" % section, "", line_text])
+	else:
+		lines.insert(section_line + 1, line_text)
+	_store(CONFIG, "\n".join(lines))
+
+
+## O avatar grava o config.cfg uma vez só (25.15.1). Uma falha aqui só diz qual foi o caso: o
+## arquivo tem a chave da Steam (a do teste é inventada na hora), e o texto dele nunca é impresso.
+func _check_one_write() -> void:
+	print("== uma gravação só ==")
+	var backup := FileAccess.get_file_as_string(CONFIG)
+	var secret := Crypto.new().generate_random_bytes(16).hex_encode()
+	var steam := "; um comentário do dono\n[steam]\n\napi_key=\"%s\"\n; outro\n" % secret
+	var old := steam + "\n[avatar]\n; as cores\nskin=\"#111111\"\nbody=\"man\"\n\n; no meio\nhair = \"#222222\"\nfinish=0\nwalk=2\nparts=\"0102\"\n\n[audio]\nbody=\"de outra seção\"\n"
+	var starts := {"com tudo": old, "sem a seção": steam, "sem fim de linha": old.strip_edges(), "com a seção vazia": steam + "[avatar]",
+			"com \\r\\n": old.replace("\n", "\r\n"), "com a seção repetida": old + "[avatar]\n", "vazio": ""}
+	var recipe := _full_recipe("woman")
+	for case: String in starts:
+		_store(CONFIG, starts[case])
+		var config := _open_config()
+		# As linhas que mudam, na ordem em que o hub as grava.
+		var rows := {"body": "woman", "finish": 4, "walk": 3, "parts": (recipe["parts"] as PackedByteArray).hex_encode()}
+		rows.merge(recipe["colors"])
+		_store(CONFIG, starts[case])
+		for key: String in rows:
+			_old_write("avatar", key, rows[key])
+		var expected := FileAccess.get_file_as_bytes(CONFIG)
+		_store(CONFIG, starts[case])
+		config.writes = 0
+		var heard: Array[String] = []
+		config.settings_changed.connect(func(section: String, key: String) -> void: heard.append(section + "/" + key))
+		config.set_avatar(recipe)
+		_check("%s: byte a byte igual a gravar linha por linha, com uma gravação e um aviso" % case, FileAccess.get_file_as_bytes(CONFIG) == expected
+				and config.writes == 1 and heard == ["avatar/colors"])
+		_check("  a chave inventada continua lá", case == "vazio" or FileAccess.get_file_as_string(CONFIG).count(secret) == 1)
+		config.set_avatar(recipe)
+		_check("  o mesmo avatar de novo não grava nada, e avisa como antes", config.writes == 1 and heard.size() == 2)
+		config.free()
+
+	# Uma linha só: o mesmo caminho.
+	_store(CONFIG, old)
+	_old_write("audio", "body", 7)
+	var one := FileAccess.get_file_as_bytes(CONFIG)
+	var config := _open_config()
+	_store(CONFIG, old)  # depois de abrir: ele acrescenta as seções que faltam
+	config.writes = 0
+	var told: Array[String] = []
+	config.settings_changed.connect(func(section: String, key: String) -> void: told.append(section + "/" + key))
+	config._set_option("audio", "body", 7)
+	_check("uma opção sozinha: igual a antes, com uma gravação e um aviso", FileAccess.get_file_as_bytes(CONFIG) == one and config.writes == 1 and told == ["audio/body"])
+
+	_store(CONFIG, old)
+	config._read_only = true
+	config.set_avatar(recipe)
+	config._read_only = false
+	_check("a janela só de leitura não grava", FileAccess.get_file_as_string(CONFIG) == old and config.writes == 1 and config.get_avatar()["body"] == "woman")
+	DirAccess.remove_absolute(CONFIG)
+	config.set_avatar(_full_recipe("man"))
+	_check("sem conseguir ler o arquivo, nada é gravado, e o avatar vale até fechar", not FileAccess.file_exists(CONFIG) and config.writes == 1
+			and config.get_avatar()["body"] == "man" and told.back() == "avatar/colors")
+	config.free()
+	_store(CONFIG, backup)
+
+
+## Um AppConfig recém-aberto que conta as gravações. É escrito aqui porque um teste não pode
+## herdar dele direto: ele usa os autoloads, que ainda não existem quando o teste é lido.
+func _open_config() -> Node:
+	var script := GDScript.new()
+	script.source_code = "extends \"res://autoload/app_config.gd\"\nvar writes: int = 0\nfunc _save_text(text: String) -> void:\n\twrites += 1\n\tsuper(text)\n"
+	script.reload()
+	var config: Node = script.new()
+	root.add_child(config)
+	return config
 
 
 func _check_files() -> void:

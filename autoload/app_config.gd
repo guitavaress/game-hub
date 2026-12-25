@@ -553,10 +553,10 @@ func set_avatar(data: Dictionary) -> void:
 	var colors: Dictionary = data.get("colors", {})
 	for key: String in colors:
 		rows[key] = str(colors[key]).strip_edges()
-	for key: String in rows:
-		# Cada linha regrava o arquivo: só as que mudaram.
-		if var_to_str(_config.get_value("avatar", key, "")) != var_to_str(rows[key]):
-			_set_option("avatar", key, rows[key], false)
+	for key: String in rows.keys():
+		if var_to_str(_config.get_value("avatar", key, "")) == var_to_str(rows[key]):
+			rows.erase(key)  # só as linhas que mudaram
+	_set_options("avatar", rows)
 	settings_changed.emit("avatar", "colors")
 
 
@@ -671,19 +671,32 @@ func get_category_override(app_id: int) -> String:
 
 ## Muda uma opção: na memória, no arquivo (só a linha dela) e avisa.
 func _set_option(section: String, key: String, value: Variant, notify: bool = true) -> void:
-	_config.set_value(section, key, value)
-	if not _read_only:
-		_write_option_to_file(section, key, value)
+	_set_options(section, {key: value})
 	if notify:
 		settings_changed.emit(section, key)
 
 
-## Troca no arquivo SÓ a linha "chave=valor" da opção, dentro da seção certa.
+## Muda várias opções de uma seção (chave → valor), com UMA gravação do arquivo. Quem chama avisa.
+func _set_options(section: String, values: Dictionary) -> void:
+	for key: String in values:
+		_config.set_value(section, key, values[key])
+	if _read_only or values.is_empty():
+		return
+	var text := FileAccess.get_file_as_string(CONFIG_PATH)
+	if FileAccess.get_open_error() != OK:
+		# Gravar agora apagaria o resto do arquivo.
+		push_warning("Não consegui ler %s: a mudança só vale até fechar o hub." % CONFIG_PATH)
+		return
+	for key: String in values:
+		text = "\n".join(_with_option(text.split("\n"), section, key, values[key]))
+	_save_text(text)
+
+
+## Troca SÓ a linha "chave=valor" da opção, dentro da seção certa.
 ## Se a opção não existir, ela entra logo abaixo do nome da seção; se a seção
 ## não existir, ela entra no fim. Os comentários ficam como estão.
-func _write_option_to_file(section: String, key: String, value: Variant) -> void:
+func _with_option(lines: PackedStringArray, section: String, key: String, value: Variant) -> PackedStringArray:
 	var line_text := "%s=%s" % [key, var_to_str(value)]
-	var lines := FileAccess.get_file_as_string(CONFIG_PATH).split("\n")
 	var section_line := -1
 	var current := ""
 	for i in lines.size():
@@ -694,21 +707,20 @@ func _write_option_to_file(section: String, key: String, value: Variant) -> void
 				section_line = i
 		elif current == section and (line.begins_with(key + "=") or line.begins_with(key + " =")):
 			lines[i] = line_text
-			_save_lines(lines)
-			return
+			return lines
 	if section_line == -1:
 		lines.append_array(["", "[%s]" % section, "", line_text])
 	else:
 		lines.insert(section_line + 1, line_text)
-	_save_lines(lines)
+	return lines
 
 
-func _save_lines(lines: PackedStringArray) -> void:
+func _save_text(text: String) -> void:
 	var file := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
 	if file == null:
 		push_warning("Não consegui gravar %s." % CONFIG_PATH)
 		return
-	file.store_string("\n".join(lines))
+	file.store_string(text)
 	file.close()
 
 
