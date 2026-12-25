@@ -4,7 +4,7 @@ Este arquivo é a **fonte única** do roadmap: para onde o projeto vai e em que 
 
 ## Visão
 
-O Game Hub é um **launcher de jogos em forma de mundo** e um **lugar para encontrar os amigos**, inspirado no PlayStation Home.
+O Game Hub é **um lugar feito com os seus jogos, onde os seus amigos aparecem**: um launcher em forma de mundo, inspirado no PlayStation Home.
 
 - **A casa é o seu espaço:** a biblioteca, os amigos, as estatísticas e o seu avatar.
 - **A cidade é a sua biblioteca:** cada jogo é uma porta, os bairros vêm das categorias, e o que você joga molda o lugar.
@@ -28,16 +28,31 @@ Steam  →  dados do jogo  →  perfil do mundo  →  gerador  →  Godot  →  
 | 2 | Para mim e os amigos | 2 ou 3 amigos instalam e usam (fase [Mostrar para amigos](#2-mostrar-para-amigos)) |
 | 3 | Público | um PoC publicado em subreddits específicos. Antes: custos, questões legais e monetização ([Horizonte](#horizonte-sem-compromisso)) |
 
+### A régua das ideias novas
+
+Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perguntas (decisão de 2026-12-24):
+- ela dá um motivo para voltar amanhã?
+- ela fica melhor com mais alguém dentro?
+- ela aparece num vídeo de 30 segundos?
+
+### Quando passar adiante
+
+| De | Para | Passa quando |
+|---|---|---|
+| **Agora:** a Fase 25 fecha, e você usa o hub por sete dias | A vila do RPG | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
+| **A vila do RPG** (Fase 26) | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
+| **A internet e o segundo bairro** | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
+
 ### As versões da visão (storyboard V1–V6)
 
 | Versão | O que é | Situação |
 |---|---|---|
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
-| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita) |
+| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita); a seguir, [o mundo novo](#13-o-mundo-novo) com a conta inteira |
 | **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos) na mesma rede, com voz, feita na Fase 21; [pela internet](#9-visitar-amigos-pela-internet) é a próxima etapa |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
-| **V6** Plataforma | Mundos criados pela comunidade, loja | [Horizonte](#horizonte-sem-compromisso) |
+| **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
 
 ### Pronto para VR
 
@@ -49,7 +64,13 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 26), com o plano aprovado em `plans/fase-N.md`.
 
-**A ordem de agora** (2026-12-23; o item 5 ficou pronto na Fase 23 e o [item 11](#11-o-corpo-com-peso) na [Fase 24](plans/fase-24.md)): o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md) → o [item 13](#13-o-mundo-novo) → os itens 6, 7 e 9. A lista abaixo segue o número de cada item, e não a ordem.
+**A ordem de agora** (2026-12-24). A lista abaixo segue o número de cada item, e não a ordem:
+1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md) e fecha como está, sem nada novo dentro;
+2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). Em paralelo, a prova do [item 9](#9-visitar-amigos-pela-internet);
+3. o [item 9](#9-visitar-amigos-pela-internet) de verdade;
+4. o [item 6](#6-amigos-andando-pela-cidade) e o segundo bairro.
+
+A casa e o avatar descansam depois da Fase 25.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -146,6 +167,8 @@ A foto continua como reserva na qualidade Leve e enquanto a cidade monta.
 As palavras (casa, prédio da casa, endereço, retrato e vidro) estão no [glossário](GLOSSARIO.md).
 
 ### 6. Amigos andando pela cidade
+**Vem depois do [item 9](#9-visitar-amigos-pela-internet)** (escolha do dono em 2026-12-24): o amigo de verdade vem antes do passeio inventado.
+
 **Objetivo:** os amigos que hoje ficam parados em roda no chafariz passam a andar livremente pela cidade: pelas calçadas, de bairro em bairro, parando de vez em quando. A cidade deixa de parecer vazia.
 
 **Pedida pelo dono em 2026-11-15.** Hoje, o amigo online que não está num jogo da sua biblioteca vira um holograma parado na praça (`_update_plaza_friends`, em `worlds/city/city.gd`). Quem está jogando um jogo seu continua na porta desse jogo: isso não muda.
@@ -164,22 +187,32 @@ Estudo de partida (modelo grátis, revisado): [estudo-amigos-andando](design/est
 **Pronto quando:** com amigos online, você os vê andando pelas ruas, nenhum atravessa nada, e dá para achar qualquer um pelo mapa.
 
 ### 7. Instalar jogos pelo hub
-**Objetivo:** os jogos que você tem na Steam, mas não instalou, ganham um lugar na cidade, e dá para mandar instalar de dentro do hub. Quando o jogo termina de instalar, a cidade cresce: ele vira um prédio (ou arco) de verdade no bairro dele.
+**A menor versão entra na vila do RPG,** junto com o [item 13](#13-o-mundo-novo); os outros bairros ganham a deles quando forem refeitos (escolha do dono em 2026-12-24).
+
+**Objetivo:** a cidade conta a conta inteira, e não só o disco. O jogo que você tem, mas não instalou, já tem a casa dele de pé, com a luz da porta apagada, e dá para mandar instalar de dentro do hub.
+
+**Decidido pelo dono em 2026-12-24** (vale mais do que a lista de baixo, que é a do pedido original):
+- **quantas casas:** até 24 por bairro, primeiro os jogos instalados e depois os mais jogados. Na conta do dono, isso cobre cerca de 96% das horas. O resto fica no prédio gigante do bairro, numa estante como a da casa;
+- **a porta:** luz acesa é jogo pronto; luz apagada é jogo seu fora do disco. Segurar E na porta apagada pede a instalação à Steam. As janelas ficam sempre acesas, para o bairro não parecer morto;
+- **o download:** uma [equipe da luz](GLOSSARIO.md#a-cidade), de robozinhos pequenos e fofos, instala a luz na casa. A porcentagem aparece ao vivo, e aos 100% a luz acende e a porta abre o jogo. Não há obra nem andaime;
+- **a luz é a do bairro:** lampião na vila, néon na cidade, tocha na mata. É dado do perfil do bairro.
+
+**Para a entrevista da fase:** o que acontece com as 24 casas quando se instala um jogo que estava no prédio gigante, e o que a equipe faz na pausa e no cancelamento.
 
 **Pedida pelo dono em 2026-11-15** (a ideia é de 2026-11-02: [instalar-jogos-pelo-hub](ideias/instalar-jogos-pelo-hub.md)). O crescimento **já existe**: a cidade é montada a partir da biblioteca, e os testes com a biblioteca falsa de 200 jogos mostram os bairros maiores e com mais quarteirões. Com poucos jogos instalados, o que é o seu caso, a cidade real fica pequena; esta fase deixa você enchê-la por dentro.
 
 O que a fase tem de resolver (o plano decide):
-- **de onde vem a lista dos jogos não instalados:** o [estudo](design/estudo-instalar-jogos-2026-11-15.md) mostrou que dá para tirar dos arquivos locais da Steam, **sem chave** (`appcache/packageinfo.vdf` e `appinfo.vdf`), mas o formato é interno da Steam e pode mudar; a Steam Web API (`GetOwnedGames`, com a chave que o hub já usa para os amigos) fica como segunda fonte;
+- **de onde vem a lista dos jogos não instalados:** o [estudo](design/estudo-instalar-jogos-2026-11-15.md) mostrou que dá para tirar dos arquivos locais da Steam, **sem chave** (`appcache/packageinfo.vdf` e `appinfo.vdf`), mas o formato é interno da Steam e já mudou uma vez (dezembro de 2026; a correção está no estudo); a Steam Web API (`GetOwnedGames`, com a chave que o hub já usa para os amigos) fica como segunda fonte;
 - **como instalar:** o hub pede à Steam (`steam://install/<id>`), e a Steam mostra a própria janela de instalação. O hub não baixa nada sozinho. Só `autoload/platform/` fala com a Steam;
-- **como o jogo não instalado aparece:** um lugar que se lê de longe como "ainda não instalado" (terreno com tapume, fachada apagada), sem confundir com um jogo pronto, e que não esconde os instalados no meio de centenas de terrenos;
-- **o portal em obras (dono, 2026-11-15):** a porcentagem da instalação é ao vivo, e o portal vai sendo construído com ela: do terreno vazio ao prédio (ou arco) pronto, que só abre o jogo aos 100%. A porcentagem vem do `appmanifest` do jogo (os campos de bytes baixados e gravados existem; o comportamento durante um download de verdade ainda precisa ser observado: é a primeira subetapa). A obra é uma peça genérica do portal (regra 3): vale para prédio, arco e o que vier;
-- **a cidade crescer na hora:** quando a instalação acaba, o prédio aparece sem reabrir o hub. Hoje a cidade é montada uma vez, ao abrir;
-- **a planta não pode pular:** com a biblioteca inteira, os bairros mudam de tamanho. Decidir se os não instalados já reservam o lugar deles (a planta fica estável) ou se o bairro cresce a cada instalação;
+- **como o jogo não instalado aparece:** a porta apagada tem de se ler de longe, de dia e de noite, sem confundir com um jogo pronto;
+- **a porcentagem ao vivo:** ela vem do `appmanifest` do jogo (os campos de bytes baixados e gravados existem; o comportamento durante um download de verdade ainda precisa ser observado: é a primeira subetapa). A luz e a equipe são peças genéricas do portal (regra 3): valem para casa, prédio e o que vier. Isso troca o pedido de 2026-11-15, em que o prédio subia do terreno vazio;
+- **a luz acender na hora:** quando a instalação acaba, a porta passa a abrir o jogo sem reabrir o hub. Hoje a cidade é montada uma vez, ao abrir;
+- **a planta não pode pular:** as casas já estão de pé, então instalar não muda o tamanho do bairro. Falta garantir que um jogo não troque de casa quando a ordem dos mais jogados mudar;
 - **o custo:** uma biblioteca de centenas de jogos não pode derrubar a medida do desktop (os 200 falsos são a referência).
 
-Estudo de partida, com a menor versão testável ("um terreno que instala") e o corte em duas trilhas: [estudo-instalar-jogos](design/estudo-instalar-jogos-2026-11-15.md). A decisão que mais pesa é sua: **quantos terrenos** (a conta tem muito mais jogos do que os instalados, e a cidade cresceria várias vezes).
+Estudo de partida, com a menor versão testável ("um terreno que instala") e o corte em duas trilhas: [estudo-instalar-jogos](design/estudo-instalar-jogos-2026-11-15.md). A decisão que mais pesava, quantos lugares, está tomada: 24 por bairro.
 
-**Pronto quando:** você entra num terreno de um jogo não instalado, manda instalar, vê o portal subir junto com a porcentagem do download e, ao terminar, ele está pronto na cidade e abre o jogo.
+**Pronto quando:** você para numa porta apagada, manda instalar, vê a equipe trabalhar junto com a porcentagem do download e, ao terminar, a luz acende e a porta abre o jogo.
 
 ### 8. Primeira e terceira pessoa — feita na Fase 20
 **Objetivo:** uma tecla (e um botão do controle) alterna entre a primeira e a terceira pessoa. Na terceira, a câmera fica atrás do seu avatar e você o vê andar pela cidade. Na primeira, **ao olhar para baixo você vê o próprio corpo** (tronco, braços, pernas e pés), andando junto.
@@ -200,6 +233,8 @@ O que a fase tem de resolver (o plano decide):
 **Andamento:** é a [Fase 20](plans/fase-20.md), aprovada em 2026-11-16. O dono escolheu este item para vir antes dos itens 4 a 7. A ordem: o corpo aprende a andar sem deslizar → a tecla e a opção no menu → o corpo em primeira pessoa → a câmera em terceira pessoa → o que depende da visão → medida e fechamento. **A fase está feita e na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia; a terceira pessoa ficou no jeito "Ombro" (o avatar sempre de costas).
 
 ### 9. Visitar amigos pela internet
+**Passa à frente do [item 6](#6-amigos-andando-pela-cidade)** (escolha do dono em 2026-12-24). A prova do convite pela Steam corre em paralelo com a vila, isolada do mundo. Antes dela, sem código novo, a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md).
+
 **Objetivo:** o encontro da Fase 21 deixa de depender da mesma rede: um amigo em outra casa entra na sua pelo hub, sem configurar roteador.
 
 **Saiu da Fase 21 em 2026-11-29** (era a 21.9, um portão de decisão). O dono não tem, por enquanto, amigos para testar, e a fase fechou com o encontro na mesma rede. O encontro já foi feito com o transporte atrás de um ponto único (`MeetingTransport`), então a internet entra como outro transporte, sem mexer na casa, nos avatares nem na voz.
@@ -278,13 +313,17 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** você monta no editor um avatar bem diferente do padrão e o amigo o vê igual no encontro; e você importa um VRM do VRoid e anda com ele na primeira e na terceira pessoa, com o cabelo balançando.
 
 ### 13. O mundo novo
-**Vem logo depois do [item 12](#12-avatares-sem-limite),** à frente dos itens 6, 7 e 9 (escolha do dono em 2026-12-23).
+**Vem logo depois do [item 12](#12-avatares-sem-limite)** (escolha do dono em 2026-12-23). A vila do RPG será a Fase 26 e leva junto a menor versão do [item 7](#7-instalar-jogos-pelo-hub) (2026-12-24).
 
 **Objetivo:** cada bairro com a sua arquitetura, e os biomas como lugares de verdade, sem a grade de ruas e sem os arcos. A vila do RPG na neve é o piloto, e a cidade vem depois.
 
-**Pedida pelo dono em 2026-12-23,** depois de um mock de antes e depois. As decisões dele, as medidas do mock e as dúvidas estão na [ideia](ideias/mundo-novo.md). A fase reabre a decisão dos arcos (Fases 15, 16 e 19) e adianta o visual dos canteiros de obra do [item 7](#7-instalar-jogos-pelo-hub).
+**Pedida pelo dono em 2026-12-23,** depois de um mock de antes e depois. As decisões dele, as medidas do mock e as dúvidas estão na [ideia](ideias/mundo-novo.md). A fase reabre a decisão dos arcos (Fases 15, 16 e 19) e troca os canteiros de obra pela porta apagada e pela equipe da luz.
 
-O plano ainda não existe: a fase começa pela entrevista com o dono.
+**A vila prova a conta inteira:** até 24 casas de jogos, com a porta acesa ou apagada, e o prédio gigante no fim do caminho com os outros RPGs da conta numa estante.
+
+**Pronto quando:** a medida no desktop fica dentro da meta, existe um vídeo de 30 segundos da vila, e você abre jogos por ela em 4 de 7 dias. Sem um amigo disponível antes disso, o vídeo é o convite.
+
+O plano ainda não existe: a fase começa pela entrevista com o dono, depois que a Fase 25 fechar. O plano cabe em uma página, e a fase termina com uma noite jogando.
 
 ## Dia de conferência
 
@@ -296,7 +335,9 @@ Nada aqui anda sem uma decisão nova sua.
 
 | O quê | Por quê |
 |---|---|
-| Compositor e o desktop virtual (V5) | A mesa com três monitores fica como está (só Linux). Outras prioridades vêm antes |
+| Compositor e o desktop virtual (V5) | A mesa com três monitores fica como está (só Linux). Outras prioridades vêm antes. A ideia completa era o hub como a sessão inteira do Hyprland, com janelas em qualquer lugar e dmabuf |
+| Mundos da comunidade e loja (V6) | Mundos, biomas e enfeites criados por usuários pedem usuários, e ninguém além de você usa o hub ainda |
+| Veículos | Carros decorativos, dirigir e tráfego. Outras prioridades vêm antes, e o metrô já leva de um bairro a outro |
 | Perfis do usuário (a antiga Fase 18) | Ninguém além de você usa o hub ainda |
 | Ouvir e trocar os sons (Fase 11) | Não é o "uau" agora. Mais tarde, talvez com sons comprados |
 | Meta de 50 ms na montagem (Fase 15: 86 ms) | Ninguém sentiu o tranco. Fica em aberto até o produto pedir |
@@ -331,11 +372,10 @@ Nada aqui anda sem uma decisão nova sua.
 Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas vão para [`ideias/`](ideias/README.md).
 
 - **Etapa pública do produto:** custos, questões legais, monetização e o PoC no Reddit.
+- **Noite de jogo marcada:** um dia e uma hora em que os amigos se encontram no hub. Só depois que duas pessoas de casas diferentes quiserem voltar.
+- **Os robozinhos soltos pelo mundo:** a equipe da luz passeando e cuidando dos bairros quando não há nada baixando.
 - **V4 ao vivo:** ver o amigo andando, com o avatar dele, e eventos. É o primeiro item com custo de servidor; o estudo da fase [Visitar amigos](#4-visitar-amigos) diz se ele é necessário.
-- **V5 completo:** o hub como a sessão inteira do Hyprland, janelas em qualquer lugar, dmabuf.
-- **V6 com compartilhamento e loja:** mundos, biomas e enfeites criados por usuários.
 - **Addons para depois** ([avaliação](design/addons-2026-10-13.md)): GodotSteam (amigos sem a chave da Web API), gdcef (navegador no `Screen3D`), trailers nos telões, LimboAI e Godot Steam Audio.
-- **Veículos**, do mais simples ao mais caro: carros decorativos, dirigir um veículo simples, tráfego. Transporte público já existe (o metrô) e vem antes de dirigir.
 - **Brand kit** (`game-hub-brand-kit/`, estudo não aprovado): no máximo um acento de cor e o símbolo, quando o produto pedir (revisão de design).
 - **VR de verdade:** o hub num headset ligado ao PC, pelo OpenXR (SteamVR ou o Quest pelo cabo ou pelo Air Link). O Quest sozinho fica de fora, porque pediria outro renderizador. Começa por um spike, quando houver headset. Na VR, cada quadro é desenhado duas vezes, a 90 FPS. **A dívida** (o que já existe e não serve na VR): o HUD grudado na tela (bússola, minimapa, dicas e avisos); o "E para interagir" pela mira do centro da tela; a câmera que vai sozinha até o computador, a luneta, o provador e a mesa; a viagem rápida e o metrô com corte; a tela "Abrindo" e as telas cheias (a busca, o mapa e o menu); o balanço da câmera em onda; e a terceira pessoa, que na VR seria só uma opção.
 - **O seu VRM para os amigos:** mandar o avatar importado pela rede, com um leitor próprio e limites (tamanho, polígonos, ossos, texturas refeitas, sem script, licença conferida). Pede uma exceção escrita na invariante de rede e uma revisão de risco. Decidir quando houver amigos usando.
@@ -346,6 +386,14 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **Engine: seguir na Godot.** O hub fica aberto junto com os jogos, então ser leve é requisito.
 - **Sem protótipo paralelo** (outra engine, web 3D): dividiria o esforço antes de a experiência estar validada.
 - **Monetização depois** da etapa 2 do produto.
+- **2026-12-24, conversa sobre o conceito e o horizonte:** o dono respondeu às oito perguntas.
+  - o conceito é "um lugar feito com os seus jogos, onde os seus amigos aparecem";
+  - a cidade conta a conta inteira, com até 24 casas por bairro e o resto no prédio gigante; a vila do RPG prova primeiro;
+  - a porta apagada e a equipe da luz (ideia do dono) trocam o prédio que subia do terreno vazio;
+  - a menor versão do item 7 entra na vila, e o item 9 passa à frente do 6;
+  - sem amigo disponível, o vídeo de 30 segundos da vila é o convite; se houver um nome, a visita vem antes;
+  - V5, V6 e veículos vão para [Parados](#parados), e a VR continua como regra;
+  - cada fase tem um plano de uma página e termina com uma noite jogando.
 - **2026-10-12:** o bairro vira o bioma, nos quarteirões do próprio bairro e no mesmo mapa da cidade.
 - **2026-11-02, revisão da ROADMAP:**
   - o norte é o launcher + o encontro com amigos; o desktop virtual entra em pausa;

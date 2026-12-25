@@ -12,6 +12,8 @@ Espaços na cidade para os jogos que você tem, mas não instalou. Instalar come
 
 **Virou fase em 2026-11-15:** [7. Instalar jogos pelo hub](../ROADMAP.md#7-instalar-jogos-pelo-hub), na ROADMAP.
 
+**Decidido em 2026-12-24:** o jogo não instalado tem a casa de pé, com a porta apagada, e uma equipe de robozinhos instala a luz durante o download. A menor versão entra na vila do RPG ([o mundo novo](mundo-novo.md)).
+
 ## Para quem / por que importa
 Para quem tem poucos jogos instalados, o que é o caso do dono: a cidade ficaria cheia mesmo assim, e instalar um jogo viraria um gesto dentro do mundo.
 
@@ -19,5 +21,5 @@ Para quem tem poucos jogos instalados, o que é o caso do dono: a cidade ficaria
 
 
 ## Dúvidas
-- De onde vem a lista dos jogos não instalados? A Steam Web API (`GetOwnedGames`) precisa da chave, e os arquivos locais só listam os instalados.
-- Como um prédio de jogo não instalado se diferencia (fachada apagada, tapume)?
+- (Respondida no [estudo](../design/estudo-instalar-jogos-2026-11-15.md).) De onde vem a lista dos jogos não instalados? A Steam Web API (`GetOwnedGames`) precisa da chave, e os arquivos locais só listam os instalados.
+- (Respondida em 2026-12-24: a porta apagada.) Como um prédio de jogo não instalado se diferencia (fachada apagada, tapume)?

@@ -2,6 +2,32 @@
 
 As palavras do mundo do hub, como o dono e os agentes as usam. Cada palavra tem um sentido só. Este arquivo não guarda decisão nem detalhe de código: isso mora nos planos (`docs/plans/`) e nas [invariantes](INVARIANTES.md).
 
+## A cidade
+
+**Conta**:
+Todos os jogos que o jogador tem na Steam, instalados ou não.
+_Evite_: biblioteca (serve para os dois sentidos), catálogo
+
+**Disco**:
+Os jogos da **Conta** que estão instalados e abrem na hora.
+_Evite_: biblioteca, instalados
+
+**Porta acesa**:
+A porta de um jogo que está no **Disco**: entrar nela abre o jogo.
+_Evite_: porta ativa, prédio pronto
+
+**Porta apagada**:
+A porta de um jogo da **Conta** que não está no **Disco**: a casa já está de pé, e dali se pede a instalação.
+_Evite_: terreno, tapume, canteiro de obra
+
+**Equipe da luz**:
+Os robozinhos que instalam a luz numa **Porta apagada** enquanto o jogo baixa. Quando terminam, ela vira **Porta acesa**.
+_Evite_: obra, andaime, NPC
+
+**Prédio gigante**:
+A maior construção de um bairro, visível de longe, onde ficam os jogos da **Conta** que não têm casa própria.
+_Evite_: castelo (é só o da vila), marco (o marco é outra peça, e cresce com as horas)
+
 ## A casa
 
 **Casa**:

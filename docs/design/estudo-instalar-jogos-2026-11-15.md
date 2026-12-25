@@ -8,6 +8,10 @@ Convenção: **[conferido]** = li no código ou vi nos arquivos da Steam desta m
 
 Privacidade: aqui entram só nomes de arquivo relativos à pasta da Steam e nomes de campo. Nenhum caminho de usuário, SteamID, nome de conta ou lista de jogos. Os números da biblioteca do dono aparecem só como ordem de grandeza.
 
+> **Correção de 2026-12-24.** Duas coisas mudaram desde este estudo:
+> - **O `appinfo.vdf` não é mais um arquivo só.** A Steam passou a guardá-lo em pedaços, e o leitor precisa entender os dois formatos ([seção 1.1.1](#111-o-formato-novo-do-appinfo-2026-12-24)).
+> - **O terreno com tapume saiu.** O dono decidiu: a casa já está de pé, com a porta apagada, e uma equipe instala a luz durante o download. São até 24 casas por bairro (responde à decisão nº 1 da seção 7). Onde o texto diz "terreno", "tapume" ou "obra", vale a [ROADMAP](../ROADMAP.md#7-instalar-jogos-pelo-hub).
+
 ## Resumo (o que muda para quem usa)
 
 1. **Dá para listar os jogos não instalados sem chave nenhuma.** A Steam guarda em `appcache/packageinfo.vdf` os pacotes que a conta tem, e em `appcache/appinfo.vdf` o nome e o tipo (`game`, `dlc`, `tool`...) de cada app. Li os dois nesta máquina e batem: todos os apps instalados estavam na lista, e todos os appids dos pacotes estavam no `appinfo`. Os formatos são binários e não documentados (risco: a Valve pode mudar).
@@ -27,7 +31,7 @@ O que **conferi** na pasta da Steam desta máquina (só nomes):
 | `steamapps/appmanifest_<id>.acf` (texto) | um por app **instalado** (ou baixando) | só os instalados: é o que o hub já lê |
 | `steamapps/libraryfolders.vdf` (texto) | pastas de biblioteca | não lista jogos fora do disco |
 | `appcache/packageinfo.vdf` (binário) | **os pacotes (licenças) da conta**, cada um com a lista `appids` | **sim: é a lista do que a conta tem** |
-| `appcache/appinfo.vdf` (binário) | dados de cada app que a Steam já baixou: `common/type`, `common/name` | **sim: filtra o que é jogo e dá o nome** |
+| `appcache/appinfo.vdf` (binário; em pedaços desde dezembro de 2026, seção 1.1.1) | dados de cada app que a Steam já baixou: `common/type`, `common/name` | **sim: filtra o que é jogo e dá o nome** |
 | `appcache/librarycache/<id>/` | arte de cada app (capa, hero, logo) | serve para a **capa** dos não instalados |
 | `userdata/<conta>/config/localconfig.vdf` (texto) | tempo jogado por app | **não serve de lista**: só tem os apps que já foram tocados (cerca de uma dezena aqui) |
 | `userdata/<conta>/config/licensecache` | licenças | **não serve**: não é legível (parece cifrado; não tentei abrir) |
@@ -48,6 +52,18 @@ O que **conferi** na pasta da Steam desta máquina (só nomes):
 Filtros que o hub **já tem** e que valem aqui: `SteamLibrary.EXCLUDED_APP_IDS`/`EXCLUDED_NAME_PARTS` (ferramentas) e `AppConfig.get_excluded_app_ids()` (o que o dono escondeu). Falta filtrar por `common/type == game`.
 
 Categoria e capa dos não instalados: o `StoreInfo` usa `IStoreBrowseService/GetItems/v1` **sem chave** (`store_info.gd:20`), 50 apps por pedido, cache de 30 dias em `user://cache/store_info.json`. Funciona para qualquer appid, então o bairro e a capa dos não instalados vêm do mesmo caminho dos instalados.
+
+#### 1.1.1 O formato novo do `appinfo` (2026-12-24)
+
+**[conferido]** no Windows, com um script Python descartável, fora do repositório: todos os apps lidos, sem erro. No Linux, não conferi.
+
+- O arquivo único `appcache/appinfo.vdf` sumiu desta máquina. No lugar há a pasta `appcache/appinfo/`, com 256 arquivos, de `appinfo_00.vdf` a `appinfo_ff.vdf` (~4,4 MB no total), datados a partir de 2026-12-17.
+- Cada pedaço começa com o cabeçalho `0x0756442a` (o antigo era `0x07564429`).
+- A **tabela de textos vem antes dos apps**, e não mais no fim. Os textos terminam em byte zero, e os primeiros são `appinfo`, `appid`, `common`.
+- O valor de cada app segue o mesmo "KeyValues" binário de antes, com a chave como índice de 4 bytes na tabela **daquele pedaço**. Ele começa pelos bytes `00 00000000 02 01000000`, seguidos do appid.
+- O `packageinfo.vdf` não mudou (`0x06565528`).
+
+**O que isso pede do plano:** um leitor que aceita os dois formatos, com um teste para cada um (arquivos pequenos e inventados); cabeçalho desconhecido desliga a função sem erro na tela; e a `GetOwnedGames` como reserva, para quem tem a chave. A mudança mostra que o risco dos formatos internos, na lista acima, é real.
 
 ### 1.2 Pela Steam Web API (`GetOwnedGames`)
 
@@ -197,7 +213,7 @@ Recomendação: **1**. Mantém a regra 3 inteira ("o portal é o jogo") e a busc
 
 ## 7. Decisões que ficam para o dono
 
-1. **Quantos terrenos?** Todos os jogos da conta, só os que ainda não foram jogados, ou só os que o dono **marcar**? É a decisão que mais pesa no tamanho da cidade. (Para o mínimo testável, a sugestão é um limite pequeno e fixo, por exemplo **10 terrenos**, até medir.)
+1. **Quantos terrenos?** *(Respondida em 2026-12-24: até 24 casas por bairro, primeiro os instalados e depois os mais jogados; o resto no prédio gigante.)* Todos os jogos da conta, só os que ainda não foram jogados, ou só os que o dono **marcar**? É a decisão que mais pesa no tamanho da cidade. (Para o mínimo testável, a sugestão é um limite pequeno e fixo, por exemplo **10 terrenos**, até medir.)
 2. **A lista vem de onde?** Arquivos locais da Steam (sem chave, mas num formato interno que pode quebrar numa atualização) ou a Web API (documentada, mas exige a chave). Sugestão: local primeiro.
 3. **O que acontece ao pisar na porta de um terreno?** Instala na hora (como o jogo abre hoje), pede uma confirmação ("Instalar X? E para confirmar"), ou só mostra o cartão? Sugestão: **pedir confirmação**, porque a instalação ocupa disco e banda.
 4. **A busca (Tab) e o mural de amigos mostram os não instalados?** Sugestão: a busca mostra, com a marca "não instalado"; o mural dos amigos só leva ao que está pronto.
