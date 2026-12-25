@@ -184,9 +184,21 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_avatar_finish.gd` (novo): os cinco números, a troca que volta ao original, e a cabeça escondida na 1ª pessoa. Captura de quatro personagens nos quatro acabamentos, às 13h e às 22h.
   - Manual: o astronauta de ouro na praça.
   - Commit: `Fase 25.10: Os acabamentos`
-- [ ] **25.11 A medida e o Release 0.25.0** (pequena · coordenadora · trilha A)
+- [x] **25.11 A medida e o Release 0.25.0** — `6c82035`, 2026-12-25 (pequena · coordenadora · trilha A)
   - Faz: a bateria completa, a `--matriz`, a prova da troca de casa, as medidas antes e depois, o tamanho do pacote, o README, a ROADMAP e o Início. O merge e o Release só quando o dono pedir.
   - Commit: `Fase 25.11: A medida da galeria`
+  - **A medida** (desktop, Alta, 200 jogos, 1600 × 900, sem vsync, três rodadas alternadas; mediana do FPS médio, a `main` contra a fase já com o Trazer e as peças do Montar):
+
+    | Trecho | 13h | 22h |
+    |---|---|---|
+    | Rua | 238 → 230 (−3%) | 212 → 207 (−2%) |
+    | Casa | 248 → 247 (0%) | 217 → 206 (−5%) |
+    | Espelho | 266 → 271 (+2%) | 231 → 235 (+2%) |
+    | Montanha | 325 → 320 (−1%) | 285 → 275 (−3%) |
+
+    O encontro com quatro pessoas: 202 → 199 (−1,5%). Uma rodada muda sozinha até 10%, então a diferença está perto do ruído. A montagem da cidade ficou igual (8,4 → 8,5 s).
+  - **O pacote com a galeria:** o zip foi de 90 para 116 MB (+27 MB). O tamanho final é medido na 25.21, com o Montar.
+  - **Achado:** a trava do pacote confundia a lista de triângulos de um modelo com uma chave da Steam e recusava o zip. Corrigido na 25.11.1, com teste.
 
 **Parte 2: o Montar**
 - [x] **25.12 A prova do Montar** — `e1220c9`, 2026-12-23 (grande: protótipo e portão · Opus, worker · high · trilha B)
