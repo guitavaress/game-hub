@@ -215,6 +215,11 @@
 - `profiles/avatar_catalog.gd` — O CATÁLOGO do provador (Fase 13.11): as cores prontas de cada parte do
 - `profiles/avatar_character.gd` — Um PERSONAGEM da galeria (Fase 25.1): a ficha de um avatar pronto. É só dado: quem monta
 - `profiles/avatar_gallery.gd` — A GALERIA (Fase 25.1): os personagens que vêm com o hub, na ordem da grade, com o Clássico
+- `profiles/avatar_parts.gd` — O CATÁLOGO DO MONTAR (Fase 25.13): tudo o que dá para escolher no avatar montado, na ordem em
+- `profiles/avatar_parts_drawing.gd` — O DESENHO de uma parte do avatar montado (Fase 25.13): os triângulos e o que cada ponto
+- `profiles/avatar_parts_mesh.gd` — A MALHA de uma peça do avatar montado (Fase 25.13). Ela não tem formas: cada ponto diz em que
+- `profiles/avatar_parts_mold.gd` — O MOLDE do avatar montado (Fase 25.13): o corpo de que tudo sai. Só ele tem forma; as peças se
+- `profiles/avatar_parts_piece.gd` — Uma OPÇÃO do avatar montado (Fase 25.13): a ficha de uma forma, um rosto, um cabelo, uma roupa...
 - `profiles/avatar_spec.gd` — A RECEITA de um avatar (Fase 13.6; o formato 2 é da 25.1): qual corpo, as cores, o
 - `profiles/biome_spec.gd` — Aparência e ambiente de um bioma. O perfil só guarda dados.
 - `profiles/day_cycle_spec.gd` — O DIA como uma lista de momentos (Fase 19.4): madrugada, nascer do sol,
@@ -243,6 +248,7 @@
 - `tools/folha_capturas.gd` — Junta várias capturas numa folha só, em grade, para o agente ler uma imagem
 - `tools/gerar_avatar_catalogo.gd` — Gera profiles/avatar_catalog.tres (Fase 13.11) pela própria Godot, para não
 - `tools/gerar_avatar_galeria.gd` — Gera profiles/avatar_gallery.tres (Fase 25.1) pela própria Godot.
+- `tools/gerar_avatar_pecas.gd` — Os RECURSOS das peças do avatar montado (Fase 25.13). Quem chama é o tools/blender/avatar_montar.py:
 - `tools/gerar_bioma.gd` — Gera os biomas como dado (profiles/biomes/<id>.tres), uma função por bioma.
 - `tools/gerar_cabana.gd` — Gera profiles/homes/cabana.tres (Fase 13.12) pela própria Godot, do zero,
 - `tools/gerar_ciclo_do_dia.gd` — Gera o dia em momentos (Fase 19.4): profiles/day_cycle.tres.
