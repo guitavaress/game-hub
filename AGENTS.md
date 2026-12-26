@@ -7,6 +7,7 @@ Um launcher em forma de mundo 3D em primeira pessoa, inspirado no PlayStation Ho
 
 ## Onde ler, e quando
 - **Para planejar ou retomar uma fase:** [docs/plans/README.md](docs/plans/README.md) e o `docs/plans/fase-N.md`. Um item só: `bash tools/plano_item.sh <id>`.
+- **Para iniciar uma fase** (ou quando o dono disser "iniciar a fase N"): o roteiro e os dois textos, a abertura e o `/goal`, em [docs/plans/README.md](docs/plans/README.md#como-uma-fase-começa).
 - **Para disparar workers**, escolher modelo e esforço, usar a fila da Godot, revisar risco ou trazer asset, addon ou modelo 3D: [docs/FLUXO.md](docs/FLUXO.md).
 - **Ao implementar uma subetapa grande ou revisar risco:** [docs/INVARIANTES.md](docs/INVARIANTES.md).
 - **Para achar um script:** [docs/MAPA.md](docs/MAPA.md), uma linha por `.gd`. Ao criar ou renomear scripts, refaça com `bash tools/gerar_mapa.sh`.
@@ -60,11 +61,11 @@ O gancho `.githooks/pre-commit` recusa sozinho: autor fora do e-mail noreply, `c
 - O Blender, as regras dos modelos 3D e as exceções de licença estão no [docs/FLUXO.md](docs/FLUXO.md#assets-addons-e-modelos).
 
 ## Fluxo de uma fase
-1. **Plano primeiro**, no modo plano, aprovado pelo dono e registrado em `docs/plans/fase-N.md`. Uma branch por fase (`fase-N`), subetapas numeradas, um commit por subetapa, e o dono aprova uma a uma.
+1. **Plano primeiro**, no modo plano e pelo roteiro ["Como uma fase começa"](docs/plans/README.md#como-uma-fase-começa), aprovado pelo dono e registrado em `docs/plans/fase-N.md`. Uma branch por fase (`fase-N`), subetapas numeradas, um commit por subetapa, e o dono aprova uma a uma.
 2. **O tamanho decide a cerimônia.** **Grande** (geometria, shader, compositor, dado salvo como `config.cfg`/`.tres`/cache, contrato entre sistemas, integração difícil): bateria completa, captura se for visual e revisão de risco se for de risco. **Pequena:** só os testes do que mudou e uma captura se algo visível mudou. **Só de docs:** sem bateria.
 3. **Volte ao modo plano** diante de uma decisão de arquitetura que o plano não previa, ou do mesmo erro duas vezes seguidas.
 4. **Ao fim de cada subetapa:** `bash tools/marcar_subetapa.sh docs/plans/fase-N.md <id>` e as mudanças em `docs/ROADMAP.md` e `docs/Início.md`, no mesmo commit ou num "Docs:" logo depois. Ideia nova vai para `docs/ideias/`.
-5. **Ao fim da fase:** README e ROADMAP atualizados; o merge na `main` espera o dono pedir.
+5. **Ao fim da fase:** README e ROADMAP atualizados; o merge na `main` espera o dono pedir (a frase do merge no `/goal` dele já é o pedido). A entrega traz o texto de abertura da próxima fase, preenchido.
 
 ## Testes
 - **Bateria completa:** `bash tests/run_tests.sh`, até `RESULTADO GERAL: TUDO OK`. Roda na subetapa grande, antes de cada merge e no fim da fase. Na pequena: `bash tests/run_tests.sh check_<a> check_<b>`. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.

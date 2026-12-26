@@ -16,6 +16,40 @@ Cada fase do [roadmap](../ROADMAP.md) ganha um plano aqui **antes** de qualquer 
   - se a decisão mudar a arquitetura, volte ao modo plan antes de seguir.
 - **Ao fim da fase:** o plano fica no repositório como registro. O README e o ROADMAP são atualizados.
 
+## Como uma fase começa
+Toda fase começa igual, com **dois textos que o dono cola**: o de abertura (a entrevista e o plano) e o `/goal` (a execução inteira). O padrão é de 2026-12-26, tirado da Fase 25.
+
+**Quem escreve os dois é o agente, já preenchidos, num bloco pronto para copiar:** o de abertura na entrega que fecha a fase anterior, e o `/goal` na entrega do plano.
+
+1. **A abertura.** Sessão nova, no checkout principal, com a `main` em dia. O dono cola o texto 1.
+2. **As skills.** As do Matt Pocock: `grilling` e `domain-modeling` na entrevista, `research`, `prototype` e `codebase-design` quando o plano pedir. As do projeto (`.claude/skills/`): só as que servem ao assunto da fase. `grill-with-docs` e `to-spec` não abrem pela ferramenta Skill: leia o `SKILL.md` delas em `~/.claude/skills/` e siga o roteiro.
+3. **A entrevista,** em rodadas numeradas, com uma recomendação em cada pergunta, para o dono poder responder "sim para todas". O que dá para descobrir no código ou na internet, o agente descobre. As palavras novas vão para o [glossário](../GLOSSARIO.md).
+4. **A prova,** se sobrar dúvida de visual ou de técnica: um protótipo descartável, que nunca vai para a `main`, com foto para o dono.
+5. **O plano** (`fase-N.md`, pelo modelo abaixo) e o spec (`fase-N-spec.md`), na branch `fase-N`. O que o dono lê cabe numa página, e a fase termina com uma noite jogando (decisão de 2026-12-24).
+6. **Nada pendente antes do `/goal`.** Com ele ligado, a sessão não para para perguntar. Tudo o que precisa do sim do dono sai junto com o plano: o que baixar (nome, origem, versão e tamanho), os desenhos de conceito e as escolhas de gosto. "Decisões que esperam você" fica em "nenhuma".
+7. **O `/goal`.** O dono aprova o plano e cola o texto 2. Isso vale como o "pode disparar" da fase inteira. **A frase do merge e do Release é a autorização dele:** se ele a tirar, a fase para na branch pronta e espera o "pode juntar".
+
+### Texto 1: a abertura
+```text
+Iniciar a Fase <N>: <nome> (item <X> da ROADMAP). Siga o roteiro "Como uma fase começa" do docs/plans/README.md. Esta sessão é a orquestradora, no Orca.
+
+Use as skills do Matt Pocock e todas as do projeto que servirem a esta fase, em especial: <as skills>.
+
+Leia antes: <as ideias, os estudos e a passagem da fase>.
+
+Comece pela entrevista, em rodadas, com a sua recomendação em cada pergunta. O que já sabemos que está em aberto:
+- <dúvida>
+
+Traga junto tudo o que vai precisar do meu sim: o que baixar (com origem, versão, tamanho e licença) e os desenhos de conceito. Não escreva código do hub antes de eu aprovar o plano. No fim, me mande o /goal preenchido.
+```
+
+### Texto 2: o `/goal`
+Vai num parágrafo só (o limite é de 4.000 letras). Quem confere o `/goal` é um modelo que só lê a conversa: ele não abre arquivo nem roda teste. Por isso o texto pede as provas **na conversa**, e deixa de fora o que só o dono pode fazer, como jogar por sete dias.
+
+```text
+/goal Concluir a Fase <N> (<nome>) inteira, como está no docs/plans/fase-<N>.md. Ela está concluída quando você mostrar nesta conversa, com a saída dos comandos: todas as subetapas marcadas com [x] no plano; cada item do "Pronto quando" conferido com foto, número ou teste, menos os que só eu posso fazer jogando; a bateria completa e a --matriz com "RESULTADO GERAL: TUDO OK"; o README, a ROADMAP e o Início atualizados; a branch fase-<N> juntada na main com o GitHub verde; e o Release <versão> publicado, com o exe do zip testado. Use todas as skills e ferramentas que precisar e dispare os workers pelo Orca, com os modelos e o esforço do docs/FLUXO.md. Siga de uma subetapa para a outra sem esperar o meu "pode disparar", e junte as pequenas numa bateria só. Eu autorizo o merge na main e o Release quando o resto acima estiver verde. Não baixe nada que não esteja aprovado no plano e não gaste dinheiro. Se faltar uma decisão que é só minha, anote em "Decisões que esperam você" e siga com o que não depende dela. O /goal também termina se só restar o que depende de mim: aí me diga o que falta, em português simples.
+```
+
 ## Modelo
 
 Copie o bloco abaixo para um `fase-N.md` novo e preencha. O plano é lido no início de cada sessão: detalhe o que os agentes precisam, sem repetir o AGENTS.md.
