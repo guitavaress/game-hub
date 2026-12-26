@@ -29,7 +29,7 @@
 - **A vila:** o RPG não tem mais quarteirão na grade. Com 0, 1, 8 e 200 jogos de RPG, a cidade monta sem erro, e a vila tem sempre o mesmo tamanho (sem nenhum RPG, ela não existe).
 - **A noite:** com 2 portas acesas e 22 apagadas, as fotos das 13h e das 22h ficam iguais ou melhores que as da rodada 2, e a acesa se distingue da apagada nas duas horas.
 - **Instalar:** você para numa porta apagada, manda instalar, vê a equipe trabalhar com a porcentagem e, ao terminar, a luz acende e a porta abre o jogo, sem reabrir o hub. O caminho inteiro passa num teste com um download simulado a partir do registro real.
-- **A porcentagem:** no replay do download real, o erro fica em até 10 pontos, ela nunca anda para trás e só chega a 100% com o jogo pronto.
+- **A porcentagem:** no replay do download real, o erro fica em até 10 pontos nos momentos em que o manifesto diz a verdade (a pausa, a volta e o fim). Ela nunca anda para trás e só chega a 100% com o jogo pronto.
 - **Os moradores:** mudar as horas, desinstalar ou reabrir o hub não tira nenhum jogo da casa dele.
 - **O castelo:** a estante mostra todos os RPGs da conta que não têm casa. O que está no disco abre dali, e o que não está se instala dali.
 - **Achar o caminho:** o mapa, o minimapa, a rota, a busca, o metrô e a volta do jogo funcionam para uma casa e para o castelo.
@@ -48,6 +48,21 @@
 - A geada só na borda da tabuleta deixa a capa legível. Na primeira versão ela cobria tudo.
 - Da praça, o castelo quase some. Ele precisa de uma torre mais alta e do quarteirão do norte livre.
 - **O peso (medido no mock, janela de 1924 x 1061, 200 jogos falsos):** de 214 a 251 FPS com a vila, contra 326 a 381 sem ela. São cerca de 2 ms de GPU a mais. A estimativa em 2560 x 1440 é de uns 130 FPS, então a folga é pequena.
+- **Quem pesa são os pinheiros da vila,** e não as casas. Desligando um item por vez, às 22h, em 2560 x 1440 simulado (tempo de GPU na entrada e no meio da vila):
+
+| O que mudou | Entrada | Meio |
+|---|---|---|
+| Nada (12 milhões de triângulos) | 7,10 ms | 6,95 ms |
+| Sem os pinheiros da vila (1 milhão e meio) | 5,16 ms | 4,69 ms |
+| Sem as casas | 5,42 ms | 5,49 ms |
+| Sem a luz dos lampiões | 6,44 ms | 6,76 ms |
+| Casas sem sombra | 6,78 ms | 6,52 ms |
+| Oclusão com caixas; malha mais simples longe; peças pequenas sem sombra | quase igual | quase igual |
+| **Pinheiro vira foto a 35 m, e não a 70 m** | **5,99 ms** | **5,76 ms** |
+
+- **O pinheiro a 35 m só presta com uma correção na foto da árvore.** Hoje ela vira para o plano da câmera, e nas bordas da tela fica bem mais magra que o modelo. O defeito já existe na cidade, a 70 m. Virada para o jogador, ela volta à largura certa, com o mesmo ganho (5,76 a 6,00 ms). Provado numa foto parada, às 13h; falta ver andando.
+- **Lotes por área de 30 m** rendem 9% de GPU (de 165 para 181 FPS andando às 22h, em 1920 x 1080). A tabela acima já foi medida com eles. Um lote só para a vila inteira é desenhado inteiro, mesmo com um pedaço à vista.
+- **O protótipo já não tinha sombra nos lampiões.** Cortar essa sombra não devolve FPS nenhum.
 
 ### O download de verdade
 Um jogo de 9,3 GB, 3 min 18 s, observado do pedido ao fim.
@@ -75,7 +90,7 @@ Um jogo de 9,3 GB, 3 min 18 s, observado do pedido ao fim.
   - O `SteamLibrary` continua sendo só o disco. Nada do que hoje usa `get_installed_games()` muda.
 - **As instalações são outro sistema, o autoload `InstallWatch`.** Por fora: `request(app_id)`, `state_of(app_id)`, `progress_of(app_id)` e os sinais `state_changed` e `progress_changed`. Os estados são: nada, pedido, na fila, baixando, pausado e pronto.
   - Ele olha a pasta dos manifestos a cada 2 s, e assim vê também o download começado direto na Steam. Com o hub dormindo, para, e confere tudo ao acordar.
-  - A porcentagem é a velocidade do log vezes o tempo, corrigida a cada gravação do manifesto. Ela nunca anda para trás e para em 99% até o bit 4 chegar. Sem velocidade ainda, o cartão diz só "Baixando".
+  - A porcentagem é a velocidade do log vezes o tempo, corrigida a cada gravação do manifesto. Ela nunca anda para trás e para em 99% até o bit 4 chegar. Sem velocidade ainda, o cartão diz só "Baixando". Parada em 99%, ele diz "Quase pronto".
   - Pedir, saber se está atualizando e achar o log passam pelo `SteamClient` (`autoload/platform/`).
 - **O `GamePortal` ganha um estado (`READY`, `NOT_INSTALLED`, `INSTALLING`) e continua genérico.** Só o pronto carrega a porta. O apagado aceita segurar E, com o mesmo contrato do HUD que a estante já usa. O portal não sabe o que é casa, tabuleta nem robô.
 - **A casa é uma casca (`VillageHouse`, uma `PortalShell`).** Ela escuta o estado do portal e troca a luz, a tabuleta, a neve e a fumaça na hora.
@@ -86,7 +101,7 @@ Um jogo de 9,3 GB, 3 min 18 s, observado do pedido ao fim.
   - **RPG novo na conta** ocupa uma casa de cenário, se houver; senão, vai para o castelo. Um jogo que saiu da conta e do disco deixa a casa vazia.
 - **A equipe da luz é uma peça genérica (`components/light_crew/`).** Ela recebe um portal e segue o estado dele. Há um trio só na cidade. Os movimentos são código, sem esqueleto.
 - **A estante sai da casa:** `LibraryShelf` vai para `components/` e recebe de fora a lista de jogos. A casa do jogador continua com o disco, e o castelo usa os que não têm casa.
-- **As peças do kit entram com os materiais do hub** e se juntam em lotes (`MultiMesh`). Cada casa liga só o que muda: a tabuleta, o vidro, o lampião e a fumaça.
+- **As peças do kit entram com os materiais do hub** e se juntam em lotes (`MultiMesh`), um por área de uns 30 m. Cada casa liga só o que muda: a tabuleta, o vidro, o lampião e a fumaça.
 - **O que sai** (só do RPG): os arcos, o letreiro néon flutuante, o pórtico néon e o terreno que crescia com as horas. O `ArchShell` fica sem uso e é apagado. **O que fica:** a neve, a montanha, a trilha com os estandartes dos jogos, a torre do mirante que cresce com as horas e a cabana no pé da trilha, atrás do castelo.
 
 ## Subetapas
@@ -130,9 +145,10 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 **Parte 2: a vila aparece**
 - [ ] **26.5 A vila no lugar** (grande: geometria e integração · Opus, worker · high · trilha A · revisão de risco)
   - Faz: o RPG sai da grade. Entram o largo, o portão na mureta, o caminho, os lampiões, as casas dos RPGs do disco com o portal, as casas de cenário e o castelo por fora, com a torre alta. A montanha, a trilha e a cabana recuam. Saem os arcos, o néon e os estandartes dos postes, que vão para o portão e o castelo.
-  - Arquivos: `worlds/city/village/village.gd` e `worlds/city/village/village_castle.gd` (novos), `worlds/city/city.gd`, `profiles/districts/rpg.tres`, `profiles/biomes/montanha.tres`; sai `components/portal_shell/arch_shell.gd`.
+  - Desempenho: lotes de uns 30 m e pinheiro que vira foto a 35 m, só na vila. Hoje a distância do `TreeModel` vale para a cidade toda, porque o material é um só; a vila precisa do seu. A foto da árvore passa a virar para o jogador (na sombra, continua como está).
+  - Arquivos: `worlds/city/village/village.gd` e `worlds/city/village/village_castle.gd` (novos), `worlds/city/city.gd`, `worlds/city/tree_model.gd`, `worlds/city/tree_impostor.gdshader`, `profiles/districts/rpg.tres`, `profiles/biomes/montanha.tres`; sai `components/portal_shell/arch_shell.gd`.
   - Teste: `tests/check_village.gd` (novo): 0, 1, 8 e 200 RPGs; o jogador anda da praça ao mirante sem parar em nada; a volta do jogo cai na mesma porta; trocar a qualidade refaz a montanha no lugar certo. Mais os testes da grade, do bioma, da montanha, da cabana e da escala, atualizados com o motivo escrito.
-  - Manual: a volta da praça ao castelo, com fotos nas câmeras da rodada 2.
+  - Manual: a volta da praça ao castelo, com fotos nas câmeras da rodada 2, e as árvores trocando na borda da tela, andando e girando a câmera.
   - Commit: `Fase 26.5: A vila entre a cidade e a montanha`
 - [ ] **26.6 O portal com estado** (grande: contrato · Opus, worker · high · trilha B)
   - Faz: os três estados do `GamePortal`, segurar E na porta apagada e os textos do cartão ("Segure E para instalar", "Confirme na janela da Steam", "Baixando, cerca de 42%", "Download pausado").
@@ -192,7 +208,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Manual: a folha final, às 13h, 17h30 e 22h.
   - Commit: `Fase 26.14: O acabamento da vila`
 - [ ] **26.15 A medida e os cortes** (grande: desempenho · Opus, worker · high · trilha A)
-  - Faz: mede em 2560 x 1440, contra a base da 26.1. Se faltar FPS, corta nesta ordem: sombras dos lampiões, casas de fundo e parte dos pinheiros. Confere também o tempo de abertura e o tamanho do pacote.
+  - Faz: mede em 2560 x 1440, contra a base da 26.1. Se faltar FPS, corta nesta ordem: os pinheiros escondidos atrás das casas, a luz dos lampiões distantes e as casas de fundo. Se a tela for a virtual do acesso remoto (1920 x 1080), mede com `scaling_3d_scale` em 1,3333, que desenha o 3D em 2560 x 1440, e anota isso. Confere também o tempo de abertura e o tamanho do pacote.
   - Arquivos: `worlds/city/village/`, `autoload/graphics_quality.gd`.
   - Teste: `check_scale` com 200 jogos e as medidas no plano.
   - Commit: `Fase 26.15: A medida da vila`
@@ -203,7 +219,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 ## Riscos
 - **O formato da conta muda numa atualização da Steam.** A queda para "só o disco" é testada na 26.2. A vila fica com menos casas, e o hub abre igual.
 - **O log da Steam muda de texto.** A porcentagem some e fica "Baixando"; o fim continua certo, porque vem do manifesto.
-- **A folga de FPS é pequena.** A 26.5 já mede ao terminar, em vez de esperar a 26.15. A lista de cortes está aprovada.
+- **A folga de FPS é pequena.** A 26.5 já nasce com os lotes por área e com o pinheiro virando foto a 35 m, e mede ao terminar, em vez de esperar a 26.15. Os cortes ficam de reserva.
 - **O `city.gd` é grande e muita coisa depende da grade.** A 26.1 separa a planta sem mudar a tela, e a 26.5 tem revisão de risco.
 - **Trocar o que o jogador vê sem ele pedir.** A troca de morador só acontece quando ele instala um jogo do castelo, e é gravada no fim.
 - **O dono usa o computador durante a fase.** Medida de FPS só roda com a máquina livre; se não der, a subetapa segue e a medida é refeita.
@@ -224,6 +240,11 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-26: **rodada 1 da entrevista** ("sim para todas"): a vila fora da grade; o jogo do castelo ganha a casa do apagado menos jogado; o robô lampião; um trio só, com fila, cochilo e saída; os sinais da porta de dia; o que fica das Fases 15 a 19; o castelo com salão e estante na passagem.
 - 2026-12-26: **rodada 2** ("sim para todas"): o largo do portão e a torre alta; a janela em brasa na casa apagada (ajusta o "janelas sempre acesas"); a vila no mapa e na rota; a busca com a conta; uma estação no largo; segurar E com a janela da Steam por cima; casas de cenário para quem tem menos de 24; as peças do kit no repositório; o mínimo de 120 FPS com a ordem dos cortes.
 - 2026-12-26: **a porcentagem é uma estimativa** corrigida pelo manifesto, porque a Steam não grava o andamento durante o download. O cartão diz "cerca de".
+- 2026-12-26: **a pesquisa na web confirmou a estimativa pelo log.** Provada em 119 trechos de download antigos do log do dono: metade erra até 1 ponto, 85% ficam dentro de 10, e nenhuma se adianta mais de 10. Nas 12 pausas, em que a verdade é conhecida, o pior erro foi de 5,9 pontos. Descartadas:
+  - o tamanho da pasta `downloading` ([FamiDrive](https://github.com/anultravioletaurora/FamiDrive/pull/59)): neste PC a Steam reserva o espaço todo no começo;
+  - o número exato da interface da Steam ([Millennium/Decky](https://app.unpkg.com/@steambrew/client@5.5.0/files/build/globals/steam-client/Downloads.d.ts)): exige modificar a Steam do dono;
+  - a [API oficial](https://partner.steamgames.com/doc/api/ISteamApps): só informa o andamento de DLC.
+- 2026-12-26: **a ordem dos cortes mudou depois da medida** (esperando o ok do dono, junto com o plano). A sombra dos lampiões saiu da lista, porque o protótipo já não a tinha, e os pinheiros vieram para a frente.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub e saia na praça. Ao norte, você vê o largo, o portão e a torre do castelo.

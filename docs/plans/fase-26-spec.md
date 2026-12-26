@@ -98,6 +98,7 @@ As decisões de arquitetura, com os motivos e o que foi descartado, estão no [p
 baixado = último valor do manifesto + velocidade do log x tempo desde ele
 mostrado = maior entre o que já foi mostrado e min(baixado / total, 99%)
 pausado = a Steam diz que não está atualizando há mais de 15 s
+parado em 99% = o cartão diz "Quase pronto", sem número
 ```
 
 ## Decisões de teste (Testing Decisions)
