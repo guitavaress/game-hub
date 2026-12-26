@@ -1,6 +1,6 @@
 # Fase 26: A vila do RPG
 
-**Status:** em planejamento, espera a aprovação do dono. As decisões saíram da entrevista de 2026-12-26 (duas rodadas, "sim para todas" nas duas).
+**Status:** aprovada pelo dono em 2026-12-26, em execução. As decisões saíram da entrevista de 2026-12-26 (duas rodadas, "sim para todas" nas duas).
 **Branch:** `fase-26`, criada de `docs/inicio-de-fase` em `67c89c7`.
 
 ## Para o dono (até 10 linhas)
@@ -8,7 +8,7 @@
 - **As casas:** a acesa abre o jogo, com fumaça na chaminé e tabuleta colorida. A apagada é um RPG seu para instalar, com geada na tabuleta e neve na porta.
 - **Instalar:** você segura E na porta apagada e confirma na janela da Steam. Três robozinhos lampiões chegam, trabalham e enchem a barriga de luz junto com o download. No fim, a casa acende.
 - **O castelo:** uma estante com todos os outros RPGs da sua conta.
-- **Agora:** o plano espera o seu sim. As fotos do protótipo estão em `C:\Projetos\game-hub-referencias\fase-26\rodada-2\`.
+- **Agora:** a 26.1 (a planta e a medida de antes) e a 26.2 (a conta inteira) começaram. As fotos do protótipo estão em `C:\Projetos\game-hub-referencias\fase-26\rodada-2\`.
 - **O fim da fase:** o Release 0.26.0, um vídeo de 30 segundos e uma noite jogando pela vila.
 - **Decisões que esperam você:** nenhuma.
 
@@ -244,7 +244,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - o tamanho da pasta `downloading` ([FamiDrive](https://github.com/anultravioletaurora/FamiDrive/pull/59)): neste PC a Steam reserva o espaço todo no começo;
   - o número exato da interface da Steam ([Millennium/Decky](https://app.unpkg.com/@steambrew/client@5.5.0/files/build/globals/steam-client/Downloads.d.ts)): exige modificar a Steam do dono;
   - a [API oficial](https://partner.steamgames.com/doc/api/ISteamApps): só informa o andamento de DLC.
-- 2026-12-26: **a ordem dos cortes mudou depois da medida** (esperando o ok do dono, junto com o plano). A sombra dos lampiões saiu da lista, porque o protótipo já não a tinha, e os pinheiros vieram para a frente.
+- 2026-12-26: **o dono aprovou o plano e a nova ordem dos cortes,** que mudou depois da medida. A sombra dos lampiões saiu da lista, porque o protótipo já não a tinha, e os pinheiros vieram para a frente.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub e saia na praça. Ao norte, você vê o largo, o portão e a torre do castelo.
