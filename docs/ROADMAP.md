@@ -66,7 +66,7 @@ Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase come�
 
 **A ordem de agora** (2026-12-24). A lista abaixo segue o número de cada item, e não a ordem:
 1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md): feita em 2026-12-25;
-2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). Em paralelo, a prova do [item 9](#9-visitar-amigos-pela-internet);
+2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). O plano é o da [Fase 26](plans/fase-26.md). Em paralelo, a prova do [item 9](#9-visitar-amigos-pela-internet);
 3. o [item 9](#9-visitar-amigos-pela-internet) de verdade;
 4. o [item 6](#6-amigos-andando-pela-cidade) e o segundo bairro.
 
@@ -197,7 +197,7 @@ Estudo de partida (modelo grátis, revisado): [estudo-amigos-andando](design/est
 - **o download:** uma [equipe da luz](GLOSSARIO.md#a-cidade), de robozinhos pequenos e fofos, instala a luz na casa. A porcentagem aparece ao vivo, e aos 100% a luz acende e a porta abre o jogo. Não há obra nem andaime;
 - **a luz é a do bairro:** lampião na vila, néon na cidade, tocha na mata. É dado do perfil do bairro.
 
-**Para a entrevista da fase:** o que acontece com as 24 casas quando se instala um jogo que estava no prédio gigante, e o que a equipe faz na pausa e no cancelamento.
+**Respondido na entrevista da [Fase 26](plans/fase-26.md) (2026-12-26):** o jogo do prédio gigante fica com a casa do apagado menos jogado; na pausa a equipe cochila, e no cancelamento guarda tudo e sai. A janela da casa apagada fica em brasa, mais fraca que a da acesa.
 
 **Pedida pelo dono em 2026-11-15** (a ideia é de 2026-11-02: [instalar-jogos-pelo-hub](ideias/instalar-jogos-pelo-hub.md)). O crescimento **já existe**: a cidade é montada a partir da biblioteca, e os testes com a biblioteca falsa de 200 jogos mostram os bairros maiores e com mais quarteirões. Com poucos jogos instalados, o que é o seu caso, a cidade real fica pequena; esta fase deixa você enchê-la por dentro.
 
@@ -205,7 +205,7 @@ O que a fase tem de resolver (o plano decide):
 - **de onde vem a lista dos jogos não instalados:** o [estudo](design/estudo-instalar-jogos-2026-11-15.md) mostrou que dá para tirar dos arquivos locais da Steam, **sem chave** (`appcache/packageinfo.vdf` e `appinfo.vdf`), mas o formato é interno da Steam e já mudou uma vez (dezembro de 2026; a correção está no estudo); a Steam Web API (`GetOwnedGames`, com a chave que o hub já usa para os amigos) fica como segunda fonte;
 - **como instalar:** o hub pede à Steam (`steam://install/<id>`), e a Steam mostra a própria janela de instalação. O hub não baixa nada sozinho. Só `autoload/platform/` fala com a Steam;
 - **como o jogo não instalado aparece:** a porta apagada tem de se ler de longe, de dia e de noite, sem confundir com um jogo pronto;
-- **a porcentagem ao vivo:** ela vem do `appmanifest` do jogo (os campos de bytes baixados e gravados existem; o comportamento durante um download de verdade ainda precisa ser observado: é a primeira subetapa). A luz e a equipe são peças genéricas do portal (regra 3): valem para casa, prédio e o que vier. Isso troca o pedido de 2026-11-15, em que o prédio subia do terreno vazio;
+- **a porcentagem ao vivo:** ela vem do `appmanifest` do jogo (observado em 2026-12-26: a Steam só o grava no começo, nas pausas e no fim; no meio, a conta usa a velocidade do log dela). A luz e a equipe são peças genéricas do portal (regra 3): valem para casa, prédio e o que vier. Isso troca o pedido de 2026-11-15, em que o prédio subia do terreno vazio;
 - **a luz acender na hora:** quando a instalação acaba, a porta passa a abrir o jogo sem reabrir o hub. Hoje a cidade é montada uma vez, ao abrir;
 - **a planta não pode pular:** as casas já estão de pé, então instalar não muda o tamanho do bairro. Falta garantir que um jogo não troque de casa quando a ordem dos mais jogados mudar;
 - **o custo:** uma biblioteca de centenas de jogos não pode derrubar a medida do desktop (os 200 falsos são a referência).
@@ -323,7 +323,7 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** a medida no desktop fica dentro da meta, existe um vídeo de 30 segundos da vila, e você abre jogos por ela em 4 de 7 dias. Sem um amigo disponível antes disso, o vídeo é o convite.
 
-O plano ainda não existe: a fase começa pela entrevista com o dono, depois que a Fase 25 fechar. O plano cabe em uma página, e a fase termina com uma noite jogando.
+**Andamento:** é a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). A entrevista foi em 2026-12-26 (duas rodadas), com um protótipo da vila fora da grade e um download de verdade observado. O plano espera a aprovação do dono. A fase termina com uma noite jogando.
 
 ## Dia de conferência
 
