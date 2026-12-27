@@ -1,6 +1,6 @@
 # Fase 26: A vila do RPG
 
-**Status:** aprovada pelo dono em 2026-12-26, em execução. As decisões saíram da entrevista de 2026-12-26 (duas rodadas, "sim para todas" nas duas).
+**Status:** feita (2026-12-27), na `main` pelo PR #22, com o [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). As decisões saíram da entrevista de 2026-12-26 (duas rodadas, "sim para todas" nas duas).
 **Branch:** `fase-26`, criada de `docs/inicio-de-fase` em `67c89c7`.
 
 ## Para o dono (até 10 linhas)
@@ -8,8 +8,8 @@
 - **As casas:** a acesa abre o jogo, com fumaça na chaminé e tabuleta colorida. A apagada é um RPG seu para instalar, com geada na tabuleta e neve na porta.
 - **Instalar:** você segura E na porta apagada e confirma na janela da Steam. Três robozinhos lampiões chegam, trabalham e enchem a barriga de luz junto com o download. No fim, a casa acende.
 - **O castelo:** uma estante com todos os outros RPGs da sua conta.
-- **Agora:** o andamento fica no [Início](../Início.md#agora). As fotos do protótipo estão em `C:\Projetos\game-hub-referencias\fase-26\rodada-2\`.
-- **O fim da fase:** o Release 0.26.0, um vídeo de 30 segundos e uma noite jogando pela vila.
+- **Agora:** a fase está pronta. Falta a sua noite jogando pela vila. As fotos finais estão em `C:\Projetos\game-hub-referencias\fase-26\final\`.
+- **O vídeo de 30 segundos:** `C:\Projetos\game-hub-referencias\fase-26\release\vila-30s.mp4`.
 - **Decisões que esperam você:** uma, que não para a fase: o que fazer com a [casa de um jogo que some da conta](#decisões-que-esperam-você).
 
 ## Contexto
@@ -38,6 +38,23 @@
 - **O vídeo:** existe um vídeo de 30 segundos da vila, fora do repositório.
 - **Os testes:** a bateria completa e a `--matriz` passam, e cada recurso novo tem o seu `check_*`.
 - **Só o dono:** uma noite jogando pela vila e, depois, jogos abertos por ela em 4 de 7 dias.
+
+## A conferência do "Pronto quando" (2026-12-27)
+
+| Item | Resultado | A prova |
+|---|---|---|
+| A vila | Passou | `check_village_plan` (0, 1, 8 e 200 jogos, com e sem outros bairros), `check_village` (a cidade de verdade, e sem RPG não há vila) e `check_village_account` |
+| A noite | Passou | `final\comparacao-rodada-2.png`, lado a lado com a rodada 2: a acesa e a apagada se distinguem às 13h, às 17h30 e às 22h. Da praça, às 22h, a vila é pequena, e quem a marca é o farol da torre |
+| Instalar | Passou | `check_install_watch`, `check_portal_state`, `check_light_crew` e `check_village`, com o download simulado a partir do registro real |
+| A porcentagem | Passou: o maior erro foi de 7,7 pontos (a meta é 10) | `check_install_watch` |
+| Os moradores | Passou | `check_village_residents`, inclusive com o disco cheio e o arquivo quebrado |
+| O castelo | Passou | `check_castle` e `check_shelf` |
+| Achar o caminho | Passou | `check_city_map`, `check_search`, `check_metro` e `check_village` |
+| A medida | Passou: a vila em 193 FPS às 13h e 162 às 22h (a meta é 120), e a cidade mais rápida que antes | a tabela da 26.15 |
+| O tamanho | Passou: 3,7 MB de peças (a meta é 12), e o zip cresceu 9 MB (a meta é 20) | o pacote do Windows |
+| O vídeo | Passou: 31 segundos | `release\vila-30s.mp4`, só com jogos falsos |
+| Os testes | Passou: a bateria completa, 146 de 146, e nenhum instável; a `--matriz`, nas 8 combinações, com um teste que só passou na segunda tentativa (`check_luz_de_cinema`) | a saída da bateria |
+| Só o dono | Espera você | a noite jogando e os 4 de 7 dias |
 
 ## O que as provas mostraram (2026-12-26)
 
@@ -236,9 +253,13 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     | A abertura, com 200 jogos | | 8,6 s, pior quadro de 305 ms | 7,5 s, pior quadro de 93 ms |
 
     Parte do ganho da cidade vem de ela ter encolhido: os RPGs saíram dos quarteirões, e a borda veio de 176 para 138 m.
-- [ ] **26.16 O vídeo e o Release** (pequena · coordenadora, com o Haiku nos textos)
+- [x] **26.16 O vídeo e o Release** — `e6c8750`, 2026-12-27 (pequena · coordenadora, com o Haiku nos textos)
   - Faz: o vídeo de 30 segundos, a bateria completa e a `--matriz`, o README, a ROADMAP e o Início. Depois do merge, o Release 0.26.0, com o exe do zip aberto e fotografado.
   - Commit: `Versão 0.26.0: A vila do RPG`
+  - **O que a prova final achou, já consertado:**
+    - **a câmera num computador lento** (`0a22cfe`): abaixo de 19 FPS, a mola do pouso explodia, e a tela virava só céu. Vinha da Fase 11 e apareceu no exe do zip, rodando a 4 FPS;
+    - **as capas da estante** (`357d073`): o limite de tempo por quadro valia também para as que já estavam na memória;
+    - **o teste da encosta** (`71e8fee`) apagava a montanha com a conta ainda rodando.
 
 ## Riscos
 - **O formato da conta muda numa atualização da Steam.** A queda para "só o disco" é testada na 26.2. A vila fica com menos casas, e o hub abre igual.
