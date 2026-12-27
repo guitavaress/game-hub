@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://chvk7apb65tid"]
+
+[ext_resource type="Shader" path="res://assets/models/light_crew/belly.gdshader" id="1_jk2g4"]
+
+[resource]
+shader = ExtResource("1_jk2g4")
