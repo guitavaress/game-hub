@@ -15,10 +15,26 @@ extends Node3D
 ##   LookArea    : alvo do raio da câmera; olhar para ela mostra o nome no HUD.
 ##   FriendSpot  : onde NPCs de amigos vão aparecer (fase 5).
 ##   ReturnPoint : onde o jogador reaparece quando o jogo fecha.
+##
+## A PORTA QUE INSTALA (Fase 26.6): com "installable" ligado, a porta também serve a
+## um jogo da conta que não está no disco. Só a pronta carrega e abre o jogo; na
+## apagada, segurar E pede a instalação à Steam. Quem sabe como está o jogo é o
+## InstallWatch: o portal pergunta a ele toda vez (get_state) e não guarda resposta.
+## Com "installable" desligado (o padrão), a porta está sempre pronta.
 
 ## A carga da porta mudou (0..1; 0 = parada). Quem desenha a casca (o prédio)
 ## escuta para acender o vão; o portal não sabe quem é.
 signal charge_changed(ratio: float)
+## O estado da porta mudou (só com "installable"). O de quando ela nasceu não avisa:
+## quem chega pergunta get_state e depois escuta.
+signal state_changed(state: State)
+
+enum State {
+	READY,          ## o jogo está no disco: entrar na porta abre
+	NOT_INSTALLED,  ## não está, e nada está baixando (um pedido que a pessoa ainda
+	                ## não confirmou na janela da Steam também é isto)
+	INSTALLING,     ## na fila, baixando ou pausado
+}
 
 ## App ID da Steam do jogo deste portal (0 = nenhum).
 @export var app_id: int = 0
@@ -30,6 +46,8 @@ signal charge_changed(ratio: float)
 @export var entry_size: Vector3 = Vector3(2.0, 2.6, 1.2)
 ## Tamanho da área "olhável" (largura, altura, profundidade), em metros.
 @export var look_size: Vector3 = Vector3(3.0, 3.5, 1.0)
+## Esta porta aceita um jogo que não está no disco? Escolha antes de pôr na árvore.
+@export var installable: bool = false
 
 ## Ao sair da porta antes da hora, a tela clareia X vezes mais rápido do que escureceu.
 const CANCEL_SPEED: float = 3.0
@@ -38,6 +56,10 @@ const RETURN_FADE_TIME: float = 0.8
 ## Distância entre amigos lado a lado, e quantos cabem por fileira.
 const FRIEND_SPACING: float = 1.5
 const FRIENDS_PER_ROW: int = 6
+## Segundos segurando E até pedir a instalação.
+const INSTALL_HOLD_SECONDS: float = InstallHold.SECONDS
+## Onde a mão alcança a porta que instala: a altura de uma maçaneta (m).
+const HAND_SPOT: Vector3 = Vector3(0.0, 1.05, 0.0)
 
 ## Sons (Kenney, CC0): rumor grave (diferente do zumbido dos hologramas) enquanto a tela escurece e "whoosh" ao entrar.
 const CHARGE_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/spaceEngineLow_000.ogg")
@@ -53,6 +75,19 @@ const CHARGE_VOLUME_DB: Vector2 = Vector2(-20.0, -6.0)
 ## Onde o primeiro amigo que joga este jogo aparece (os outros se espalham).
 @onready var friend_spot: Marker3D = $FriendSpot
 
+## O ponto da porta que a mão alcança (só com "installable"; a casca pode mudá-lo de
+## lugar). O -Z entra na porta, como o AvatarHand espera. Hoje quem pede é a mira; a
+## VR vai pedir por aqui.
+var hand_point: Marker3D = null
+## A regra de segurar E para instalar (a mesma da estante).
+var _install_hold := InstallHold.new()
+## A janela do hub está na frente? Só os testes trocam.
+var focus_checker: Callable:
+	get:
+		return _install_hold.focus_checker
+	set(value):
+		_install_hold.focus_checker = value
+
 ## Bonequinhos dos amigos jogando este jogo agora.
 var _friend_npcs: Array[FriendNpc] = []
 
@@ -65,6 +100,8 @@ var _waiting_for_game: bool = false
 
 ## Último valor mandado em charge_changed.
 var _last_ratio: float = 0.0
+## Último estado avisado em state_changed. Serve só para não repetir o aviso.
+var _last_state: State = State.READY
 var _charge_sound: AudioStreamPlayer3D
 var _enter_sound: AudioStreamPlayer
 
@@ -79,13 +116,21 @@ func _ready() -> void:
 	GameLauncher.session_ended.connect(_on_session_ended)
 	FriendsService.friends_changed.connect(_update_friends)
 	_update_friends()
+	if installable:
+		_build_install_target()
+		_last_state = get_state()
+		InstallWatch.state_changed.connect(_on_install_state_changed)
+
+
+func _exit_tree() -> void:
+	_install_hold.cancel()  # a porta que some no meio não deixa o círculo na tela
 
 
 func _process(delta: float) -> void:
 	if _waiting_for_game:
 		return
 
-	if _player != null and app_id > 0:
+	if _player != null and app_id > 0 and get_state() == State.READY:
 		_charge += delta                         # na porta: escurece
 	elif _charge > 0.0:
 		_charge = maxf(0.0, _charge - delta * CANCEL_SPEED)  # saiu: clareia
@@ -136,6 +181,67 @@ func _build_sounds() -> void:
 	add_child(_enter_sound)
 
 
+## Como está a porta AGORA. A resposta vem sempre do InstallWatch, então vale para
+## qualquer caminho: pedido daqui, começado na Steam, cancelado, desinstalado por fora
+## ou terminado com o hub dormindo.
+func get_state() -> State:
+	return state_of(app_id) if installable else State.READY
+
+
+## Como está um jogo agora, nos três estados de uma porta. Serve também a quem mostra
+## jogos sem ser um portal (a estante).
+static func state_of(game_id: int) -> State:
+	match InstallWatch.state_of(game_id):
+		InstallWatch.State.READY:
+			return State.READY
+		InstallWatch.State.NONE, InstallWatch.State.REQUESTED:
+			return State.NOT_INSTALLED
+	return State.INSTALLING
+
+
+## O aviso vem de qualquer jogo e em mais passos que os nossos: só repassamos o que
+## muda o estado desta porta.
+func _on_install_state_changed(_app_id: int, _state: InstallWatch.State) -> void:
+	if get_state() == _last_state:
+		return
+	_last_state = get_state()
+	# Quem já estava na porta apagada quando o jogo ficou pronto não entrou para jogar:
+	# precisa sair e entrar de novo.
+	_player = null
+	state_changed.emit(_last_state)
+
+
+# --- Pedir a instalação ------------------------------------------------------
+
+func _build_install_target() -> void:
+	var look_area: Area3D = $LookArea
+	look_area.set_script(InstallTarget)
+	(look_area as InstallTarget).portal = self
+	hand_point = Marker3D.new()
+	hand_point.name = "HandPoint"
+	hand_point.position = HAND_SPOT
+	add_child(hand_point)
+
+
+## O alvo do olhar da porta que instala: o LookArea, respondendo ao "segurar E" (o
+## contrato está no Player._update_interact). Fica no LookArea, e não no portal, porque
+## os amigos na porta são filhos do portal: olhar para um deles e segurar E pediria a
+## instalação.
+class InstallTarget extends Area3D:
+	var portal: GamePortal
+
+	func get_hold_seconds() -> float:
+		return INSTALL_HOLD_SECONDS
+
+	func set_hold(ratio: float) -> void:
+		portal._install_hold.hold(ratio, portal.app_id, portal.get_game_name())
+
+	func interact(player: Node) -> void:
+		portal._install_hold.ask(portal.app_id, portal.get_game_name(), player as Player)
+
+
+# --- O cartão ----------------------------------------------------------------
+
 ## Nome do jogo deste portal ("" se não houver jogo).
 func get_game_name() -> String:
 	if not display_name.is_empty():
@@ -159,12 +265,14 @@ func get_look_label() -> String:
 ##   accent: cor da mira enquanto olha para cá;
 ##   action: como entrar ("Entre pela porta para jogar"). O texto é genérico
 ##   (vale para prédio, arco ou o que for a casca). Fica aqui, e não no
-##   GameInfo, porque a estante usa o mesmo cartão com outra ação.
+##   GameInfo, porque a estante usa o mesmo cartão com outra ação. Na porta que
+##   não está pronta, é como instalar ou como vai o download (GameInfo).
 func get_look_info() -> Dictionary:
 	if app_id <= 0:
 		return {"title": "Portal sem jogo configurado"}
 	var info := GameInfo.look_info(app_id, get_game_name())
-	info["action"] = "Entre pela porta para jogar"
+	info["action"] = "Entre pela porta para jogar" if get_state() == State.READY \
+			else GameInfo.install_text(app_id)
 	return info
 
 

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lerCofre, lerGantt, lerPlano, textoPuro } from './ler-cofre.js';
+import { lerCofre, lerGantt, lerInicio, lerPlano, lerRoadmap, textoPuro } from './ler-cofre.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const DOCS = resolve(process.env.DOCS || join(aqui, '..', '..', 'docs'));
@@ -21,6 +21,21 @@ test('acha as fases e exatamente uma em andamento', () => {
   assert.ok(atual.numero, 'a fase atual tem número');
   assert.ok(atual.total > 0 && atual.feitas <= atual.total);
   assert.ok(atual.paraODono.length > 0, 'o bloco "Para o dono" foi lido');
+});
+
+test('a fase atual é a mais nova: nenhum plano feito fica "em andamento"', () => {
+  const numeros = cofre.fases.filter((f) => f.total > 0 && Number(f.numero)).map((f) => Number(f.numero));
+  const atual = cofre.fases.find((f) => f.arquivo === cofre.faseAtual);
+  assert.equal(Number(atual.numero), Math.max(...numeros));
+});
+
+test('ROADMAP: item feito, fase do item e a ordem de agora', () => {
+  const { proximas } = lerRoadmap(
+    '## Próximas fases\n1. o [item 3](#3) e o [item 1](#1);\n2. o [item 2](#2)\n\n### 1. Um — feita na Fase 7\n\n### 2. Dois\n**Feita (2026-01-01):** é a [Fase 8](plans/fase-8.md)\n\n### 3. Três\n**Andamento:** é a [Fase 9](plans/fase-9.md)\n',
+  );
+  assert.deepEqual(proximas.map((p) => [p.n, p.fase, p.feita]), [[1, '7', true], [2, '8', true], [3, '9', false]]);
+  assert.equal(proximas[2].ordem, 0);
+  assert.equal(proximas[1].ordem, 1);
 });
 
 test('as subetapas têm id, nome e hash quando feitas', () => {
@@ -64,6 +79,21 @@ test('a linha do tempo do Início vira barras com datas', () => {
   assert.ok(g.some((t) => t.estado === 'andamento'));
   assert.ok(g.some((t) => t.semData));
   assert.ok(cofre.inicio.agora.length > 0);
+});
+
+test('Início: o "Agora" traz o plano e os subitens, sem colar listas mais fundas', () => {
+  const { agora } = lerInicio(
+    '## Agora\n- **Em andamento:** [Fase 9](plans/fase-9.md), com\n  a continuação.\n  - **Agora:** a 9.2 e\n    a 9.3.\n    1. passo fundo\n       que continua\n  - **Espera você:** nada.\n- **Feita:** [Fase 8](plans/fase-8.md#x)\n  1. não cola\n\n## Outra\n- fora\n',
+  );
+  assert.equal(agora.length, 2);
+  assert.equal(agora[0].texto, '**Em andamento:** [Fase 9](plans/fase-9.md), com a continuação.');
+  assert.equal(agora[0].plano, 'plans/fase-9.md');
+  assert.deepEqual(agora[0].subitens, [
+    { rotulo: 'Agora', texto: 'a 9.2 e a 9.3.' },
+    { rotulo: 'Espera você', texto: 'nada.' },
+  ]);
+  assert.equal(agora[1].texto, '**Feita:** [Fase 8](plans/fase-8.md#x)');
+  assert.equal(agora[1].plano, 'plans/fase-8.md');
 });
 
 test('gantt: "after" e duração em dias', () => {

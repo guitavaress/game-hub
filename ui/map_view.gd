@@ -22,6 +22,17 @@ const PLAYER_COLOR: Color = Color("FFFFFF")
 const AREA_ALPHA: float = 0.85
 ## As vagas do bairro (zonas sem prédio): a mesma cor, bem mais fraca.
 const VACANT_ALPHA: float = 0.34
+## O bairro fora da grade (26.9): o caminho (a largura em metros, e o mínimo em
+## pixels) e o ponto de cada casa (px, do meio à beirada). Ele é quadrado: o redondo é
+## a estação do metrô, que tem a mesma cor.
+const PATH_COLOR: Color = Color(0.93, 0.89, 0.80, 0.95)
+const PATH_METERS: float = 5.0
+const PATH_MIN_PIXELS: float = 2.5
+const HOUSE_HALF: float = 3.5
+const HOUSE_RING: float = 1.8
+const HOUSE_DARK: Color = Color(0.06, 0.07, 0.10)
+## Um nome que cairia em cima de outro desce esta altura (px).
+const LABEL_STEP: float = 16.0
 
 ## true = o centro acompanha o jogador, com "pixels_per_meter"; false = o mapa
 ## inteiro cabe no controle.
@@ -82,6 +93,14 @@ func get_landmark_color(kind: String) -> Color:
 	return PLAYER_COLOR
 
 
+## A cor do bairro que mora fora da grade; transparente se não houver nenhum.
+func get_place_color() -> Color:
+	for area: Dictionary in _data.get("areas", []):
+		if not (area["place"] as Dictionary).is_empty():
+			return area["neon"]
+	return Color.TRANSPARENT
+
+
 func is_indoors() -> bool:
 	return _indoors
 
@@ -113,9 +132,9 @@ func _layout() -> void:
 		_scale = pixels_per_meter
 		_center = _player_xz
 	else:
-		var bounds: Rect2 = _data["bounds"]
-		_scale = minf(size.x, size.y) / maxf(bounds.size.x, 1.0) * 0.94
-		_center = bounds.get_center()
+		var extent: Rect2 = _data["extent"]
+		_scale = minf(size.x / maxf(extent.size.x, 1.0), size.y / maxf(extent.size.y, 1.0)) * 0.94
+		_center = extent.get_center()
 
 
 func _read_target() -> Dictionary:
@@ -155,7 +174,15 @@ func _draw() -> void:
 		for rect: Rect2 in area["rects"]:
 			draw_rect(_pixel_rect(rect.grow(-gap / 2.0)), color)
 			mean += rect.get_center()
-		if show_labels and not (area["rects"] as Array).is_empty():
+		var place: Dictionary = area["place"]
+		if not place.is_empty():
+			_draw_place(place, area)
+			if show_labels:
+				# Entre o caminho e a borda do lugar: fora das casas e do castelo.
+				var ground: Rect2 = place["area"]
+				labels.append({"text": String(area["name"]).split(" e ")[0],
+						"center": to_pixel(ground.get_center() - Vector2(ground.size.x * 0.34, 0.0))})
+		elif show_labels and not (area["rects"] as Array).is_empty():
 			# O nome vai no quarteirão do bairro mais perto do meio dele (assim
 			# nunca cai em cima de outro bairro).
 			mean /= float((area["rects"] as Array).size())
@@ -175,7 +202,8 @@ func _draw() -> void:
 		if show_labels and not follow_player and landmark["kind"] == "trilha":
 			var text: String = landmark["name"]
 			var half_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 2.0
-			var center: Vector2 = (at + Vector2(0, 22)).clamp(
+			# Do lado, e não embaixo: embaixo está o castelo.
+			var center: Vector2 = (at + Vector2(half_width + 14.0, 0.0)).clamp(
 				Vector2(half_width + 4.0, 14.0), size - Vector2(half_width + 4.0, 14.0))
 			labels.append({"text": text, "center": center})
 
@@ -198,8 +226,37 @@ func _draw() -> void:
 		draw_rect(Rect2(0.0, size.y - 22.0, size.x, 22.0), Color(0, 0, 0, 0.55))
 		draw_string(font, Vector2((size.x - width) / 2.0, size.y - 7.0), _area_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("DDE2EA"))
 	# Os nomes ficam por cima de todas as áreas e símbolos da planta.
+	var taken: Array[Rect2] = []
 	for label: Dictionary in labels:
-		_draw_label(font, label["text"], label["center"])
+		var width := font.get_string_size(label["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var box := Rect2(label["center"] - Vector2(width, LABEL_STEP) / 2.0, Vector2(width, LABEL_STEP - 1.0))
+		while taken.any(func(other: Rect2) -> bool: return other.intersects(box)):
+			box.position.y += LABEL_STEP
+		taken.append(box)
+		_draw_label(font, label["text"], box.position + Vector2(width, LABEL_STEP) / 2.0)
+
+
+## O bairro que mora fora da grade: o chão dele, o caminho, o castelo e um ponto por
+## casa de jogo, cheio na acesa e vazado na apagada.
+func _draw_place(place: Dictionary, area: Dictionary) -> void:
+	draw_rect(_pixel_rect(place["area"]), Color(area["color"], VACANT_ALPHA))
+	var path := PackedVector2Array()
+	for point: Vector2 in place["path"]:
+		path.append(to_pixel(point))
+	draw_polyline(path, PATH_COLOR, maxf(PATH_METERS * _scale, PATH_MIN_PIXELS), true)
+	draw_symbol(self, "castelo", to_pixel(place["castle"]), area["neon"])
+	for house: Dictionary in place["houses"]:
+		draw_symbol(self, "casa_acesa" if house["lit"] else "casa_apagada", to_pixel(house["pos"]), area["neon"])
+
+
+## O castelo: um muro com três dentes em cima.
+static func _draw_castle(canvas: CanvasItem, at: Vector2, color: Color) -> void:
+	var wall := PackedVector2Array([at + Vector2(-8, 7), at + Vector2(-8, -7), at + Vector2(-4, -7), at + Vector2(-4, -3),
+			at + Vector2(-2, -3), at + Vector2(-2, -7), at + Vector2(2, -7), at + Vector2(2, -3), at + Vector2(4, -3),
+			at + Vector2(4, -7), at + Vector2(8, -7), at + Vector2(8, 7)])
+	canvas.draw_colored_polygon(wall, color)
+	wall.append(wall[0])
+	canvas.draw_polyline(wall, Color.BLACK, 1.5)
 
 
 ## Marco da casa: uma casinha (telhado e paredes) com contorno escuro, maior
@@ -230,6 +287,15 @@ static func draw_symbol(canvas: CanvasItem, kind: String, at: Vector2, color: Co
 		canvas.draw_colored_polygon(peak, color)
 		peak.append(peak[0])
 		canvas.draw_polyline(peak, Color.BLACK, 1.5)
+	elif kind == "castelo":
+		_draw_castle(canvas, at, color)
+	elif kind in ["casa_acesa", "casa_apagada"]:
+		# A diferença é o miolo, e não a cor: lê-se também sem distinguir cores.
+		var spot := Rect2(at, Vector2.ZERO)
+		canvas.draw_rect(spot.grow(HOUSE_HALF + 1.0), Color.BLACK)
+		canvas.draw_rect(spot.grow(HOUSE_HALF), color)
+		if kind == "casa_apagada":
+			canvas.draw_rect(spot.grow(HOUSE_HALF - HOUSE_RING), HOUSE_DARK)
 	else:
 		var radius: float = 6.0 if kind == "marco" else 5.0
 		canvas.draw_circle(at, radius, Color.BLACK)

@@ -1,26 +1,41 @@
 // O leitor: uma gaveta que abre o documento formatado, com o título vindo
 // do lugar onde você clicou (layoutId) e o botão "Abrir no Obsidian".
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import Icone from './Icone.jsx';
+import Indice from './Indice.jsx';
 import Md from './Md.jsx';
 import { linkObsidian, slug, tempoRelativo } from '../util.js';
 import useDialogo from './useDialogo.js';
 
-export default function Leitor({ doc, ancora, abrir, fechar }) {
+export default function Leitor({ doc, pedido, abrir, fechar }) {
+  const { ancora, rolagem, fundo } = pedido;
   const corpo = useRef(null);
   const botaoFechar = useRef(null);
   const dialogo = useRef(null);
 
-  useDialogo(dialogo, botaoFechar, fechar);
+  // Esc fecha primeiro o índice, se ele estiver aberto; depois, o documento.
+  const esc = useCallback(() => {
+    const indice = dialogo.current?.querySelector('.indice[open]');
+    if (!indice) return fechar();
+    indice.open = false;
+    indice.querySelector('summary').focus();
+  }, [fechar]);
+  useDialogo(dialogo, botaoFechar, esc);
+
+  // O link clicado sumiu com o documento anterior: o foco vai para o novo.
+  useEffect(() => {
+    if (!dialogo.current?.contains(document.activeElement)) corpo.current?.focus({ preventScroll: true });
+  }, [pedido]);
 
   // Vai até a âncora (#titulo) e acende o trecho por um instante.
   useEffect(() => {
     const el = corpo.current;
     if (!el) return;
-    if (!ancora) {
-      el.scrollTop = 0;
+    // Voltou para um documento já lido: o mesmo ponto de antes.
+    if (rolagem != null || !ancora) {
+      el.scrollTo({ top: rolagem || 0, behavior: 'instant' });
       return;
     }
     const id = slug(ancora);
@@ -39,7 +54,7 @@ export default function Leitor({ doc, ancora, abrir, fechar }) {
       }
     }, 260);
     return () => clearTimeout(t);
-  }, [doc?.arquivo, ancora]);
+  }, [pedido]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!doc) return null;
 
@@ -65,6 +80,12 @@ export default function Leitor({ doc, ancora, abrir, fechar }) {
             </small>
           </div>
           <div className="leitor-acoes">
+            {fundo > 1 && (
+              <button className="botao" onClick={() => window.history.back()} aria-label="Voltar ao documento anterior">
+                <Icone nome="voltar" />
+                <span className="texto-botao">Voltar</span>
+              </button>
+            )}
             <a className="botao" href={linkObsidian(doc.arquivo)} title="Abrir esta nota no Obsidian">
               <Icone nome="fora" />
               <span className="texto-botao">Abrir no Obsidian</span>
@@ -74,7 +95,8 @@ export default function Leitor({ doc, ancora, abrir, fechar }) {
             </button>
           </div>
         </header>
-        <div className="leitor-corpo" ref={corpo}>
+        <Indice corpo={corpo} doc={doc} />
+        <div className="leitor-corpo" ref={corpo} tabIndex={-1}>
           <Md texto={doc.texto} origem={doc.arquivo} abrir={abrir} />
         </div>
       </motion.aside>

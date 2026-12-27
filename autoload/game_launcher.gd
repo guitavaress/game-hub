@@ -195,7 +195,7 @@ func _check_can_launch(app_id: int) -> String:
 	if SteamLibrary.get_steam_path().is_empty():
 		return "Não encontrei a Steam neste PC\nInstale a Steam e abra o hub de novo."
 	if not install_checker.call(app_id):
-		return "%s não está mais instalado\nInstale pela Steam e abra o hub de novo." % _game_name(app_id)
+		return "%s não está mais instalado\nInstale pela Steam e tente de novo." % _game_name(app_id)
 	return ""
 
 
@@ -347,8 +347,19 @@ func _set_state(new_state: State) -> void:
 	state_changed.emit(new_state)
 
 
+## Um jogo instalado com o hub aberto não está na lista do SteamLibrary, mas pode ter lugar.
 func _is_city_game(app_id: int) -> bool:
-	return app_id > 0 and SteamLibrary.get_game(app_id) != null
+	return app_id > 0 and (SteamLibrary.get_game(app_id) != null or has_door(app_id))
+
+
+## Este jogo tem um lugar no mundo, pronto ou não? Uma porta (o grupo "game_portal") ou outro
+## lugar de jogos, como a estante do castelo (o grupo "game_place": find_game devolve {} para
+## quem não está lá).
+func has_door(app_id: int) -> bool:
+	return get_tree().get_nodes_in_group("game_portal").any(
+			func(portal: Node) -> bool: return portal.get("app_id") == app_id) \
+			or get_tree().get_nodes_in_group("game_place").any(
+			func(place: Node) -> bool: return not (place.call("find_game", app_id) as Dictionary).is_empty())
 
 
 ## Minimiza o hub daqui a "seconds" segundos, se esta mesma sessão ainda estiver

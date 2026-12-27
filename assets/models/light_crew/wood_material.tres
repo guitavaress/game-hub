@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://i2173hcxqocq"]
+
+[ext_resource type="Texture2D" path="res://assets/ambientcg/Wood049/Wood049_1K-JPG_Color.jpg" id="1_yh0kw"]
+[ext_resource type="Texture2D" path="res://assets/ambientcg/Wood049/Wood049_1K-JPG_NormalGL.jpg" id="2_tkeue"]
+[ext_resource type="Texture2D" path="res://assets/ambientcg/Wood049/Wood049_1K-JPG_Roughness.jpg" id="3_5widx"]
+
+[resource]
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.95, 0.7, 0.46, 1)
+albedo_texture = ExtResource("1_yh0kw")
+roughness_texture = ExtResource("3_5widx")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.9
+normal_texture = ExtResource("2_tkeue")
+texture_filter = 5

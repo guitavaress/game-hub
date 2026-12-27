@@ -5,6 +5,13 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
+- **Feita (2026-12-27):** [Fase 26, A vila do RPG](plans/fase-26.md), na `main` pelo PR #22, com o [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). Tem o [spec](plans/fase-26-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#a-vila).
+  - **O que muda:** o RPG vira uma vila na neve, entre a praça e a montanha, com um portão, 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala. Três robozinhos lampiões trabalham na porta enquanto o jogo baixa.
+  - **A conta inteira:** a vila mostra também os RPGs que não estão no disco. Os que não têm casa ficam na estante do salão do castelo.
+  - **Achar o caminho:** a busca, o mapa, o metrô e a faixa de luz conhecem a vila, inclusive o que falta instalar.
+  - **O vídeo de 30 segundos:** `C:\Projetos\game-hub-referencias\fase-26\release\vila-30s.mp4`.
+  - **Espera você:** o teste manual, no fim do [plano](plans/fase-26.md#checklist-de-teste-manual-fim-da-fase), com uma noite jogando pela vila, e a pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
+- **A próxima:** [visitar amigos pela internet](ROADMAP.md#9-visitar-amigos-pela-internet), que será a Fase 27. Ela começa por uma entrevista.
 - **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), na `main` pelo PR #19, com os Releases [0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0) e [0.25.1](https://github.com/guitavaress/game-hub/releases/tag/v0.25.1). Tem o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
   - **O que muda:** o espelho vira um Provador com três abas. **Personagens** traz 16 avatares prontos e o Clássico. **Montar** faz uma pessoa do seu jeito. **Trazer** abre um arquivo `.vrm` seu.
   - **Em qualquer avatar:** o acabamento (neon, ouro, argila ou desenho) e o jeito de andar (normal, relaxado, formal ou feliz). Eles piscam e mexem a boca quando você fala. Na Alta, os rabos, a capa e o cabelo do trazido balançam.
@@ -16,9 +23,13 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 - **Feita (2026-12-23):** [Fase 24, O corpo com peso](plans/fase-24.md), na `main` pelo PR #17, com o [Release 0.24.0](https://github.com/guitavaress/game-hub/releases/tag/v0.24.0). Tem o [spec](plans/fase-24-spec.md) e as palavras novas no [glossário](GLOSSARIO.md). As decisões são as das suas duas rodadas de respostas.
   - **O que muda:** o seu corpo, o das visitas e o dos hologramas andam com peso, pisam em cada degrau e giram com os pés. A mão vai à maçaneta e ao botão do elevador, e a tecla G abre uma roda com seis gestos.
   - **Antes dela, os seus dois consertos:** o hub não fecha mais ao trocar a casa estando na praça (24.1), e a janela vira uma só, com o vão seco (24.2). Estão no [Release 0.23.1](https://github.com/guitavaress/game-hub/releases/tag/v0.23.1), na `main`.
-  - **Depois, o protótipo (24.4):** uma pista para você jogar em três pesos e escolher. O resto anda depois do seu "segue".
-  - **Agora:** o protótipo foi aprovado: peso médio, as danças Body Roll e Reach Hip, a barra comprida na porta e a câmera que segue a cabeça. O esqueleto e as animações (24.5) estão prontos e juntados: o corpo parado fica em pé e relaxado. O corpo já anda com peso (24.6): inclina, freia, pousa e gira com os pés. O jogador já arranca, freia e anda nas velocidades novas (24.7), e cada pé fica onde pisou, no degrau e na guia (24.8). A câmera segue a cabeça, e o corpo olha para onde você olha (24.9). A mão pega a barra da porta e aperta o botão do elevador (24.10). A tecla G abre a roda com os seis gestos (24.11). O amigo vê o seu gesto no encontro (24.12), e os amigos da praça se viram, olham e acenam (24.13). A rodada final (24.14) está feita: os vídeos, a medida e todos os testes.
-  - **Agora, antes do Release:** você disse sim aos vídeos da 24.14. Os três defeitos da luz (24.15: a vitrine com chuvisco, o meio-dia que escurece de frente para o sol e a névoa dentro da cabana) e o fim de tarde com cor (24.16) estão prontos, e você disse sim às fotos. O dia que passa (24.17) também está pronto: a Hora em Ciclo, com o dia inteiro em 1 hora, a Hora em Tarde e um anoitecer mais longo, com uma hora azul (o vídeo é o `C:\Projetos\game-hub-referencias\fase-24\24.17\ABRA_PRIMEIRO.mp4`).
+  - **O protótipo (24.4):** uma pista em três pesos, para você jogar e escolher. Você aprovou o peso médio, as danças Body Roll e Reach Hip, a barra comprida na porta e a câmera que segue a cabeça.
+  - **O que ficou pronto:**
+    - **O andar:** parado, o corpo fica em pé e relaxado (24.5). Andando, ele inclina, freia, pousa e gira com os pés (24.6), nas velocidades novas (24.7). Cada pé fica onde pisou, no degrau e na guia (24.8).
+    - **O olhar e as mãos:** a câmera segue a cabeça, e o corpo olha para onde você olha (24.9). A mão pega a barra da porta e aperta o botão do elevador (24.10).
+    - **Os gestos:** a tecla G abre a roda com os seis gestos (24.11), e o amigo vê o seu gesto no encontro (24.12). Os amigos da praça se viram, olham e acenam (24.13).
+    - **A rodada final (24.14):** os vídeos, a medida e todos os testes.
+  - **A luz, antes do Release:** você disse sim aos vídeos da 24.14. Os três defeitos da luz (24.15: a vitrine com chuvisco, o meio-dia que escurece de frente para o sol e a névoa dentro da cabana) e o fim de tarde com cor (24.16) estão prontos, e você disse sim às fotos. O dia que passa (24.17) também está pronto: a Hora em Ciclo, com o dia inteiro em 1 hora, a Hora em Tarde e um anoitecer mais longo, com uma hora azul (o vídeo é o `C:\Projetos\game-hub-referencias\fase-24\24.17\ABRA_PRIMEIRO.mp4`).
   - **Espera você:** o teste manual, no fim do [plano](plans/fase-24.md).
 - **Feita (2026-12-22):** [Fase 23, A janela de verdade](plans/fase-23.md), com as folhas finais aprovadas sem ajuste e o merge na `main` pelo PR #14. É o [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0). Tem o [spec](plans/fase-23-spec.md) e o [glossário](GLOSSARIO.md).
   - **O que muda:** a casa passa a morar na cidade. O loft fica no alto de uma torre na praça, e você sobe de elevador, sem tela preta. A cabana fica no pé da trilha do RPG, na neve. Pela janela (Alta e Média) se vê a cidade ao vivo, e ao sair a imagem leva ~2 s para se acertar.
@@ -71,7 +82,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
     8. No notebook (Linux): visite o desktop pela rede, um em cada cômodo; com o microfone fechado, `pactl list short source-outputs` não mostra a Godot. O checklist inteiro está em `C:\Projetos\game-hub-referencias\fase-21\21.8\entrega.md`.
   - **Testado por você (2026-11-29):** "funcionou tudo certo", sozinho, com duas janelas.
   - **Feita:** 21.10 (2026-11-29), a medida e o fechamento: no desktop (Alta), a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%; `tools/medir_encontro_casa.gd`). Bateria completa ok; README e ROADMAP atualizados. A 21.9 (a internet) virou o [item 9 da ROADMAP](ROADMAP.md#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
-  - **Espera você:** pedir a ida para a `main` (e o Release, se quiser); dizer se o microfone deve fechar quando o hub fica atrás de outra janela (hoje fica aberto, como no Discord); dizer se a branch `spike-voz` pode ser apagada.
+  - **Espera você:** dizer se o microfone deve fechar quando o hub fica atrás de outra janela (hoje fica aberto, como no Discord).
 - **Fase anterior:** [Fase 20, Primeira e terceira pessoa](plans/fase-20.md), aprovada e **fechada em 2026-11-16**, e **na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia. A tecla V (R3 no controle) alterna a visão: na terceira pessoa você vê o seu avatar por trás; na primeira, vê o próprio corpo ao olhar para baixo. Bateria completa ok; a primeira pessoa não custou FPS, e a terceira fica ~2% abaixo dela (medido junto com o código do começo da fase).
   - **Feita:** 20.1 (2026-11-16, `aee6ef2`): o corpo do avatar anda, corre e pula pela velocidade (ainda sem mudança na tela).
   - **Feita:** 20.2 (2026-11-16, `f3e3b44`): Esc › Controles tem a linha "Visão" (primeira ou terceira pessoa), e a tecla V (R3 no controle) aparece na lista de teclas e no cartão "COMO JOGAR". Apertar V ainda não faz nada: a câmera chega na 20.4.
@@ -97,11 +108,11 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 - **Depois da Fase 25 (a ordem é a de 2026-12-24):**
   - **Você, por sete dias:** abrir jogo só pelo hub. Cada vez que for direto à Steam, anote o motivo em uma linha.
   - **A primeira visita fora de casa:** o notebook no 4G e o desktop em casa, pelo [roteiro](design/roteiro-visita-fora-de-casa-2026-12-24.md). Pede o seu ok para instalar a Tailscale.
-  - **Fase 26, a vila do RPG** ([item 13](ROADMAP.md#13-o-mundo-novo), [ideia](ideias/mundo-novo.md)): 24 casas com os jogos da sua conta. A porta apagada é um jogo fora do disco, e uma equipe de robozinhos instala a luz enquanto ele baixa. Começa pela entrevista.
+  - **Fase 26, a vila do RPG** ([item 13](ROADMAP.md#13-o-mundo-novo), [ideia](ideias/mundo-novo.md)): 24 casas com os jogos da sua conta. A porta apagada é um jogo fora do disco, e uma equipe de robozinhos instala a luz enquanto ele baixa. É a fase em andamento, no topo desta lista.
   - **Em seguida:** visitar amigos pela internet (item 9), e depois os amigos andando (item 6) e o segundo bairro.
   - **A referência:** o trailer "Welcome Home!" do PlayStation Home ([registro](design/referencia-ps-home-2026-12-19.md)). O código novo segue o [Pronto para VR](ROADMAP.md#pronto-para-vr).
 - **Para fazer num dia só:** [Dia de conferência no desktop](plans/conferencia-desktop.md).
-- **Última fase feita:** [Fase 17, O momento uau](plans/fase-17.md), já na `main` (PR #3). As capturas de antes e depois ficam em `C:\Projetos\game-hub-referencias\uau\` (fora do repositório).
+- **Feita (2026-11-10):** [Fase 17, O momento uau](plans/fase-17.md), na `main` (PR #3). As capturas de antes e depois ficam em `C:\Projetos\game-hub-referencias\uau\` (fora do repositório).
 - **Decidido em 2026-11-02:** a [revisão da ROADMAP](revisao-roadmap-2026-11-02.md#decisões) e a [revisão de design](design/revisao-2026-11-02.md).
 
 ## O que falta
@@ -180,9 +191,11 @@ gantt
     section Avatar
     Fase 25 Avatares sem limite      :done, f25, 2026-12-23, 2026-12-25
 
+    section Vila
+    Fase 26 A vila do RPG            :active, f26, 2026-12-26, 7d
+
     section Próximas, sem data
-    A vila do RPG, com a sua conta   :u13, after f25, 7d
-    Visitar amigos pela internet     :u9, after u13, 7d
+    Visitar amigos pela internet     :u9, after f26, 7d
     Amigos andando e o segundo bairro :u6, after u9, 7d
 ```
 Ao fechar uma fase, troque `active` por `done` e acerte a data do fim. A fase que começar ganha uma linha com a data de início e sai de "Próximas".

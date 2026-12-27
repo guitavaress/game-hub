@@ -23,6 +23,7 @@ func _run() -> void:
 	var signs: Array = []
 	var district_signs: Array = []
 	for child in city.get_children():
+		# Só os bairros da grade: o RPG mora na vila (26.5) e a entrada dele é o portão.
 		if child.name.begins_with("Building_"):
 			districts[cats.get_category_id(child.game.app_id)] = true
 		elif child.name.begins_with("DistrictGate_"):

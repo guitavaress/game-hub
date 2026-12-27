@@ -21,6 +21,11 @@ extends RefCounted
 ## verdade, e as horas reais dos App IDs da cache mudavam a planta da cidade
 ## de um PC para outro. Para casos exatos, use set_playtimes.
 ##
+## No disco e na conta (Fase 26.8): os jogos falsos contam como prontos para o InstallWatch,
+## que para de olhar os arquivos da Steam. A conta inventada da bateria continua lá, com
+## os RPGs dela para instalar; "set_account(root, [])" a esvazia. Os moradores da vila vão
+## para um arquivo à parte, que começa vazio: as fotos feitas à mão não mexem nas casas do dono.
+##
 ## Uso (num script de teste, depois de "await process_frame"):
 ##   var library = load("res://tests/fake_library.gd")
 ##   library.install(root, 200)
@@ -57,6 +62,8 @@ static func install(root: Node, count: int, fake_playtimes: bool = false, fixed_
 	library._games_by_id = by_id
 	library._games_loaded = true
 	_spread_tags(store, games)
+	set_on_disk(root, games.map(func(game: SteamGame) -> int: return game.app_id))
+	forget_residents()
 	if fake_playtimes:
 		_spread_playtimes(library, games)
 	else:
@@ -70,6 +77,56 @@ static func install(root: Node, count: int, fake_playtimes: bool = false, fixed_
 static func set_playtimes(root: Node, minutes: Dictionary, last_played: Dictionary = {}) -> void:
 	var library := root.get_node("SteamLibrary")
 	_apply_playtimes(library, minutes, last_played)
+
+
+## Diz ao InstallWatch que estes jogos, e só estes, estão no disco. Ele não olha mais os
+## arquivos da Steam: para mudar um estado depois, use set_state.
+static func set_on_disk(root: Node, app_ids: Array) -> void:
+	var watch := root.get_node("InstallWatch")
+	if watch._timer != null:
+		watch._timer.stop()
+	if watch._task != -1:
+		WorkerThreadPool.wait_for_task_completion(watch._task)
+		watch._task = -1
+	var hub := root.get_node("HubWindow")
+	if hub.woke_up.is_connected(watch._check):
+		hub.woke_up.disconnect(watch._check)
+	watch._installs.clear()
+	for app_id: int in app_ids:
+		set_state(root, app_id, watch.State.READY, false)
+
+
+## Muda o estado de um jogo como o InstallWatch faria, com o aviso.
+static func set_state(root: Node, app_id: int, state: int, announce: bool = true) -> void:
+	var watch := root.get_node("InstallWatch")
+	if state == watch.State.NONE:
+		watch._installs.erase(app_id)
+	else:
+		var install: RefCounted = watch.Install.new()
+		install.state = state
+		install.progress = 1.0 if state == watch.State.READY else 0.4
+		watch._installs[app_id] = install
+	if announce:
+		watch.state_changed.emit(app_id, state)
+
+
+## Troca a conta por estes jogos ([] = conta não lida: só o disco).
+static func set_account(root: Node, games: Array[SteamGame]) -> void:
+	var owned := root.get_node("OwnedGames")
+	owned._account = games
+	owned._account_by_id.clear()
+	for game in games:
+		owned._account_by_id[game.app_id] = game
+	owned._merged_from = [] as Array[SteamGame]
+
+
+## Os moradores da vila vão para um arquivo só dos jogos falsos, vazio.
+static func forget_residents() -> void:
+	const PATH: String = "user://village_falsa.json"
+	load("res://worlds/city/village/village.gd").residents_path = PATH
+	for path: String in [PATH, PATH + ".novo"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 
 
 ## Com 200 jogos, quantos ficaram em cada bairro (para os testes lerem).

@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test server/ler-cofre.test.js"
+    "test": "node --test server/ler-cofre.test.js server/fotos.test.js"
   },
   "dependencies": {
     "marked": "16.4.2",

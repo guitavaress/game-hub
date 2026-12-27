@@ -64,12 +64,16 @@ export function salvarPreferencia(chave, valor) {
   }
 }
 
-// Brilho que segue o mouse: guarda a posição em --mx/--my no elemento.
-export function seguirMouse(e) {
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
-  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
-}
+// Os itens do ROADMAP ainda em aberto, na "ordem de agora" (sem ordem, vão para o fim).
+export const emAberto = (proximas) => proximas.filter((p) => !p.feita).sort((a, b) => a.ordem - b.ordem);
+
+// O que o "Agora" do Início diz de uma fase: o item dela, e o começo dele em negrito
+// ("**Esperando os amigos:** [Fase 18…" → "Esperando os amigos").
+export const noInicio = (inicio, arquivo) => inicio.agora.find((i) => i.plano === arquivo);
+export const rotuloNoInicio = (inicio, arquivo) => noInicio(inicio, arquivo)?.texto.match(/^\*\*([^*:(]+?)\s*(\([^)]*\))?:/)?.[1] || '';
+// Já começou, pela linha do tempo do Início (o status dos planos é texto livre).
+export const jaComecou = (inicio, fase) => !!fase && inicio.gantt.some((g) => g.fase === fase && g.estado === 'andamento');
+export const notaNoInicio = (inicio, arquivo, rotulo) => noInicio(inicio, arquivo)?.subitens.find((s) => s.rotulo.toLowerCase() === rotulo)?.texto;
 
 // Os nomes das pastas do cofre, para as pessoas.
 export const NOMES_PASTAS = {

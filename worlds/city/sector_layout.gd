@@ -29,6 +29,12 @@ extends RefCounted
 ##   - nenhum bairro perde o lugar dos quarteirões.
 ## Os quarteirões continuam seguindo os jogos; o que sobra vira vaga. Sem
 ## nível (ou tudo 0), a conta é a de antes.
+##
+## O largo do portão (Fase 26.1): um bairro pode morar FORA da grade (o "place"
+## do DistrictProfile). Ele não ganha quarteirão, e a coluna ao norte da praça,
+## as células (0, -1) a (0, -R), fica sem prédio nenhum: é o território dele, o
+## caminho aberto da praça até o portão na mureta. Os outros bairros se
+## repartem no resto, com as mesmas regras. Sem bairro de fora, a conta é a de antes.
 
 ## Folga para comparar ângulos (uma célula exatamente em cima do limite).
 const ANGLE_EPSILON: float = 1e-6
@@ -51,15 +57,25 @@ const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0,
 ## índice do bairro cuja fatia deve ficar centrada no norte (-1 = nenhum).
 ## "levels" (19.9) é o nível de horas de cada bairro, na mesma ordem (vazio ou
 ## faltando = 0): mais nível, mais território (veja demands).
-static func plan(counts: Array[int], focus: int = -1, levels: Array[int] = []) -> Array[DistrictSector]:
+## "outside" (26.1) é o índice do bairro que mora fora da grade (-1 = nenhum): a
+## contagem dele não vale, e o setor dele é o largo do portão, sem quarteirões.
+## Com ele, o norte já tem dono, e "focus" não vale.
+static func plan(counts: Array[int], focus: int = -1, levels: Array[int] = [], outside: int = -1) -> Array[DistrictSector]:
+	var has_yard: bool = outside >= 0
+	if has_yard:
+		counts = counts.duplicate()
+		counts[outside] = 0
+		focus = -1
 	var wanted: Array[int] = demands(counts, levels)
 	# O anel sai dos quarteirões, e não da demanda: as horas não aumentam a cidade.
-	var base: int = base_ring(counts)
+	var base: int = base_ring(counts, has_yard)
 	if base == 0:
 		return _empty_plan(counts.size())
 	for ring: int in range(base, base + MAX_EXTRA_RINGS + 1):
-		var result: Array[DistrictSector] = _plan_with_ring(counts, wanted, focus, ring)
+		var result: Array[DistrictSector] = _plan_with_ring(counts, wanted, focus, ring, has_yard)
 		if not result.is_empty():
+			if has_yard:
+				_give_gate_yard(result[outside], ring, counts.max() <= 0)
 			if ring > base + 2:
 				push_warning("SectorLayout: a planta precisou crescer %d anéis" % (ring - base))
 			return result
@@ -87,19 +103,41 @@ static func demands(counts: Array[int], levels: Array[int] = []) -> Array[int]:
 
 ## O anel da borda antes de qualquer crescimento: o menor R em que cabem todos
 ## os quarteirões (4R² + 4R células) e em que cada bairro tem 1 célula de borda.
-static func base_ring(counts: Array[int]) -> int:
+## O largo do portão ("has_yard") tira uma célula de cada anel, e existe mesmo
+## sem nenhum outro bairro: aí a cidade tem um anel.
+static func base_ring(counts: Array[int], has_yard: bool = false) -> int:
 	var total: int = 0
 	var districts: int = 0
 	for count: int in counts:
 		if count > 0:
 			total += count
 			districts += 1
+	var yard: int = 1 if has_yard else 0
 	if total == 0:
-		return 0
+		return yard
 	var ring: int = 1
-	while 4 * ring * ring + 4 * ring < total or 8 * ring < districts:
+	while 4 * ring * ring + 4 * ring - yard * ring < total or 8 * ring - yard < districts:
 		ring += 1
 	return ring
+
+
+## O setor do bairro que mora fora da grade (26.1): a coluna do norte, da praça à
+## borda. Sozinho na cidade ("alone"), ele fica também com o resto do chão.
+static func _give_gate_yard(sector: DistrictSector, ring: int, alone: bool) -> void:
+	for r: int in range(1, ring + 1):
+		sector.territory.append(Vector2i(0, -r))
+	if alone:
+		for r: int in range(1, ring + 1):
+			for cell: Vector2i in CityLayout.ring_cells(r):
+				if not _in_gate_yard(cell):
+					sector.territory.append(cell)
+	# A fatia da última célula da coluna, vista da praça.
+	var half_slice: float = atan2(0.5, float(ring))
+	sector.wedge = Vector2(TAU - half_slice, TAU + half_slice)
+
+
+static func _in_gate_yard(cell: Vector2i) -> bool:
+	return cell.x == 0 and cell.y < 0
 
 
 static func _empty_plan(size: int) -> Array[DistrictSector]:
@@ -112,8 +150,9 @@ static func _empty_plan(size: int) -> Array[DistrictSector]:
 ## Uma tentativa com a borda no anel "ring". Devolve vazio se faltar lugar.
 ## "counts" (os quarteirões) repartem a borda, dão as cunhas e o lugar garantido;
 ## "wanted" (demands) é até onde cada bairro cresce depois, se houver lugar.
+## "has_yard": a coluna do norte (o largo do portão) fica fora da partilha.
 @warning_ignore("integer_division")
-static func _plan_with_ring(counts: Array[int], wanted: Array[int], focus: int, ring: int) -> Array[DistrictSector]:
+static func _plan_with_ring(counts: Array[int], wanted: Array[int], focus: int, ring: int, has_yard: bool) -> Array[DistrictSector]:
 	# Só os bairros com quarteirões entram na conta; "active" guarda o índice original.
 	var active: Array[int] = []
 	var sizes: Array[int] = []
@@ -123,7 +162,15 @@ static func _plan_with_ring(counts: Array[int], wanted: Array[int], focus: int, 
 			active.append(i)
 			sizes.append(counts[i])
 			claims.append(wanted[i])
-	var border: Array[Vector2i] = CityLayout.ring_cells(ring)
+	if active.is_empty():
+		return _empty_plan(counts.size())  # só o bairro de fora da grade
+	# Todas as células dos anéis 1..R, de dentro para fora e em ordem horária.
+	var cells: Array[Vector2i] = []
+	for r: int in range(1, ring + 1):
+		cells.append_array(CityLayout.ring_cells(r))
+	if has_yard:
+		cells = cells.filter(func(cell: Vector2i) -> bool: return not _in_gate_yard(cell))
+	var border: Array[Vector2i] = cells.filter(func(cell: Vector2i) -> bool: return CityLayout.ring_of(cell) == ring)
 	var slots: int = border.size()
 	var quotas: Array[int] = _border_quotas(sizes, slots)
 
@@ -150,10 +197,6 @@ static func _plan_with_ring(counts: Array[int], wanted: Array[int], focus: int, 
 			width = fposmod(end_angle - start_angle, TAU)
 		wedges.append(Vector2(start_angle, start_angle + width))
 
-	# Todas as células dos anéis 1..R, de dentro para fora e em ordem horária.
-	var cells: Array[Vector2i] = []
-	for r: int in range(1, ring + 1):
-		cells.append_array(CityLayout.ring_cells(r))
 	# A cunha "prefere" as células cujo centro cai entre os seus limites.
 	var preferred: Dictionary[Vector2i, int] = {}
 	for cell: Vector2i in cells:

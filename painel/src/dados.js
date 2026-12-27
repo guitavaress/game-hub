@@ -25,30 +25,48 @@ export function useCofre() {
   }, []);
 
   useEffect(() => {
-    buscar().then((d) => {
-      if (d) versaoRef.current = d.versao;
-    });
-    const fonte = new EventSource('/api/eventos');
-    fonte.addEventListener('ola', async (e) => {
-      setConexao('ao-vivo');
-      // Reconectou depois de uma queda: se a versão mudou, atualiza.
-      const { versao } = JSON.parse(e.data);
-      if (versaoRef.current && versao !== versaoRef.current) {
+    let fonte;
+    let tentativa;
+    const escutar = () => {
+      fonte = new EventSource('/api/eventos');
+      fonte.addEventListener('ola', async (e) => {
+        setConexao('ao-vivo');
+        // Reconectou depois de uma queda, ou a primeira leitura falhou: atualiza.
+        const { versao } = JSON.parse(e.data);
+        if (versao !== versaoRef.current) {
+          const d = await buscar();
+          if (d) versaoRef.current = d.versao;
+        }
+      });
+      fonte.addEventListener('mudou', async (e) => {
+        const ev = JSON.parse(e.data);
         const d = await buscar();
-        if (d) versaoRef.current = d.versao;
-      }
+        if (d) {
+          versaoRef.current = d.versao;
+          setMudanca({ versao: ev.versao, mudou: ev.mudou, quando: Date.now() });
+        }
+      });
+      fonte.onerror = () => {
+        setConexao('offline');
+        // O navegador tenta de novo sozinho, menos quando desiste de vez (CLOSED).
+        if (fonte.readyState === EventSource.CLOSED) {
+          clearTimeout(tentativa);
+          tentativa = setTimeout(escutar, 3000);
+        }
+      };
+    };
+    // Primeiro os dados, depois o canal: assim a abertura lê o cofre uma vez só.
+    let vivo = true;
+    buscar().then((d) => {
+      if (!vivo) return;
+      if (d) versaoRef.current = d.versao;
+      escutar();
     });
-    fonte.addEventListener('mudou', async (e) => {
-      const ev = JSON.parse(e.data);
-      const d = await buscar();
-      if (d) {
-        versaoRef.current = d.versao;
-        setMudanca({ versao: ev.versao, mudou: ev.mudou, quando: Date.now() });
-      }
-    });
-    fonte.onerror = () => setConexao('offline');
-    fonte.onopen = () => setConexao('ao-vivo');
-    return () => fonte.close();
+    return () => {
+      vivo = false;
+      clearTimeout(tentativa);
+      fonte?.close();
+    };
   }, [buscar]);
 
   return { dados, erro, conexao, mudanca };

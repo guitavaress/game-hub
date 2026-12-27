@@ -212,7 +212,12 @@ func _ray_stats(points: PackedVector2Array, rect: Rect2, layer: int) -> Vector3:
 			if not hit.is_empty():
 				result.z += 1.0
 		elif hit.is_empty():
-			result.y += 1.0
+			# Um raio bem em cima da emenda de dois triângulos pode passar entre eles (a
+			# trilha da 26.5 põe pontos em cima da linha da grade). Buraco é não bater
+			# nem a 1 mm dali: aí falta triângulo mesmo.
+			if [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].all(func(side: Vector2) -> bool:
+					return _ray(point + side * 0.001, layer).is_empty()):
+				result.y += 1.0
 		else:
 			var position: Vector3 = hit["position"]
 			result.x = maxf(result.x, absf(position.y - expected))

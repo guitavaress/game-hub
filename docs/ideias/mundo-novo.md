@@ -1,11 +1,13 @@
 ---
-status: madura
+status: virou-fase
 versao: V1
 custo: G
 data: "2026-12-23"
 ---
 
 <!-- status: crua | madura | virou-fase | descartada · versao: V1 a V6 · custo: P | M | G -->
+
+**Virou fase em 2026-12-26:** a vila do RPG é a [Fase 26](../plans/fase-26.md), que responde às dúvidas de baixo. Os outros bairros vêm depois.
 
 ## O que é
 O mundo do hub refeito em duas frentes:

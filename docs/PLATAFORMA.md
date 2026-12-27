@@ -23,6 +23,11 @@ Tudo fica em `autoload/platform/`. Fora dessa pasta, nenhum arquivo executa `reg
   - Se o jogo não aparecer como rodando em ~90 s, o hub volta e mostra um aviso.
 - **Quem está logado:** se a Steam não disser, o hub usa o `<Steam>/config/loginusers.vdf`: quem tem `MostRecent` = 1 ou, se ninguém tiver (a Steam nova não grava mais isso), o maior `Timestamp`. Com a conta, ele lê o tempo jogado em `userdata/<conta>/config/localconfig.vdf`.
 - **Capas:** primeiro o cache local `<Steam>/appcache/librarycache/`; senão o CDN da Steam; tudo salvo em `user://cache/`.
+- **A conta inteira (`OwnedGames`, Fase 26.2):** `<Steam>/appcache/packageinfo.vdf` diz que jogos a conta tem, e os pedaços em `<Steam>/appcache/appinfo/` (ou o `appinfo.vdf` único, na Steam antiga) trazem os nomes e as tags. São binários, lidos por `autoload/vdf_binary.gd` numa thread, com cache em `user://cache/`. Se o formato mudar, o hub fica só com o que está no disco. O arquivo dos pacotes é da máquina: com duas contas no mesmo PC, não se sabe se ele mistura as duas.
+- **Instalar (`InstallWatch`, Fase 26.4):** `steam://install/<appid>` abre a janela da Steam, e é a pessoa quem confirma. O andamento vem de três lugares:
+  - o `StateFlags` do `appmanifest`: 4 = pronto, 1026 = baixando (ou pausado), 2 = na fila. Só o bit 4 diz que está pronto;
+  - `Apps\<appid>\Updating` do registro (só no Windows): 1 = baixando, 0 = parado;
+  - `<Steam>/logs/content_log.txt`: a velocidade ("Current download rate"), uns 10 s depois do começo e depois a cada 60 s. O manifesto quase não muda durante o download, e por isso a porcentagem é uma conta (velocidade vezes tempo).
 - **Amigos:** `ISteamUser/GetFriendList` e `ISteamUser/GetPlayerSummaries` (campo `gameid`), a cada 1–2 min. Os erros 401 (lista privada), 403 (chave inválida) e 429 (excesso de consultas) viram avisos no HUD, sem nunca mostrar a chave.
 
 ## Windows

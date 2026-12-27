@@ -6,7 +6,7 @@ extends SceneTree
 ##   - A pula, o analógico apertado corre e X vira "interagir";
 ##   - com o menu aberto (ou sem foco no jogo), o analógico não gira a câmera;
 ##   - (12.6) os painéis pelo controle: Y abre a busca, o direcional desce até o
-##     12º resultado (de 30), X viaja e B fecha; View abre o mapa; Menu abre a
+##     12º resultado (de 43), X viaja e B fecha; View abre o mapa; Menu abre a
 ##     pausa (lista; A abre as Configurações, onde RB troca de aba, e B volta); no computador da casa, o direcional navega, A
 ##     aperta e B sai do foco.
 ## Guarda o config.cfg antes e devolve no fim.
@@ -198,8 +198,17 @@ func _check_panels(city: Node, player, app) -> void:
 	await _frames(5)
 	await _pad(JOY_BUTTON_Y)
 	_check("Y abre a busca", search.is_open())
-	_check("a lista tem todos os 30 jogos, e a tela mostra %d" % search.MAX_RESULTS,
-			search.get_result_names().size() == 30 and search.get_visible_count() == search.MAX_RESULTS)
+	# 26.8: a vila tem 24 casas. O sorteio fixo do fake_library dá 11 RPGs entre os 30 do disco, e
+	# eles acendem 11 delas; as outras 13 são de RPGs da conta para instalar. A busca leva até a porta apagada, mas não a abre.
+	# 26.13: e os 14 RPGs da conta que ficaram sem casa (a estante do castelo) entram também.
+	var doors: Array = search._results.filter(func(entry) -> bool: return entry.portal != null)
+	var shelved: int = search._results.size() - doors.size()
+	var lit: int = search._results.filter(func(entry) -> bool: return entry.state == 0).size()
+	var dark: int = doors.size() - lit
+	var total: int = 30 + 13 + 14
+	_check("a lista tem os 30 jogos do disco, as 13 portas apagadas e os 14 da estante (%d, %d e %d), e a tela mostra %d" \
+			% [lit, dark, shelved, search.MAX_RESULTS],
+			lit == 30 and dark == 13 and shelved == 14 and search.get_visible_count() == search.MAX_RESULTS)
 	for i in 11:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("o direcional desce até o 12º resultado (%d)" % (search.get_selected_index() + 1), search.get_selected_index() == 11)
@@ -207,19 +216,22 @@ func _check_panels(city: Node, player, app) -> void:
 			and search._scroll <= 11 and 11 < search._scroll + search.MAX_RESULTS)
 	await _pad(JOY_BUTTON_DPAD_UP)
 	_check("↑ volta um", search.get_selected_index() == 10)
-	for i in 20:
+	for i in total - 10:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("passar do último dá a volta ao primeiro, com a janela de volta ao topo",
 			search.get_selected_index() == 0 and search._scroll == 0)
 	await _pad(JOY_BUTTON_DPAD_UP)
-	_check("e ↑ no primeiro vai ao último (30º), com a janela no fim",
-			search.get_selected_index() == 29 and search._scroll == 22 and search.get_visible_count() == 8)
+	_check("e ↑ no primeiro vai ao último (%dº), com a janela no fim" % total,
+			search.get_selected_index() == total - 1 and search._scroll == total - 8 and search.get_visible_count() == 8)
 	var chosen_name: String = search.get_result_names()[search.get_selected_index()]
 	await _pad(JOY_BUTTON_X)
 	await create_timer(0.2).timeout
 	_check("X vai até a porta (a busca fechou e o jogador está viajando)", not search.is_open() and player.is_traveling())
 	await create_timer(1.3).timeout
 	print("   viajou até: ", chosen_name)
+	# Longe da porta antes de pedir a rota: a busca volta ao mesmo jogo, e na frente
+	# da porta dele (na vila da 26.5, a 3 m) a faixa some na hora, porque já chegou.
+	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 19.0)))
 	await _pad(JOY_BUTTON_Y)
 	_check("Y abre de novo", search.is_open())
 	await _pad(JOY_BUTTON_Y)

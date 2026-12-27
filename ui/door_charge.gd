@@ -6,6 +6,9 @@ extends Control
 ##   - "ENTRANDO EM BALATRO" e "recue para cancelar" logo abaixo.
 ## Com progress = 1 a vinheta cobre tudo de preto, e a tela "Abrindo X…" entra.
 ## Quem mostra é o ScreenFade (set_door_charge); o portal só manda o progresso.
+##
+## Para PEDIR A INSTALAÇÃO (install = true) o jogador não sai do lugar: o título diz
+## "INSTALAR BALATRO", e a vinheta só pesa nas bordas e se abre no fim, sem o preto.
 
 const RING_DIAMETER: float = 80.0
 const RING_WIDTH: float = 4.0
@@ -13,6 +16,8 @@ const TEXT_TOP: float = 58.0  # distância do centro da tela até o texto (px)
 const VIGNETTE_SHADER: Shader = preload("res://ui/vignette.gdshader")
 ## A instrução padrão (a do portal). Quem usa a carga pode mandar outra.
 const DEFAULT_HINT: String = "recue para cancelar"
+## Quanto da vinheta aparece ao pedir uma instalação.
+const INSTALL_VIGNETTE: float = 0.45
 
 var _vignette: ColorRect
 var _vignette_material: ShaderMaterial
@@ -69,25 +74,28 @@ func _ready() -> void:
 
 
 ## progress: 0..1 (0 esconde tudo). "game_name" e "color" (a cor do anel)
-## só precisam vir quando mudam. A instrução vem de quem usa a carga.
-func set_progress(progress: float, game_name: String = "", color: Color = Color.WHITE, hint: String = DEFAULT_HINT) -> void:
+## só precisam vir quando mudam. A instrução vem de quem usa a carga. "install":
+## veja no alto do arquivo.
+func set_progress(progress: float, game_name: String = "", color: Color = Color.WHITE, hint: String = DEFAULT_HINT,
+		install: bool = false) -> void:
 	progress = clampf(progress, 0.0, 1.0)
 	visible = progress > 0.0
 	if not visible:
 		return
 	_hint.text = hint
 	if not game_name.is_empty():
-		_title.text = "ENTRANDO EM %s" % game_name.to_upper()
+		_title.text = ("INSTALAR %s" if install else "ENTRANDO EM %s") % game_name.to_upper()
 		_ring.color = color
-	# A vinheta fecha devagar no começo e rápido no fim; o anel segue linear
-	# (mostra o tempo de verdade).
-	_vignette_material.set_shader_parameter("amount", vignette_amount(progress))
 	_ring.progress = progress
 	_ring.queue_redraw()
 	# Os textos somem no finalzinho, junto com o preto.
 	var text_alpha := 1.0 - smoothstep(0.85, 1.0, progress)
 	_text_plate.modulate.a = text_alpha
 	_ring.modulate.a = text_alpha
+	# A vinheta fecha devagar no começo e rápido no fim; o anel segue linear
+	# (mostra o tempo de verdade).
+	_vignette_material.set_shader_parameter("amount",
+			vignette_amount(progress) * (INSTALL_VIGNETTE * text_alpha if install else 1.0))
 
 
 ## Quanto a vinheta fecha para um progresso (curva; 0 e 1 ficam como estão).

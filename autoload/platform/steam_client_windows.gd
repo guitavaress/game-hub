@@ -46,6 +46,25 @@ func read_state(app_id: int, check_steam: bool) -> Dictionary:
 	return result
 
 
+## O valor Updating de TODOS os jogos numa consulta só (uma por jogo abriria um
+## reg.exe para cada). A saída do reg.exe vem em pares de linhas:
+##   HKEY_CURRENT_USER\Software\Valve\Steam\Apps\990010
+##       Updating    REG_DWORD    0x1
+func read_updating() -> Dictionary[int, bool]:
+	var result: Dictionary[int, bool] = {}
+	var output: Array = []
+	if OS.execute("reg", ["query", reg_key + "\\Apps", "/s", "/v", "Updating"], output) != 0 or output.is_empty():
+		return result
+	var app_id := 0
+	for line: String in String(output[0]).split("\n"):
+		line = line.strip_edges()
+		if line.begins_with("HKEY_"):
+			app_id = line.get_slice("\\", line.get_slice_count("\\") - 1).to_int()
+		elif app_id > 0 and line.begins_with("Updating"):
+			result[app_id] = line.ends_with(" 0x1")
+	return result
+
+
 ## O processo com esse número está vivo? (Usa o "tasklist" do Windows; o
 ## OS.is_process_running da Godot só enxerga processos abertos por ela.)
 func _is_process_alive(pid: int) -> bool:

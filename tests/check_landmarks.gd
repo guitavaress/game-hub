@@ -95,7 +95,7 @@ func _run() -> void:
 	city.queue_free()
 	await process_frame
 	await _check_district_landmarks()
-	await _check_landmark_without_mountain()
+	await _check_landmark_in_huge_city()
 	await _check_anchored_bases()
 	await _check_level_growth()
 	await _check_city_levels()
@@ -120,18 +120,20 @@ func _check_district_landmarks() -> void:
 	var plate_half: float = sign_class.PLATE_HEIGHT * city.DISTRICT_SIGN_TEXT_HEIGHT / sign_class.TEXT_HEIGHT / 2.0
 	var expected := 0
 	var found := 0
-	for id: String in city._district_cells:
+	# 26.5: pelo mapa, e não pelos quarteirões: o RPG mora na vila, fora da grade.
+	var ids: Array = city.get_node("CityMap").get_map_data()["areas"].map(func(a: Dictionary) -> String: return a["id"])
+	for id: String in ids:
 		var profile = profiles.district(id)
 		var landmark: Node = city.get_node_or_null("DistrictLandmark_%s" % id)
 		if id == "simulacao":
 			_check("simulacao não tem marco (a grua é o marco)", landmark == null and profile.landmark_script.is_empty())
 			continue
-		if profile.effective_shell() != "building":
-			# Com arcos (o bioma do RPG, desde a 15.6), o marco não tem prédio
-			# onde ficar: desde a 15.10, fica ancorado no mirante da montanha.
+		if profile.place != null or profile.effective_shell() != "building":
+			# Sem prédio onde ficar (os arcos dos biomas; a vila do RPG, desde a 26.5),
+			# o marco vai para o chão ou, com montanha (15.10), para o mirante.
 			expected += 1
 			if landmark == null:
-				_check("%s (arcos) tem marco ancorado" % id, false)
+				_check("%s (sem prédios) tem marco ancorado" % id, false)
 				continue
 			found += 1
 			if profile.biome != null and profile.biome.backdrop != null:
@@ -150,7 +152,7 @@ func _check_district_landmarks() -> void:
 				top > variant_class.max_total_height())
 		var district_sign: Node3D = city.get_node("DistrictSign_%s" % id)
 		_check("%s: o letreiro fica acima do marco" % id, district_sign.position.y - plate_half > top)
-	_check("todos os bairros, menos a Simulação, têm marco (%d)" % expected, expected == city._district_cells.size() - 1 and found == expected)
+	_check("todos os bairros, menos a Simulação, têm marco (%d)" % expected, expected == ids.size() - 1 and found == expected)
 	city.queue_free()
 	await process_frame
 
@@ -188,9 +190,8 @@ func _check_mountain_tower(city: Node, id: String, landmark: Node) -> void:
 			and Vector2(spot.x - lookout.x, spot.z - lookout.z).length() < terrain.field.lookout_radius)
 	_check("%s: o bloco cinza da 15.9 saiu" % id, terrain.get_node_or_null("TowerMarker") == null)
 	_check_tower_body(id, landmark)
-	var district_sign: Node3D = city.get_node("DistrictSign_%s" % id)
-	_check("%s: o letreiro não sobe por causa da torre do mirante" % id,
-			district_sign.position.y < landmark.get_top_y())
+	# 26.5: a vila não tem letreiro flutuando (era o desta conferência); a entrada é o portão.
+	_check("%s: sem letreiro no céu" % id, city.get_node_or_null("DistrictSign_%s" % id) == null)
 
 
 ## A forma da torre ancorada: ~6 m de fuste, colisão na base e néon no topo.
@@ -254,11 +255,12 @@ func _check_tower_body(id: String, landmark: Node) -> void:
 			landmark.is_in_group("city_night") and night_energy > neon.emission_energy_multiplier)
 
 
-## Sem montanha (1000 jogos: a cidade é grande demais para ela), a torre do
-## RPG volta ao meio do primeiro quarteirão do bairro, no chão; o letreiro fica
-## acima dela, e nenhum pinheiro, rocha ou arco fica na base dela.
-func _check_landmark_without_mountain() -> void:
-	print("== a torre do RPG sem montanha (1000 jogos) ==")
+## Com 1000 jogos, a montanha não cabia e a torre do RPG voltava ao meio do primeiro
+## quarteirão. Desde a 26.5 a montanha recua com a cidade e existe sempre: a torre
+## fica no mirante dela, e nenhum pinheiro, rocha ou coisa sólida na base dela.
+## (O marco no chão, sem montanha, continua conferido na floresta e no deserto.)
+func _check_landmark_in_huge_city() -> void:
+	print("== a torre do RPG na cidade enorme (1000 jogos) ==")
 	load("res://tests/quiet_friends.gd").install(root)
 	load("res://tests/fake_library.gd").install(root, 1000, false, true)
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
@@ -268,17 +270,16 @@ func _check_landmark_without_mountain() -> void:
 		await process_frame
 	await physics_frame
 	await physics_frame
-	_check("sem montanha", get_nodes_in_group("mountain_trail").is_empty())
+	_check("a montanha existe", get_nodes_in_group("mountain_trail").size() == 1)
 	var landmark: Node3D = city.get_node_or_null("DistrictLandmark_rpg")
-	_check("o RPG tem marco mesmo sem montanha", landmark != null)
+	_check("o RPG tem marco", landmark != null)
 	if landmark == null:
 		city.queue_free()
 		await process_frame
 		return
-	var first: Vector2i = city._district_cells["rpg"][0]
-	var center := CityLayout.block_center(first)
-	print("   torre em %s; meio do 1º quarteirão em %s" % [landmark.global_position, center])
-	_check("ancorado no meio do primeiro quarteirão, no chão",
+	var center: Vector3 = city.get_node("BackdropTerrain_rpg").tower_spot()
+	print("   torre em %s; o ponto dela no mirante em %s" % [landmark.global_position, center])
+	_check("ancorado no mirante",
 			landmark.is_anchored() and landmark.global_position.distance_to(center) < 0.01)
 	_check_tower_body("rpg", landmark)
 	# 15.13.4: quatro braseiros; a chama brilha mais de noite que de dia.
@@ -295,22 +296,20 @@ func _check_landmark_without_mountain() -> void:
 	var variant_class: GDScript = load("res://worlds/city/building_variant.gd")
 	_check("o topo passa do prédio mais alto possível (%.1f m)" % landmark.get_top_y(),
 			landmark.get_top_y() > variant_class.max_total_height())
-	var district_sign: Node3D = city.get_node("DistrictSign_rpg")
-	_check("o letreiro sobe para ficar acima da torre", district_sign.position.y > landmark.get_top_y())
 
 	# Nenhum pinheiro nem rocha na base (com a folga do espalhamento).
 	var base: Rect2 = landmark.footprint()
 	var world_base := Rect2(Vector2(center.x, center.z) + base.position, base.size)
 	var inside := 0
-	for child: Node in city.get_children():
-		# Só os enfeites do bioma (o BiomeScatter; 19.3: as árvores de rua são um TreeModel, sem família).
-		if child.has_method("get_transforms") and String(child.name).begins_with("BiomeScatter_"):
+	for child: Node in city.get_children() + [get_first_node_in_group("mountain_trail").get_scatter()]:
+		# Só os enfeites do bioma (o BiomeScatter; 19.3: as árvores de rua são um TreeModel, sem família) e a encosta.
+		if child.has_method("get_transforms") and (String(child.name).begins_with("BiomeScatter_") or child.name == "SlopeScatter"):
 			for index in 8:
 				for item: Transform3D in child.get_transforms(index):
 					if world_base.grow(0.5).has_point(Vector2(item.origin.x, item.origin.z)):
 						inside += 1
 	_check("nenhum pinheiro ou rocha na base da torre (%d)" % inside, inside == 0)
-	# Nenhum arco (nem outra coisa sólida) dentro da base, acima do chão.
+	# Nada sólido dentro da base, acima do chão.
 	var box := BoxShape3D.new()
 	box.size = Vector3(base.size.x, 3.0, base.size.y)
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -412,7 +411,7 @@ func _check_city_levels() -> void:
 	var sign_class: GDScript = load("res://worlds/city/district_sign.gd")
 	var plate_half: float = sign_class.PLATE_HEIGHT * city.DISTRICT_SIGN_TEXT_HEIGHT / sign_class.TEXT_HEIGHT / 2.0
 	var grown := 0
-	for id: String in city._district_cells:
+	for id: String in city._sectors:
 		var landmark: Node = city.get_node_or_null("DistrictLandmark_%s" % id)
 		if landmark == null:
 			continue

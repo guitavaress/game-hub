@@ -11,7 +11,10 @@ const semAcento = (s) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-export default function Documentos({ docs, abrir, mudou }) {
+// Os que se abre mais: o estado, o rumo, a fase e as palavras.
+const comecar = (atual) => ['Início.md', 'ROADMAP.md', atual?.arquivo, 'GLOSSARIO.md'];
+
+export default function Documentos({ docs, atual, abrir, mudou }) {
   const [pasta, setPasta] = useState('tudo');
   const [termo, setTermo] = useState('');
   const [todos, setTodos] = useState(false);
@@ -36,6 +39,20 @@ export default function Documentos({ docs, abrir, mudou }) {
           </p>
         </div>
       </div>
+
+      <ul className="comecar" aria-label="Para começar">
+        {comecar(atual)
+          .map((arquivo) => docs.find((d) => d.arquivo === arquivo))
+          .filter(Boolean)
+          .map((d) => (
+            <li key={d.arquivo}>
+              <button className={mudou(d.arquivo) ? 'mudou' : ''} onClick={() => abrir(d.arquivo)}>
+                <b>{d.titulo}</b>
+                <span>{tempoRelativo(d.modificado)}</span>
+              </button>
+            </li>
+          ))}
+      </ul>
 
       <div className="docs-barra">
         <label className="campo">

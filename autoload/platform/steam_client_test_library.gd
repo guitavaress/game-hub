@@ -14,8 +14,15 @@ extends SteamClientBackend
 ##                      mentira), então as horas vêm do userdata/ dela;
 ##   read_state:        a Steam está aberta e nenhum jogo roda. Os testes que
 ##                      abrem jogos trocam o leitor de estado do GameLauncher;
-##   game_process_ids:  nenhum processo.
+##   game_process_ids:  nenhum processo;
+##   request_install:   só ANOTA o pedido. O steam:// nunca é aberto daqui, então
+##                      nenhum teste pede um download de verdade;
+##   read_updating:     o que o teste puser em "updating" (vazio = "não sei").
 ## O registro do Windows e o /proc nunca são lidos.
+
+## Só os testes usam: os pedidos de instalação recebidos e quem está baixando.
+var install_requests: Array[int] = []
+var updating: Dictionary[int, bool] = {}
 
 var _root: String
 var _os_name: String
@@ -53,3 +60,12 @@ func read_state(_app_id: int, _check_steam: bool) -> Dictionary:
 		"app_running": false,
 		"app_updating": false,
 	}
+
+
+func request_install(app_id: int) -> Error:
+	install_requests.append(app_id)
+	return OK
+
+
+func read_updating() -> Dictionary[int, bool]:
+	return updating

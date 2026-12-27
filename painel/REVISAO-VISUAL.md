@@ -1,3 +1,35 @@
+# A Estante (redesign de 2026-12-27)
+
+O dono escolheu a "Estante" na página de decisão. A página única virou cinco telas, e a primeira passou a mostrar os workers da fase. A revisão foi feita num contexto só, sem revisores independentes.
+
+**Conferido** no Chrome sem janela: as cinco telas, voltar do navegador, endereços antigos, lombadas, leitor, Esc, Ctrl K, "Pular para o conteúdo", menu do celular, troca de foto, contraste de todo texto nos dois temas (mínimo de 4,5) e rolagem lateral em 390, 900, 1440 e 1920 px. As fotos dos workers foram ligadas depois, a pedido do dono.
+
+# Os 10 achados do critique de 2026-12-27
+
+O critique (28/40, num contexto só) apontou 10 pontos, e os 10 foram corrigidos: o "Agora" velho do plano, o leitor sem voltar nem índice, o documento fora do endereço, a Fase 18 com dois estados, as próximas fases repetidas, as colunas vazias em Ideias, os nomes cortados e as linhas baixas na linha do tempo, os termos sem explicação e os ícones sem nome. A nota não foi refeita.
+
+**Conferido** no Chrome sem janela: voltar e avançar do navegador, recarregar, endereço direto, endereço de um documento que não existe, Esc duplo, índice, ponto de leitura devolvido, dicas pelo teclado, e de novo toda a lista da rodada abaixo.
+
+# Rodada de design de 2026-12-27
+
+Na branch `fase-26`, com a Impeccable 4.13.21. O conceito não mudou: mesmos nome, logo, paleta, ilustrações e tema escuro como padrão. Mudaram a ordem, a hierarquia e os textos. A revisão foi feita num contexto só, sem revisores independentes.
+
+| Ponto | Antes | Depois |
+|---|---|---|
+| Fase em andamento (1400 × 900) | começava em 1027 px, fora da tela | começa em 251 px e termina em 545 px |
+| Fase em andamento (390 × 844) | 1961 px | 305 px a 721 px |
+| Altura da página (1400 px) | 13.374 px | cerca de 10.400 px |
+| "Próxima subetapa" | mostrava a 26.5, já em execução | "Primeira em aberto na ordem do plano", com o "Agora" do Início ao lado |
+| Rumo | número do item do ROADMAP | "Fase 26", "Fase 18" ou "Sem plano" |
+| Do Início | 14 itens, quase todos de fases feitas | só o que não é de fase já feita |
+| Linha do tempo | da mais antiga para a mais nova | em andamento, depois, e feitas da mais nova para a mais antiga |
+
+Três defeitos corrigidos no caminho: um link para uma nota não lida travava a página; o painel aberto antes do servidor não se recuperava; e o leitor colava listas numeradas de subitens no texto do item.
+
+**Conferido** no Chrome sem janela, contra o Docker: 1400, 1920 e 390 px nos dois temas; 320, 768, 1024, 1250 e 1551 px sem transbordar; 45 paradas de Tab com foco visível; Ctrl+K, setas, Enter e Esc; foco preso nos diálogos e devolvido ao fechar; animações reduzidas pelo sistema e pelo botão; servidor fora e de volta; console sem erros; `npm test` com 12 testes. O detector foi de 34 para 5 avisos em 1400 px e de 15 para 6 em 390 px; os que restam são palavra sozinha na última linha, largura de linha e a cor da marca.
+
+**Não conferido:** Firefox, Safari, leitor de tela, celular de verdade e um evento ao vivo provocado de propósito.
+
 # Fechamento do redesenho V1–V6
 
 Revisão em 2026-11-07, na branch `fase-17`. Escopo: concluir a implementação existente do painel, preservar a direção aprovada e todas as alterações anteriores. Nenhuma alteração no mundo da Godot ou nos documentos do cofre.

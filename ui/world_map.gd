@@ -8,6 +8,8 @@ signal opened
 signal closed
 
 const MARGIN: float = 48.0
+## O que a legenda só explica quando há um bairro fora da grade no mapa (26.9).
+const PLACE_KINDS: Array[String] = ["castelo", "casa_acesa", "casa_apagada"]
 
 var _view: MapView
 var _hint: Label
@@ -65,7 +67,8 @@ func _build_legend() -> HBoxContainer:
 	legend.alignment = BoxContainer.ALIGNMENT_CENTER
 	legend.add_theme_constant_override("separation", 16)
 	var entries: Dictionary[String, String] = {
-		"player": "você", "home": "casa", "metro": "metrô", "marco": "torre", "trilha": "trilha"
+		"player": "você", "home": "casa", "metro": "metrô", "marco": "torre", "trilha": "trilha",
+		"castelo": "castelo", "casa_acesa": "jogo pronto", "casa_apagada": "para instalar"
 	}
 	for kind: String in entries:
 		var item := HBoxContainer.new()
@@ -84,6 +87,12 @@ func _build_legend() -> HBoxContainer:
 func _update_legend() -> void:
 	for kind: String in _legend_icons:
 		var icon: Control = _legend_icons[kind]
+		if kind in PLACE_KINDS:
+			var color := _view.get_place_color()
+			(icon.get_parent() as Control).visible = color.a > 0.0
+			icon.self_modulate = color
+			icon.queue_redraw()
+			continue
 		# O metrô usa branco: cada estação tem a cor do próprio bairro.
 		icon.self_modulate = MapView.PLAYER_COLOR if kind in ["player", "metro"] else _view.get_landmark_color(kind)
 		icon.queue_redraw()

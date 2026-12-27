@@ -1,11 +1,12 @@
 // Contém o teclado no diálogo da frente e devolve o foco ao fechar.
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 const FOCAVEIS = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 const daFrente = () => [...document.querySelectorAll('[role="dialog"]')].at(-1);
 
 export default function useDialogo(dialogo, inicial, fechar) {
-  useEffect(() => {
+  // Layout: o teclado já responde no mesmo quadro em que o diálogo aparece.
+  useLayoutEffect(() => {
     const antes = document.activeElement;
     const el = dialogo.current;
     inicial.current?.focus({ preventScroll: true });

@@ -269,8 +269,9 @@ func _launch_and_run(app_id: int) -> void:
 	await _poll()
 
 
+## (Desde a 26.5 a porta de um RPG fica dentro da vila, e não direto na cidade.)
 func _portal(app_id: int) -> Node:
-	return city.get_node("Building_%d/GamePortal" % app_id)
+	return city.find_child("Building_%d" % app_id, true, false).get_node("GamePortal")
 
 
 func _at_door(app_id: int) -> bool:

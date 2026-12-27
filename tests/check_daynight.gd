@@ -455,12 +455,37 @@ func _windows_are(city: Node, want: float) -> bool:
 	for node: Node in get_nodes_in_group("city_windows"):
 		if not city.is_ancestor_of(node):
 			continue
+		# A vila e as casas dela (26.5) não têm a parede do prédio: aqui vale o brilho de
+		# verdade do vidro (das casas, das torres) e dos lampiões da rua.
+		if "_windows" in node:
+			if not _village_glows(node, want):
+				return false
+			count += 1
+			continue
 		# (sem citar a classe HomeTower: ela compilaria antes dos autoloads)
 		var material: ShaderMaterial = node.get("_core_material" if "_core_material" in node else "_walls_material")
 		if absf(float(material.get_shader_parameter("windows_on")) - want) > 0.006:
 			return false
 		count += 1
 	return count > 1
+
+
+## O brilho do vidro da vila (as torres e os lampiões da rua) ou de uma casa dela é o deste
+## valor das janelas? A noite também conta: ela sozinha já acende o vidro. A folga é a do
+## aviso (0,005), no lampião, que é o que mais muda.
+func _village_glows(node: Node, want: float) -> bool:
+	var house: GDScript = load("res://worlds/city/village/village_house.gd")
+	var evening := maxf(float(node.get("_night")), want * 0.8)
+	var window := lerpf(house.WINDOW_DAY, house.WINDOW_LIT, evening)
+	var lamp := lerpf(house.LAMP_GLOW_DAY, house.LAMP_GLOW_NIGHT, evening)
+	if not "_window_glass" in node:  # uma casa
+		if node.game == null:
+			window *= house.WINDOW_SCENERY
+		if not node.is_lit():
+			window = house.WINDOW_EMBER * evening  # apagada: só a brasa
+		return absf(float(node._glass_material.get_shader_parameter("glow")) - window) < 0.03
+	return absf(float(node._window_glass.get_shader_parameter("glow")) - window) < 0.03 \
+			and absf(node._lamp_glass.emission_energy_multiplier - lamp) < 0.05
 
 
 func _set_hour(day_night, city, hour: float) -> void:

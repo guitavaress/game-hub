@@ -7,26 +7,26 @@ related_targets: ["src/tema.css"]
 
 # Painel do cofre (a página inteira)
 
-Escopo: o painel inteiro em `src/` (abertura, seções, leitor, busca, avisos). Modo: Operate na abertura e nas seções; Read no leitor de documentos.
+Escopo: o painel inteiro em `src/` (as cinco telas, leitor, busca, avisos). Modo: Operate nas telas; Read no leitor de documentos.
 
-Público e tarefa: o dono, no desktop, abre para saber "quanto o projeto andou?" em 3 segundos, olhando o produto inteiro (o que foi feito e para onde vai), depois lê planos, ideias e o ROADMAP e decide o próximo passo. Celular é secundário (funciona e lê bem).
+Público e tarefa: o dono, no desktop, acompanha a fase ao vivo: o que cada worker está fazendo, com as fotos do avanço, e quanto falta. Depois lê planos, ideias e o ROADMAP e decide. Celular é secundário (funciona e lê bem).
 
 Recusado pelo dono: prédios e trilha/montanha no centro (o mundo já implementado), cara de painel genérico, neon e brilho demais, texto espremido em cartão. Fica do painel atual: o nível de acabamento e de animação, e o escuro como padrão.
 
-Momento memorável: o quadro V1–V6 com uma ilustração por versão, as feitas acesas e as futuras ainda apagadas, abaixo da abertura com os mundos futuros no horizonte.
+Momento memorável: a estante com uma lombada por fase, a atual puxada para fora em ciano, e os workers logo abaixo.
 
-Em aberto: nada.
+Em aberto: nada. As fotos dos workers foram ligadas a pedido do dono em 2026-12-27.
 
 ## Direction contract
 
-THESIS: O painel é o quadro da visão do produto: as versões V1–V6 do ROADMAP, cada uma com sua imagem e seu status, as três etapas do produto e a fase de agora; mostra o que foi feito já mirando o futuro. Recusa o painel de projeto padrão (barra lateral, fileira de números) e o espelho do mundo já construído (prédios, trilha).
+THESIS: O projeto é uma estante: cada fase é uma lombada com a largura do trabalho que deu, e a de agora está puxada para fora. Embaixo dela, quem está trabalhando e no quê. Recusa a página única que rola sem fim e a fileira de cartões com números.
 
-OWN-WORLD: Chão void #07121E, placas navy #0D1C2E e surface #132D49, ação em papel #F6FAFE sobre o escuro, acentos cyan #24BAF5 e glow #67E8F9 só em estado e dado. Ilustrações cinematográficas azul-noite com luz âmbar, geradas por nós, como pranchas com máscara suave; o futuro fica dessaturado. Sora nos títulos, Manrope na interface, Literata no texto longo; números tabulares. Separação por linha de 1 px e degrau de tom, sem halo nem neon.
+OWN-WORLD: Chão void #07121E; quatro azuis do brand kit só nas lombadas; glow #67E8F9 na fase atual, em estado e em foco. Archivo em tudo, estreitada nas lombadas; Literata no texto longo. Linha de 1 px e lista aberta em vez de caixa. As ilustrações da visão ficam no Rumo.
 
-STORY: O dono vê em segundos que V1 e V2 estão feitas, V3 em parte e V4 é a próxima, que está na etapa 1 de 3 e na Fase 17 (13 de 15); abre a próxima subetapa, desce para ler o rumo, os planos e as ideias, e decide.
+STORY: O dono vê de relance quantas fases já estão na prateleira e quanto falta da atual, lê o que cada worker faz agora, confere se algo espera por ele, e desce para o passo a passo ou troca de tela para ler.
 
-FIRST VIEWPORT: Barra de cima com logo, as oito seções, busca (Ctrl K), tema, animações e "ao vivo". Abertura: à esquerda "Game Hub", a frase da visão do ROADMAP e as 3 etapas; à direita a ilustração do horizonte com máscara. Abaixo, o quadro de 6 versões (imagem, V grande, selo de status, nome, o que é, as fases). Embaixo, a fase em andamento com a régua de subetapas e o botão da próxima, as próximas fases e o ritmo de commits.
+FIRST VIEWPORT: Barra de cima com o logo, as cinco telas, busca (Ctrl K), tema, animações e "ao vivo". Estante de borda a borda, com a prateleira. Abaixo, um bloco por worker e, à direita, "Espera você" e "Últimas entregues".
 
-FORM: Quadro da visão, direção fixada pelo dono a partir do esboço dele (fora da lista sorteada; vence o sorteio); seed:2ddeb34075b37b7f. Interação-assinatura: o quadro se revela na abertura da esquerda para a direita (a imagem abre de baixo para cima, as futuras assentam apagadas); quando um [x] é marcado ao vivo, a régua da fase acende a subetapa.
+FORM: Estante, escolhida pelo dono em 2026-12-27 entre as opções da página de decisão; construção direta em código a partir do esboço aprovado. Interação-assinatura: a lombada atual sai da prateleira ao abrir, e a marca da subetapa acende quando um [x] é marcado ao vivo. Substitui o quadro V1–V6, que passou para a tela Rumo.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

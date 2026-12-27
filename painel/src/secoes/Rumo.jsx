@@ -4,20 +4,28 @@
 import { Fragment } from 'react';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
+import { emAberto, jaComecou, rotuloNoInicio } from '../util.js';
 
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export default function Rumo({ roadmap, atual, abrir }) {
-  const { visao, proximas, parados, horizonte } = roadmap;
-  // A primeira das próximas é a de agora quando o nome bate com a fase em andamento.
-  const agoraIdx = proximas.findIndex((p) => atual && p.titulo.toLowerCase().includes(atual.nome.toLowerCase().slice(0, 10)));
+export default function Rumo({ roadmap, fases, inicio, atual, abrir }) {
+  const { visao, parados, horizonte } = roadmap;
+  const proximas = emAberto(roadmap.proximas);
+  // O item de agora é o que aponta para o plano da fase em andamento.
+  const agoraIdx = proximas.findIndex((p) => atual && p.fase === atual.numero);
+
+  // Outra fase já começada (ex.: a 18): o estado dela é o que o Início escreve.
+  const comecada = (p) => {
+    const plano = p.fase !== atual?.numero && jaComecou(inicio, p.fase) && fases.find((f) => f.numero === p.fase);
+    return plano ? (rotuloNoInicio(inicio, plano.arquivo) || 'em andamento').toLowerCase() : '';
+  };
 
   return (
     <section id="rumo" className="secao" aria-labelledby="titulo-rumo">
       <div className="secao-cabeca">
         <div>
           <h2 id="titulo-rumo">O rumo</h2>
-          <p>As próximas fases na ordem do ROADMAP. Nenhuma anda sem virar plano antes.</p>
+          <p>O que está em andamento e o que vem depois, na ordem do ROADMAP. Nada começa sem um plano aprovado.</p>
         </div>
         <button className="botao" onClick={() => abrir('ROADMAP.md')}>
           <Icone nome="docs" /> Abrir o ROADMAP
@@ -27,13 +35,12 @@ export default function Rumo({ roadmap, atual, abrir }) {
       <ol className="proximas">
         {proximas.map((p, i) => (
           <li key={p.titulo} className="proxima-fase" data-agora={i === agoraIdx}>
-            <span className="pf-num num" aria-hidden="true">
-              {p.n}
-            </span>
+            <span className="pf-fase">{p.fase ? `Fase ${p.fase}` : 'Sem plano'}</span>
             <div className="pf-principal">
               <h3>
                 <button onClick={() => abrir('ROADMAP.md', p.cabecalho)}>{p.titulo}</button>
                 {i === agoraIdx && <span className="selo" data-s="agora">em andamento</span>}
+                {comecada(p) && <span className="selo">{comecada(p)}</span>}
               </h3>
               {p.objetivo && (
                 <p className="pf-objetivo">
@@ -47,13 +54,19 @@ export default function Rumo({ roadmap, atual, abrir }) {
               )}
             </div>
             {p.itens.length > 0 && (
-              <ul className="pf-itens">
-                {p.itens.map((item, k) => (
-                  <li key={k}>
-                    <Md texto={maiuscula(item.replace(/;$/, ''))} origem="ROADMAP.md" abrir={abrir} inline />
-                  </li>
-                ))}
-              </ul>
+              <details className="pf-itens">
+                <summary>
+                  O que entra <span className="num">({p.itens.length})</span>
+                  <Icone nome="seta" tamanho={16} />
+                </summary>
+                <ul>
+                  {p.itens.map((item, k) => (
+                    <li key={k}>
+                      <Md texto={maiuscula(item.replace(/;$/, ''))} origem="ROADMAP.md" abrir={abrir} inline />
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </li>
         ))}

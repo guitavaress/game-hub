@@ -11,6 +11,9 @@ extends Node
 ##      Tags genéricas ("Um Jogador", "Indie", "Multijogador"...) não estão em
 ##      nenhum bairro, então são puladas.
 ##   3. Se nenhuma tag servir (ou não tivermos as tags), vai para "outros".
+## Enquanto a loja não respondeu, valem as tags que a Steam guarda no PC
+## (OwnedGames), esteja o jogo no disco ou não. Assim, um jogo da conta que acaba
+## de ser instalado não muda de bairro.
 ##
 ## Os bairros (nome, cores, tags...) moram nos PERFIS, um arquivo .tres por
 ## bairro em profiles/districts/ (Fase 7). Este autoload só responde perguntas
@@ -42,7 +45,10 @@ func get_category_id(app_id: int) -> String:
 			return forced
 		push_warning("config.cfg: o bairro \"%s\" (jogo %d) não existe." % [forced, app_id])
 
-	for tag in StoreInfo.get_tags(app_id):
+	var tags := StoreInfo.get_tags(app_id)
+	if tags.is_empty():
+		tags = OwnedGames.get_tags(app_id)
+	for tag in tags:
 		if _category_by_tag.has(tag):
 			return _category_by_tag[tag]
 	return OTHER_ID

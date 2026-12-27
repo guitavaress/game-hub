@@ -103,10 +103,30 @@ function tabela(trecho) {
 
 // Itens de lista do primeiro nível ("- texto"), juntando as linhas de continuação.
 function itensDeLista(trecho) {
+  return itensComSubitens(trecho).map((i) => i.texto);
+}
+
+// O mesmo, com os subitens ("  - texto") de cada item. O que está mais fundo que
+// isso (listas numeradas, subitens de subitens) só aparece no documento inteiro.
+function itensComSubitens(trecho) {
   const itens = [];
+  let recuo = 0; // o recuo do último marcador lido
+  let fundo = false; // dentro de algo mais fundo que um subitem
   for (const linha of trecho.split('\n')) {
-    if (/^- /.test(linha)) itens.push(linha.slice(2).trim());
-    else if (/^\s{2,}\S/.test(linha) && itens.length && !/^\s*- /.test(linha)) itens[itens.length - 1] += ' ' + linha.trim();
+    const m = linha.match(/^(\s*)(?:-|\d+\.)\s+(.*)$/);
+    const item = itens.at(-1);
+    if (/^- /.test(linha)) {
+      itens.push({ texto: linha.slice(2).trim(), subitens: [] });
+      recuo = 0;
+      fundo = false;
+    } else if (m && m[1].length >= 2 && item) {
+      fundo = m[1].length > 3 || !/^\s*-/.test(linha);
+      recuo = m[1].length;
+      if (!fundo) item.subitens.push(m[2].trim());
+    } else if (/^\s{2,}\S/.test(linha) && item && !fundo) {
+      if (recuo && item.subitens.length) item.subitens[item.subitens.length - 1] += ' ' + linha.trim();
+      else item.texto += ' ' + linha.trim();
+    }
   }
   return itens;
 }
@@ -147,11 +167,11 @@ function primeiroParagrafo(trecho) {
 
 function situacaoDaFase(status) {
   const s = status.toLowerCase();
-  if (s.includes('em andamento')) return 'andamento';
+  if (s.includes('em andamento') || s.includes('em execução')) return 'andamento';
   if (s.includes('reaberta')) return 'reaberta';
-  if (s.includes('concluída') || s.includes('feita')) return 'feita';
+  if (s.includes('concluída') || s.includes('feita') || s.includes('fechada')) return 'feita';
   if (s.includes('em planejamento')) return 'planejamento';
-  if (s.includes('aprovado')) return 'aprovada';
+  if (/aprovad[oa]/.test(s)) return 'aprovada';
   return 'outra';
 }
 
@@ -175,7 +195,7 @@ function lerSubetapa(linha, numeroLinha) {
   }
   const hashes = [...resto.matchAll(/`([0-9a-f]{7,10})`/g)].map((h) => h[1]);
   const riscado = /~~/.test(titulo);
-  return { id, nome: nome.replace(/~~/g, ''), feita: m[1].toLowerCase() === 'x', tamanho, hashes, riscada: riscado, linha: numeroLinha };
+  return { id, nome: nome.replace(/~~/g, ''), feita: m[1].toLowerCase() === 'x', tamanho, trilha: (resto.match(/trilha ([A-Z])\b/) || [, ''])[1], faz: '', hashes, riscada: riscado, linha: numeroLinha };
 }
 
 export function lerPlano(raiz, caminho) {
@@ -198,7 +218,10 @@ export function lerPlano(raiz, caminho) {
   linhasComCodigo(texto).forEach(({ linha, codigo }, i) => {
     if (codigo) return;
     const s = lerSubetapa(linha, i + 1);
-    if (s) subetapas.push(s);
+    if (s) return subetapas.push(s);
+    // "  - Faz: ...", logo abaixo da subetapa: o que ela entrega, em texto
+    const faz = linha.match(/^\s+- Faz:\s*(.+)$/);
+    if (faz && subetapas.length && !subetapas.at(-1).faz) subetapas.at(-1).faz = faz[1].trim();
   });
   const validas = subetapas.filter((s) => !s.riscada);
   const paraODono = itensDeLista(secao(texto, 'Para o dono'));
@@ -249,7 +272,9 @@ export function lerRoadmap(texto) {
 
   const blocoProximas = secao(texto, 'Próximas fases');
   const proximas = [];
-  const partes = blocoProximas.split(/^### /m).slice(1);
+  const [abertura, ...partes] = blocoProximas.split(/^### /m);
+  // "A ordem de agora": o primeiro "[item N]" de cada linha numerada.
+  const ordemDeAgora = [...abertura.matchAll(/^\d+\. .*?\[item (\d+)\]/gm)].map((m) => Number(m[1]));
   for (const parte of partes) {
     const [cab, ...corpo] = parte.split('\n');
     const m = cab.match(/^(\d+)\.\s*(.+)$/);
@@ -257,7 +282,12 @@ export function lerRoadmap(texto) {
     const objetivo = (corpoTexto.match(/\*\*Objetivo:\*\*\s*([^\n]+)/) || [, ''])[1].trim();
     const pronto = (corpoTexto.match(/\*\*Pronto quando:\*\*\s*([^\n]+)/) || [, ''])[1].trim();
     const entregas = itensDeLista(corpoTexto);
-    proximas.push({ n: m ? Number(m[1]) : proximas.length + 1, titulo: m ? m[2].trim() : cab.trim(), cabecalho: cab.trim(), objetivo, prontoQuando: pronto, itens: entregas });
+    const n = m ? Number(m[1]) : proximas.length + 1;
+    // A fase do item: "feita na Fase N" no título, ou "é a [Fase N](...)" no texto.
+    const fase = (cab.match(/feita na Fase (\d+)/i) || corpoTexto.match(/é a \[Fase (\d+)\]/i) || [, ''])[1];
+    const feita = /feita na Fase/i.test(cab) || /^\*\*Feita\b/m.test(corpoTexto);
+    const posicao = ordemDeAgora.indexOf(n);
+    proximas.push({ n, titulo: m ? m[2].trim() : cab.trim(), cabecalho: cab.trim(), objetivo, prontoQuando: pronto, itens: entregas, fase, feita, ordem: posicao < 0 ? 1000 + n : posicao });
   }
 
   const parados = tabela(secao(texto, 'Parados')).map(([oQue, porQue]) => ({ oQue, porQue }));
@@ -385,8 +415,18 @@ export function lerGantt(texto) {
   return tarefas.map(({ fimMs, ...t }) => t);
 }
 
+// Cada item do "Agora": o texto, o plano que ele cita primeiro e os subitens com
+// rótulo ("**Agora:** ...", "**Espera você:** ..."), como estão escritos.
 export function lerInicio(texto) {
-  return { agora: itensDeLista(secao(texto, 'Agora')), gantt: lerGantt(texto) };
+  const agora = itensComSubitens(secao(texto, 'Agora')).map(({ texto: item, subitens }) => ({
+    texto: item,
+    plano: (item.match(/\]\((plans\/[^)#]+\.md)/) || [, ''])[1],
+    subitens: subitens.map((s) => {
+      const m = s.match(/^\*\*([^*]+?):?\*\*:?\s*(.*)$/);
+      return m ? { rotulo: m[1].replace(/:$/, ''), texto: m[2] } : { rotulo: '', texto: s };
+    }),
+  }));
+  return { agora, gantt: lerGantt(texto) };
 }
 
 // ---------- ideias ----------
@@ -472,7 +512,8 @@ export function lerCofre(raiz) {
   const ordemNum = (f) => (f.numero === 'Linux' ? 13.5 : Number(f.numero) || 999);
   const soFases = fases.filter((f) => f.ehFase).sort((a, b) => ordemNum(a) - ordemNum(b));
   const outros = fases.filter((f) => !f.ehFase);
-  const atual = soFases.find((f) => f.situacao === 'andamento') || null;
+  // Se um plano antigo ficou "em andamento" por esquecimento, vale a fase mais nova.
+  const atual = soFases.filter((f) => f.situacao === 'andamento').at(-1) || null;
 
   const ideias = arquivos
     .filter((p) => /^ideias\//.test(doCofre(p)) && !/README\.md$/i.test(p))

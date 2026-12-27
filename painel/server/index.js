@@ -9,12 +9,15 @@ import { join, resolve, extname, dirname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lerCofre } from './ler-cofre.js';
 import { lerGit } from './git.js';
-import { vigiar } from './vigia.js';
+import { vigiar, vigiarFotos } from './vigia.js';
+import { acharFoto, lerFotos } from './fotos.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(process.env.REPO || join(aqui, '..', '..'));
 const DOCS = resolve(process.env.DOCS || join(REPO, 'docs'));
 const SITE = resolve(process.env.SITE || join(aqui, '..', 'dist'));
+// A pasta das fotos dos workers. Vazio (o padrão) = sem fotos.
+const FOTOS = process.env.FOTOS ? resolve(process.env.FOTOS) : '';
 const PORTA = Number(process.env.PORT || 4170);
 
 const TIPOS = {
@@ -23,6 +26,9 @@ const TIPOS = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
@@ -32,12 +38,14 @@ let dados = null;
 let versao = 0;
 const ouvintes = new Set();
 
+const faseDe = (cofre) => cofre.fases.find((f) => f.arquivo === cofre.faseAtual);
+
 async function montar(mudou = []) {
   const inicio = Date.now();
   const cofre = lerCofre(DOCS);
   const git = await lerGit(REPO);
   versao += 1;
-  dados = { versao, geradoEm: new Date().toISOString(), mudou, ...cofre, git };
+  dados = { versao, geradoEm: new Date().toISOString(), mudou, ...cofre, git, fotos: lerFotos(FOTOS, faseDe(cofre)) };
   console.log(`[painel] cofre lido em ${Date.now() - inicio} ms (${cofre.docs.length} documentos)`);
 }
 
@@ -46,13 +54,13 @@ function avisar(evento) {
   for (const res of ouvintes) res.write(msg);
 }
 
-async function servirArquivo(res, caminho) {
+async function servirArquivo(res, caminho, cache) {
   const corpo = await readFile(caminho);
   const ext = extname(caminho);
   res.writeHead(200, {
     'Content-Type': TIPOS[ext] || 'application/octet-stream',
     // Os arquivos de /assets têm o hash no nome: podem ficar em cache.
-    'Cache-Control': caminho.includes(`${join(SITE, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': cache || (caminho.includes(`${join(SITE, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
   });
   res.end(corpo);
 }
@@ -76,6 +84,14 @@ const servidor = createServer(async (req, res) => {
       res.write(`event: ola\ndata: ${JSON.stringify({ versao })}\n\n`);
       ouvintes.add(res);
       req.on('close', () => ouvintes.delete(res));
+      return;
+    }
+
+    if (url.pathname.startsWith('/fotos/')) {
+      const foto = acharFoto(FOTOS, decodeURIComponent(url.pathname.slice(7)));
+      if (foto) return await servirArquivo(res, foto, 'private, max-age=604800, immutable'); // o ?v= muda com a foto
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Foto não encontrada.');
       return;
     }
 
@@ -103,11 +119,13 @@ const servidor = createServer(async (req, res) => {
 
 await montar();
 
-vigiar(DOCS, REPO, async (mudou) => {
+async function aoMudar(mudou) {
   await montar(mudou);
   console.log('[painel] mudou:', mudou.join(', '));
   avisar({ versao, mudou });
-});
+}
+vigiar(DOCS, REPO, aoMudar);
+if (FOTOS) vigiarFotos(() => (faseDe(dados)?.numero ? join(FOTOS, `fase-${faseDe(dados).numero}`) : ''), aoMudar);
 
 // Mantém a conexão viva (alguns navegadores fecham conexões paradas).
 setInterval(() => {

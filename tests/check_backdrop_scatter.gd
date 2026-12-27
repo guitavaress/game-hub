@@ -13,7 +13,9 @@ extends SceneTree
 ##     na inclinação;
 ##   - mesma montanha, mesma encosta (a conta de novo e outra montanha igual);
 ##   - a quantidade cai com a qualidade gráfica (e a troca no menu refaz);
-##   - com as horas falsas (o RPG no nível 3), a encosta é a mesma.
+##   - com as horas falsas (o RPG no nível 3), a encosta é a mesma;
+##   - 26.15: a montanha monta uma coisa por passo, e as paradas e os estandartes
+##     da trilha ficam onde a conta inteira os põe, também depois da troca de qualidade.
 ## (Scripts que usam autoloads vão por load(), sem o nome da classe.)
 
 ## Folga mínima de qualquer peça até as paredes da trilha e do anel (m).
@@ -68,7 +70,9 @@ func _run() -> void:
 	var town_on_slope := 0
 	for index in families:
 		town_on_slope += town.get_transforms(index).size() if town != null else 0
-	_check("a cidade não ganha as famílias da encosta", town != null and town_on_slope == 0)
+	# 26.5: na cidade, o RPG é só o largo do portão, que fica livre para o caminho; sem
+	# espaço para enfeite, o nó pode nem existir.
+	_check("a cidade não ganha as famílias da encosta", town_on_slope == 0)
 	var built := {}
 	for index in families:
 		built[index] = scatter.get_transforms(index)
@@ -77,7 +81,7 @@ func _run() -> void:
 
 	_check_places(terrain, scatter, field, trail, biome, families, built)
 	_check_seated(scatter, field, biome, families, built)
-	_check_same(terrain, city, families, built)
+	await _check_same(terrain, city, families, built)
 	await _check_quality(city, families)
 
 	print("\n== com as horas falsas, a mesma encosta ==")
@@ -284,18 +288,102 @@ func _check_same(terrain, city: Node, families: Array[int], built: Dictionary) -
 	for index in families:
 		again = again and _same_positions(_plan_transforms(plan.get(index, [])), built[index], 1.0)
 	_check("a conta de novo dá os mesmos lugares", again)
-	var twin = load("res://worlds/city/biome/backdrop_terrain.gd").new()
-	twin.biome = terrain.biome
-	twin.scatter_amount = terrain.scatter_amount
-	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], terrain.field.half)
-	# Como a cidade faz (23.8): a clareira da cabana faz parte da montanha.
-	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
-	var twin_plan: Dictionary = twin.scatter_plan(terrain.scatter_amount) if ok else {}
-	var equal := ok
+	var twin = _new_mountain(terrain, city)
+	var twin_plan: Dictionary = twin.scatter_plan(terrain.scatter_amount)
+	twin.free()
+	var equal := true
 	for index in families:
 		equal = equal and _same_positions(_plan_transforms(twin_plan.get(index, [])), built[index], 1.0)
 	_check("outra montanha igual dá a mesma encosta", equal)
+	_check("a cidade: as paradas e os estandartes onde a conta inteira os põe", _trail_in_place(terrain, city))
+	_check_steps(_new_mountain(terrain, city), built)
+	await _check_closing(_new_mountain(terrain, city))
+
+
+## Uma montanha igual à da cidade, por montar. A clareira da cabana faz parte dela (23.8).
+func _new_mountain(terrain, city: Node):
+	var twin = load("res://worlds/city/biome/backdrop_terrain.gd").new()
+	twin.biome = terrain.biome
+	twin.scatter_amount = terrain.scatter_amount
+	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], city._backdrop_half, Profiles.district("rpg").place)
+	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
+	_check("outra montanha igual, com a clareira", ok)
+	return twin
+
+
+## 26.15: a abertura só não trava se cada passo fizer uma coisa só, e pouca. A montanha chega
+## aqui sem conta nenhuma feita: o scatter_plan() já acharia as paradas.
+func _check_steps(twin, built: Dictionary) -> void:
+	print("\n== um passo, uma coisa ==")
+	root.add_child(twin)
+	var before := _progress(twin)
+	var mixed: Array[String] = []
+	var steps := 0
+	var more := true
+	while more:
+		more = twin.build_next()
+		steps += 1
+		var now := _progress(twin)
+		var changed: Array[String] = []
+		for part: String in now:
+			if now[part] != before[part]:
+				changed.append(part)
+		if changed.size() > 1:
+			mixed.append("%d: %s" % [steps, "+".join(changed)])
+		before = now
+	_check("nenhum dos %d passos junta duas partes %s" % [steps, mixed], mixed.is_empty())
+	_check("a encosta feita aos pedaços é a mesma", built.keys().all(func(index: int) -> bool:
+			return _same_positions(twin.get_scatter().get_transforms(index), built[index])))
 	twin.free()
+
+
+## O hub fecha no meio da montagem: a conta da encosta ainda roda noutra thread, e usa a montanha.
+## A saída é a do hub, queue_free(). O free() num nó que outra thread está usando a Godot recusa.
+func _check_closing(terrain) -> void:
+	root.add_child(terrain)
+	while terrain._plan_task < 0 and terrain.build_next():
+		pass
+	var running: bool = terrain._plan_task >= 0 and not WorkerThreadPool.is_task_completed(terrain._plan_task)
+	terrain.queue_free()
+	await process_frame
+	await process_frame
+	_check("a conta da encosta roda fora da thread principal, e a montanha pode sumir no meio dela",
+			running and not is_instance_valid(terrain))
+
+
+## O quanto cada parte da montanha já andou.
+func _progress(terrain) -> Dictionary:
+	var deck = terrain.get_deck()
+	var dressing = terrain.get_dressing()
+	return {
+		"malha": terrain.find_children("Chunk_*", "", false, false).size(),
+		"colisao": terrain._next > terrain._coords.size(),
+		"mirante": deck.get_child_count() if deck != null else -1,
+		"paradas": terrain._stop_search.spots.size() if terrain._stop_search != null else 0,
+		"enfeite": dressing._steps.size() if dressing != null else -1,
+		"conta": terrain._plan_started,
+		"familias": terrain._scatter_family,
+	}
+
+
+## As paradas e os estandartes montados estão onde a conta inteira, feita agora, os põe?
+func _trail_in_place(terrain, city: Node) -> bool:
+	var dressing = terrain.get_dressing()
+	var stops: Array[Dictionary] = _dressing.stop_spots(terrain.field, terrain.trail)
+	var nodes: Array = dressing.get_children().filter(func(n: Node) -> bool: return n.has_meta("trail_stop"))
+	var same := not stops.is_empty() and nodes.size() == stops.size()
+	for i: int in mini(nodes.size(), stops.size()):
+		same = same and nodes[i].transform == stops[i]["transform"] and nodes[i].get_meta("trail_stop") == stops[i]["kind"]
+	var rows: Array[Dictionary] = []
+	for game in city._backdrop_games:
+		rows.append({"app_id": game.app_id, "name": game.name,
+				"minutes": root.get_node("SteamLibrary").get_playtime_minutes(game.app_id)})
+	var banners: Array[Dictionary] = _dressing.banner_spots(terrain.field, terrain.trail, rows)
+	same = same and not banners.is_empty() and dressing._banners.size() == banners.size()
+	for i: int in mini(dressing._banners.size(), banners.size()):
+		same = same and dressing._banners[i].transform == banners[i]["transform"] \
+				and dressing._banners[i].app_id == banners[i]["game"]["app_id"]
+	return same
 
 
 ## Menos na Leve; a troca no menu refaz a montanha com a quantidade nova.
@@ -325,6 +413,8 @@ func _check_quality(city: Node, families: Array[int]) -> void:
 	if fresh != null and fresh.get_scatter() != null:
 		for index in families:
 			total += fresh.get_scatter().get_transforms(index).size()
+	_check("e as paradas e os estandartes vêm certos na montanha refeita",
+			fresh != null and fresh != terrain and _trail_in_place(fresh, city))
 	var wanted: int = counts[0] if other == "leve" else counts[2]
 	_check("trocar para %s no menu refaz a encosta com %d peças (%d)" % [other, wanted, total],
 			fresh != terrain and total == wanted)

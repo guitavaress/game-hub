@@ -23,7 +23,8 @@ extends SceneTree
 ##     fora da torre, na porta da rua da casa, em todos os endereços; a torre
 ##     existe só com a casa nela, e a cabana por fora (23.8) só com a casa no
 ##     pé da trilha (o resto da cabana: check_cabana_trilha).
-## Com 1000 jogos falsos (sem montanha): o loft na torre do canto sudoeste,
+## Sem nenhum jogo de RPG (sem montanha; até a 26.5 eram 1000 jogos falsos, mas agora
+## a montanha recua e cabe em qualquer cidade): o loft na torre do canto sudoeste,
 ## virado para o norte, e a cabana também na torre.
 ## Guarda o config.cfg no começo e devolve no fim.
 
@@ -109,7 +110,11 @@ func _run() -> void:
 	app.set_home_theme("")
 	app.set_view(original_view)
 
-	load("res://tests/fake_library.gd").install(root, 1000, false, true)
+	for game: SteamGame in load("res://tests/fake_library.gd").install(root, 60, false, true):
+		if root.get_node("GameCategories").get_category_id(game.app_id) == "rpg":
+			root.get_node("StoreInfo")._cache[str(game.app_id)]["tags"] = [Profiles.district("acao").tags[0]]
+	# Nem na conta: com RPGs nela, haveria a vila e a montanha (26.8.1).
+	load("res://tests/fake_library.gd").set_account(root, [] as Array[SteamGame])
 	city = await _build_city()
 	await _check_without_mountain(city, app)
 	city.queue_free()
@@ -443,7 +448,7 @@ func _check_quality(city: Node, app: Node, home: Node3D, player: Node3D, origina
 
 func _check_without_mountain(city: Node, app: Node) -> void:
 	var home: Node3D = city.get_home()
-	print("== sem montanha (1000 jogos falsos) ==")
+	print("== sem montanha (nenhum jogo de RPG) ==")
 	_check("a cidade não tem montanha", city._backdrop_terrain() == null)
 	var corner: float = city.HOME_TOWER_CORNER
 	var origin := home.global_position

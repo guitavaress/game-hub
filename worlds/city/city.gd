@@ -64,6 +64,9 @@ const METRO_CENTRAL_SPOT: Vector3 = Vector3(-6.0, 0.0, -6.0)
 ## 20 s correndo (9 m/s).
 const METRO_MAX_WALK: float = 180.0
 const METRO_MAX_PER_DISTRICT: int = 4
+## A estação do bairro que mora fora da grade (26.5) fica no largo do portão, a
+## este tanto do meio dele: o caminho passa livre.
+const METRO_YARD_SIDE: float = 9.0
 ## O ENDEREÇO DA CASA (Fase 23.2; os números do protótipo, a 23.1). O tema
 ## diz o tipo (HomeProfile.address) e a cidade diz onde fica (_home_addresses).
 ## A TORRE: o núcleo fica num canto da praça, HOME_TOWER_CORNER m do centro em
@@ -214,6 +217,13 @@ func _ready() -> void:
 
 	_report_progress("Lendo a biblioteca…", 0.05)
 	var games := SteamLibrary.get_installed_games()
+	# A conta diz o bairro de quem a loja não conhece: sem esperar por ela, o prédio
+	# ficaria num bairro e a busca diria outro. O loaded sai mesmo sem Steam ou se a
+	# leitura falhar. A casa nasceu antes dele: a estante e o quadro se refazem.
+	if not OwnedGames.is_loaded():
+		await OwnedGames.loaded
+		get_tree().call_group(&"library_shelf", &"refresh")
+		get_tree().call_group(&"stats_wall", &"refresh")
 	ScreenFade.splash.complete_stage("biblioteca")
 	_report_progress("Buscando capas e categorias…", 0.12)
 	await _update_store_info(games)
@@ -223,13 +233,16 @@ func _ready() -> void:
 	var cells := await _build_districts(districts, games.size())
 	var half := CityLayout.half_extent(cells)
 	_map.set_bounds(half)
-	await _build_metro(districts)
+	var village := await _build_village(districts, half)
+	await _build_metro(districts, village)
 	# A porta da casa vira um marco nos mapas (depois das estações: fica por
 	# cima). Ele anda com a casa (_publish_home_place).
 	_publish_home_place()
 	await _keep_frame_light()
 	# A montanha vem antes da mureta: a trilha abre um vão nela.
 	var openings := await _build_backdrop(districts, half)
+	if village != null:
+		openings = village.get_openings()  # a trilha sai de trás da vila, e não da mureta
 	# Agora a cidade tem forma (os bairros e a montanha): a casa sai do endereço
 	# provisório e vai ao do tema. O jogador em casa vai junto, sem perceber. Só
 	# agora a porta da casa abre (na torre): antes, o patamar ainda mudaria de
@@ -237,16 +250,20 @@ func _ready() -> void:
 	_place_home()
 	_home_settled = true
 	_refresh_home_locks()
+	await _keep_frame_light()
 	# Os marcos sem telhado (a torre do RPG) vêm depois da montanha (eles ficam
 	# no mirante) e antes dos pinheiros (que não nascem na base deles).
 	_build_anchored_landmarks(districts)
+	await _keep_frame_light()
 	_build_ground_and_walls(half, openings)
+	await _keep_frame_light()
 	# O clima vem com todos os bairros e a montanha prontos: ele cobre as zonas
 	# do bairro (quarteirões, vagas e a montanha).
-	_build_weather(districts)
+	await _build_weather(districts)
 	await _keep_frame_light()
 	# O chão dos biomas cobre as ruas dos bairros deles: faixas e poças pulam essas zonas.
-	var covered := _build_biome_covers(districts, half, player)
+	var covered := await _build_biome_covers(districts, half, player)
+	await _keep_frame_light()
 	CityDecor.add_street_markings(self, cells, half, covered)
 	CityDecor.add_puddles(self, half, covered)
 	await _keep_frame_light()
@@ -257,6 +274,9 @@ func _ready() -> void:
 	# Faixa de luz até a porta de um jogo (busca com Tab).
 	var route_guide := CityRouteGuide.new()
 	route_guide.name = "RouteGuide"
+	if village != null:
+		route_guide.village = VillageRoute.new(village.get_plan())
+		route_guide.ways = _ways_behind_village
 	add_child(route_guide)
 	ScreenFade.splash.complete_stage("bairros")
 	_watch_friends_stage()
@@ -290,7 +310,7 @@ func _ready() -> void:
 		_report_progress("Pronto!", 1.0)
 		player.world_loading = false
 		_set_door_progress("")
-		_show_city_state_at_door(games)
+		_show_city_state_at_door()
 		player.get_hud().show_message("A cidade está pronta", "A porta da rua já abre.",
 				Toast.Kind.INFO, -1.0, "", CITY_READY_SOUND, &"Música")
 	else:
@@ -449,13 +469,23 @@ func _rebuild_backdrop() -> void:
 				and old.casts_shadow == GraphicsQuality.terrain_casts_shadow(level):
 			break
 		var fresh := BiomeBuilder.add_backdrop(self, _backdrop_district, biome,
-				_sectors[_backdrop_district], _backdrop_half, level)
+				_sectors[_backdrop_district], _backdrop_half, level, _place_of(_backdrop_district))
 		if fresh == null:
 			break
-		fresh.reserve_trailhead(HomeCabin.yard())
 		fresh.visible = false
-		while fresh.build_next():
-			await get_tree().process_frame
+		# Vários pedaços por quadro, até o orçamento: um só por quadro levaria muitos segundos.
+		var started := Time.get_ticks_usec()
+		var reserved := false
+		while true:
+			if reserved:
+				if not fresh.build_next():
+					break
+			elif not fresh.find_stops():
+				fresh.reserve_trailhead(HomeCabin.yard())
+				reserved = true
+			if Time.get_ticks_usec() - started >= int(BUILD_BUDGET_MS * 1000.0):
+				await get_tree().process_frame
+				started = Time.get_ticks_usec()
 		# Os estandartes entram ainda escondidos, para a troca ser num quadro só.
 		fresh.get_dressing().set_games(_backdrop_games)
 		# A montagem é a mesma de antes, então o nome e o lugar não mudam.
@@ -576,6 +606,8 @@ func _update_store_info(games: Array[SteamGame]) -> void:
 
 ## Agrupa os jogos por categoria, na ordem da tabela de categorias.
 ## Devolve uma lista de {"id": "rpg", "games": [SteamGame, ...]} (só bairros com jogos).
+## O bairro com lugar próprio existe também só com jogos da conta, com "games" vazio
+## (26.8.1): as portas dele instalam, e quem não tem nada no disco é quem mais precisa delas.
 func _group_into_districts(games: Array[SteamGame]) -> Array[Dictionary]:
 	var games_by_category: Dictionary[String, Array] = {}
 	for game in games:
@@ -588,6 +620,9 @@ func _group_into_districts(games: Array[SteamGame]) -> Array[Dictionary]:
 	for category_id in GameCategories.get_category_ids():
 		if games_by_category.has(category_id):
 			districts.append({"id": category_id, "games": games_by_category[category_id]})
+		elif _place_of(category_id) != null and OwnedGames.get_games().any(func(game: SteamGame) -> bool:
+				return GameCategories.get_category_id(game.app_id) == category_id):
+			districts.append({"id": category_id, "games": []})
 	return districts
 
 
@@ -603,12 +638,16 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 	# O nível de horas de cada bairro (19.9): mais horas, mais território.
 	_district_levels = LibraryStats.district_levels(LibraryStats.compute()["districts"])
 	var levels: Array[int] = []
+	var outside := -1  # o bairro com lugar próprio mora fora da grade (26.5)
 	for district in districts:
+		if outside < 0 and _place_of(district["id"]) != null:
+			outside = ids.size()
+			Village.prefetch(BiomeBuilder.biome_of(district["id"]))
 		counts.append(ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK)))
 		ids.append(district["id"])
 		levels.append(_district_levels.get(district["id"], 0))
 	# O bairro com terreno de fundo (a montanha) fica com a fatia no norte.
-	var sectors: Array[DistrictSector] = SectorLayout.plan(counts, BiomeBuilder.focus_index(ids), levels)
+	var sectors: Array[DistrictSector] = SectorLayout.plan(counts, BiomeBuilder.focus_index(ids), levels, outside)
 	var cells: Array[Vector2i] = []
 	# Hero e logo de todos os jogos, em threads, na ordem em que os prédios
 	# vão ser montados: quando chegar a vez de cada prédio, a arte já está pronta.
@@ -631,6 +670,11 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 		# O território todo (quarteirões e vagas) vira zona do bairro no mapa.
 		for cell in sector.territory:
 			_map.add_zone(district["id"], cell)
+		if district_index == outside:
+			# O largo do portão é só neve: as portas ficam na vila (_build_village).
+			# No mapa ele é o quarteirão do bairro, e a vila entra depois (CityMap.set_place).
+			_map.add_block(district["id"], sector.territory[0], (district["games"] as Array).size())
+			continue
 		var district_games: Array = district["games"]
 		var block_index: int = 0
 		# Cada quarteirão recebe até 4 jogos do bairro.
@@ -658,6 +702,39 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 		# altos de todos os quarteirões (a grua de um vizinho alcança a ponta dele).
 		_build_district_sign(sector.blocks, district["id"])
 	return cells
+
+
+## O lugar próprio de um bairro (null = ele mora na grade de ruas).
+static func _place_of(category_id: String) -> PlaceSpec:
+	var profile := Profiles.district(category_id)
+	return profile.place if profile != null else null
+
+
+## A vila do bairro que mora fora da grade (26.5), atrás da mureta, um pedaço por
+## vez (null se nenhum bairro desta biblioteca mora fora).
+func _build_village(districts: Array[Dictionary], half: float) -> Village:
+	for district in districts:
+		var place := _place_of(district["id"])
+		if place == null:
+			continue
+		await _keep_frame_light()
+		var village := Village.new()
+		add_child(village)
+		village.setup(place, half, district["id"], BiomeBuilder.biome_of(district["id"]), AppConfig.get_quality())
+		village.homes_changed.connect(_update_plaza_friends)
+		await _keep_frame_light()
+		village.build_next()  # os moradores: a arte deles é pedida antes de as casas subirem
+		await _keep_frame_light()
+		# As casas têm também jogos da conta, fora do disco: a arte deles ainda não foi pedida.
+		GameArt.preload_world_art(village.get_game_ids())
+		for app_id: int in village.get_game_ids():
+			await _wait_for_art(app_id)
+		_report_progress("Construindo a vila…", 0.9)
+		while village.build_next():
+			await _keep_frame_light()
+		_map.set_place(district["id"], village.get_plan())
+		return village
+	return null
 
 
 ## Uma vaga: um quarteirão do bairro sem jogo, perto da borda. Fica só o chão
@@ -698,9 +775,11 @@ func _build_biome_covers(districts: Array[Dictionary], half: float, player: Play
 			(town if inside.encloses(zone) else mountain).append(zone)
 		var rects := BiomeBuilder.covered_rects(town, half, biome.cover_streets)
 		BiomeBuilder.add_cover(self, district["id"], biome, rects)
+		await _keep_frame_light()
 		# Os enfeites só mudam ao abrir a cidade (não se refazem na troca da qualidade).
 		BiomeBuilder.add_scatter(self, district["id"], biome, town,
 				GraphicsQuality.scatter_amount(AppConfig.get_quality()))
+		await _keep_frame_light()
 		# A névoa e o som de fundo valem também na trilha e no mirante.
 		BiomeBuilder.add_atmosphere(self, district["id"], biome, rects + mountain, player, _day_night)
 		if biome.cover_streets:
@@ -719,20 +798,28 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 		if biome == null or biome.backdrop == null:
 			continue
 		var terrain := BiomeBuilder.add_backdrop(self, district["id"], biome, _sectors[district["id"]], half,
-				AppConfig.get_quality())
+				AppConfig.get_quality(), _place_of(district["id"]))
 		if terrain == null:
 			return []
+		await _keep_frame_light()
+		while terrain.find_stops():
+			await _keep_frame_light()
 		# A clareira do pé da trilha (23.8): o lugar da cabana, reservado antes
 		# da montagem (o chão plano, a colisão e a folga dos pinheiros).
 		terrain.reserve_trailhead(HomeCabin.yard())
 		_backdrop_district = district["id"]
 		_backdrop_half = half
 		_backdrop_cell = terrain.cell_meters
+		await _keep_frame_light()
 		while terrain.build_next():
 			await _keep_frame_light()
+		# O tema pode ter virado cabana com a montanha subindo: ela pediu o portão antes de ele existir.
+		terrain.set_trailhead_gate_open(_home_cabin != null)
+		await _keep_frame_light()
 		# A trilha só existe depois da montagem: aí entram os seus jogos.
 		_backdrop_games = district["games"]
 		terrain.get_dressing().set_games(_backdrop_games)
+		await _keep_frame_light()
 		for zone in terrain.get_zone_rects():
 			_map.add_zone_rect(district["id"], zone)
 		_map.add_landmark("trilha", TrailDressing.SIGN_TEXT, terrain.trail.start,
@@ -755,6 +842,7 @@ func _build_weather(districts: Array[Dictionary]) -> void:
 			continue
 		_add_weather("DistrictWeather_%s" % district["id"], profile.effective_weather(), zones.duplicate(), [])
 		own.append_array(zones)
+		await _keep_frame_light()
 	_add_weather(CITY_WEATHER_NAME, WeatherSpec.new(), [], own)
 	# Os que acabaram de nascer recebem o tempo de agora.
 	_weather_director.publish(true)
@@ -777,7 +865,7 @@ func _add_weather(node_name: String, spec: WeatherSpec, areas: Array[Rect2], exc
 ## Se alguma porta do bairro ficar a mais de METRO_MAX_WALK metros (pelas
 ## ruas) da estação mais perto, o bairro ganha outra estação, no quarteirão
 ## dessa porta, até todas ficarem perto.
-func _build_metro(districts: Array[Dictionary]) -> void:
+func _build_metro(districts: Array[Dictionary], village: Village) -> void:
 	var central := _add_metro_stop("Central", Color("F2F4F7"), 0, "Praça", METRO_CENTRAL_SPOT, Vector3(0.0, 0.0, 1.0))
 	# Quem chega pelo metrô sai da boca e aparece na saída: nenhum amigo da
 	# praça fica nesse caminho.
@@ -794,15 +882,22 @@ func _build_metro(districts: Array[Dictionary]) -> void:
 	for i in districts.size():
 		var id: String = districts[i]["id"]
 		var cells: Array = _district_cells.get(id, [])
+		var in_yard := _place_of(id) != null
+		if in_yard:
+			# O quarteirão do largo junto ao portão. O anel da mureta é o da última célula do
+			# território, também quando o bairro está sozinho e fica com o chão todo.
+			cells = [Vector2i(0, -CityLayout.ring_of(_sectors[id].territory[-1]))]
 		if cells.is_empty():
 			continue
 		var stop_name := GameCategories.get_category_name(id)
 		var neon := GameCategories.get_neon_color(id)
 		var stops: Array[TransitStop] = []
 		var first: Array = _block_station_spot(cells[0])
+		if in_yard:
+			first[0].x += METRO_YARD_SIDE
 		stops.append(_add_metro_stop(stop_name, neon, (i + 1) * 10, "", first[0], first[1]))
 		var portals: Array = portals_by_district.get(id, [])
-		while stops.size() < METRO_MAX_PER_DISTRICT:
+		while stops.size() < METRO_MAX_PER_DISTRICT and not in_yard:
 			var farthest: GamePortal = null
 			var farthest_length := METRO_MAX_WALK
 			for portal: GamePortal in portals:
@@ -816,7 +911,14 @@ func _build_metro(districts: Array[Dictionary]) -> void:
 			stops.append(_add_metro_stop(stop_name, neon,
 					(i + 1) * 10 + stops.size(), "", spot[0], spot[1]))
 		_sort_metro_stops(stops, (i + 1) * 10)
-		_describe_metro_stops(stops, portals)
+		if in_yard and village != null:
+			# As casas acendem e apagam com a cidade aberta: a conta desta se refaz.
+			_describe_yard_stop(stops[0], village)
+			village.homes_changed.connect(_describe_yard_stop.bind(stops[0], village))
+			InstallWatch.state_changed.connect(
+					func(_app_id: int, _state: InstallWatch.State) -> void: _describe_yard_stop(stops[0], village))
+		else:
+			_describe_metro_stops(stops, portals)
 		await _keep_frame_light()  # com 200 jogos, as contas do metrô pesam: um bairro por vez
 
 
@@ -839,7 +941,19 @@ static func _metro_plaza_distance(stop: TransitStop) -> float:
 	return Vector2(stop.position.x - METRO_CENTRAL_SPOT.x, stop.position.z - METRO_CENTRAL_SPOT.z).length()
 
 
-## Escreve o "detail" de cada estação do bairro: onde ela fica e quantas portas
+## A estação do largo da vila: os jogos prontos, nas casas e na estante do castelo. A porta
+## apagada não conta: "perto" é o que dá para jogar. O título do bairro diz o mesmo número.
+func _describe_yard_stop(stop: TransitStop, village: Village) -> void:
+	var count := village.ready_count()
+	_map.set_games(village.category_id, count)
+	stop.detail = "perto da praça · " + (_games_near(count) if count > 0 else "jogos para instalar")
+
+
+static func _games_near(count: int) -> String:
+	return "%d %s perto" % [count, "jogo" if count == 1 else "jogos"]
+
+
+## Escreve o "detail" de cada estação do bairro: onde ela fica e quantas portas prontas
 ## ela atende (as que têm esta estação como a mais perto, andando pelas ruas).
 ## Cada porta é medida uma vez só, depois que todas as estações existem.
 ## Como o nome é o mesmo em todas, é o detail que diferencia uma da outra.
@@ -850,6 +964,8 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 	served.resize(stops.size())
 	served.fill(0)
 	for portal: GamePortal in portals:
+		if portal.get_state() != GamePortal.State.READY:
+			continue
 		var best := INF
 		var best_index := 0
 		for k in stops.size():
@@ -859,7 +975,7 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 				best_index = k
 		served[best_index] += 1
 	for k in stops.size():
-		var near := "%d %s perto" % [served[k], "jogo" if served[k] == 1 else "jogos"]
+		var near := _games_near(served[k])
 		if k == 0:
 			stops[k].detail = "perto da praça · " + near
 		else:
@@ -871,7 +987,7 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 static func _nearest_stop_walk(stops: Array[TransitStop], portal: GamePortal) -> float:
 	var best := INF
 	for stop in stops:
-		var points := CityRouteGuide.route_points(stop.get_exit_transform().origin, portal)
+		var points := CityRouteGuide.street_points(stop.get_exit_transform().origin, portal.global_transform)
 		var length := 0.0
 		for k in points.size() - 1:
 			length += points[k].distance_to(points[k + 1])
@@ -1023,11 +1139,10 @@ static func _has_backdrop(category_id: String) -> bool:
 func _build_anchored_landmarks(districts: Array[Dictionary]) -> void:
 	for district in districts:
 		var id: String = district["id"]
-		if not _district_cells.has(id) or get_node_or_null("DistrictLandmark_%s" % id) != null:
-			continue
 		var terrain := get_node_or_null("BackdropTerrain_%s" % id) as BackdropTerrain
-		var cells: Array[Vector2i] = _district_cells[id]
-		var anchor := terrain.tower_spot() if terrain != null else CityLayout.block_center(cells[0])
+		if (terrain == null and not _district_cells.has(id)) or get_node_or_null("DistrictLandmark_%s" % id) != null:
+			continue
+		var anchor := terrain.tower_spot() if terrain != null else CityLayout.block_center(_district_cells[id][0])
 		if _build_landmark(id, [] as Array[CityBuilding], anchor) == null:
 			continue
 		var district_sign := get_node_or_null("DistrictSign_%s" % id) as Node3D
@@ -1565,6 +1680,14 @@ func _sync_home_cabin() -> void:
 	_home.set_rain_roof_top(HomeCabin.ROOM_RAIN_TOP if _home_cabin != null else -1.0)
 
 
+## Os caminhos depois do castelo, para a rota (26.9): [a trilha, do pé para cima; o da
+## cabana, da escada até a trilha]. Vazios sem a montanha ou sem a cabana.
+func _ways_behind_village() -> Array[PackedVector3Array]:
+	var terrain := _backdrop_terrain()
+	return [terrain.trail_world_points() if terrain != null else PackedVector3Array(),
+			_home_cabin.get_path_points() if _home_cabin != null else PackedVector3Array()]
+
+
 ## A cabana da casa por fora (null fora do endereço "trilha").
 func get_home_cabin() -> HomeCabin:
 	return _home_cabin
@@ -1642,6 +1765,11 @@ func _build_ground_and_walls(half: float, openings: Array[Rect2] = []) -> void:
 	skyline.name = "Skyline"
 	skyline.environment = _environment
 	add_child(skyline)
+	# A montanha atrás da vila passa dos 400 m (26.5): o anel inteiro cresce até
+	# ficar atrás dela. Da praça, as silhuetas têm o mesmo tamanho.
+	var terrain := _backdrop_terrain()
+	if terrain != null:
+		skyline.scale = Vector3.ONE * maxf(1.0, terrain.field.outer_radius / CitySkyline.RADIUS)
 
 
 # --- Torre do relógio ----------------------------------------------------------
@@ -1657,8 +1785,9 @@ func _build_clock_tower() -> void:
 
 # --- Amigos na praça ---------------------------------------------------------
 
-## Amigos online que NÃO estão num portal da cidade (sem jogar, ou jogando
-## algo que não está na sua biblioteca) ficam em volta do chafariz.
+## Amigos online que NÃO têm outro lugar na cidade (sem jogar, ou jogando algo que não está
+## aqui) ficam em volta do chafariz. Quem joga aparece na porta do jogo, mesmo apagada, ou ao
+## lado da estante do castelo.
 func _update_plaza_friends() -> void:
 	for npc in _plaza_friends:
 		npc.queue_free()
@@ -1666,7 +1795,7 @@ func _update_plaza_friends() -> void:
 
 	var plaza_friends: Array[SteamFriend] = []
 	for friend in FriendsService.get_online_friends():
-		var at_a_portal := friend.game_id > 0 and SteamLibrary.get_game(friend.game_id) != null
+		var at_a_portal := friend.game_id > 0 and GameLauncher.has_door(friend.game_id)
 		if not at_a_portal:
 			plaza_friends.append(friend)
 
@@ -1728,29 +1857,35 @@ func _show_startup_messages(player: Player, games: Array[SteamGame]) -> void:
 	var hud := player.get_hud()
 	if not AppConfig.load_problem.is_empty():
 		hud.show_report(AppConfig.load_problem, Toast.Kind.ERROR)
-	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), games.size())
+	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _sectors.size())
 	if not empty_reason.is_empty():
 		var no_steam := SteamLibrary.get_steam_path().is_empty()
 		hud.show_message(empty_reason[0], empty_reason[1],
 				Toast.Kind.ERROR if no_steam else Toast.Kind.INFO, 10.0)
 		return
+	if games.is_empty():
+		hud.show_message("Nenhum jogo instalado na Steam", "O bairro \"%s\" tem jogos da sua conta para instalar." \
+				% GameCategories.get_category_name(_sectors.keys()[0]), Toast.Kind.INFO, 10.0)
+		return
 
-	var without_info := 0
+	# Só os que ficaram mesmo em "Outros": para muitos, a conta já diz o bairro.
+	var without_district := 0
 	for game in games:
-		if not StoreInfo.has_info(game.app_id):
-			without_info += 1
-	if without_info > 0:
+		if not StoreInfo.has_info(game.app_id) \
+				and GameCategories.get_category_id(game.app_id) == GameCategories.OTHER_ID:
+			without_district += 1
+	if without_district > 0:
 		hud.show_message("A loja da Steam não respondeu",
-				"%d jogo(s) ficaram no bairro \"Outros\". Na próxima vez, tento de novo." % without_info,
+				"%d jogo(s) ficaram no bairro \"Outros\". Na próxima vez, tento de novo." % without_district,
 				Toast.Kind.INFO, 10.0)
 
 
 ## Por que a cidade ficou vazia: [o que houve, o que fazer], ou [] se ela
-## tem jogos. Serve ao aviso do topo e à placa da porta da casa.
-static func empty_city_reason(steam_path: String, game_count: int) -> PackedStringArray:
+## tem algum bairro. Serve ao aviso do topo e à placa da porta da casa.
+static func empty_city_reason(steam_path: String, district_count: int) -> PackedStringArray:
 	if steam_path.is_empty():
 		return ["Não encontrei a Steam neste PC", "Instale a Steam e abra o hub de novo."]
-	if game_count == 0:
+	if district_count == 0:
 		return ["Nenhum jogo instalado na Steam", "Instale um jogo pela Steam e abra o hub de novo."]
 	return []
 
@@ -1758,9 +1893,9 @@ static func empty_city_reason(steam_path: String, game_count: int) -> PackedStri
 ## Com a cidade pronta, a placa da porta da rua diz o que ainda importa: por
 ## que a cidade está vazia (fica lá, para quem não leu o aviso de 10 s) ou
 ## quantas capas ainda estão chegando (some quando acabam).
-func _show_city_state_at_door(games: Array[SteamGame]) -> void:
+func _show_city_state_at_door() -> void:
 	var front_door := _home.get_front_door()
-	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), games.size())
+	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _sectors.size())
 	if not empty_reason.is_empty():
 		front_door.detail = "%s (a praça está vazia)" % FRONT_DOOR_DETAIL
 		_home.set_door_status("A cidade está vazia.\n%s. %s" % [empty_reason[0], empty_reason[1]])

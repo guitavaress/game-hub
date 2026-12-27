@@ -8,7 +8,7 @@
 
 Um launcher em forma de **mundo 3D em primeira ou terceira pessoa**, inspirado no PlayStation Home e feito em Godot. Você começa em casa, sai para uma cidade construída com os seus jogos e encontra os amigos como hologramas pelo caminho.
 
-Cada jogo instalado tem uma porta. Entre, espere o anel da mira encher e o jogo abre pela Steam. O hub se minimiza; quando você fecha o jogo, volta ao mesmo lugar, com um resumo da sessão.
+Cada jogo instalado tem uma porta, e os RPGs da sua conta têm uma vila inteira, instalados ou não. Entre, espere o anel da mira encher e o jogo abre pela Steam. O hub se minimiza; quando você fecha o jogo, volta ao mesmo lugar, com um resumo da sessão.
 
 [Experimentar](#experimentar) · [Explorar o mundo](#um-passeio-pelo-hub) · [Controles](#controles) · [Rodar pelo código](#rodar-pelo-código) · [Roadmap](docs/ROADMAP.md)
 
@@ -46,9 +46,21 @@ A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer
 
 Quer ir direto ao que interessa? **Tab** encontra o jogo e desenha uma rota no chão. **Shift + Enter**, na busca, leva direto até a porta. Há bússola, minimapa, mapa grande e **metrô entre os bairros**.
 
+### Entre na vila do RPG
+
+O RPG mora numa **vila na neve**: um portão ao norte da praça, um caminho de pedra em curva, 24 casas de enxaimel e um castelo no fim. À noite, o farol da torre se vê da praça.
+
+- **Todos os seus RPGs estão lá, instalados ou não.** O hub lê a lista da sua conta nos arquivos da própria Steam, sem chave e sem internet.
+- **Porta acesa: o jogo está pronto.** Entre e ele abre, como em qualquer prédio.
+- **Porta apagada, com neve na frente: falta instalar.** Segure **E** na porta, confirme na janela da Steam e espere. Três robozinhos lampiões chegam andando e trabalham na porta, e a barriga deles enche com a porcentagem. No fim, a luz da casa acende e a porta abre o jogo, sem reabrir o hub.
+- **Cada jogo tem a sua casa.** As 24 casas são dos RPGs que você mais joga, e ninguém muda de endereço quando as horas mudam.
+- **O castelo guarda os outros.** No salão, uma estante mostra os RPGs que não têm casa. A capa colorida abre o jogo, e a apagada instala.
+
+A busca (**Tab**), o mapa (**M**) e o metrô conhecem a vila: a faixa de luz passa pelo portão e segue a curva até a porta.
+
 ### Suba até o mirante
 
-No bairro RPG, o asfalto dá lugar à **neve, aos pinheiros e aos arcos de pedra**. Atrás dele, uma trilha sobe a montanha por uma **encosta coberta de pinheiros e rochas**, com paradas, bancos e fogueira. No alto, o mirante destaca o seu RPG mais jogado; a luneta e a torre de pedra completam a vista da cidade lá embaixo.
+Do outro lado do castelo, uma trilha sobe a montanha por uma **encosta coberta de pinheiros e rochas**, com paradas, bancos e fogueira. No alto, o mirante destaca o seu RPG mais jogado; a luneta e a torre de pedra completam a vista da cidade lá embaixo.
 
 Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você joga molda o mundo**. Agora ele tem companhia:
 
@@ -69,9 +81,9 @@ Por enquanto, o encontro é só na mesma rede (casa, república, LAN). **Visitar
 
 ## Experimentar
 
-**Projeto pessoal em desenvolvimento · versão 0.25.1 · atualizado em 25/12/2026.**
+**Projeto pessoal em desenvolvimento · versão 0.26.0 · atualizado em 27/12/2026.**
 
-A **Fase 25, Avatares sem limite**, é a mais nova: o espelho vira um Provador, com 16 personagens prontos, uma pessoa montada do seu jeito ou um arquivo `.vrm` seu, e os amigos da praça viram personagens. Antes dela, a **Fase 24, O corpo com peso**, mudou o andar: o corpo arranca, freia e pisa em cada degrau, a mão abre a porta, a tecla G abre a roda de gestos e os amigos da praça acenam. A luz também mudou: o fim de tarde ganhou cor, e o dia inteiro pode passar em 1 hora. Antes dela, a **Fase 23, A janela de verdade**, mudou a casa de lugar: ela passou a morar na cidade, com o vidro transparente, a torre com elevador, a cabana na neve e a cama que fecha o hub. Antes dela, a **Fase 22, Luz de cinema**, mudou a luz da rua: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 22, a **Fase 21, Visitar amigos**, abriu a casa para um amigo na mesma rede, com o avatar dele na sua sala e voz por proximidade. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.25.1](https://github.com/guitavaress/game-hub/releases/tag/v0.25.1).** Ele traz a Fase 25, com a câmera na altura dos olhos do avatar e o espelho mais nítido. Para um visitar o outro, os dois precisam da 0.25.0 ou da 0.25.1: elas não conversam com as versões antigas.
+A **Fase 26, A vila do RPG**, é a mais nova: o bairro RPG vira uma vila na neve, com 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala, com três robozinhos trabalhando enquanto ele baixa. Antes dela, a **Fase 25, Avatares sem limite**, mudou quem você é no hub: o espelho vira um Provador, com 16 personagens prontos, uma pessoa montada do seu jeito ou um arquivo `.vrm` seu, e os amigos da praça viram personagens. Antes dela, a **Fase 24, O corpo com peso**, mudou o andar: o corpo arranca, freia e pisa em cada degrau, a mão abre a porta, a tecla G abre a roda de gestos e os amigos da praça acenam. A luz também mudou: o fim de tarde ganhou cor, e o dia inteiro pode passar em 1 hora. Antes dela, a **Fase 23, A janela de verdade**, mudou a casa de lugar: ela passou a morar na cidade, com o vidro transparente, a torre com elevador, a cabana na neve e a cama que fecha o hub. Antes dela, a **Fase 22, Luz de cinema**, mudou a luz da rua: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 22, a **Fase 21, Visitar amigos**, abriu a casa para um amigo na mesma rede, com o avatar dele na sua sala e voz por proximidade. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0).** Ele traz a vila do RPG. Para um visitar o outro, os dois precisam da 0.25.0 ou de uma mais nova: elas não conversam com as versões antigas.
 
 ### Pacote do Windows
 
@@ -300,6 +312,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - **Avatar e hologramas dos amigos:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk) e regravado com o descanso em T (Fase 24.5). Detalhes em `assets/quaternius/LICENSE.txt`.
 - **Personagens da galeria (Fase 25.3):** o "[Astronaut White Suit](https://stuffin3d.com/product/astronaut-white-suit)", da Stuffin3D, e 15 personagens da coleção [100Avatars](https://github.com/ToxSam/open-source-avatars) (Polygonal Mind e opensourceavatars.com): Astro Nacho, Cool Tiger, Bot Bunny, Good Knight, Urban TV, Mushroom Fairy, Yeti Dude, Megan The Fox, Cyberpal, Sport Mecha, Ghost Pumpking, Cute Saurus, Chill Penguin, Avocado e Skelly. Todos **CC0**, adaptados por [`tools/blender/avatar_vrm.py`](tools/blender/avatar_vrm.py). A ficha de cada um está em `assets/models/avatar/personagens/LICENSE.txt`.
 - **Peças do avatar montado (Fase 25.13):** o corpo, os rostos, os cabelos, as roupas e quase todos os calçados são do [MakeHuman](http://www.makehumancommunity.org) (Data Collection AB, Joel Palmius e Jonas Hauquier); a bota, a sapatilha e o sapato de pano são de MRT (toigo), da comunidade dele. O boné e o gorro são deste projeto. Todos **CC0**, adaptados por [`tools/blender/avatar_montar.py`](tools/blender/avatar_montar.py). A ficha de cada peça está em `assets/models/avatar/montar/LICENSE.txt`.
+- **Casas da vila (Fase 26.3):** [Medieval Village MegaKit](https://quaternius.com), edição Standard, da Quaternius (**CC0**): 39 peças e seis texturas reduzidas por [`tools/gerar_pecas_vila.py`](tools/gerar_pecas_vila.py). Detalhes em `assets/quaternius/medieval_village/LICENSE`.
 - **Movimentos do avatar (Fase 24.5):** a [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) da Quaternius, o [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-assets) e os clipes do próprio "Animated Human", todos **CC0**, juntados por [`tools/blender/juntar_animacoes.py`](tools/blender/juntar_animacoes.py). Detalhes em `assets/models/avatar/LICENSE.txt`.
 - **Modelos e sons:** pacotes da [Kenney](https://kenney.nl), todos **CC0**. A licença de cada pacote está em `assets/kenney/<pacote>/License.txt`. Em uso: Nature Kit (arbustos), Impact Sounds (inclusive os passos na neve, `footstep_snow_000` a `004`, e na grama, `footstep_grass_000` a `004`, desde a 19.7), Interface Sounds, Sci-Fi Sounds, Casino Audio, RPG Audio (inclusive a porta da casa, `doorOpen_1` e `doorClose_4`, desde a 23.10.2) e Music Jingles. City Kit Roads e Mini Characters vieram da primeira versão visual e continuam na pasta, sem uso no momento.
 - **Menu de depuração (F3):** [Debug Menu](https://github.com/godot-extended-libraries/godot-debug-menu) v1.2.0, de Calinou, licença **MIT** (`addons/debug_menu/LICENSE.md`). F3 alterna entre FPS, tempos de quadro e hardware.
@@ -308,6 +321,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - O estalo da lareira da cabana (`fire_crackle.wav`) é gerado por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), CC0. As toras, o tapete e a vista da floresta são shaders feitos por código (nada baixado).
 - **A fogueira, o terraço de pedra, os bancos e o monte de pedras da trilha** (Fase 17.7.1) são modelos feitos no [Blender](https://www.blender.org) só por script, por [`tools/blender/`](tools/blender/README.md) (os scripts são GPL-3.0, porque usam a API do Blender; os `.glb` gerados, em `assets/models/trail/`, são nossos, MIT). Nada baixado: a textura da lenha e da brasa é assada no próprio Blender, e os bancos usam a madeira feita por código da casa.
 - **A cabana por fora e as camas** (Fase 23) são modelos do próprio projeto, feitos no Blender só por script, por [`tools/blender/`](tools/blender/README.md), em `assets/models/home/` (**MIT**, como o resto do repositório). Nada baixado.
+- **O robô lampião, a escada, a caixa e a lâmpada da equipe da luz** (Fase 26) são modelos do próprio projeto, feitos no Blender só por script, por [`tools/blender/gerar_robo_lampiao.py`](tools/blender/gerar_robo_lampiao.py), em `assets/models/light_crew/` (**MIT**, como o resto do repositório). Nada baixado.
 - O zumbido e o "plim" do elevador (`elevator_hum.wav` e `elevator_chime.wav`, Fase 23.3) são gerados por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), CC0.
 - O som da chuva (`rain_loop.wav`), junto com o resto dos sons gerados, também sai de [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py) (Fase 19.5), CC0. A chuva, os riscos, o respingo e o vidro molhado da janela são shaders e partículas feitos por código (nada baixado).
 - O vento, os passarinhos, o `metro_ride.wav` e o `city_bed.wav` (fundo da cidade) são gerados por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), também CC0 (`assets/generated/LICENSE.txt`).

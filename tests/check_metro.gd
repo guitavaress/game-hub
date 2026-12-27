@@ -8,12 +8,15 @@ extends SceneTree
 ##   - com um jogo abrindo, o painel não abre;
 ##   - com 200 jogos, toda porta fica a no máximo 180 m (pelas ruas) de uma
 ##     estação do seu bairro;
+##   - a estação da vila fica no largo do portão, também numa cidade só de RPGs (26.9);
 ##   - as estações aparecem no mapa (marcos do world_map);
 ##   - com até 40 amigos na praça, nenhum holograma fica na saída de uma estação.
 
 const MAX_WALK := 180.0
 
 var failures := 0
+## O guia da cidade de agora: ele conhece as ruas e a vila (26.9).
+var _guide: Node
 
 
 func _initialize() -> void:
@@ -37,6 +40,13 @@ func _run() -> void:
 	library_script.install(root, 200)
 	city = await _new_city()
 	_check_reach(city)
+	city.queue_free()
+	await process_frame
+
+	# Só o bairro que mora fora da grade: um PC novo, com um jogo ou poucos.
+	for count: int in [1, 8]:
+		print("== só o bairro da vila: %d jogo(s) ==" % count)
+		await _check_village_alone(library_script, count)
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
@@ -112,6 +122,12 @@ func _check_reach(city: Node) -> void:
 		by_color[stop.color].append(stop)
 	var worst := 0.0
 	var far := 0
+	# 26.5: o bairro que mora fora da grade tem uma estação só, no largo do portão (o
+	# plano da vila): o limite dele é andar do largo ao castelo e até a ponta da muralha,
+	# pela rota de verdade (26.9).
+	var village := get_first_node_in_group(&"village")
+	var in_village := 0
+	var worst_in_village := 0.0
 	for node in get_nodes_in_group("game_portal"):
 		if node.app_id <= 0:
 			continue
@@ -119,10 +135,20 @@ func _check_reach(city: Node) -> void:
 		var best := INF
 		for stop in by_color.get(neon, []):
 			best = minf(best, _walk(stop.get_exit_transform().origin, node))
+		if village != null and village.is_ancestor_of(node):
+			in_village += 1
+			worst_in_village = maxf(worst_in_village, best)
+			continue
 		worst = maxf(worst, best)
 		if best > MAX_WALK:
 			far += 1
 	print("   %d estações; a porta mais longe fica a %.0f m da estação do bairro" % [stops.size(), worst])
+	print("   na vila: %d portas, a mais longe a %.0f m da estação do largo" % [in_village, worst_in_village])
+	_check("na vila, nenhuma porta passa do castelo", in_village > 0
+			and worst_in_village > 20.0
+			and worst_in_village < village.get_plan().path.get_baked_length() + village.LIMIT_X)
+	_check("a porta mais longe da cidade foi medida (%.0f m)" % worst, worst > 10.0)
+	_check_yard_station(by_color, categories, village)
 	_check("toda porta a no máximo %d m de uma estação do bairro (longe: %d)" % [MAX_WALK, far], far == 0)
 	var landmarks: Array = get_first_node_in_group("world_map").get_map_data()["landmarks"] \
 			.filter(func(landmark: Dictionary) -> bool: return landmark["kind"] == "metro")
@@ -133,8 +159,60 @@ func _check_reach(city: Node) -> void:
 	_check_clearance(city, stops)
 
 
+## Uma cidade em que todo jogo é do bairro da vila: a estação dele fica no largo, com o
+## chão livre em volta e o céu em cima (e não embaixo da montanha).
+func _check_village_alone(library_script: GDScript, count: int) -> void:
+	var tag := 0
+	for profile: DistrictProfile in Profiles.world().districts:
+		if profile.place != null:
+			tag = profile.tags[0]
+	var store := root.get_node("StoreInfo")
+	for game: SteamGame in library_script.install(root, count, false, true):
+		store._cache[str(game.app_id)]["tags"] = [tag]
+	var city := await _new_city()
+	var categories := root.get_node("GameCategories")
+	var village: Node3D = get_first_node_in_group(&"village")
+	_check("a cidade tem a vila", village != null)
+	if village == null:
+		return
+	var neon: Color = categories.get_neon_color(village.category_id)
+	var by_color: Dictionary = {neon: _stops().filter(func(stop: Node3D) -> bool: return stop.color == neon)}
+	_check_yard_station(by_color, categories, village)
+	var bounds: Rect2 = get_first_node_in_group("world_map").get_map_data()["bounds"]
+	for stop: Node3D in by_color[neon]:
+		var out: Vector3 = stop.get_exit_transform().origin
+		_check("a saída fica dentro da mureta da cidade", bounds.has_point(Vector2(out.x, out.z)))
+		var highest := -INF
+		for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var ray := PhysicsRayQueryParameters3D.create(out + side + Vector3.UP * 100.0, out + side + Vector3.DOWN * 5.0, 1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+			highest = maxf(highest, hit["position"].y if not hit.is_empty() else INF)
+		_check("na saída só há chão, sem nada em cima (o mais alto a %.1f m)" % highest, highest < 0.3)
+	var blocked := _blocked_exits()
+	_check("a saída de toda estação está livre (bloqueadas: %d)" % blocked, blocked == 0)
+	_check_clearance(city, _stops())
+	city.queue_free()
+	await process_frame
+
+
+## A estação do bairro que mora fora da grade (26.9): uma só, no largo, perto do portão
+## (20 m) e com o caminho livre na frente dela.
+func _check_yard_station(by_color: Dictionary, categories: Node, village: Node3D) -> void:
+	var stations: Array = by_color.get(categories.get_neon_color(village.category_id), [])
+	_check("a vila tem uma estação só", stations.size() == 1)
+	var plan: VillagePlan = village.get_plan()
+	var gate := plan.gate.place.origin
+	for stop: Node3D in stations:
+		var away := gate.distance_to(stop.global_position)
+		_check("ela fica no largo do portão, do lado de fora (a %.0f m dele)" % away,
+				stop.global_position.z > gate.z and absf(stop.global_position.x) < CityLayout.BLOCK_PITCH / 2.0 and away < 45.0)
+		_check("sem tampar o caminho", plan.distance_to_path(Vector2(stop.global_position.x, stop.global_position.z))
+				> VillagePlan.PATH_WIDTH / 2.0 + 2.0)
+
+
 ## Nome só com o bairro (sem "· 2"), detail com "praça", e a soma dos
-## "N jogos perto" das estações do bairro = as portas do bairro.
+## "N jogos perto" das estações do bairro = os jogos PRONTOS dele (26.10): os da estante do
+## castelo entram, a porta apagada não.
 func _check_names_and_details(stops: Array, by_color: Dictionary, categories: Node) -> void:
 	var bad_name := 0
 	var bad_detail := 0
@@ -145,11 +223,12 @@ func _check_names_and_details(stops: Array, by_color: Dictionary, categories: No
 			bad_detail += 1
 	_check("nenhum nome de estação tem \"·\" (%d)" % bad_name, bad_name == 0)
 	_check("todo detail de estação de bairro diz \"praça\" (%d)" % bad_detail, bad_detail == 0)
-	var doors: Dictionary = {}
-	for node in get_nodes_in_group("game_portal"):
-		if node.app_id > 0:
-			var neon: Color = categories.get_neon_color(categories.get_category_id(node.app_id))
-			doors[neon] = int(doors.get(neon, 0)) + 1
+	var ready: Dictionary = {}
+	var watch := root.get_node("InstallWatch")
+	for game: SteamGame in root.get_node("OwnedGames").get_games():
+		if watch.state_of(game.app_id) == watch.State.READY:
+			var neon: Color = categories.get_neon_color(categories.get_category_id(game.app_id))
+			ready[neon] = int(ready.get(neon, 0)) + 1
 	var regex := RegEx.create_from_string("(\\d+) jogos? perto")
 	var wrong := 0
 	for neon: Color in by_color:
@@ -157,13 +236,13 @@ func _check_names_and_details(stops: Array, by_color: Dictionary, categories: No
 		for stop in by_color[neon]:
 			var found := regex.search(stop.detail)
 			sum += int(found.get_string(1)) if found != null else 0
-		if sum != int(doors.get(neon, 0)):
+		if sum != int(ready.get(neon, 0)):
 			wrong += 1
-			print("   soma errada: ", sum, " x ", doors.get(neon, 0))
+			print("   soma errada: ", sum, " x ", ready.get(neon, 0))
 		if by_color[neon].size() >= 2:
 			for stop in by_color[neon]:
 				print("   ", stop.stop_name, " | ", stop.detail)
-	_check("a soma dos \"jogos perto\" de cada bairro = as portas dele (erros: %d)" % wrong, wrong == 0)
+	_check("a soma dos \"jogos perto\" de cada bairro = os prontos dele (erros: %d)" % wrong, wrong == 0)
 	# Ordem: dentro do bairro, a mais perto da praça (Central) vem primeiro e é
 	# a "perto da praça"; o painel e os atalhos 1-9 seguem o "order".
 	var plaza := Vector2(stops[0].position.x, stops[0].position.z)
@@ -258,7 +337,7 @@ static func _rect_distance(rect: Rect2, point: Vector2) -> float:
 
 
 func _walk(from: Vector3, portal) -> float:
-	var points: PackedVector3Array = load("res://worlds/city/city_route_guide.gd").route_points(from, portal)
+	var points: PackedVector3Array = _guide.route_points(from, portal)
 	var length := 0.0
 	for k in points.size() - 1:
 		length += points[k].distance_to(points[k + 1])
@@ -326,6 +405,7 @@ func _new_city() -> Node:
 	while not city.is_city_ready():
 		await process_frame
 	await create_timer(1.0).timeout
+	_guide = city.get_node("RouteGuide")
 	return city
 
 

@@ -146,10 +146,12 @@ func update(delta: float, horizontal_speed: float, on_floor: bool, sprinting: bo
 			# Só a posição se move: o giro é o mínimo para o ponto olhado não sair do lugar.
 			var point := _rest.basis * Vector3(0.0, 0.0, -GAZE_DISTANCE)
 			gaze = Basis.looking_at(point - target_offset, _rest.basis.y)
-		# Mola crítica: a câmera afundada volta ao lugar em ~0,25 s.
-		var accel := -LAND_SPRING * LAND_SPRING * _land_offset - 2.0 * LAND_SPRING * _land_velocity
-		_land_velocity += accel * delta
-		_land_offset += _land_velocity * delta
+		# Mola crítica: a câmera afundada volta ao lugar em ~0,25 s. É a conta exata dela: a
+		# de passo em passo explodia abaixo de 19 FPS, e a tela virava só céu.
+		var pull := (_land_velocity + LAND_SPRING * _land_offset) * delta
+		var fade := exp(-LAND_SPRING * delta)
+		_land_velocity = (_land_velocity - LAND_SPRING * pull) * fade
+		_land_offset = (_land_offset + pull) * fade
 		target_offset.y += _land_offset
 		if sprinting and on_floor and horizontal_speed > 1.0:
 			fov_bonus = SPRINT_FOV_BONUS

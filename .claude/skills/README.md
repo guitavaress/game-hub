@@ -21,6 +21,11 @@ Skills são instruções que o Claude Code carrega sozinho quando o pedido combi
 - **Scripts:** os dois `.py` de `create-game-assets/scripts/` só leem imagens locais (precisam de Pillow). Só rodam se o dono pedir.
 - **Licença:** Apache-2.0. O texto está em [LICENSE-apache-2.0.txt](LICENSE-apache-2.0.txt) e o aviso de origem em [NOTICE-awesome-gamedev-agent-skills.txt](NOTICE-awesome-gamedev-agent-skills.txt). Os dois precisam ficar aqui enquanto as skills estiverem.
 
+**De escrita** (1, copiada de [matematicsolutions/matematic-humanizer](https://github.com/matematicsolutions/matematic-humanizer)):
+- `humanizer-pt` 1.2.0: revisa texto em português e tira os vícios de texto de IA sem mudar os fatos. O guia do cofre vale mais que as regras da casa dela.
+- **Origem:** commit `2557bcb5d7096d8a09a790497702b737b9151cb5`, só a pasta da skill, sem mudanças. **Licença:** MIT, em [humanizer-pt/LICENSE](humanizer-pt/LICENSE), com o aviso em [NOTICE.txt](humanizer-pt/NOTICE.txt).
+- **Script:** `scripts/auditoria_pos_edicao.py` compara o texto de antes e o de depois (só a biblioteca padrão do Python, sem rede). Nos nossos `.md`, ele acusa os links `[texto](arquivo)` como campos por preencher: é alarme falso.
+
 ## Como atualizar
 1. Escolha um commit novo no repositório de origem e leia o que mudou.
 2. Numa pasta nova e vazia, fora do repositório, baixe e extraia:

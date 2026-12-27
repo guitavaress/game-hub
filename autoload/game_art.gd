@@ -222,6 +222,11 @@ func _finish_loading(key: String) -> void:
 		_logos[app_id] = texture
 
 
+## A capa já está na memória? O get_art() dela não lê o disco.
+func is_art_loaded(app_id: int) -> bool:
+	return _textures.has(app_id)
+
+
 ## Devolve a capa do jogo, ou null se ainda não tivermos (aí começa o download
 ## e o sinal art_ready avisa quando chegar).
 func get_art(app_id: int) -> Texture2D:

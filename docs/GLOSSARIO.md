@@ -21,12 +21,46 @@ A porta de um jogo da **Conta** que não está no **Disco**: a casa já está de
 _Evite_: terreno, tapume, canteiro de obra
 
 **Equipe da luz**:
-Os robozinhos que instalam a luz numa **Porta apagada** enquanto o jogo baixa. Quando terminam, ela vira **Porta acesa**.
+Os três robozinhos que instalam a luz numa **Porta apagada** enquanto o jogo baixa. Quando terminam, ela vira **Porta acesa**. Há uma equipe só.
 _Evite_: obra, andaime, NPC
 
 **Prédio gigante**:
 A maior construção de um bairro, visível de longe, onde ficam os jogos da **Conta** que não têm casa própria.
-_Evite_: castelo (é só o da vila), marco (o marco é outra peça, e cresce com as horas)
+_Evite_: castelo (é só o da **Vila**), marco (o marco é outra peça, e cresce com as horas)
+
+## A vila
+
+**Vila**:
+O bairro do RPG: um lugar próprio na neve, fora das ruas da cidade, entre a mureta e a montanha.
+_Evite_: bairro medieval, aldeia
+
+**Largo do portão**:
+O espaço aberto ao norte da praça, sem prédios, de onde se entra na **Vila**.
+_Evite_: praça (é só a do meio da cidade), entrada
+
+**Casa do jogo**:
+A construção da **Vila** com a porta de um jogo da **Conta**. A porta dela é uma **Porta acesa** ou uma **Porta apagada**.
+_Evite_: casa (sozinha, é a do jogador), prédio
+
+**Morador**:
+O jogo que tem uma **Casa do jogo**. Ele fica na mesma casa mesmo quando as horas mudam ou quando sai do **Disco**.
+_Evite_: endereço (é o da casa do jogador), dono
+
+**Casa de cenário**:
+Uma casa da **Vila** sem **Morador**: tem luz na janela, mas não tem **Tabuleta** nem porta que abre.
+_Evite_: casa vazia, casa falsa
+
+**Tabuleta**:
+A placa de madeira com a capa do jogo, pendurada ao lado da porta. Colorida na **Porta acesa**, com geada na **Porta apagada**.
+_Evite_: letreiro (é o de néon, da cidade), estandarte
+
+**Castelo**:
+O **Prédio gigante** da **Vila**, no fim do caminho. O caminho passa por dentro dele, e a **Estante do castelo** fica ali.
+_Evite_: portão (é o da entrada), fortaleza
+
+**Estante do castelo**:
+Onde ficam os RPGs da **Conta** que não são **Moradores**.
+_Evite_: biblioteca, estante (sozinha, é a da casa do jogador)
 
 ## A casa
 

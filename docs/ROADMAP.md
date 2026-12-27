@@ -39,8 +39,8 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 
 | De | Para | Passa quando |
 |---|---|---|
-| **Agora:** a Fase 25 está feita, e você usa o hub por sete dias | A vila do RPG | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
-| **A vila do RPG** (Fase 26) | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
+| A Fase 25 (feita) | A vila do RPG (feita) | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
+| **Agora:** a vila do RPG está feita (Fase 26), e você joga por ela | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
 | **A internet e o segundo bairro** | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
 
 ### As versões da visão (storyboard V1–V6)
@@ -49,7 +49,7 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 |---|---|---|
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
-| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita); a seguir, [o mundo novo](#13-o-mundo-novo) com a conta inteira |
+| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo)); a seguir, o segundo bairro |
 | **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos) na mesma rede, com voz, feita na Fase 21; [pela internet](#9-visitar-amigos-pela-internet) é a próxima etapa |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
@@ -66,8 +66,8 @@ Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase come�
 
 **A ordem de agora** (2026-12-24). A lista abaixo segue o número de cada item, e não a ordem:
 1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md): feita em 2026-12-25;
-2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). Em paralelo, a prova do [item 9](#9-visitar-amigos-pela-internet);
-3. o [item 9](#9-visitar-amigos-pela-internet) de verdade;
+2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). É a [Fase 26](plans/fase-26.md): feita em 2026-12-27;
+3. o [item 9](#9-visitar-amigos-pela-internet), a visita pela internet: **é a próxima** e começa pela prova do convite pela Steam;
 4. o [item 6](#6-amigos-andando-pela-cidade) e o segundo bairro.
 
 A casa e o avatar descansam depois da Fase 25.
@@ -100,7 +100,9 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 
 **Pronto quando:** um amigo instala sozinho, abre um jogo pelo hub e conta o que achou.
 
-**Andamento:** é a [Fase 18](plans/fase-18.md), em andamento desde 2026-11-10. As subetapas **18.0 a 18.6 estão feitas**: versão 0.18.0, executável do Windows, primeira abertura guiada, amigos opcionais sem cobrança, botão "Contar o que achei" e zip com LEIA-ME e licenças. O `tools/empacotar_windows.sh` gera e confere o pacote, recusando dados pessoais e sobras de desenvolvimento, inclusive dentro do pck. O [README](../README.md) foi reorganizado em 2026-11-11 para apresentar o mundo e orientar quem vai experimentar. **O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12** (PR #4 na `main`, tag `v0.18.0`). **Falta só o retorno dos amigos:** a fase fecha quando o primeiro resumo entrar no plano.
+**Andamento:** é a [Fase 18](plans/fase-18.md), em andamento desde 2026-11-10. **Falta só o retorno dos amigos:** a fase fecha quando o primeiro resumo entrar no plano.
+
+As subetapas 18.0 a 18.6 estão feitas: versão 0.18.0, executável do Windows, primeira abertura guiada, amigos opcionais sem cobrança, botão "Contar o que achei" e zip com LEIA-ME e licenças. O `tools/empacotar_windows.sh` gera e confere o pacote, recusando dados pessoais e sobras de desenvolvimento, inclusive dentro do pck. O [README](../README.md) foi reorganizado em 2026-11-11 para apresentar o mundo e orientar quem vai experimentar. O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12 (PR #4 na `main`, tag `v0.18.0`).
 
 ### 3. Biomas baratos (PoC) — feita na Fase 19
 **Objetivo:** provar o coração da V3 ("o que você joga molda o lugar") sem o custo da montanha.
@@ -113,7 +115,19 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 
 **Pronto quando:** um bioma novo é um perfil novo, e dá para ver um bairro maior que outro pelas horas jogadas.
 
-**Andamento:** é a [Fase 19](plans/fase-19.md), aprovada em 2026-11-12. A 19.1 a 19.6 estão feitas (o código aceita mais de um bioma; o dono aprovou o pinheiro por script em 2026-11-13; todas as árvores do hub são modelos do Blender, com a foto do mesmo modelo de longe; o dia passa por nascer do sol, manhã, tarde, pôr do sol e noite, sem pulo; a chuva nova, em camadas, aprovada pelo dono em 2026-11-14; o tempo muda sozinho na cidade toda, com a opção "Clima" no menu). A revisão de risco da 19.6 foi feita e corrigida. A 19.6.1, pedida pelo dono ao testar a casa, está feita: a janela mostra a chuva no vidro, e a vista não deforma mais ao andar pela sala (a lente da foto ficou mais larga). A 19.9 (o bairro que você mais joga ocupa mais terreno) foi adiantada e está feita; a revisão de risco achou dois problemas graves, corrigidos em 2026-11-14 (com horas, a cidade e a montanha não mudam de tamanho; o bairro cresce só nas vagas que já existiam). A 19.7 está feita: a Aventura virou floresta (grama, árvores de mata feitas no Blender, rochas com musgo, pássaros, folhas na chuva), com arcos no lugar dos prédios; o dono escolhe entre arcos e prédios pelas capturas, e a escolha vale para o deserto. A 19.8 está feita: a Sobrevivência virou deserto (areia, rochas com areia por cima, sem árvores, vento, poeira no lugar da chuva e névoa quente), também com arcos. A 19.10 (o marco cresce com as horas, 15% de altura por nível) está feita. A 19.12 está feita: a montanha do RPG ganhou pinheiros e rochas na encosta (fora da trilha, do mirante e da vista da luneta), com cerca de 20% menos FPS na montanha, aceito pelo dono. A 19.13 fechou a fase em 2026-11-15: bateria completa ok, e a caminhada no desktop (Alta, 200 jogos) não caiu em relação ao começo da fase (132 FPS antes, 136 agora, medidos na mesma hora; a chuva forte custa cerca de 1%). **A fase está feita e na `main`** (PR #5, 2026-11-16), com o Release 0.19.0 publicado no mesmo dia.
+**Andamento:** é a [Fase 19](plans/fase-19.md), aprovada em 2026-11-12, **feita e na `main`** (PR #5, 2026-11-16), com o Release 0.19.0 publicado no mesmo dia.
+
+As árvores e o céu (19.1 a 19.6): o código aceita mais de um bioma. Todas as árvores do hub são modelos do Blender, com a foto do mesmo modelo de longe; o dono aprovou o pinheiro por script em 2026-11-13. O dia passa por nascer do sol, manhã, tarde, pôr do sol e noite, sem pulo. A chuva nova, em camadas, foi aprovada pelo dono em 2026-11-14. O tempo muda sozinho na cidade toda, com a opção "Clima" no menu. A revisão de risco da 19.6 foi feita e corrigida.
+
+A janela da casa (19.6.1, pedida pelo dono ao testar a casa): ela mostra a chuva no vidro, e a vista não deforma mais ao andar pela sala, porque a lente da foto ficou mais larga.
+
+Os biomas (19.7 e 19.8): a Aventura virou floresta, com grama, árvores de mata feitas no Blender, rochas com musgo, pássaros e folhas na chuva. A Sobrevivência virou deserto, com areia, rochas com areia por cima, vento, poeira no lugar da chuva e névoa quente, sem árvores. Nos dois, as portas são arcos no lugar dos prédios: o dono escolheu entre arcos e prédios pelas capturas da floresta, e a escolha vale para o deserto.
+
+As horas jogadas (19.9 e 19.10): o bairro que você mais joga ocupa mais terreno, e o marco cresce 15% de altura por nível. A 19.9 foi adiantada, e a revisão de risco achou dois problemas graves, corrigidos em 2026-11-14: com horas, a cidade e a montanha não mudam de tamanho, e o bairro cresce só nas vagas que já existiam.
+
+A montanha do RPG (19.12): pinheiros e rochas na encosta, fora da trilha, do mirante e da vista da luneta. Custa cerca de 20% dos FPS na montanha, aceito pelo dono.
+
+O fechamento (19.13, 2026-11-15): bateria completa ok. No desktop (Alta, 200 jogos), a caminhada não caiu em relação ao começo da fase: 132 FPS antes, 136 agora, medidos na mesma hora. A chuva forte custa cerca de 1%.
 
 ### 4. Visitar amigos — feita na Fase 21 (na mesma rede)
 **Objetivo:** o encontro com os amigos acontece **dentro do hub**: avatar próprio, espelho, voz, sala de encontro e uma rede simples. Substitui a "visita sem servidor" de antes.
@@ -132,7 +146,15 @@ O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e n
 
 **Pronto quando:** o plano da fase sai do estudo, com o menor encontro definido.
 
-**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a 21.6 (a aba "Encontro") também: o passo 1 (dois avatares na casa, na mesma rede) está pronto para o teste do dono. A voz (21.7, 21.8 e 21.8.1) também está feita: a voz do amigo sai do avatar dele, com o microfone fechado por padrão; a revisão de risco achou 2 graves, corrigidos. **A fase está feita** (2026-11-29) **e na `main`** (PR #9, 2026-12-14, junto com a Fase Ambiente), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0): o dono testou sozinho, com duas janelas, e funcionou. Medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
+**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20) e **feita em 2026-11-29**. Está na `main` (PR #9, 2026-12-14, junto com a Fase Ambiente), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0). O dono testou sozinho, com duas janelas, e funcionou.
+
+O [estudo](design/estudo-visitar-amigos-2026-11-16.md) (21.1) definiu o menor encontro: dois avatares na casa de quem convida, na mesma rede, sem peça de fora. Depois viria a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2).
+
+O encontro (21.3 a 21.6): o contrato, o avatar remoto, a casa que recebe visita e a aba "Encontro". A revisão de risco não achou nada grave, e as correções saíram na 21.3.1.
+
+A voz (21.7, 21.8 e 21.8.1): a voz do amigo sai do avatar dele, com o microfone fechado por padrão. A revisão de risco achou 2 graves, corrigidos.
+
+A medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
 
 ### 5. A janela de verdade — feita na Fase 23
 **Feita: a [Fase 23](plans/fase-23.md)** (2026-12-22, PR #14, [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0)), com o plano aprovado em 2026-12-19 (escolha do dono durante a Fase 22): a casa no mesmo ambiente da cidade, pelo vidro transparente. Ela resolve também a passagem de dentro para fora: com a casa fora da cidade, a exposição automática da Fase 22 não mostra o "olho se acostumando" ao sair de casa.
@@ -187,6 +209,8 @@ Estudo de partida (modelo grátis, revisado): [estudo-amigos-andando](design/est
 **Pronto quando:** com amigos online, você os vê andando pelas ruas, nenhum atravessa nada, e dá para achar qualquer um pelo mapa.
 
 ### 7. Instalar jogos pelo hub
+**No RPG, feita (2026-12-27),** com a [Fase 26](plans/fase-26.md). Faltam os outros bairros.
+
 **A menor versão entra na vila do RPG,** junto com o [item 13](#13-o-mundo-novo); os outros bairros ganham a deles quando forem refeitos (escolha do dono em 2026-12-24).
 
 **Objetivo:** a cidade conta a conta inteira, e não só o disco. O jogo que você tem, mas não instalou, já tem a casa dele de pé, com a luz da porta apagada, e dá para mandar instalar de dentro do hub.
@@ -197,7 +221,7 @@ Estudo de partida (modelo grátis, revisado): [estudo-amigos-andando](design/est
 - **o download:** uma [equipe da luz](GLOSSARIO.md#a-cidade), de robozinhos pequenos e fofos, instala a luz na casa. A porcentagem aparece ao vivo, e aos 100% a luz acende e a porta abre o jogo. Não há obra nem andaime;
 - **a luz é a do bairro:** lampião na vila, néon na cidade, tocha na mata. É dado do perfil do bairro.
 
-**Para a entrevista da fase:** o que acontece com as 24 casas quando se instala um jogo que estava no prédio gigante, e o que a equipe faz na pausa e no cancelamento.
+**Respondido na entrevista da [Fase 26](plans/fase-26.md) (2026-12-26):** o jogo do prédio gigante fica com a casa do apagado menos jogado; na pausa a equipe cochila, e no cancelamento guarda tudo e sai. A janela da casa apagada fica em brasa, mais fraca que a da acesa.
 
 **Pedida pelo dono em 2026-11-15** (a ideia é de 2026-11-02: [instalar-jogos-pelo-hub](ideias/instalar-jogos-pelo-hub.md)). O crescimento **já existe**: a cidade é montada a partir da biblioteca, e os testes com a biblioteca falsa de 200 jogos mostram os bairros maiores e com mais quarteirões. Com poucos jogos instalados, o que é o seu caso, a cidade real fica pequena; esta fase deixa você enchê-la por dentro.
 
@@ -205,7 +229,7 @@ O que a fase tem de resolver (o plano decide):
 - **de onde vem a lista dos jogos não instalados:** o [estudo](design/estudo-instalar-jogos-2026-11-15.md) mostrou que dá para tirar dos arquivos locais da Steam, **sem chave** (`appcache/packageinfo.vdf` e `appinfo.vdf`), mas o formato é interno da Steam e já mudou uma vez (dezembro de 2026; a correção está no estudo); a Steam Web API (`GetOwnedGames`, com a chave que o hub já usa para os amigos) fica como segunda fonte;
 - **como instalar:** o hub pede à Steam (`steam://install/<id>`), e a Steam mostra a própria janela de instalação. O hub não baixa nada sozinho. Só `autoload/platform/` fala com a Steam;
 - **como o jogo não instalado aparece:** a porta apagada tem de se ler de longe, de dia e de noite, sem confundir com um jogo pronto;
-- **a porcentagem ao vivo:** ela vem do `appmanifest` do jogo (os campos de bytes baixados e gravados existem; o comportamento durante um download de verdade ainda precisa ser observado: é a primeira subetapa). A luz e a equipe são peças genéricas do portal (regra 3): valem para casa, prédio e o que vier. Isso troca o pedido de 2026-11-15, em que o prédio subia do terreno vazio;
+- **a porcentagem ao vivo:** ela vem do `appmanifest` do jogo (observado em 2026-12-26: a Steam só o grava no começo, nas pausas e no fim; no meio, a conta usa a velocidade do log dela). A luz e a equipe são peças genéricas do portal (regra 3): valem para casa, prédio e o que vier. Isso troca o pedido de 2026-11-15, em que o prédio subia do terreno vazio;
 - **a luz acender na hora:** quando a instalação acaba, a porta passa a abrir o jogo sem reabrir o hub. Hoje a cidade é montada uma vez, ao abrir;
 - **a planta não pode pular:** as casas já estão de pé, então instalar não muda o tamanho do bairro. Falta garantir que um jogo não troque de casa quando a ordem dos mais jogados mudar;
 - **o custo:** uma biblioteca de centenas de jogos não pode derrubar a medida do desktop (os 200 falsos são a referência).
@@ -313,7 +337,9 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** você monta no editor um avatar bem diferente do padrão e o amigo o vê igual no encontro; e você importa um VRM do VRoid e anda com ele na primeira e na terceira pessoa, com o cabelo balançando.
 
 ### 13. O mundo novo
-**Vem logo depois do [item 12](#12-avatares-sem-limite)** (escolha do dono em 2026-12-23). A vila do RPG será a Fase 26 e leva junto a menor versão do [item 7](#7-instalar-jogos-pelo-hub) (2026-12-24).
+**O piloto está feito (2026-12-27):** a vila do RPG está na `main` (PR #22), no [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). É a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). As decisões do plano valem mais do que a lista abaixo. O segundo bairro vem depois do [item 9](#9-visitar-amigos-pela-internet).
+
+**Veio logo depois do [item 12](#12-avatares-sem-limite)** (escolha do dono em 2026-12-23). A vila do RPG levou junto a menor versão do [item 7](#7-instalar-jogos-pelo-hub) (2026-12-24).
 
 **Objetivo:** cada bairro com a sua arquitetura, e os biomas como lugares de verdade, sem a grade de ruas e sem os arcos. A vila do RPG na neve é o piloto, e a cidade vem depois.
 
@@ -323,7 +349,7 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** a medida no desktop fica dentro da meta, existe um vídeo de 30 segundos da vila, e você abre jogos por ela em 4 de 7 dias. Sem um amigo disponível antes disso, o vídeo é o convite.
 
-O plano ainda não existe: a fase começa pela entrevista com o dono, depois que a Fase 25 fechar. O plano cabe em uma página, e a fase termina com uma noite jogando.
+**Falta só o que é do dono:** uma noite jogando pela vila e, depois, jogos abertos por ela em 4 de 7 dias.
 
 ## Dia de conferência
 

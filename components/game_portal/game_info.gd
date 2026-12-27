@@ -5,10 +5,14 @@ extends RefCounted
 ## usam o mesmo código, então o cartão é igual nos dois lugares.
 
 
-## Nome do jogo ("Jogo N (não encontrado na Steam)" se a Steam não o conhece).
+## Nome do jogo, esteja ele no disco ou só na conta ("Jogo N (não encontrado na
+## Steam)" se a Steam não o conhece).
 static func game_name(app_id: int) -> String:
 	if app_id <= 0:
 		return ""
+	var game := OwnedGames.get_game(app_id)
+	if game != null:
+		return game.name
 	var steam_name := SteamLibrary.get_game_name(app_id)
 	if steam_name.is_empty():
 		return "Jogo %d (não encontrado na Steam)" % app_id
@@ -36,6 +40,26 @@ static func look_info(app_id: int, title: String = "") -> Dictionary:
 		"friends": friends_text,
 		"accent": neon,
 	}
+
+
+## A linha de baixo do cartão de um jogo que não está pronto: como instalar, ou como
+## vai o download. A porcentagem é uma estimativa, e por isso o "cerca de".
+static func install_text(app_id: int) -> String:
+	match InstallWatch.state_of(app_id):
+		InstallWatch.State.REQUESTED:
+			return "Confirme na janela da Steam"
+		InstallWatch.State.QUEUED:
+			return "Na fila da Steam"
+		InstallWatch.State.PAUSED:
+			return "Download pausado"
+		InstallWatch.State.DOWNLOADING:
+			var progress := InstallWatch.progress_of(app_id)
+			if progress == InstallWatch.UNKNOWN_PROGRESS:
+				return "Baixando"
+			if progress >= InstallWatch.ALMOST_DONE:
+				return "Quase pronto"
+			return "Baixando, cerca de %d%%" % maxi(1, roundi(progress * 100.0))
+	return "Segure {interact} para instalar"
 
 
 ## "24 h jogadas · jogado ontem" (ou "" se a Steam não souber).

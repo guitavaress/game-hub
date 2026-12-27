@@ -6,7 +6,7 @@ extends SceneTree
 ## a nova LADO A LADO, no mesmo dia. Com outra coisa rodando, o FPS cai pela
 ## metade e até os desenhos por quadro mudam, sem nenhuma mudança no código.
 ##
-##   ~/.local/bin/godot --path . -s tools/medir_desempenho.gd -- <jogos> <qualidade> <hora> [tempo] [horas] [visão]
+##   ~/.local/bin/godot --path . -s tools/medir_desempenho.gd -- <jogos> <qualidade> <hora> [tempo] [horas] [visão] [tela]
 ##
 ##   jogos      0 = a biblioteca de verdade; N = N jogos falsos (tests/fake_library.gd)
 ##   qualidade  leve | media | alta        (padrão: leve)
@@ -20,6 +20,11 @@ extends SceneTree
 ##              planta com os bairros crescidos)
 ##   visão      first | third (Fase 20.4; padrão: first): a visão do jogador
 ##              durante a medida. A do usuário volta no fim.
+##   tela       - | 1440p (Fase 26.1; padrão: -). "-" mede na janela do hub, como
+##              sempre. "1440p" põe em tela cheia, tira o vsync (senão o FPS para
+##              na taxa do monitor) e desenha o 3D em 2560 x 1440, seja qual for
+##              o monitor: numa tela de 1920 x 1080, com escala 1,3333. Uma linha
+##              MEDIDA_TELA diz a janela, a escala, o tamanho do 3D e o vsync.
 ##
 ## A caminhada é sempre a mesma: da praça até a rua mais longe do mapa e de
 ## volta, a 9 m/s (correndo), olhando para onde anda. Imprime uma linha com o
@@ -33,6 +38,8 @@ extends SceneTree
 ## ela mede só a parede vazia, e é a referência para comparar depois.
 ## Um quarto trecho sobe a trilha a 9 m/s e gira 360° no mirante em ~3 s.
 ## Sai MEDIDA_MONTANHA; sem trilha integrada, sai apenas "| sem montanha".
+## Um quinto trecho (Fase 26.1) anda a 9 m/s do portão da vila até o castelo.
+## Sai MEDIDA_VILA; enquanto a cidade não tem vila, sai apenas "| sem vila".
 ## Antes de tudo sai MEDIDA_AMBIENTE (janela, Hz, vsync, placa, CPU, Godot). Depois,
 ## MEDIDA_MONTAGEM: quanto o add_child da cidade travou, o 1º quadro (a janela
 ## desenha pela primeira vez e compila shaders), o pior quadro depois dele (meta
@@ -41,6 +48,8 @@ extends SceneTree
 
 const SPEED: float = 9.0
 const WARMUP_FRAMES: int = 60
+## O tamanho do 3D da opção "1440p": a tela da meta do desktop.
+const TARGET_3D_HEIGHT: float = 1440.0
 
 
 func _initialize() -> void:
@@ -70,6 +79,11 @@ func _run() -> void:
 		push_error("A visão deve ser first ou third.")
 		quit(1)
 		return
+	var screen := String(args[6]) if args.size() > 6 else "-"
+	if screen not in ["-", "1440p"]:
+		push_error("A tela deve ser - (a janela do hub) ou 1440p.")
+		quit(1)
+		return
 
 	var config := root.get_node("AppConfig")
 	var original_quality: String = config.get_quality()
@@ -77,6 +91,8 @@ func _run() -> void:
 	config.set_quality(quality)
 	config.set_view(view)
 	print("MEDIDA_VISAO ", view)
+	if screen == "1440p":
+		await _draw_in_1440p()
 	if count > 0:
 		var library_script: GDScript = load("res://tests/fake_library.gd")
 		library_script.install(root, count, hours == "falsas")
@@ -145,6 +161,8 @@ func _run() -> void:
 			samples += 1
 
 	_report("MEDIDA", games, quality, hour, build_ms, deltas, draw_calls, samples)
+	# Depois da caminhada, e não antes: prova que a escala valeu durante a medida.
+	_print_screen()
 
 	# Trecho dentro de casa: gira no lugar, uma volta completa em ~3 s.
 	var home = city.get_home()
@@ -198,8 +216,14 @@ func _run() -> void:
 			mirror_samples += 1
 	_report("MEDIDA_ESPELHO", games, quality, hour, build_ms, mirror_deltas, mirror_draws, mirror_samples)
 	await _measure_mountain(city, player, games, quality, hour, build_ms)
+	await _measure_village(city, player, games, quality, hour, build_ms)
 	config.set_quality(original_quality)
 	config.set_view(original_view)
+	# Desmonta a cidade antes de sair: com ela montada, a Godot cai ao fechar
+	# (código 139), como acontecia nas ferramentas de captura.
+	city.queue_free()
+	await process_frame
+	await process_frame
 	quit()
 
 
@@ -269,6 +293,49 @@ func _measure_mountain(city: Node, player: Node3D, games: int, quality: String, 
 	_report("MEDIDA_MONTANHA", games, quality, hour, build_ms, deltas, draws, samples)
 
 
+## A vila (Fase 26.1): anda pelo meio do caminho, do portão ao castelo. O contrato
+## é só o grupo "village" e o método get_plan(), que devolve o VillagePlan.
+func _measure_village(city: Node, player: Node3D, games: int, quality: String, hour: float, build_ms: int) -> void:
+	var village: Node = null
+	for candidate: Node in get_nodes_in_group(&"village"):
+		if city.is_ancestor_of(candidate) and candidate.has_method("get_plan"):
+			village = candidate
+			break
+	if village == null:
+		print("MEDIDA_VILA jogos=%d qualidade=%s hora=%.0f | sem vila" % [games, quality, hour])
+		return
+
+	var plan: VillagePlan = village.call("get_plan")
+	var along: float = plan.gate.offset
+	player.set_indoors(false)
+	_stand_on_path(player, plan.path, along)
+	for i in WARMUP_FRAMES:
+		await process_frame
+	var deltas: Array[float] = []
+	var draws: int = 0
+	var samples: int = 0
+	var last_us: int = Time.get_ticks_usec()
+	while along < plan.castle.offset:
+		await process_frame
+		var now_us: int = Time.get_ticks_usec()
+		var delta: float = (now_us - last_us) / 1000000.0
+		last_us = now_us
+		deltas.append(delta)
+		along = minf(along + delta * SPEED, plan.castle.offset)
+		_stand_on_path(player, plan.path, along)
+		if deltas.size() % 10 == 0:
+			draws += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			samples += 1
+	_report("MEDIDA_VILA", games, quality, hour, build_ms, deltas, draws, samples)
+
+
+## Põe o jogador no caminho, a "along" metros do começo, olhando para a frente.
+func _stand_on_path(player: Node3D, path: Curve3D, along: float) -> void:
+	var at := path.sample_baked(along)
+	var heading := path.sample_baked(along + 0.5) - at
+	player.call("teleport_to", Transform3D(Basis.looking_at(heading), at + Vector3.UP * 0.1))
+
+
 func _report(label: String, games: int, quality: String, hour: float, build_ms: int, deltas: Array[float], draw_calls: int, samples: int) -> void:
 	var total := 0.0
 	var worst := 0.0
@@ -296,6 +363,24 @@ func _report_build(games: int, quality: String, hour: float, build_ms: int, add_
 			over += 1
 	print("MEDIDA_MONTAGEM jogos=%d qualidade=%s hora=%.0f | montagem=%d ms | add_child=%d ms | primeiro_quadro=%d ms | pior=%d ms | acima_50ms=%d | quadros=%d" % [
 		games, quality, hour, build_ms, add_child_ms, first, worst, over, frames.size()])
+
+
+## A opção "1440p": tela cheia, sem vsync e o 3D em 2560 x 1440. Vem depois de
+## set_quality, que devolve a escala do 3D para a da qualidade.
+func _draw_in_1440p() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for i in 10:
+		await process_frame
+	root.scaling_3d_scale = TARGET_3D_HEIGHT / root.size.y
+
+
+## A janela, a escala do 3D e o tamanho em que ele é desenhado de verdade.
+func _print_screen() -> void:
+	var vsync: String = "sim" if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED else "nao"
+	var drawn := Vector2i((Vector2(root.size) * root.scaling_3d_scale).round())
+	print("MEDIDA_TELA janela=%dx%d | escala_3d=%.4f | 3d=%dx%d | vsync=%s" % [
+		root.size.x, root.size.y, root.scaling_3d_scale, drawn.x, drawn.y, vsync])
 
 
 ## Uma linha com a máquina e a janela, para registrar junto da medida.
