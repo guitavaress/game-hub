@@ -136,6 +136,14 @@ func _run() -> void:
 	feel.land(0.5)
 	_stand(feel, delta, 1)
 	_check("queda mansa não afunda", absf(feel.get_offset().y) < 0.001)
+	for fps: float in [15.0, 4.0, 1.0]:  # o computador que engasga
+		feel.land(8.0)
+		var farthest := 0.0
+		for i in 12:
+			_stand(feel, 1.0 / fps, 1)
+			farthest = maxf(farthest, absf(feel.get_offset().y))
+		_check("a %d FPS, a câmera também só afunda e volta (%.3f m)" % [int(fps), farthest],
+				farthest <= 0.0501 and absf(feel.get_offset().y) < 0.003)
 
 	print("\n== correndo ==")
 	for i in 120:
