@@ -85,7 +85,11 @@
 - `components/friend_npc/friend_npc.gd` — Um amigo da Steam "em pessoa", como HOLOGRAMA: o personagem dele (25.8), com as
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
+- `components/game_portal/install_hold.gd` — SEGURAR E PARA INSTALAR (Fase 26.6; fora do portal desde a 26.10): a regra que a
+- `components/library_shelf/library_shelf.gd` — A ESTANTE (Fase 9.4; fora da casa desde a 26.10): uma lista de jogos vira caixas
 - `components/library_stats/library_stats.gd` — Os NÚMEROS da biblioteca (Fase 13.5): horas totais, os mais jogados, horas
+- `components/light_crew/crew_robot.gd` — UM ROBÔ DA EQUIPE DA LUZ (Fase 26.12): anda, sobe a escada, faz a pose pedida e
+- `components/light_crew/light_crew.gd` — A EQUIPE DA LUZ (Fase 26.12): os três robôs que trabalham na porta de um jogo
 - `components/name_plate/name_plate.gd` — A PLAQUINHA (Fase 25.7): a foto, o nome e o estado de alguém, acima da cabeça.
 - `components/portal_shell/arch_shell.gd` — Casca de ARCO (Fase 7.4): um arco de pedra simples na frente do espaço, com
 - `components/portal_shell/portal_shell.gd` — O "INVÓLUCRO" da porta de um jogo (Fase 7.4): o que se vê em volta do
@@ -177,7 +181,7 @@
 - `worlds/city/district_props/card_marquee.gd` — Bairro Cartas: moldura de lâmpadas em volta do painel de cada prédio, como
 - `worlds/city/district_props/construction_site.gd` — Bairro Simulação e Construção: uma OBRA. No prédio mais alto do quarteirão
 - `worlds/city/district_props/district_props.gd` — Identidade dos bairros: cada bairro ganha UM elemento seu, feito só com
-- `worlds/city/district_props/rpg_banners.gd` — Bairro RPG e Fantasia: um estandarte de tecido escuro (1 x 3 m) preso em cada
+- `worlds/city/district_props/rpg_banners.gd` — Os estandartes do bairro RPG e Fantasia: tecido escuro (1 x 3 m) pendurado nas
 - `worlds/city/district_props/sports_scoreboard.gd` — Bairro Esportes: um placar de LED (matriz de pontos) sobre a rua, com o
 - `worlds/city/district_props/strategy_table.gd` — Bairro Estratégia: uma MESA HOLOGRÁFICA de 4 x 4 m, como a mesa de guerra de
 - `worlds/city/district_props/string_lights.gd` — Bairro Casual e Festa: VARAL DE LÂMPADAS. Fios em curva ("barriga" de 0,8 m)
@@ -195,6 +199,8 @@
 - `worlds/city/street_sign.gd` — Placa de rua presa num poste de esquina: nome curto do bairro em branco
 - `worlds/city/tree_impostor.gd` — As árvores "impostoras": só um retângulo com a foto da árvore
 - `worlds/city/tree_model.gd` — Árvores de VERDADE de perto e a foto delas de longe (Fase 19.2; em uso desde a 19.3).
+- `worlds/city/village/village.gd` — A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre a
+- `worlds/city/village/village_castle.gd` — O CASTELO DA VILA por fora (Fase 26.5): quatro torres em volta da passagem por onde
 - `worlds/city/village/village_house.gd` — UMA CASA DA VILA (Fase 26.3), montada com as peças do VillageKit a partir da
 - `worlds/city/village/village_kit.gd` — AS PEÇAS DA VILA (Fase 26.3): paredes, telhados, portas e janelas do Medieval
 - `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
@@ -212,7 +218,6 @@
 - `worlds/home/home_settings_view.gd` — A aba "CASA" do menu de pausa (Fase 13.8; veio do computador na 14.25): tema, posição dos móveis e as cores
 - `worlds/home/home_shapes.gd` — Formas feitas por código para os móveis e objetos da casa (Fase 17.4), sem
 - `worlds/home/home_visit.gd` — A CASA RECEBE VISITA (Fase 21.5): liga a casa ao encontro (o autoload Meeting).
-- `worlds/home/library_shelf.gd` — A ESTANTE (Fase 9.4): a biblioteca da Steam vira caixas numa parede da casa.
 - `worlds/home/stats_wall.gd` — O QUADRO DE ESTATÍSTICAS (Fase 13.7): a sua história de jogador na parede.
 - `worlds/home/system_panel.gd` — O PAINEL DO SISTEMA (Fase 14.9): um painel fixo na parede norte, acima do
 - `worlds/home/system_settings_view.gd` — A aba "SISTEMA" do menu de pausa (Fase 14.10; veio do computador na 14.25), só onde dá (no Linux):
