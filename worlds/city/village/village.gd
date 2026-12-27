@@ -788,6 +788,8 @@ func _place_crew(index: int) -> void:
 		_crew_sites.erase(index)
 	elif _crew_sites.has(index):
 		_crew_sites[index].portal = house.portal
+		if house.is_lit():
+			_crew.celebrate(house.portal)  # o morador novo já chegou pronto: a luz não avisa
 	else:
 		var site := _crew.add_site(house.portal, _crew_paths[index])
 		site.lamp = house.lamp_spot()
@@ -798,15 +800,18 @@ func _place_crew(index: int) -> void:
 
 
 ## O jogo que a equipe atende no castelo: entre os que não têm casa, o que está baixando;
-## senão o pausado; senão o da fila. Sem nenhum, fica o último, para a festa ou a saída dele.
+## senão o pausado; senão o da fila. Sem nenhum, fica o último, para a festa ou a saída dele,
+## menos se ele ganhou casa e não está pronto: aí a equipe o atende lá.
 func _pick_castle_game() -> void:
 	if _castle_site == null:
 		return
+	if _has_house(_castle_site.next_id) and InstallWatch.state_of(_castle_site.next_id) != InstallWatch.State.READY:
+		_castle_site.next_id = 0
 	var games := _residents.castle_games()
 	for state: InstallWatch.State in [InstallWatch.State.DOWNLOADING, InstallWatch.State.PAUSED, InstallWatch.State.QUEUED]:
 		for app_id: int in games:
 			if InstallWatch.state_of(app_id) == state:
-				_castle_site.app_id = app_id
+				_castle_site.next_id = app_id
 				return
 
 
@@ -952,7 +957,10 @@ func _is_free(spot: Vector2, far_z: float, crown: float) -> bool:
 
 
 func _is_taken(spot: Vector2, margin: float) -> bool:
-	return _taken.any(func(lot: Array) -> bool: return _is_on(lot, Vector3(spot.x, 0.0, spot.y), margin))
+	for lot: Array in _taken:
+		if _is_on(lot, Vector3(spot.x, 0.0, spot.y), margin):
+			return true
+	return false
 
 
 ## O ponto cai neste pedaço de chão, com "margin" metros a mais de cada lado?

@@ -11,7 +11,7 @@ extends Node3D
 ##   cancelado   guardam tudo e saem.
 ##
 ## Ela serve a qualquer GamePortal e não sabe o que é casa, vila ou castelo. Serve também a
-## um lugar sem porta de jogo (um Node3D qualquer): aí quem monta diz o jogo em site.app_id.
+## um lugar sem porta de jogo (um Node3D qualquer): aí quem monta diz o jogo em site.next_id.
 ## Quem monta o mundo diz, para cada porta, só o que ela não tem como saber (veja Site):
 ##
 ##   var crew := LightCrew.new()
@@ -121,7 +121,11 @@ class Site extends RefCounted:
 	## A porta. Se ela for refeita no mesmo lugar (outro jogo, por exemplo), basta pôr a nova
 	## aqui: quem estava trabalhando segue dali, conforme o estado dela.
 	var portal: Node3D
-	## O jogo, só quando "portal" não é um GamePortal.
+	## O jogo que o lugar deve atender, só quando "portal" não é um GamePortal (0 = nenhum). A
+	## equipe passa para ele na próxima olhada ou, se o de antes acabou de ficar pronto, depois
+	## da festa.
+	var next_id: int = 0
+	## O jogo que ela atende ali agora. Só ela escreve.
 	var app_id: int = 0
 	## Por onde eles vêm e vão (global): do ponto de chegada até a frente da porta.
 	var path: Curve3D = Curve3D.new()
@@ -419,6 +423,8 @@ func advance(delta: float) -> void:
 func _look() -> void:
 	var viewer := _viewer()
 	for site: Site in _sites:
+		if site != _site or not _party_due or InstallWatch.state_of(site.app_id) != InstallWatch.State.READY:
+			site.app_id = site.next_id
 		var state := _state_of(site)
 		if _catch_up > 0.0 and state != site.state:
 			_unwatch(site)  # mudou enquanto o hub dormia
@@ -510,6 +516,7 @@ func _decide() -> void:
 			_start_party()
 		elif _mode == Mode.PARTY and _mode_time >= PARTY_SECONDS:
 			_party_over = true
+			_party_due = false
 			_enter(Mode.PACKING)
 		return
 	var stays := busy and _next_site() == _site

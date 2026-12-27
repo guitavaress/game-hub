@@ -14,7 +14,7 @@ extends SceneTree
 ##   - a mata não entra em casa nenhuma nem no caminho, e a Leve tem menos árvores e
 ##     menos luzes; nenhuma luz da vila faz sombra;
 ##   - a equipe da luz (26.12) chega às 24 portas e ao castelo por um caminho livre, da menor à
-##     maior cidade, e na cidade de verdade trocar a qualidade não a tira do trabalho;
+##     maior cidade, e na cidade de verdade trocar a qualidade não refaz as casas;
 ##   - a montanha atrás da vila existe da menor à maior cidade, com trilha;
 ##   - na cidade de verdade: o jogador anda da praça ao mirante sem parar em nada, a
 ##     volta do jogo cai na mesma porta, e trocar a qualidade refaz a montanha no
@@ -532,6 +532,9 @@ func _check_crew_ways(place: PlaceSpec) -> void:
 			wrong.append_array(_bad_steps(points, label))
 			wrong.append_array(_bad_ends(site, plan, label))
 			wrong.append_array(_bad_posts(site, label))
+			if label == "castelo":
+				var stop := points[points.size() - 1]
+				_check("nenhuma árvore pode nascer onde ela para no castelo", village._is_taken(Vector2(stop.x, stop.z), 0.0))
 		print("   borda a %.0f m, %s: caminhos de %.1f a %.1f m" % [case[0], case[1], lengths.min(), lengths.max()])
 		_check("borda a %.0f m, %s: 24 portas e o castelo, tudo livre e plano %s" % [case[0], case[1], wrong.slice(0, 4)],
 				wrong.is_empty() and lengths.size() == 25)
@@ -600,13 +603,14 @@ func _solid_at(point: Vector3, radius: float) -> String:
 	return "" if hits.is_empty() else "%s/%s" % [hits[0]["collider"].get_parent().name, hits[0]["collider"].name]
 
 
-## Com a cidade inteira: a equipe trabalha na porta certa, já na hora certa do dia, e a troca de
-## qualidade no meio não a tira de lá.
+## Com a cidade inteira: a equipe trabalha na porta certa, já na hora certa do dia. Trocar a
+## qualidade no meio refaz a montanha, mas não as casas: a porta é a mesma, e ela segue ali.
 func _check_crew_in_city(city: Node, village: Node3D) -> void:
 	var crew: Node3D = village._crew
 	var player = city.get_node("Player")
 	var house: Node3D = village._houses.filter(func(h: Node3D) -> bool: return not h.is_lit())[0]
 	var app_id: int = house.game.app_id
+	var doors: Array = village._houses.map(func(h: Node3D) -> Node: return h.portal)
 	_check("a equipe sabe a hora da cidade", is_equal_approx(crew._night, city._day_night.get_night()))
 	_set_state(app_id, "DOWNLOADING")
 	player.teleport_to(house.portal.get_return_transform())
@@ -621,7 +625,8 @@ func _check_crew_in_city(city: Node, village: Node3D) -> void:
 	while city._backdrop_rebuilding:
 		await process_frame
 	await create_timer(0.6).timeout
-	_check("trocar a qualidade no meio não a tira de lá", works.call())
+	_check("trocar a qualidade não refaz as casas (as portas são as mesmas), e a equipe segue na dela",
+			village._houses.map(func(h: Node3D) -> Node: return h.portal) == doors and works.call())
 	config.set_quality(original)
 	while city._backdrop_rebuilding:
 		await process_frame

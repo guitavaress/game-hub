@@ -97,7 +97,10 @@ func _run() -> void:
 			["vila_todas", _test_every_house],
 			["vila_troca", _test_village_moves],
 			["vila_longe", _test_village_unseen],
+			["vila_vazia", _test_village_emptied],
 			["vila_castelo", _test_village_castle],
+			["vila_fila", _test_castle_queue],
+			["vila_muda", _test_castle_to_house],
 	]:
 		if only.is_empty() or part[0] in only:
 			await (part[1] as Callable).call()
@@ -811,6 +814,38 @@ func _test_village_moves() -> void:
 			and pops == 0 and crew._sites.size() == 25)
 	_check_strays()
 
+	# O dono fica pronto de uma vez, sem o vigia ter visto baixar: a porta nova já nasce acesa.
+	await _new_village(26, 5)
+	house = _visit(23)
+	_advance(1.0)
+	_set_village(newcomer, "baixando", 0.2)
+	_advance(30.0)
+	_check("o trio na casa emprestada", crew.get_portal() == house.portal and _seen_count() == 3)
+	_set_village(resident, "pronto")
+	_advance(1.0)
+	_check("o dono apareceu pronto: a festa não espera uma luz que já acendeu", house.game.app_id == resident
+			and house.is_lit() and parties == 1 and crew.get_portal() == house.portal)
+	_advance(LONG)
+	_check("e depois vão atrás de quem se mudou", crew.get_portal() == village._houses[22].portal
+			and _scene(village._crew_sites[22]) == "trabalho" and _scene(village._crew_sites[23]) == "vazia")
+
+
+## A casa que perde o morador fica sem porta. Quando ganha outro, a equipe volta a atendê-la.
+func _test_village_emptied() -> void:
+	print("== na vila: a casa que se esvazia ==")
+	await _new_village(26, 5)
+	var house := _visit(12)
+	var gone: int = house.game.app_id
+	_advance(1.0)
+	_set_account(_account().filter(func(game: SteamGame) -> bool: return game.app_id != gone))
+	_advance(1.0)
+	_check("o jogo saiu da conta: a casa não tem porta, e a equipe a esquece", house.portal == null and crew._sites.size() == 24)
+	var newcomer := VILLAGE_FIRST + 24
+	_set_village(newcomer, "baixando", 0.4)
+	_advance(LONG)
+	_check("um do castelo baixa nela, e o trio vem", house.game != null and house.game.app_id == newcomer
+			and crew._sites.size() == 25 and crew.get_portal() == house.portal and _scene(village._crew_sites[12]) == "trabalho")
+
 
 func _test_village_unseen() -> void:
 	print("== na vila: sem ninguém olhando ==")
@@ -866,6 +901,8 @@ func _test_village_castle() -> void:
 	for robot: Node3D in crew._robots:
 		closest = minf(closest, absf((castle.affine_inverse() * robot.global_position).x))
 	_check("fora da passagem (%.1f m do meio)" % closest, closest > 5.0)
+	var under := _lantern_bottom(site_a) - _head_top(crew._robots[0])
+	_check("a cabeça logo abaixo do lampião de verdade (%.2f m)" % under, under > 0.0 and under < 0.35)
 	_set_village(first, "pausado", 0.4)
 	_advance(8.0)
 	_check("pausou: cochilam", _scene(site_a) == "cochilo")
@@ -879,6 +916,78 @@ func _test_village_castle() -> void:
 	_advance(LONG)
 	_check("e nada sobra", _scene(site_a) == "vazia" and pops == 0 and parties == 1)
 	_check_strays()
+
+	# O download já andava quando a conta ainda não tinha o jogo: só a releitura o mostra.
+	var late := VILLAGE_FIRST + 26
+	_write_tags(late)
+	_set_village(late, "baixando", 0.5)
+	_advance(2.0)
+	_check("um jogo de fora da conta não chama ninguém", _scene(site_a) == "vazia")
+	var games := _account()
+	games.append(_new_game(late))
+	_set_account(games)
+	_advance(LONG)
+	_check("a conta foi relida com ele: a equipe vem (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and site_a.app_id == late)
+
+
+## Vários pedidos seguidos no castelo: cada um que termina tem a sua festa, e só depois dela a
+## equipe passa para o próximo.
+func _test_castle_queue() -> void:
+	print("== na vila: a fila do castelo ==")
+	await _new_village(27, 24)
+	site_a = village._castle_site
+	player.position = site_a.at(0.0, 8.0)
+	_advance(1.0)
+	var first := VILLAGE_FIRST + 24
+	var second := VILLAGE_FIRST + 25
+	var third := VILLAGE_FIRST + 26
+	_set_village(first, "baixando", 0.3)
+	_set_village(second, "fila")
+	_set_village(third, "fila")
+	_advance(30.0)
+	_set_village(first, "pronto")
+	_set_village(second, "baixando", 0.1)
+	_advance(3.0)
+	_check("o primeiro ficou pronto com outros na fila: festa", parties == 1 and crew.get_mode() == crew_script.Mode.PARTY)
+	_advance(15.0)
+	_check("depois dela, ao trabalho no segundo (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and site_a.app_id == second)
+	_set_village(second, "pronto")
+	_advance(3.0)
+	_check("o segundo também tem a sua, com o terceiro na fila", parties == 2 and crew.get_mode() == crew_script.Mode.PARTY)
+	_set_village(third, "baixando", 0.1)
+	_advance(1.0)
+	_check("o terceiro começa no meio dela: ela continua", crew.get_mode() == crew_script.Mode.PARTY)
+	_advance(LONG)
+	_check("e a equipe segue para ele (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and site_a.app_id == third)
+	_set_village(third, "nada")
+	_advance(LONG)
+	_check("cancelado: saem sem festa, e nada sobra", _scene(site_a) == "vazia" and parties == 2 and pops == 0)
+	_check_strays()
+
+
+## O jogo que a equipe atendeu no castelo baixa de novo, agora com casa: o castelo o solta.
+func _test_castle_to_house() -> void:
+	print("== na vila: do castelo para uma casa ==")
+	await _new_village(26, 24)
+	site_a = village._castle_site
+	player.position = site_a.at(0.0, 8.0)
+	_advance(1.0)
+	var app_id := VILLAGE_FIRST + 24
+	_set_village(app_id, "baixando", 0.3)
+	_advance(30.0)
+	_set_village(app_id, "nada")
+	_advance(LONG)
+	_set_village(VILLAGE_FIRST + 20, "nada")
+	_set_village(app_id, "baixando", 0.3)
+	_advance(LONG)
+	_check("uma casa apagou, e ele baixa nela: nada na torre (veio \"%s\")" % _scene(site_a),
+			village._houses[20].game.app_id == app_id and _scene(site_a) == "vazia")
+	_visit(20)
+	_advance(LONG)
+	_check("o trio trabalha na casa (veio \"%s\")" % _scene(village._crew_sites[20]), _scene(village._crew_sites[20]) == "trabalho")
+	_set_village(app_id, "pronto")
+	_advance(LONG)
+	_check("uma festa só, e nada sobra", parties == 1 and _scene(village._crew_sites[20]) == "vazia" and _scene(site_a) == "vazia")
 
 
 # --- O que o jogador vê --------------------------------------------------------
@@ -925,6 +1034,16 @@ func _belly(robot: Node3D) -> float:
 
 func _head_top(robot: Node3D) -> float:
 	return (robot._parts["head"].global_transform * Vector3(0.0, 0.278, 0.0)).y
+
+
+## A altura do fundo do lampião aceso em cima do lugar em que a equipe trabalha (INF = não há).
+## Vem da luz pendurada nele: sem janela, a Godot não guarda onde estão as cópias das malhas.
+func _lantern_bottom(site: RefCounted) -> float:
+	var lamp_scale: float = village._houses[0].LAMP_SCALE
+	for light: OmniLight3D in village._lights:
+		if _flat(light.global_position, site.frame() * site.lamp) < 0.1:
+			return light.global_position.y + (0.35 + VillageKit.lantern().get_aabb().position.y) * lamp_scale
+	return INF
 
 
 func _seen_count() -> int:
@@ -1007,13 +1126,10 @@ func _new_village(count: int, on_disk: int) -> void:
 	var games: Array[SteamGame] = []
 	var minutes := {}
 	for i: int in count:
-		var game := SteamGame.new()
-		game.app_id = VILLAGE_FIRST + i
-		game.name = "Aventura Inventada %d" % i
+		var game := _new_game(VILLAGE_FIRST + i)
 		games.append(game)
 		minutes[game.app_id] = 6000 - 100 * i
-		root.get_node("StoreInfo")._cache[str(game.app_id)] = {"fetched": int(Time.get_unix_time_from_system()), "hero": "",
-				"header": "", "tags": [Profiles.district("rpg").tags[0]], "capsule": "", "capsule_2x": ""}
+		_write_tags(game.app_id)
 		_write_state(game.app_id, "pronto" if i < on_disk else "nada", 1.0)
 	root.get_node("GameArt").allow_downloads = false
 	fake.set_account(root, games)
@@ -1034,6 +1150,29 @@ func _new_village(count: int, on_disk: int) -> void:
 	crew.set_process(false)
 	_start_counting()
 	await process_frame
+
+
+func _new_game(app_id: int) -> SteamGame:
+	var game := SteamGame.new()
+	game.app_id = app_id
+	game.name = "Aventura Inventada %d" % (app_id - VILLAGE_FIRST)
+	return game
+
+
+## A loja inventada diz que o jogo é um RPG.
+func _write_tags(app_id: int) -> void:
+	root.get_node("StoreInfo")._cache[str(app_id)] = {"fetched": int(Time.get_unix_time_from_system()), "hero": "",
+			"header": "", "tags": [Profiles.district("rpg").tags[0]], "capsule": "", "capsule_2x": ""}
+
+
+func _account() -> Array[SteamGame]:
+	return root.get_node("OwnedGames")._account.duplicate()
+
+
+## A conta passa a ser esta, e a vila a relê, como quando o hub acorda.
+func _set_account(games: Array[SteamGame]) -> void:
+	load("res://tests/fake_library.gd").set_account(root, games)
+	root.get_node("OwnedGames").loaded.emit()
 
 
 ## Leva o jogador para a frente da casa.
