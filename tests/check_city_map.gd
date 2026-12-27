@@ -168,7 +168,13 @@ func _check_village(city: Node, map: Node, data: Dictionary, small: bool) -> voi
 	spots.sort()
 	expected.sort()
 	_check("um ponto por casa de jogo (%d), no lugar dela" % houses.size(), spots == expected and not houses.is_empty())
-	_check("todos cheios: os jogos estão no disco", houses.all(func(house: Dictionary) -> bool: return house["lit"]))
+	var lit_spots: Array = houses.filter(func(house: Dictionary) -> bool: return house["lit"]).map(
+			func(house: Dictionary) -> Vector2: return house["pos"])
+	var ready := in_houses.filter(func(portal: Node) -> bool: return portal.get_state() == portal.State.READY).map(
+			func(portal: Node) -> Vector2: return Vector2(portal.get_parent().position.x, portal.get_parent().position.z))
+	lit_spots.sort()
+	ready.sort()
+	_check("cheio só onde o jogo está pronto (%d de %d)" % [ready.size(), houses.size()], lit_spots == ready and not ready.is_empty())
 	await _check_lit(map, in_houses[0])
 
 	if small:
