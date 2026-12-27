@@ -14,12 +14,20 @@ extends CanvasLayer
 ## CityRouteGuide). Os jogos vêm dos portais (grupo "game_portal"), então a
 ## busca funciona em qualquer mundo.
 ##
+## A CONTA (26.13): no bairro que mora fora da grade (o que tem "place" no
+## perfil), entram também os jogos da conta que não têm porta, mesmo os que
+## falta instalar. Onde eles ficam, quem responde é o mundo: o grupo
+## "game_place" e o find_game() dele (veja Village.find_game). Os outros
+## bairros continuam só com as portas.
+## Os prontos vêm primeiro; os outros levam a marca "para instalar" ou
+## "instalando". A busca só leva até o jogo: nunca abre nem pede a instalação.
+##
 ## Com a busca aberta o mundo fica pausado (o que se digita não anda).
 
 signal opened
 signal closed
 ## Um jogo foi escolhido (e a faixa foi acesa, se o mundo tiver guia).
-signal game_chosen(portal: GamePortal)
+signal game_chosen(app_id: int)
 
 const WIDTH: float = 500.0
 const TOP: float = 72.0
@@ -33,19 +41,32 @@ const ACCENTS: Dictionary[String, String] = {
 	"ú": "u", "ù": "u", "û": "u", "ü": "u", "ç": "c", "ñ": "n",
 }
 
+## Um jogo que a busca conhece, anotado ao abrir: digitar só filtra esta lista.
+class Entry:
+	var app_id: int = 0
+	var name: String = ""
+	## O nome sem acentos e em minúsculas, para filtrar.
+	var folded: String = ""
+	## A porta dele. null = não tem porta (mora numa estante).
+	var portal: GamePortal = null
+	var state: GamePortal.State = GamePortal.State.READY
+	## Metros até lá (INF = o mundo ainda não sabe onde ele fica).
+	var distance: float = INF
+
+
 var _field: LineEdit
 var _list: VBoxContainer
 var _empty: Label
+## Todos os jogos que dá para achar (medidos ao abrir).
+var _entries: Array[Entry] = []
 ## Jogos na lista agora (na ordem mostrada) e qual está escolhido.
-var _results: Array[GamePortal] = []
+var _results: Array[Entry] = []
 var _rows: Array[PanelContainer] = []
 var _selected: int = 0
 ## O primeiro resultado que aparece na janela.
 var _scroll: int = 0
 ## "9 a 16 de 30" (só com mais de MAX_RESULTS resultados).
 var _more: Label
-## Distância (m) do jogador até cada portal, medida ao abrir.
-var _distances: Dictionary[GamePortal, float] = {}
 var _sound: AudioStreamPlayer
 ## Texto do Enter na dica (em casa vira "ir até a porta").
 var _enter_hint: Label
@@ -92,6 +113,10 @@ func _ready() -> void:
 	_sound.volume_db = -12.0
 	add_child(_sound)
 
+	# A conta pode chegar com a busca aberta. "Deferred": a vila escuta o mesmo sinal
+	# e arruma os moradores dela primeiro.
+	OwnedGames.loaded.connect(_on_account_loaded, CONNECT_DEFERRED)
+
 
 func _input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("release_mouse") or event.is_action_pressed("ui_cancel") \
@@ -122,7 +147,7 @@ func can_open() -> bool:
 
 
 func open() -> void:
-	_measure_distances()
+	_gather()
 	_update_hint()
 	_field.text = ""
 	_update_results()
@@ -161,8 +186,8 @@ func get_visible_count() -> int:
 ## Os nomes na lista agora, TODOS os que combinam (para os testes).
 func get_result_names() -> PackedStringArray:
 	var names := PackedStringArray()
-	for portal in _results:
-		names.append(portal.get_game_name())
+	for entry in _results:
+		names.append(entry.name)
 	return names
 
 
@@ -195,29 +220,85 @@ func _update_hint() -> void:
 
 # --- Resultados ------------------------------------------------------------------
 
-func _measure_distances() -> void:
-	_distances.clear()
+## Anota os jogos: os das portas do mundo e, depois, os sem porta do bairro que
+## mora fora da grade.
+func _gather() -> void:
+	_entries.clear()
 	var player := get_parent() as Node3D
+	if player == null:
+		return
+	var with_door: Dictionary[int, bool] = {}
 	for node in get_tree().get_nodes_in_group("game_portal"):
 		var portal := node as GamePortal
-		if portal != null and portal.app_id > 0 and player != null:
-			_distances[portal] = player.global_position.distance_to(portal.get_return_transform().origin)
+		if portal != null and portal.app_id > 0:
+			with_door[portal.app_id] = true
+			var entry := _add_entry(portal.app_id, portal.get_game_name(), portal.get_state())
+			entry.portal = portal
+			entry.distance = player.global_position.distance_to(portal.get_return_transform().origin)
+	if get_tree().get_first_node_in_group("game_place") == null:
+		return  # neste mundo ninguém guarda jogo sem porta
+	for game: SteamGame in OwnedGames.get_games():
+		if with_door.has(game.app_id):
+			continue
+		var district := Profiles.district(GameCategories.get_category_id(game.app_id))
+		if district == null or district.place == null:
+			continue
+		var entry := _add_entry(game.app_id, game.name, GamePortal.state_of(game.app_id))
+		var spot := _find_spot(game.app_id)
+		if not spot.is_empty():
+			entry.distance = player.global_position.distance_to((spot["arrival"] as Transform3D).origin)
 
 
-## Filtra pelo nome (sem ligar para maiúsculas e acentos). Os que COMEÇAM com
-## o texto vêm primeiro; depois, os mais perto.
+func _add_entry(app_id: int, game_name: String, state: GamePortal.State) -> Entry:
+	var entry := Entry.new()
+	entry.app_id = app_id
+	entry.name = game_name
+	entry.folded = _fold(game_name)
+	entry.state = state
+	_entries.append(entry)
+	return entry
+
+
+## Onde o mundo diz que está um jogo sem porta ({} = ninguém sabe). Veja
+## Village.find_game.
+func _find_spot(app_id: int) -> Dictionary:
+	for place in get_tree().get_nodes_in_group("game_place"):
+		var spot: Dictionary = place.call("find_game", app_id)
+		if not spot.is_empty():
+			return spot
+	return {}
+
+
+func _on_account_loaded() -> void:
+	if not visible:
+		return
+	var chosen := _results[_selected].app_id if _selected < _results.size() else 0
+	_gather()
+	_update_results()
+	for i in _results.size():
+		if _results[i].app_id == chosen:
+			_select(i)
+
+
+## Filtra pelo nome (sem ligar para maiúsculas e acentos). Os prontos vêm
+## primeiro; depois os que COMEÇAM com o texto; depois, os mais perto.
 func _update_results() -> void:
 	var query := _fold(_field.text.strip_edges())
-	var matches: Array[GamePortal] = []
-	for portal in _distances:
-		if query.is_empty() or _fold(portal.get_game_name()).contains(query):
-			matches.append(portal)
-	matches.sort_custom(func(a: GamePortal, b: GamePortal) -> bool:
-		var a_starts := not query.is_empty() and _fold(a.get_game_name()).begins_with(query)
-		var b_starts := not query.is_empty() and _fold(b.get_game_name()).begins_with(query)
-		if a_starts != b_starts:
+	var matches: Array[Entry] = []
+	for entry in _entries:
+		if query.is_empty() or entry.folded.contains(query):
+			matches.append(entry)
+	matches.sort_custom(func(a: Entry, b: Entry) -> bool:
+		var a_ready := a.state == GamePortal.State.READY
+		if a_ready != (b.state == GamePortal.State.READY):
+			return a_ready
+		var a_starts := a.folded.begins_with(query)
+		if a_starts != b.folded.begins_with(query):
 			return a_starts
-		return _distances[a] < _distances[b])
+		# A estante inteira fica à mesma distância: aí vale o nome.
+		if a.distance != b.distance:
+			return a.distance < b.distance
+		return a.folded < b.folded)
 	_results = matches
 	_selected = 0
 	_scroll = 0
@@ -239,23 +320,30 @@ func _rebuild_rows() -> void:
 	_paint_selection()
 
 
-func _make_row(portal: GamePortal, index: int) -> PanelContainer:
+func _make_row(entry: Entry, index: int) -> PanelContainer:
 	var row := PanelContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	row.add_child(content)
-	var game_name := _label(portal.get_game_name(), &"HubBody")
+	# Quem não está pronto fica com o nome mais apagado e diz o porquê ao lado.
+	var is_ready := entry.state == GamePortal.State.READY
+	var game_name := _label(entry.name, &"HubBody" if is_ready else &"HubBodyLight")
 	game_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	game_name.clip_text = true
 	game_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	content.add_child(game_name)
-	var category_id := GameCategories.get_category_id(portal.app_id)
+	if entry.state == GamePortal.State.NOT_INSTALLED:
+		content.add_child(_label("para instalar", &"HubCaption"))
+	elif entry.state == GamePortal.State.INSTALLING:
+		content.add_child(_label("instalando", &"HubStatusOk"))
+	var category_id := GameCategories.get_category_id(entry.app_id)
 	var district := GameCategories.get_category_name(category_id).split(" e ")[0]
 	var district_label := _label(district, &"HubCaption")
 	HubTheme.tint(district_label, GameCategories.get_neon_color(category_id))  # o neon do bairro é dado
 	content.add_child(district_label)
-	content.add_child(_label("· %d m" % (roundi(_distances[portal] / 10.0) * 10), &"HubCaption"))
+	if entry.distance < INF:
+		content.add_child(_label("· %d m" % (roundi(entry.distance / 10.0) * 10), &"HubCaption"))
 	row.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.shift_pressed:
@@ -309,24 +397,52 @@ func _choose(index: int) -> void:
 	if _is_indoors():
 		_travel(index)
 		return
-	var portal := _results[index]
+	var entry := _results[index]
 	close()
 	_sound.play()
-	get_tree().call_group("route_guide", "show_route", get_parent(), portal)
-	game_chosen.emit(portal)
+	if entry.portal != null:
+		get_tree().call_group("route_guide", "show_route", get_parent(), entry.portal)
+	else:
+		var spot := await _open_spot(entry.app_id)
+		if spot.is_empty():
+			return
+		get_tree().call_group("route_guide", "show_route_to", get_parent(), spot["door"],
+				GameCategories.get_neon_color(GameCategories.get_category_id(entry.app_id)))
+	game_chosen.emit(entry.app_id)
 
 
-## Viagem rápida: leva o jogador à frente da porta, virado para ela. Não abre o jogo.
+## Viagem rápida: leva o jogador à frente da porta (ou da estante), virado para
+## ela. Não abre o jogo.
 func _travel(index: int) -> void:
 	if index < 0 or index >= _results.size():
 		return
-	var portal := _results[index]
+	var entry := _results[index]
 	var player := get_parent() as Player
 	close()
 	if player == null or GameLauncher.is_busy():
 		return
 	_sound.play()
-	player.travel_to(portal.get_arrival_transform(), portal.get_game_name())
+	if entry.portal != null:
+		player.travel_to(entry.portal.get_arrival_transform(), entry.name)
+		return
+	var spot := await _open_spot(entry.app_id)
+	if not spot.is_empty():
+		player.travel_to(spot["arrival"], entry.name)
+
+
+## O lugar de um jogo sem porta, já com a estante aberta na página dele. Chame
+## depois de fechar a busca: com o mundo em pausa, a vila não mexe na estante, e o
+## que chegou nesse meio tempo (a conta) só entra nela uns quadros depois.
+func _open_spot(app_id: int) -> Dictionary:
+	var spot := _find_spot(app_id)
+	for i in 2:
+		if not spot.is_empty():
+			break
+		await get_tree().process_frame
+		spot = _find_spot(app_id)
+	if not spot.is_empty() and spot["shelf"] != null:
+		(spot["shelf"] as LibraryShelf).show_game(app_id)
+	return spot
 
 
 # --- Peças --------------------------------------------------------------------

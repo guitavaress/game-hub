@@ -200,11 +200,15 @@ func _check_panels(city: Node, player, app) -> void:
 	_check("Y abre a busca", search.is_open())
 	# 26.8: a vila tem 24 casas. O sorteio fixo do fake_library dá 11 RPGs entre os 30 do disco, e
 	# eles acendem 11 delas; as outras 13 são de RPGs da conta para instalar. A busca leva até a porta apagada, mas não a abre.
-	var lit: int = search._results.filter(func(portal: Node) -> bool: return portal.get_state() == portal.State.READY).size()
-	var dark: int = search._results.size() - lit
-	var total: int = 30 + 13
-	_check("a lista tem os 30 jogos do disco e as 13 portas apagadas (%d e %d), e a tela mostra %d" % [lit, dark, search.MAX_RESULTS],
-			lit == 30 and dark == 13 and search.get_visible_count() == search.MAX_RESULTS)
+	# 26.13: e os 14 RPGs da conta que ficaram sem casa (a estante do castelo) entram também.
+	var doors: Array = search._results.filter(func(entry) -> bool: return entry.portal != null)
+	var shelved: int = search._results.size() - doors.size()
+	var lit: int = search._results.filter(func(entry) -> bool: return entry.state == 0).size()
+	var dark: int = doors.size() - lit
+	var total: int = 30 + 13 + 14
+	_check("a lista tem os 30 jogos do disco, as 13 portas apagadas e os 14 da estante (%d, %d e %d), e a tela mostra %d" \
+			% [lit, dark, shelved, search.MAX_RESULTS],
+			lit == 30 and dark == 13 and shelved == 14 and search.get_visible_count() == search.MAX_RESULTS)
 	for i in 11:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check("o direcional desce até o 12º resultado (%d)" % (search.get_selected_index() + 1), search.get_selected_index() == 11)
