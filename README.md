@@ -8,7 +8,7 @@
 
 Um launcher em forma de **mundo 3D em primeira ou terceira pessoa**, inspirado no PlayStation Home e feito em Godot. Você começa em casa, sai para uma cidade construída com os seus jogos e encontra os amigos como hologramas pelo caminho.
 
-Cada jogo instalado tem uma porta. Entre, espere o anel da mira encher e o jogo abre pela Steam. O hub se minimiza; quando você fecha o jogo, volta ao mesmo lugar, com um resumo da sessão.
+Cada jogo instalado tem uma porta, e os RPGs da sua conta têm uma vila inteira, instalados ou não. Entre, espere o anel da mira encher e o jogo abre pela Steam. O hub se minimiza; quando você fecha o jogo, volta ao mesmo lugar, com um resumo da sessão.
 
 [Experimentar](#experimentar) · [Explorar o mundo](#um-passeio-pelo-hub) · [Controles](#controles) · [Rodar pelo código](#rodar-pelo-código) · [Roadmap](docs/ROADMAP.md)
 
@@ -46,9 +46,21 @@ A cidade acompanha o relógio do computador, e o dia passa **sem pulos**: nascer
 
 Quer ir direto ao que interessa? **Tab** encontra o jogo e desenha uma rota no chão. **Shift + Enter**, na busca, leva direto até a porta. Há bússola, minimapa, mapa grande e **metrô entre os bairros**.
 
+### Entre na vila do RPG
+
+O RPG mora numa **vila na neve**: um portão ao norte da praça, um caminho de pedra em curva, 24 casas de enxaimel e um castelo no fim. À noite, o farol da torre se vê da praça.
+
+- **Todos os seus RPGs estão lá, instalados ou não.** O hub lê a lista da sua conta nos arquivos da própria Steam, sem chave e sem internet.
+- **Porta acesa: o jogo está pronto.** Entre e ele abre, como em qualquer prédio.
+- **Porta apagada, com neve na frente: falta instalar.** Segure **E** na porta, confirme na janela da Steam e espere. Três robozinhos lampiões chegam andando e trabalham na porta, e a barriga deles enche com a porcentagem. No fim, a luz da casa acende e a porta abre o jogo, sem reabrir o hub.
+- **Cada jogo tem a sua casa.** As 24 casas são dos RPGs que você mais joga, e ninguém muda de endereço quando as horas mudam.
+- **O castelo guarda os outros.** No salão, uma estante mostra os RPGs que não têm casa. A capa colorida abre o jogo, e a apagada instala.
+
+A busca (**Tab**), o mapa (**M**) e o metrô conhecem a vila: a faixa de luz passa pelo portão e segue a curva até a porta.
+
 ### Suba até o mirante
 
-No bairro RPG, o asfalto dá lugar à **neve, aos pinheiros e aos arcos de pedra**. Atrás dele, uma trilha sobe a montanha por uma **encosta coberta de pinheiros e rochas**, com paradas, bancos e fogueira. No alto, o mirante destaca o seu RPG mais jogado; a luneta e a torre de pedra completam a vista da cidade lá embaixo.
+Do outro lado do castelo, uma trilha sobe a montanha por uma **encosta coberta de pinheiros e rochas**, com paradas, bancos e fogueira. No alto, o mirante destaca o seu RPG mais jogado; a luneta e a torre de pedra completam a vista da cidade lá embaixo.
 
 Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você joga molda o mundo**. Agora ele tem companhia:
 

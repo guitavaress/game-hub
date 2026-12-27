@@ -17,6 +17,15 @@ elevador), ou a cabana, no pé da montanha. Troque em Esc > Casa.
 É um projeto pessoal, em teste. Ele não tem ligação com a Valve.
 
 
+A VILA DO RPG
+-------------
+Ao norte da praça há um portão. Atrás dele fica a vila, com os seus RPGs,
+instalados ou não. Porta acesa: o jogo está pronto, entre e ele abre. Porta
+apagada, com neve na frente: falta instalar. Segure E na porta e confirme na
+janela da Steam. Três robozinhos trabalham ali enquanto o jogo baixa, e a luz
+acende no fim. No castelo, uma estante guarda os RPGs que não têm casa.
+
+
 DO QUE PRECISA
 --------------
 - Windows 10 ou 11 (64 bits).
