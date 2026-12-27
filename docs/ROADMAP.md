@@ -323,7 +323,7 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** a medida no desktop fica dentro da meta, existe um vídeo de 30 segundos da vila, e você abre jogos por ela em 4 de 7 dias. Sem um amigo disponível antes disso, o vídeo é o convite.
 
-**Andamento:** é a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). A entrevista foi em 2026-12-26 (duas rodadas), com um protótipo da vila fora da grade e um download de verdade observado. O dono aprovou o plano no mesmo dia, e a execução começou pela 26.1 e pela 26.2. A fase termina com uma noite jogando.
+**Andamento:** é a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). A entrevista foi em 2026-12-26 (duas rodadas), com um protótipo da vila fora da grade e um download de verdade observado. O dono aprovou o plano no mesmo dia, e a execução começou pela 26.1 e pela 26.2. Em 2026-12-27, sete das 16 subetapas estão prontas (26.1 a 26.4, 26.6, 26.7 e 26.11), e a vila entra na cidade com a 26.5. A fase termina com uma noite jogando.
 
 ## Dia de conferência
 

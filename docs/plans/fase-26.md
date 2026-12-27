@@ -158,7 +158,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_village.gd` (novo): 0, 1, 8 e 200 RPGs; o jogador anda da praça ao mirante sem parar em nada; a volta do jogo cai na mesma porta; trocar a qualidade refaz a montanha no lugar certo. Mais os testes da grade, do bioma, da montanha, da cabana e da escala, atualizados com o motivo escrito.
   - Manual: a volta da praça ao castelo, com fotos nas câmeras da rodada 2, e as árvores trocando na borda da tela, andando e girando a câmera.
   - Commit: `Fase 26.5: A vila entre a cidade e a montanha`
-- [ ] **26.6 O portal com estado** (grande: contrato · Opus, worker · high · trilha B)
+- [x] **26.6 O portal com estado** — `f399e62`, 2026-12-27 (grande: contrato · Opus, worker · high · trilha B)
   - Faz: os três estados do `GamePortal`, segurar E na porta apagada e os textos do cartão ("Segure E para instalar", "Confirme na janela da Steam", "Baixando, cerca de 42%", "Download pausado").
   - Arquivos: `components/game_portal/game_portal.gd`, `components/game_portal/game_info.gd`, `components/portal_shell/portal_shell.gd`.
   - Teste: `tests/check_portal_state.gd` (novo): a porta apagada nunca abre o jogo, nem com o jogador parado nela; soltar o E no meio não pede nada; pedir duas vezes faz um pedido só; o pronto abre sem reabrir o hub. Conferir a 1ª e a 3ª pessoa, o controle e o HUD escondido.
