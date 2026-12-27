@@ -31,27 +31,43 @@ function arquivosDe(pasta, tipo = 'arquivos') {
 }
 
 // Fotografa o estado atual: { 'plans/fase-17.md': '1730...:2048', ... }
-function fotografar(docs, repo, fotos) {
+function fotografar(docs, repo) {
   const foto = new Map();
   for (const p of listarMarkdown(docs)) foto.set(relative(docs, p).split(sep).join('/'), assinatura(p));
   // logs/HEAD muda a cada commit, checkout e merge.
   // Em logs/refs/heads/ há um arquivo por branch: é onde aparecem os commits dos workers.
   const ramos = arquivosDe(join(repo, '.git', 'logs', 'refs', 'heads'));
   foto.set('(git)', [join(repo, '.git', 'logs', 'HEAD'), join(repo, '.git', 'HEAD'), ...ramos].map(assinatura).join('|'));
-  if (fotos) foto.set('(fotos)', arquivosDe(fotos, 'dirs').map(assinatura).join('|'));
   return foto;
 }
 
 // Chama aoMudar(listaDeArquivos) quando algo muda. Devolve uma função para parar.
-export function vigiar(docs, repo, fotos, aoMudar, intervalo = 2000) {
-  let antes = fotografar(docs, repo, fotos);
+export function vigiar(docs, repo, aoMudar, intervalo = 2000) {
+  let antes = fotografar(docs, repo);
   const timer = setInterval(() => {
-    const agora = fotografar(docs, repo, fotos);
+    const agora = fotografar(docs, repo);
     const mudou = [];
     for (const [arq, sig] of agora) if (antes.get(arq) !== sig) mudou.push(arq);
     for (const arq of antes.keys()) if (!agora.has(arq)) mudou.push(arq);
     antes = agora;
     if (mudou.length) aoMudar(mudou);
+  }, intervalo);
+  return () => clearInterval(timer);
+}
+
+// As fotos ficam à parte e com mais folga: no Docker do Windows, olhar muitas pastas é lento.
+// pastaDe() devolve só a pasta da fase atual (ou '' com as fotos desligadas).
+export function vigiarFotos(pastaDe, aoMudar, intervalo = 15_000) {
+  const ver = () => {
+    const pasta = pastaDe();
+    return pasta ? [pasta, ...arquivosDe(pasta, 'dirs')].map((p) => p + assinatura(p)).join('|') : '';
+  };
+  let antes = ver();
+  const timer = setInterval(() => {
+    const agora = ver();
+    if (agora === antes) return;
+    antes = agora;
+    aoMudar(['(fotos)']);
   }, intervalo);
   return () => clearInterval(timer);
 }

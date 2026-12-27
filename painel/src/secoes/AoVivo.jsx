@@ -24,11 +24,12 @@ function Fotos({ fotos, nome }) {
         <img src={foto.url} alt={`${nome}: ${foto.legenda}`} width="1600" height="900" />
       </a>
       {lista.length > 1 && (
-        <ul style={{ '--n': lista.length }}>
-          {lista.map((f) => (
+        <ul>
+          {lista.map((f, i) => (
             <li key={f.url}>
               <button onClick={() => setEscolhida(f.url)} aria-pressed={f === foto} aria-label={`Ver a foto: ${f.legenda}`} title={f.legenda}>
                 <img src={f.url} alt="" width="320" height="180" loading="lazy" />
+                <span className="num">{i + 1}</span>
               </button>
             </li>
           ))}

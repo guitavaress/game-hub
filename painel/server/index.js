@@ -9,7 +9,7 @@ import { join, resolve, extname, dirname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lerCofre } from './ler-cofre.js';
 import { lerGit } from './git.js';
-import { vigiar } from './vigia.js';
+import { vigiar, vigiarFotos } from './vigia.js';
 import { acharFoto, lerFotos } from './fotos.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -38,12 +38,14 @@ let dados = null;
 let versao = 0;
 const ouvintes = new Set();
 
+const faseDe = (cofre) => cofre.fases.find((f) => f.arquivo === cofre.faseAtual);
+
 async function montar(mudou = []) {
   const inicio = Date.now();
   const cofre = lerCofre(DOCS);
   const git = await lerGit(REPO);
   versao += 1;
-  dados = { versao, geradoEm: new Date().toISOString(), mudou, ...cofre, git, fotos: lerFotos(FOTOS, cofre.fases.find((f) => f.arquivo === cofre.faseAtual)) };
+  dados = { versao, geradoEm: new Date().toISOString(), mudou, ...cofre, git, fotos: lerFotos(FOTOS, faseDe(cofre)) };
   console.log(`[painel] cofre lido em ${Date.now() - inicio} ms (${cofre.docs.length} documentos)`);
 }
 
@@ -52,13 +54,13 @@ function avisar(evento) {
   for (const res of ouvintes) res.write(msg);
 }
 
-async function servirArquivo(res, caminho) {
+async function servirArquivo(res, caminho, cache) {
   const corpo = await readFile(caminho);
   const ext = extname(caminho);
   res.writeHead(200, {
     'Content-Type': TIPOS[ext] || 'application/octet-stream',
     // Os arquivos de /assets têm o hash no nome: podem ficar em cache.
-    'Cache-Control': caminho.includes(`${join(SITE, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': cache || (caminho.includes(`${join(SITE, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
   });
   res.end(corpo);
 }
@@ -87,7 +89,7 @@ const servidor = createServer(async (req, res) => {
 
     if (url.pathname.startsWith('/fotos/')) {
       const foto = acharFoto(FOTOS, decodeURIComponent(url.pathname.slice(7)));
-      if (foto) return await servirArquivo(res, foto);
+      if (foto) return await servirArquivo(res, foto, 'private, max-age=604800, immutable'); // o ?v= muda com a foto
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Foto não encontrada.');
       return;
@@ -117,11 +119,13 @@ const servidor = createServer(async (req, res) => {
 
 await montar();
 
-vigiar(DOCS, REPO, FOTOS, async (mudou) => {
+async function aoMudar(mudou) {
   await montar(mudou);
   console.log('[painel] mudou:', mudou.join(', '));
   avisar({ versao, mudou });
-});
+}
+vigiar(DOCS, REPO, aoMudar);
+if (FOTOS) vigiarFotos(() => (faseDe(dados)?.numero ? join(FOTOS, `fase-${faseDe(dados).numero}`) : ''), aoMudar);
 
 // Mantém a conexão viva (alguns navegadores fecham conexões paradas).
 setInterval(() => {

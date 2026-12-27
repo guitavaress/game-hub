@@ -9,13 +9,13 @@ related_targets: ["src/tema.css"]
 
 Escopo: o painel inteiro em `src/` (as cinco telas, leitor, busca, avisos). Modo: Operate nas telas; Read no leitor de documentos.
 
-Público e tarefa: o dono, no desktop, acompanha a fase ao vivo: o que cada worker está fazendo, com as fotos do avanço quando ele ligar a leitura delas, e quanto falta. Depois lê planos, ideias e o ROADMAP e decide. Celular é secundário (funciona e lê bem).
+Público e tarefa: o dono, no desktop, acompanha a fase ao vivo: o que cada worker está fazendo, com as fotos do avanço, e quanto falta. Depois lê planos, ideias e o ROADMAP e decide. Celular é secundário (funciona e lê bem).
 
 Recusado pelo dono: prédios e trilha/montanha no centro (o mundo já implementado), cara de painel genérico, neon e brilho demais, texto espremido em cartão. Fica do painel atual: o nível de acabamento e de animação, e o escuro como padrão.
 
 Momento memorável: a estante com uma lombada por fase, a atual puxada para fora em ciano, e os workers logo abaixo.
 
-Em aberto: o ok do dono para ler a pasta de fotos dos workers (podem mostrar capas de jogos). Até lá, desligado.
+Em aberto: nada. As fotos dos workers foram ligadas a pedido do dono em 2026-12-27.
 
 ## Direction contract
 

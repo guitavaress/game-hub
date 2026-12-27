@@ -223,7 +223,7 @@ Uma lombada por barra da linha do tempo do Início, na ordem de início. Mostra 
 
 ### Worker (bloco de obra)
 
-Um bloco por subetapa citada no "Agora" do Início e ainda aberta no plano. Na ordem: foto e miniaturas (se a leitura de fotos estiver ligada), número e nome, o "Faz" do plano, a trilha com a idade da última foto, e o último commit. Sem caixa em volta. Sem foto ou sem commit, o bloco diz isso ou encolhe; nada é inventado.
+Um bloco por subetapa citada no "Agora" do Início e ainda aberta no plano. Na ordem: foto e miniaturas (no celular, botões numerados de 44px, para não baixar todas; sem a pasta de fotos, só o texto), número e nome, o "Faz" do plano, a trilha com a idade da última foto, e o último commit. Sem caixa em volta. Sem foto ou sem commit, o bloco diz isso ou encolhe; nada é inventado.
 
 ### Listas abertas
 

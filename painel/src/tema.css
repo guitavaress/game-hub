@@ -459,9 +459,15 @@ kbd {
 .obra-commit span { color: var(--texto); overflow-wrap: anywhere; }
 .fotos > a { display: block; border-radius: 6px; overflow: hidden; background: var(--painel); }
 .fotos img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
-.fotos ul { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.fotos ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .fotos li button { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--painel); opacity: .7; transition: opacity var(--rapido) var(--ease); }
 .fotos li button:hover { opacity: 1; }
+.fotos li span { display: none; }
+/* no celular as miniaturas viram números: escondidas, elas não são baixadas */
+@media (max-width: 600px) {
+  .fotos li img { display: none; }
+  .fotos li span { display: grid; place-items: center; height: 44px; font-size: 15px; font-weight: 600; }
+}
 .fotos li button[aria-pressed='true'] { opacity: 1; outline: 2px solid var(--destaque); outline-offset: 1px; }
 .lateral { display: grid; gap: 28px; }
 .lateral h2 { font-size: 17px; }

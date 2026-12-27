@@ -24,7 +24,7 @@ Não é um gerenciador de tarefas genérico: é o próprio cofre de um projeto r
 ## Capabilities and Constraints
 - Telas: Agora (a estante das fases, os workers, o passo a passo), Rumo (a visão V1–V6 e as próximas fases), Ideias, Leitura (documentos e o que falta) e Histórico (linha do tempo e atividade). Leitor de documentos com links entre notas, busca (`Ctrl+K` ou `/`), avisos ao vivo, tema claro e escuro, botão para desligar as animações.
 - **Só lê.** O repositório entra no contêiner como somente leitura, e o painel nunca escreve no cofre.
-- O e-mail do git nunca aparece. Capas de jogos nunca entram (o repositório é público). A leitura das fotos dos workers, que podem mostrar capas, existe no código e fica desligada até o dono decidir.
+- O e-mail do git nunca aparece. Capas de jogos nunca entram (o repositório é público). A exceção são as fotos dos workers, que o dono pediu para ver no Agora (2026-12-27): elas podem mostrar capas, são lidas de `game-hub-referencias/`, fora do repositório, e nunca são copiadas para ele.
 - Stack: React 19, Motion 12 e marked, compilados com o Vite. O servidor é Node sem dependências. Tudo fica em `painel/` e nada disso entra no hub (a Godot).
 - Interface em português do Brasil, com texto simples.
 - Em aberto: o uso no celular ou no notebook. Hoje o uso é no desktop, e o layout para telas pequenas existe, mas é secundário.

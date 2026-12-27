@@ -31,13 +31,13 @@ Depois abra **http://localhost:4170**. O painel volta sozinho quando o Docker ab
 |---|---|
 | Leitor do cofre (fases, ROADMAP, Início, ideias, tarefas, documentos) | `server/ler-cofre.js` |
 | Git (branch, commits e commits por dia; nunca o e-mail) | `server/git.js` |
-| Fotos dos workers (desligado por padrão) | `server/fotos.js` |
+| Fotos dos workers (sem a variável `FOTOS`, desligado) | `server/fotos.js` |
 | Vigia (confere os arquivos a cada 2 s) | `server/vigia.js` |
 | Servidor (site, `/api/painel`, `/api/eventos`) | `server/index.js` |
 | Interface (React + Motion) | `src/` (uma seção por arquivo em `src/secoes/`) |
 
-### Ligar as fotos dos workers
-Desligado por padrão, porque as fotos podem mostrar capas de jogos. Para ligar, tire o `#` das três linhas marcadas no `compose.yaml` e rode o `up -d --build`. O painel lê a pasta `game-hub-referencias/fase-N`, ao lado do repositório, só para leitura e só na sua máquina; nada é copiado para o git.
+### As fotos dos workers
+O painel lê a pasta `game-hub-referencias/fase-N`, ao lado do repositório, só para leitura. As fotos podem mostrar capas de jogos: nada é copiado para o git, e o painel só responde na sua máquina e, se você ligar, na sua rede do Tailscale. Para desligar, comente as três linhas das fotos no `compose.yaml` e rode o `up -d --build`.
 
 O servidor não tem dependências. O `marked`, o React e o Motion só entram na compilação do site, dentro do Docker; a imagem final tem o Node, o git e o site pronto.
 

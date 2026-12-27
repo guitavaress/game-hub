@@ -2,7 +2,7 @@
 
 O dono escolheu a "Estante" na página de decisão. A página única virou cinco telas, e a primeira passou a mostrar os workers da fase. A revisão foi feita num contexto só, sem revisores independentes.
 
-**Conferido** no Chrome sem janela: as cinco telas, voltar do navegador, endereços antigos, lombadas, leitor, Esc, Ctrl K, "Pular para o conteúdo", menu do celular, troca de foto, contraste de todo texto nos dois temas (mínimo de 4,5) e rolagem lateral em 390, 900, 1440 e 1920 px. As fotos foram testadas com cópias, num servidor à parte: no painel do dono elas estão desligadas.
+**Conferido** no Chrome sem janela: as cinco telas, voltar do navegador, endereços antigos, lombadas, leitor, Esc, Ctrl K, "Pular para o conteúdo", menu do celular, troca de foto, contraste de todo texto nos dois temas (mínimo de 4,5) e rolagem lateral em 390, 900, 1440 e 1920 px. As fotos dos workers foram ligadas depois, a pedido do dono.
 
 # Os 10 achados do critique de 2026-12-27
 
