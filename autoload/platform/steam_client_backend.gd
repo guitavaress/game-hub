@@ -43,3 +43,22 @@ func read_state(_app_id: int, _check_steam: bool) -> Dictionary:
 		"app_running": false,
 		"app_updating": false,
 	}
+
+
+## Abre a janela "Instalar" da Steam. O endereço steam:// é o mesmo em todos os
+## sistemas. O SteamClient já conferiu o número.
+func request_install(app_id: int) -> Error:
+	return OS.shell_open("steam://install/%d" % app_id)
+
+
+## Quais jogos a Steam está baixando ou atualizando agora: {app id: true/false}.
+## Um jogo fora da lista é "não sei". Roda numa thread separada.
+func read_updating() -> Dictionary[int, bool]:
+	return {} as Dictionary[int, bool]
+
+
+## O registro de downloads da Steam: mesmo lugar, dentro da pasta dela, em todos
+## os sistemas.
+func content_log_path() -> String:
+	var steam := steam_path()
+	return "" if steam.is_empty() else steam + "/logs/content_log.txt"
