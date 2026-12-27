@@ -108,7 +108,7 @@ Um jogo de 9,3 GB, 3 min 18 s, observado do pedido ao fim.
 - **A equipe da luz é uma peça genérica (`components/light_crew/`).** Ela recebe um portal e segue o estado dele. Há um trio só na cidade. Os movimentos são código, sem esqueleto.
 - **A estante sai da casa:** `LibraryShelf` vai para `components/` e recebe de fora a lista de jogos. A casa do jogador continua com o disco, e o castelo usa os que não têm casa.
 - **As peças do kit entram com os materiais do hub** e se juntam em lotes (`MultiMesh`), um por área de uns 30 m. Cada casa liga só o que muda: a tabuleta, o vidro, o lampião e a fumaça.
-- **O que sai** (só do RPG): os arcos, o letreiro néon flutuante, o pórtico néon e o terreno que crescia com as horas. O `ArchShell` fica sem uso e é apagado. **O que fica:** a neve, a montanha, a trilha com os estandartes dos jogos, a torre do mirante que cresce com as horas e a cabana no pé da trilha, atrás do castelo.
+- **O que sai** (só do RPG): os arcos, o letreiro néon flutuante, o pórtico néon e o terreno que crescia com as horas. O `ArchShell` continua: a Aventura e a Sobrevivência o usam (corrigido em 2026-12-27). **O que fica:** a neve, a montanha, a trilha com os estandartes dos jogos, a torre do mirante que cresce com as horas e a cabana no pé da trilha, atrás do castelo.
 
 ## Subetapas
 A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia a aba (`<trilha> · 26.N <assunto> (<modelo>)`). No máximo dois workers grandes ao mesmo tempo. A trilha A é o checkout principal, e a B, um worktree. As trilhas se juntam na `fase-26`, com a bateria completa a cada junção.
@@ -126,19 +126,20 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - o portão fica na mureta, e a trilha começa depois do castelo;
     - a mesma entrada dá a mesma planta. Com a reserva, nenhum bairro perde quarteirão; sem ela, `check_planta` e `check_sector_layout` continuam iguais.
   - Commit: `Fase 26.1: A planta da vila e a medida de antes`
-- [ ] **26.2 A conta inteira** (grande: dado de fora, formato fechado · Opus, worker · high · trilha B · revisão de risco)
+- [x] **26.2 A conta inteira** — `7226a9f`, 2026-12-27 (grande: dado de fora, formato fechado · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o leitor binário, o autoload `OwnedGames`, o cache e a queda para "só o disco". As categorias dos jogos fora do disco usam as tags locais, sem rede. A Steam de teste ganha uma conta inventada.
   - Arquivos: `autoload/vdf_binary.gd` e `autoload/owned_games.gd` (novos), `autoload/game_categories.gd`, `components/game_portal/game_info.gd`, `tools/gerar_steam_bateria.gd`, `tests/fixtures/steam_bateria/`, `project.godot`.
   - Teste: `tests/check_owned_games.gd` (novo): a conta inventada inteira; as ferramentas e os jogos escondidos ficam fora; arquivo cortado, vazio, com número gigante ou de versão desconhecida volta ao disco sem travar; o cache é refeito quando o arquivo muda.
   - Mede: o tempo da primeira leitura no desktop. Ela não pode segurar nenhum quadro.
   - Commit: `Fase 26.2: A conta inteira, lida dos arquivos da Steam`
-- [ ] **26.3 As peças da vila** (grande: modelos e shader · Opus, worker · high · trilha A)
+  - **Correções da revisão (26.2.1, `49335c0`):** a cidade espera a conta antes de agrupar os jogos (de 89 a 120 ms, sem quadro a mais), o aviso da loja só conta quem ficou mesmo em "Outros", e o hub relê a conta ao acordar.
+- [x] **26.3 As peças da vila** — `65c961f`, 2026-12-27 (grande: modelos e shader · Opus, worker · high · trilha A)
   - Faz: escolhe as peças do kit que a vila usa, reduz as texturas e aplica os materiais do hub, com a neve por cima. Monta uma casa a partir de largura, fundo, andares e semente. Cria a tabuleta (acesa e com geada), o lampião, a fumaça e o monte de neve.
   - Arquivos: `assets/quaternius/medieval_village/` (novo, com `LICENSE`), `worlds/city/village/village_kit.gd`, `worlds/city/village/village_house.gd` e dois shaders (novos), `README.md` (o crédito).
   - Teste: `tests/check_village_house.gd` (novo): as 24 combinações montam, a porta tem a medida de gente, nada passa do lugar da casa, a colisão fecha as paredes, e a pasta cabe em 12 MB.
   - Manual: uma folha com oito casas, acesas e apagadas, às 13h e às 22h.
   - Commit: `Fase 26.3: As peças da vila`
-- [ ] **26.4 O vigia das instalações** (grande: contrato e dado de fora · Opus, worker · high · trilha B · revisão de risco)
+- [x] **26.4 O vigia das instalações** — `fc3c197`, 2026-12-27 (grande: contrato e dado de fora · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o `InstallWatch`, com os seis estados e a porcentagem, e o pedido pelo `SteamClient`.
   - Arquivos: `autoload/install_watch.gd` (novo), `autoload/platform/steam_client.gd` e os backends dele, `project.godot`.
   - Teste: `tests/check_install_watch.gd` (novo), com o download real transformado em dado inventado:
@@ -147,12 +148,13 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
     - atualização de um jogo já instalado, que continua pronto;
     - o hub que dorme no meio e acorda com o jogo pronto; o manifesto lido pela metade.
   - Commit: `Fase 26.4: O vigia das instalações`
+  - **Correções da revisão (26.4.1, `8c5025c`):** um jogo que esperou na fila atrás da atualização de outro pulava para 99%. Um jogo instalado num disco novo já abre sem reabrir o hub (`SteamLibrary.reload_folders()`).
 
 **Parte 2: a vila aparece**
 - [ ] **26.5 A vila no lugar** (grande: geometria e integração · Opus, worker · high · trilha A · revisão de risco)
   - Faz: o RPG sai da grade. Entram o largo, o portão na mureta, o caminho, os lampiões, as casas dos RPGs do disco com o portal, as casas de cenário e o castelo por fora, com a torre alta. A montanha, a trilha e a cabana recuam. Saem os arcos, o néon e os estandartes dos postes, que vão para o portão e o castelo.
   - Desempenho: lotes de uns 30 m e pinheiro que vira foto a 35 m, só na vila. Hoje a distância do `TreeModel` vale para a cidade toda, porque o material é um só; a vila precisa do seu. A foto da árvore passa a virar para o jogador (na sombra, continua como está).
-  - Arquivos: `worlds/city/village/village.gd` e `worlds/city/village/village_castle.gd` (novos), `worlds/city/city.gd`, `worlds/city/tree_model.gd`, `worlds/city/tree_impostor.gdshader`, `profiles/districts/rpg.tres`, `profiles/biomes/montanha.tres`; sai `components/portal_shell/arch_shell.gd`.
+  - Arquivos: `worlds/city/village/village.gd` e `worlds/city/village/village_castle.gd` (novos), `worlds/city/city.gd`, `worlds/city/tree_model.gd`, `worlds/city/tree_impostor.gdshader`, `profiles/districts/rpg.tres`, `profiles/biomes/montanha.tres`.
   - Teste: `tests/check_village.gd` (novo): 0, 1, 8 e 200 RPGs; o jogador anda da praça ao mirante sem parar em nada; a volta do jogo cai na mesma porta; trocar a qualidade refaz a montanha no lugar certo. Mais os testes da grade, do bioma, da montanha, da cabana e da escala, atualizados com o motivo escrito.
   - Manual: a volta da praça ao castelo, com fotos nas câmeras da rodada 2, e as árvores trocando na borda da tela, andando e girando a câmera.
   - Commit: `Fase 26.5: A vila entre a cidade e a montanha`
@@ -161,11 +163,12 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `components/game_portal/game_portal.gd`, `components/game_portal/game_info.gd`, `components/portal_shell/portal_shell.gd`.
   - Teste: `tests/check_portal_state.gd` (novo): a porta apagada nunca abre o jogo, nem com o jogador parado nela; soltar o E no meio não pede nada; pedir duas vezes faz um pedido só; o pronto abre sem reabrir o hub. Conferir a 1ª e a 3ª pessoa, o controle e o HUD escondido.
   - Commit: `Fase 26.6: A porta acesa e a porta apagada`
-- [ ] **26.7 Os moradores** (grande: dado salvo · Opus, worker · high · trilha B · revisão de risco)
+- [x] **26.7 Os moradores** — `639f0bb`, 2026-12-27 (grande: dado salvo · Opus, worker · high · trilha B · revisão de risco)
   - Faz: quem mora em cada casa, a regra da troca e o arquivo salvo.
   - Arquivos: `worlds/city/village/village_residents.gd` (novo).
   - Teste: `tests/check_village_residents.gd` (novo): a primeira lista; mudar horas, desinstalar e reabrir não mexem em ninguém; a troca de um jogo do castelo, o cancelamento no meio e as 24 acesas; RPG novo; jogo que saiu da conta; arquivo quebrado, repetido ou com lixo.
   - Commit: `Fase 26.7: Os moradores da vila`
+  - **Correções da revisão (26.7.1, `fb2dc1c`):** o disco cheio e um arquivo preso por outro programa não apagam mais a vila.
 - [ ] **26.8 A casa acesa e a casa apagada** (grande: visual e integração · Opus, worker · high · trilha A)
   - Faz: as 24 casas com os moradores de verdade. A apagada tem geada, neve na porta, lampião frio e janela em brasa. A luz acende na hora em que o jogo fica pronto, sem reabrir o hub.
   - Arquivos: `worlds/city/village/village.gd`, `worlds/city/village/village_house.gd`.
@@ -185,7 +188,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 26.10: O castelo e a estante`
 
 **Parte 3: a equipe da luz**
-- [ ] **26.11 O robô lampião** (grande: modelo 3D · Opus, worker · high · trilha B)
+- [x] **26.11 O robô lampião** — `162efbc`, 2026-12-27 (grande: modelo 3D · Opus, worker · high · trilha B)
   - Faz: o modelo do conceito A (corpo de lampião, barriga de vidro, cerca de 75 cm), a escada e a caixa de ferramentas. As peças que se mexem são malhas separadas. O desenho é do hub, sem copiar personagem nenhum.
   - Arquivos: `tools/blender/gerar_robo_lampiao.py` (novo), `assets/models/light_crew/` (novo).
   - Teste: `tests/check_light_crew_model.gd` (novo): as peças têm os nomes combinados, os pés tocam o chão, e cada arquivo cabe no orçamento.
@@ -254,6 +257,23 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-27: **a montanha recua junto com a vila** (achado da 26.1). O raio de fora do terreno é fixo, de 370 m, e a montanha sumiria a partir do anel 3. Ele passa a ser a borda mais a profundidade da vila mais 215 m, como no protótipo. Entra na 26.5.
 - 2026-12-27: **as tags da conta valem também para os jogos do disco,** quando a loja não respondeu (26.2). Sem isso, um RPG recém-instalado cairia em "Outros" até a resposta chegar, e perderia a casa na hora de acender.
 - 2026-12-27: **duas contas da Steam no mesmo PC** ficam como limite conhecido: o arquivo dos pacotes é da máquina, e não se sabe se ele mistura as contas.
+
+- 2026-12-27: **o jogo que fica pronto não relê a lista de jogos inteira** (26.4.1). O vigia só relê as pastas da Steam. Reler tudo sumiria com o amigo que joga um jogo ainda sem prédio, e tiraria o nome da porta de um jogo desinstalado. A 26.8 acende a casa pelo vigia, e o `city.gd` passa a perguntar "existe um portal com este jogo?".
+- 2026-12-27: **o arco sai só do RPG.** O plano mandava apagar o `ArchShell` por ficar sem uso, mas a Aventura e a Sobrevivência também têm arcos, por escolha do dono de 2026-11-15. Ele fica até esses bairros ganharem a arquitetura própria.
+- 2026-12-27: **a primeira lista de moradores espera as horas lidas** (revisão da 26.7). Sem as horas, a ordem sairia errada e ficaria assim para sempre. É a 26.8 que cuida disso.
+
+## Limites conhecidos
+Achados nas revisões, provados, e aceitos por serem raros ou pequenos:
+- **A internet cai no meio do download:** a barra pode ficar adiantada por até 65 s de download e parada até a verdade alcançá-la. Ela nunca passa de 99% sem o jogo estar pronto.
+- **Cancelar e pedir de novo com o hub dormindo:** a barra herda a porcentagem antiga.
+- **Um jogo pronto num disco externo que foi desligado,** instalado de novo em outro disco com o hub aberto: continua "pronto" até reabrir o hub.
+- **Duas janelas normais do hub ao mesmo tempo:** vale a lista de moradores da última que gravar. Nenhum jogo se perde.
+- **Um programa que deixa abrir o `village.json`, mas tranca a leitura:** a vila faria uma lista nova. Não foi testado.
+- **Nada foi visto no Linux de verdade:** o download, a pausa e o registro da Steam foram testados só com pastas inventadas.
+
+## Decisões que esperam você
+Nenhuma impede a fase. Vale a regra de hoje até você responder.
+- **A casa de um jogo que some da conta.** Hoje ela fica vazia, e o próximo RPG novo pode ocupá-la. Se o jogo some só por um dia (outra conta entrou na Steam, por exemplo) e volta, ele pode voltar em outra casa. A outra opção é guardar a casa para ele até alguém ocupar. Sugestão: guardar.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub e saia na praça. Ao norte, você vê o largo, o portão e a torre do castelo.

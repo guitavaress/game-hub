@@ -7,8 +7,9 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 ## Agora
 - **Em andamento (desde 2026-12-26):** [Fase 26, A vila do RPG](plans/fase-26.md), com o [spec](plans/fase-26-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#a-vila).
   - **O que muda:** o RPG vira uma vila na neve, com 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala. Três robozinhos lampiões trabalham na porta enquanto o jogo baixa.
-  - **Agora:** a 26.1 (a planta da vila e a medida de antes) e a 26.2 (a conta inteira da Steam), em paralelo.
-  - **Espera você:** colar o `/goal`, que libera a fase inteira, o merge e o Release.
+  - **Prontas:** a planta, a leitura da conta da Steam, as casas, o vigia dos downloads, os moradores e o robô lampião. Elas ainda não aparecem na cidade.
+  - **Agora:** a 26.5 (a vila no lugar) e a 26.6 (a porta acesa e a apagada), em paralelo.
+  - **Espera você:** nada que pare a fase. Há uma pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
 - **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), na `main` pelo PR #19, com os Releases [0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0) e [0.25.1](https://github.com/guitavaress/game-hub/releases/tag/v0.25.1). Tem o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
   - **O que muda:** o espelho vira um Provador com três abas. **Personagens** traz 16 avatares prontos e o Clássico. **Montar** faz uma pessoa do seu jeito. **Trazer** abre um arquivo `.vrm` seu.
   - **Em qualquer avatar:** o acabamento (neon, ouro, argila ou desenho) e o jeito de andar (normal, relaxado, formal ou feliz). Eles piscam e mexem a boca quando você fala. Na Alta, os rabos, a capa e o cabelo do trazido balançam.

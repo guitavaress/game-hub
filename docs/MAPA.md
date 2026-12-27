@@ -19,11 +19,13 @@
 - `autoload/graphics_quality.gd` — As três qualidades do 3D (ajudante estático, NÃO é autoload):
 - `autoload/hub_window.gd` — HubWindow: cuida da JANELA do hub (autoload).
 - `autoload/input_device.gd` — QUAL APARELHO ESTÁ EM USO (Fase 12.7): teclado e mouse, ou controle (Xbox).
+- `autoload/install_watch.gd` — InstallWatch: pede instalações à Steam e acompanha cada uma até o fim (autoload).
 - `autoload/meeting.gd` — Meeting: o encontro com os amigos (Fase 21, autoload).
 - `autoload/meeting/meeting_protocol.gd` — O protocolo do encontro (Fase 21.3): o formato de cada pacote e a conferência
 - `autoload/meeting/meeting_session.gd` — A lógica do encontro (Fase 21.3): abrir a casa, entrar, sair e quem está
 - `autoload/meeting/meeting_transport.gd` — O transporte do encontro (Fase 21.3): o "cano" por onde os pacotes passam.
 - `autoload/meeting/meeting_transport_enet.gd` — O transporte do encontro na mesma rede (Fase 21.3), pelo ENet que vem com a
+- `autoload/owned_games.gd` — OwnedGames: os jogos da CONTA da Steam, instalados ou não (autoload).
 - `autoload/platform/app_compositor.gd` — AppCompositor: a ÚNICA porta para o compositor Wayland do hub (Fase 14, parte 2).
 - `autoload/platform/autostart.gd` — Abrir o hub sozinho quando a sessão começa (Fase 14.10), e a linha do atalho
 - `autoload/platform/desktop_apps.gd` — DesktopApps: a ÚNICA porta para perguntar "quais programas estão instalados?".
@@ -48,6 +50,7 @@
 - `autoload/store_info.gd` — StoreInfo: busca na loja da Steam as TAGS e os endereços das CAPAS dos jogos (autoload).
 - `autoload/system_status.gd` — SystemStatus: o estado do computador (bateria, rede, volume) para quem
 - `autoload/vdf.gd` — Leitor de arquivos VDF/ACF da Steam (o formato "KeyValues" da Valve).
+- `autoload/vdf_binary.gd` — Leitor dos arquivos BINÁRIOS da Steam (o "KeyValues" da Valve, sem texto).
 - `autoload/voice.gd` — Voice: a voz no encontro (Fase 21.8, autoload).
 - `autoload/voice/voice_capture.gd` — A CAPTURA DA VOZ (Fase 21.8): abre e fecha o microfone, comprime a fala e
 - `autoload/voice/voice_speaker.gd` — O ALTO-FALANTE DE UMA PESSOA (Fase 21.8): toca a voz dela no lugar onde ele
@@ -192,7 +195,10 @@
 - `worlds/city/street_sign.gd` — Placa de rua presa num poste de esquina: nome curto do bairro em branco
 - `worlds/city/tree_impostor.gd` — As árvores "impostoras": só um retângulo com a foto da árvore
 - `worlds/city/tree_model.gd` — Árvores de VERDADE de perto e a foto delas de longe (Fase 19.2; em uso desde a 19.3).
+- `worlds/city/village/village_house.gd` — UMA CASA DA VILA (Fase 26.3), montada com as peças do VillageKit a partir da
+- `worlds/city/village/village_kit.gd` — AS PEÇAS DA VILA (Fase 26.3): paredes, telhados, portas e janelas do Medieval
 - `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
+- `worlds/city/village/village_residents.gd` — OS MORADORES da vila (Fase 26.7): que jogo mora em cada casa, e quem fica na estante do
 - `worlds/city/weather_director.gd` — O TEMPO da cidade (Fase 19.6): um só para o mundo todo. Ele decide se está
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,
