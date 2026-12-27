@@ -108,10 +108,18 @@ static func species(model_path: String, tint: Color = Color.WHITE, in_dense: boo
 		for part: String in ["bark_material", "leaves_material", "impostor_material"]:
 			if result.has(part):
 				result[part] = (result[part] as Material).duplicate()
+		if result.has("impostor_material"):
+			_match_photo(result["impostor_material"])
 	else:
 		result = _load_species(model_path, impostor_path(model_path), tint)
 	_species[key] = result
 	return result
+
+
+## A foto do bosque denso com a mesma luz do modelo: a troca é perto, e a diferença se via.
+static func _match_photo(photo: ShaderMaterial) -> void:
+	photo.set_shader_parameter("leaf_light", Vector3(0.18, 0.22, 0.12))
+	photo.set_shader_parameter("shine", 0.2)
 
 
 static func _load_species(model_path: String, atlas_path: String, tint: Color) -> Dictionary:

@@ -56,13 +56,16 @@ const LAMP_SOUND: AudioStream = preload("res://assets/kenney/music-jingles/jingl
 const SNOW_SOUND: AudioStream = preload("res://assets/kenney/impact-sounds/impactSoft_heavy_001.ogg")
 
 ## A força da luz das janelas à noite, acesa e em brasa: com todas iguais, não dá
-## para ver de longe qual casa abre o jogo.
+## para ver de longe qual casa abre o jogo. É a do ponto mais claro: a acesa enche a janela,
+## e a brasa só ocupa o pé dela (WINDOW_SHADER).
 const WINDOW_LIT: float = 2.4
 const WINDOW_EMBER: float = 0.42
-## De dia, a acesa ainda mostra um resto de luz lá dentro.
-const WINDOW_DAY: float = 0.09
-const WINDOW_LIT_COLOR: Color = Color(1.0, 0.58, 0.24)
-const WINDOW_EMBER_COLOR: Color = Color(1.0, 0.50, 0.20)
+## De dia, a acesa ainda mostra a luz lá dentro, atrás do vidro escuro.
+const WINDOW_DAY: float = 0.9
+## A casa de cenário tem luz mais fraca: do alto, a mais forte é sempre a de um jogo.
+const WINDOW_SCENERY: float = 0.45
+const WINDOW_LIT_COLOR: Color = Color(1.0, 0.68, 0.34)
+const WINDOW_EMBER_COLOR: Color = Color(1.0, 0.42, 0.16)
 const GLASS_COLOR: Color = Color(0.045, 0.05, 0.06)
 
 const LAMP_COLOR: Color = Color(1.0, 0.62, 0.26)
@@ -128,6 +131,11 @@ const BALCONY_DEPTH: float = 0.85
 const PLASTER_TINTS: Array[Color] = [Color(1.0, 1.0, 1.0), Color(1.0, 0.90, 0.74), Color(0.86, 0.90, 0.95),
 		Color(0.98, 0.84, 0.76), Color(0.88, 0.92, 0.82)]
 
+const WINDOW_SHADER: Shader = preload("res://worlds/city/village/village_window.gdshader")
+## A lareira atrás da janela: só a casa acesa tem, e só se ouve chegando perto (m).
+const HEARTH_SOUND: AudioStream = preload("res://assets/generated/fire_crackle.wav")
+const HEARTH_VOLUME: float = -7.0
+const HEARTH_REACH: float = 11.0
 const SIGN_SHADER: Shader = preload("res://worlds/city/village/village_sign.gdshader")
 
 ## As paredes, em metros e em módulos de 2 m: x = a frente, y = o fundo. Precisa
@@ -160,7 +168,7 @@ var _glass_batch: VillageKit.Batch = VillageKit.Batch.new()
 ## Tudo o que sai com o morador, menos o portal.
 var _resident_nodes: Array[Node] = []
 
-var _glass_material: StandardMaterial3D
+var _glass_material: ShaderMaterial
 var _lamp_material: StandardMaterial3D
 var _cover_material: ShaderMaterial
 var _logo_material: StandardMaterial3D
@@ -170,8 +178,18 @@ var _lights: Array[OmniLight3D] = []
 ## O que só existe na casa apagada: a neve na porta e em cima da tabuleta, nesta ordem.
 var _door_snow: Array[MeshInstance3D] = []
 var _smoke: GPUParticles3D
+var _hearth: AmbientEmitter
 
 static var _shared_meshes: Dictionary[StringName, Mesh] = {}
+
+
+## O vidro de uma janela, com a luz de um cômodo atrás. Quem usa muda "glow" e "room".
+static func window_glass() -> ShaderMaterial:
+	var glass := ShaderMaterial.new()
+	glass.shader = WINDOW_SHADER
+	glass.set_shader_parameter("glass_color", GLASS_COLOR)
+	glass.set_shader_parameter("glow_color", WINDOW_LIT_COLOR)
+	return glass
 
 
 static func create(house_walls: Vector2, house_floors: int, seed_value: int, house_game: SteamGame = null) -> VillageHouse:
@@ -214,6 +232,7 @@ func _ready() -> void:
 	size = Vector3(walls.x + VillagePlan.EAVES * 2.0, top, walls.y + VillagePlan.EAVES * 2.0)
 	_build_drifts(rng)
 	_build_collision()
+	_build_hearth()
 
 	for pane: MultiMeshInstance3D in _glass_batch.build(self, 0.0):
 		pane.material_override = _glass_material
@@ -425,14 +444,20 @@ func _snow_puff() -> CPUParticles3D:
 ## instante da sequência da luz.
 func _apply_look() -> void:
 	var evening := maxf(_night, _windows * 0.8)
-	var boost := 1.0 + CHARGE_BOOST * _charge
+	var boost := (1.0 + CHARGE_BOOST * _charge) * (WINDOW_SCENERY if game == null else 1.0)
 	var windows := _shown(WINDOWS_AT)
 	var flash := _flash(WINDOWS_AT)
-	_glass_material.emission = WINDOW_EMBER_COLOR.lerp(WINDOW_LIT_COLOR, windows)
-	_glass_material.emission_energy_multiplier = boost * (1.0 + FLASH_BOOST * flash) * lerpf(WINDOW_EMBER * evening,
-			lerpf(WINDOW_DAY, WINDOW_LIT, maxf(evening, flash)), windows)
+	_glass_material.set_shader_parameter("room", windows)
+	_glass_material.set_shader_parameter("glow_color", WINDOW_EMBER_COLOR.lerp(WINDOW_LIT_COLOR, windows))
+	_glass_material.set_shader_parameter("glow", boost * (1.0 + FLASH_BOOST * flash) * lerpf(WINDOW_EMBER * evening,
+			lerpf(WINDOW_DAY, WINDOW_LIT, maxf(evening, flash)), windows))
 	_smoke.visible = _lit
 	_smoke.emitting = _lit
+	# Tocar e parar, e não pausar: a Godot esquece a pausa de um som que ainda não começou.
+	# A casa de cenário fica longe do caminho: dali o fogo não se ouviria.
+	var burning := _lit and game != null
+	if _hearth.playing != burning:
+		_hearth.playing = burning
 	(_smoke.material_override as StandardMaterial3D).albedo_color = SMOKE_DAY.lerp(SMOKE_NIGHT, _night)
 	if game == null:
 		return
@@ -466,10 +491,7 @@ func _apply_snow(fallen: float) -> void:
 
 
 func _make_materials() -> void:
-	_glass_material = StandardMaterial3D.new()
-	_glass_material.albedo_color = GLASS_COLOR
-	_glass_material.roughness = 0.08
-	_glass_material.emission_enabled = true
+	_glass_material = window_glass()
 	_lamp_material = StandardMaterial3D.new()
 	_lamp_material.emission = LAMP_COLOR
 	_lamp_material.roughness = 0.2
@@ -709,7 +731,7 @@ func _add_name(place: Transform3D, space: Vector2) -> Label3D:
 	label.outline_size = 0
 	label.double_sided = false
 	label.shaded = true
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	label.line_spacing = -12.0
 	label.transform = place
 	# Letra menor = mais letras por linha: diminui até o texto quebrado caber na altura.
@@ -811,6 +833,18 @@ func _build_smoke(top: Vector3) -> void:
 	_smoke.visibility_aabb = AABB(Vector3(-3.0, -1.0, -3.0), Vector3(10.0, 13.0, 6.0))
 	_smoke.position = top
 	add_child(_smoke)
+
+
+## O estalo do fogo, do lado de dentro da parede da frente.
+func _build_hearth() -> void:
+	_hearth = AmbientEmitter.new()
+	_hearth.name = "Hearth"
+	_hearth.loop_stream = HEARTH_SOUND
+	_hearth.volume_db = HEARTH_VOLUME
+	_hearth.unit_size = 2.0
+	_hearth.max_distance = HEARTH_REACH
+	_hearth.position = Vector3(_door_x, 1.2, walls.y / 2.0)
+	add_child(_hearth)
 
 
 # --- As malhas feitas em código, uma vez para todas as casas -----------------

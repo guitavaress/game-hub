@@ -14,6 +14,10 @@ extends SceneTree
 ##   - o amigo aparece uma vez só, na porta (acesa ou apagada) ou ao lado da estante;
 ##   - a mata não entra em casa nenhuma nem no caminho, e a Leve tem menos árvores e
 ##     menos luzes; nenhuma luz da vila faz sombra;
+##   - o acabamento (26.14), nas três qualidades: o chão é plano até a mureta de pedra e a
+##     encosta sobe dos dois lados com a mata em cima; a neve do chão clareia as fachadas de
+##     dia; o farol acende à noite; os sinos, a lareira e o vento tocam no canal que o menu
+##     controla;
 ##   - a equipe da luz (26.12) chega às 24 portas e ao castelo por um caminho livre, da menor à
 ##     maior cidade, e na cidade de verdade trocar a qualidade não refaz as casas;
 ##   - a montanha atrás da vila existe da menor à maior cidade, com trilha;
@@ -61,6 +65,7 @@ func _run() -> void:
 				["sequencia", _check_light_sequence.bind(place)],
 				["horas", _check_hours.bind(place)],
 				["mata", _check_levels.bind(place)],
+				["acabamento", _check_finish.bind(place)],
 				["caminhos", _check_crew_ways.bind(place)],
 				["montanha", _check_mountain.bind(place)],
 				["cidade", _check_city],
@@ -187,7 +192,7 @@ func _home_of(app_id: int) -> Node3D:
 
 ## O que se vê de fora: [janela forte, fumaça, lampiões com luz, geada, neve na porta], à noite.
 func _look(house: Node3D) -> Array:
-	return [house._glass_material.emission_energy_multiplier > 1.0, house._smoke.visible and house._smoke.emitting,
+	return [house._glass_material.get_shader_parameter("glow") > 1.0, house._smoke.visible and house._smoke.emitting,
 			house._lights.filter(func(l: Light3D) -> bool: return l.visible and l.light_energy > 1.0).size(),
 			house._cover_material.get_shader_parameter("frost"),
 			house._door_snow.any(func(snow: Node3D) -> bool: return snow.visible)]
@@ -545,6 +550,78 @@ func _check_details(place: PlaceSpec) -> void:
 	village.free()
 
 
+# --- O acabamento (26.14) -----------------------------------------------------
+
+## A mesma vila nas três qualidades: o que muda entre elas é a quantidade de enfeite.
+func _check_finish(place: PlaceSpec) -> void:
+	print("\n== o acabamento ==")
+	# Um shader que não compila deixa a peça branca e lisa, e nada mais reclama: ele fica sem uniforms.
+	for file: String in DirAccess.get_files_at("res://worlds/city/village"):
+		if file.ends_with(".gdshader"):
+			_check("%s compila" % file, not (load("res://worlds/city/village/" + file) as Shader).get_shader_uniform_list().is_empty())
+	for level: String in ["leve", "media", "alta"]:
+		_games(8, 4)
+		var village := _build(place, HALVES[1], level)
+		var plan: VillagePlan = village.get_plan()
+		var problems := _ground_problems(village, plan)
+		for tree: Transform3D in village.get_trees().get_transforms():
+			if absf(tree.origin.y - village.slope_height(Vector2(tree.origin.x, tree.origin.z))) > 0.01:
+				problems.append("árvore fora do chão em %s" % tree.origin)
+				break
+
+		var castle: Node3D = village.get_castle()
+		var stone: ShaderMaterial = VillageKit.material("MI_Plaster")
+		var seen: Array = []
+		for night: float in [0.0, 1.0]:
+			village.set_night(night)
+			seen.append([stone.get_shader_parameter("bounce"), castle._halo.albedo_color.a, castle._flame.get_shader_parameter("strength")])
+		if seen[0][0] <= 0.0 or seen[1][0] != 0.0:
+			problems.append("a luz da neve nas fachadas: %s" % [seen])
+		if seen[0][1] != 0.0 or seen[1][1] <= 0.5 or seen[0][2] <= 0.0 or seen[1][2] <= seen[0][2]:
+			problems.append("o farol: %s" % [seen])
+		var bells := castle.find_children("Bell*", "AudioStreamPlayer3D", true, false)
+		if bells.size() != 2 or not bells.all(func(bell: AmbientEmitter) -> bool:
+				return bell.bus == &"Ambiente" and bell.interval.x >= 30.0 and bell.max_distance > plan.path.get_baked_length()):
+			problems.append("os sinos (%d)" % bells.size())
+		if village._houses.size() != plan.houses.size() or village.get_node_or_null("YardEdge") == null:
+			problems.append("falta casa ou a beirada do largo")
+		_check("%s %s" % [level, "" if problems.is_empty() else problems], problems.is_empty())
+		village.free()
+		await process_frame
+
+
+## O chão desenhado: plano onde se anda, a encosta dos dois lados, e branco até a montanha.
+func _ground_problems(village: Node3D, plan: VillagePlan) -> Array[String]:
+	var problems: Array[String] = []
+	var ground: MeshInstance3D = village.get_node("Snow")
+	var arrays := (ground.mesh as ArrayMesh).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var highest := {-1.0: 0.0, 1.0: 0.0}
+	# A cor do vértice é linear: em sRGB, a borda saía mais clara que o chão de fora, com quina reta.
+	var border := 1.0
+	for color: Color in colors:
+		border = minf(border, color.r)
+	if border > 0.04:
+		problems.append("a borda da neve é mais clara que o chão de fora (%.3f)" % border)
+	for i: int in points.size():
+		var at := points[i]
+		highest[1.0 if at.x > 0.0 else -1.0] = maxf(highest[1.0 if at.x > 0.0 else -1.0], at.y)
+		if absf(at.x) <= plan.area.size.x / 2.0:
+			if absf(at.y - village.GROUND_TOP) > 0.001:
+				problems.append("o chão da vila sobe em %s" % at)
+				break
+			if colors[i].r < 0.99:
+				problems.append("o chão da vila escurece em %s" % at)
+				break
+		if (at.z == plan.trail_start.z or at.z == plan.gate.place.origin.z) and absf(at.y - village.GROUND_TOP) > 0.001:
+			problems.append("a encosta não acaba na borda, em %s" % at)
+			break
+	if highest[1.0] < 8.0 or highest[-1.0] < 8.0:
+		problems.append("a encosta é baixa: %s" % highest)
+	return problems
+
+
 # --- Por onde a equipe da luz anda (26.12) -----------------------------------
 
 ## Conferido contra os corpos do mundo, e não contra a conta que a vila faz.
@@ -796,6 +873,9 @@ func _check_city() -> void:
 	_check("a mureta tem um vão só, o do portão", _barriers(city) == 5)
 	_check("o mapa conhece o chão da vila", city._map.zone_rects(PLACE_ID).any(
 			func(zone: Rect2) -> bool: return zone.is_equal_approx(plan.area)))
+	var air: Node = city.get_node("BiomeAtmosphere_%s" % PLACE_ID)
+	_check("o vento da montanha se ouve na vila", plan.houses.all(func(lot: VillagePlan.Lot) -> bool:
+			return air.wind_weights(lot.front()).x == 1.0))
 	_check("nenhum prédio do bairro na grade", not city._district_cells.has(PLACE_ID)
 			and city.get_node_or_null("DistrictGate_%s" % PLACE_ID) == null)
 

@@ -1,6 +1,7 @@
 // As peças da vila com NEVE por cima (Fase 26.3): a textura da peça (pelo UV
-// dela) e, onde a face olha para cima, a mesma neve do chão. A borda da neve é
-// quebrada por ruído, para o telhado mostrar telha em pedaços.
+// dela) e, onde a face olha para cima, a mesma neve do chão. A neve afina aos poucos, por
+// ruído, até o telhado mostrar telha em pedaços (26.14: sem borda dura).
+// De dia, a fachada na sombra recebe a luz que a neve do chão devolve (26.14).
 // Serve a todos os materiais do kit; quem escolhe os valores é o VillageKit.
 shader_type spatial;
 
@@ -23,11 +24,16 @@ uniform float snow = 0.5;
 uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 snow_tint : source_color = vec3(0.737, 0.773, 0.824);
 uniform float snow_meters = 3.0;
+// A luz do sol que a neve do chão devolve para cima. 0 à noite (VillageKit.set_day).
+uniform vec3 bounce_color : source_color = vec3(0.80, 0.88, 1.0);
+uniform float bounce = 0.0;
 
 // Uma face mais em pé que isto (ou virada para baixo) não segura neve nenhuma.
 const float STEEPEST = 0.12;
 // O cinza do meio do entalhe: o que é mais claro que ele clareia, o resto escurece.
 const float SHADE_MIDDLE = 0.36;
+// A que altura (m) a luz devolvida pela neve já caiu à metade, mais ou menos.
+const float BOUNCE_HEIGHT = 9.0;
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -67,23 +73,36 @@ void fragment() {
 	vec3 color = texture(albedo_map, uv).rgb * tint * instance_tint;
 	color *= mix(1.0, clamp(texture(shade_map, UV).r / SHADE_MIDDLE, 0.35, 1.5), shade_amount);
 
-	// COLOR.r = 0 nas ripas finas demais para segurar neve (tools/gerar_pecas_vila.py).
-	float patches = noise(world_position * 0.9) * 0.65 + noise(world_position * 3.7) * 0.35;
-	float cover = smoothstep(0.0, 0.14, normal.y - (1.0 - snow) + (patches - 0.5) * 0.75);
 	// A normal suavizada mente nas quinas: embaixo do beiral, a ponta da telha
 	// parecia virada para cima. Quem decide é a face de verdade.
 	vec3 face = normalize(cross(dFdy(world_position), dFdx(world_position)));
-	cover *= step(STEEPEST, min(face.y, normal.y)) * step(0.001, snow) * COLOR.r * open_sky;
-
-	// A neve olhada pelos três lados, para não esticar no telhado inclinado.
-	vec3 side = pow(abs(normal), vec3(4.0));
-	side /= side.x + side.y + side.z;
 	vec3 at = world_position / snow_meters;
-	vec3 white = texture(snow_albedo, at.zy).rgb * side.x + texture(snow_albedo, at.xz).rgb * side.y
-			+ texture(snow_albedo, at.xy).rgb * side.z;
+	vec3 at_dx = dFdx(at);
+	vec3 at_dy = dFdy(at);
+	float up = normal.y - (1.0 - snow);
+	float cover = 0.0;
+	vec3 white = vec3(0.0);
+	// A maior parte da vila é parede em pé, sem neve nenhuma: ali não se faz conta nem se lê
+	// textura (as manchas somam no máximo 0,31 a "up"). COLOR.r = 0 nas ripas finas demais
+	// para segurar neve (tools/gerar_pecas_vila.py).
+	if (up > -0.41 && min(face.y, normal.y) >= STEEPEST && snow * COLOR.r * open_sky > 0.001) {
+		float patches = noise(world_position * 0.9) * 0.65 + noise(world_position * 3.7) * 0.35;
+		// Onde a neve é fina, ela fica primeiro no baixo da telha, que é a parte escura dela.
+		float relief = dot(color, vec3(0.333)) * 0.5;
+		cover = smoothstep(-0.10, 0.26, up + (patches - 0.5) * 0.62 - relief * 0.5) * COLOR.r * open_sky;
+		// A neve olhada pelos três lados, para não esticar no telhado inclinado.
+		vec3 side = pow(abs(normal), vec3(4.0));
+		side /= side.x + side.y + side.z;
+		white = textureGrad(snow_albedo, at.zy, at_dx.zy, at_dy.zy).rgb * side.x
+				+ textureGrad(snow_albedo, at.xz, at_dx.xz, at_dy.xz).rgb * side.y
+				+ textureGrad(snow_albedo, at.xy, at_dx.xy, at_dy.xy).rgb * side.z;
+	}
 
 	ALBEDO = mix(color, white * snow_tint, cover);
 	ROUGHNESS = mix(roughness, 0.85, cover);
 	NORMAL_MAP = texture(normal_map, carved_normal ? UV : uv).rgb;
 	NORMAL_MAP_DEPTH = mix(1.0, 0.25, cover);
+	// O chão branco clareia o que olha para o lado ou para baixo, mais perto dele.
+	float faces_ground = clamp(0.5 - 0.5 * normal.y, 0.0, 1.0);
+	EMISSION = ALBEDO * bounce_color * bounce * faces_ground * open_sky / (1.0 + max(world_position.y, 0.0) / BOUNCE_HEIGHT);
 }

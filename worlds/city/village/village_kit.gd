@@ -33,6 +33,8 @@ const SNOW_FOLDER: String = "Snow010A"
 const SNOW_METERS: float = 3.0
 const SNOW_TINT: Color = Color(0.737, 0.773, 0.824)
 const SNOW_RELIEF: float = 1.6
+## A força, ao meio-dia, da luz que a neve do chão devolve para as fachadas.
+const SNOW_BOUNCE: float = 0.55
 const IRON_COLOR: Color = Color(0.07, 0.07, 0.08)
 
 const SNOW_SHADER: Shader = preload("res://worlds/city/village/village_snow.gdshader")
@@ -102,6 +104,13 @@ static func snow_material() -> Material:
 		snow.normal_scale = SNOW_RELIEF
 		_materials[SNOW_FOLDER] = snow
 	return _materials[SNOW_FOLDER]
+
+
+## 1 = dia, 0 = noite: quanto a neve do chão clareia as fachadas. Os materiais são os mesmos
+## para a vila toda, então basta um aviso.
+static func set_day(day: float) -> void:
+	for name: String in MATERIALS:
+		(material(name) as ShaderMaterial).set_shader_parameter("bounce", SNOW_BOUNCE * day)
 
 
 static func _load_pieces() -> void:

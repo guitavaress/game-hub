@@ -44,8 +44,21 @@ const PATH_TOP: float = 0.03
 const PATH_DRAWN: float = 7.8
 const PATH_END: float = 3.6
 const PATH_TAPER: float = 9.0
-## A neve do chão escurece até a cor do chão de fora nesta faixa (m).
-const SNOW_FADE: float = 24.0
+## A neve do chão escurece até a cor do chão de fora nesta faixa, e a borda entra e sai até
+## este tanto (m). A malha do chão tem quadrados deste lado.
+const SNOW_FADE: float = 30.0
+const SNOW_WOBBLE: float = 34.0
+const GROUND_CELL: float = 8.0
+## A cor média da textura da neve (Snow010A, linear).
+const SNOW_TEXTURE_LIGHT: Color = Color(0.735, 0.86, 0.973)
+## A encosta dos lados: onde ela começa, a que distância dali fica o alto, e a altura (m).
+const SLOPE_FROM: float = 64.0
+const SLOPE_CREST: float = 42.0
+const SLOPE_HEIGHT: float = 13.0
+## A neve do largo sobre o asfalto: quanto a faixa entra na neve e na rua, e a altura (m).
+const YARD_EDGE_IN: float = 2.4
+const YARD_EDGE: float = 3.4
+const YARD_EDGE_TOP: float = 0.045
 ## O vão da mureta, entre as duas torres do portão (m).
 const GATE_OPENING: float = 8.4
 const GATE_TOWER_X: float = 6.4
@@ -71,8 +84,10 @@ const WOOD_TINT: Color = Color(0.55, 0.38, 0.26)
 
 ## A mata: uma árvore por quadrado deste lado (m), sorteada dentro dele.
 const FOREST_STEP: float = 5.0
-## Até onde ela vai, para fora da mureta de pedra, ficando mais rala (m do meio).
+## Até onde ela vai, para fora da mureta de pedra, subindo a encosta (m do meio), e quanto dela
+## sobra lá no alto.
 const FOREST_REACH: float = 112.0
+const FOREST_FAR: float = 0.55
 ## Quantos metros da mata entram por chamada: uma fileira de células do TreeModel.
 const FOREST_ROW: float = 32.0
 const TREE_PATH_GAP: float = 7.5
@@ -107,6 +122,7 @@ const CREW_CASTLE_HOOK: Vector3 = Vector3(1.0, 2.62, -0.2)
 ## A pedra das caixas (ameias, mureta), perto do bege das paredes do kit.
 const STONE_TINT: Color = Color(0.80, 0.72, 0.60)
 
+const SNOW_EDGE_SHADER: Shader = preload("res://worlds/city/village/village_snow_edge.gdshader")
 const PATH_SHADER: Shader = preload("res://worlds/city/village/village_path.gdshader")
 
 ## O arquivo dos moradores. Só os testes e as fotos com jogos falsos trocam, para não escrever
@@ -135,7 +151,7 @@ var _batch: VillageKit.Batch = VillageKit.Batch.new()
 ## Os vidros das janelas das torres e os dos lampiões, que acendem com a hora.
 var _window_batch: VillageKit.Batch = VillageKit.Batch.new()
 var _lamp_batch: VillageKit.Batch = VillageKit.Batch.new()
-var _window_glass: StandardMaterial3D
+var _window_glass: ShaderMaterial
 var _lamp_glass: StandardMaterial3D
 var _stone: Material
 var _trees: TreeModel
@@ -212,7 +228,7 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	set_process(false)  # já aqui: entre este quadro e o primeiro passo ainda não há moradores
 
 	_stone = BiomeBuilder.snow_cover_material(biome, biome.path_folder, STONE_TINT, BiomeBuilder.ARCH_METERS)
-	_window_glass = _glass_material(VillageHouse.GLASS_COLOR, VillageHouse.WINDOW_LIT_COLOR)
+	_window_glass = VillageHouse.window_glass()
 	_lamp_glass = _glass_material(VillageHouse.LAMP_COLOR.darkened(0.6), VillageHouse.LAMP_COLOR)
 	_castle = VillageCastle.new()
 	add_child(_castle)
@@ -222,7 +238,7 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 		reserve(lot.place, lot.size)
 	reserve(_crew_castle_place(), Vector2(8.0, 10.0))
 
-	_steps = [_move_in, _receive, _build_ground, _build_path, _build_gate, _build_limits]
+	_steps = [_move_in, _receive, _build_ground, _build_yard_edge, _build_path, _build_gate, _build_limits]
 	for i: int in _plan.houses.size():
 		_steps.append(_build_house.bind(i))
 	for i: int in _plan.back_houses.size():
@@ -293,7 +309,9 @@ func set_windows(amount: float) -> void:
 
 func _apply_night() -> void:
 	var evening := maxf(_night, _windows * 0.8)
-	_window_glass.emission_energy_multiplier = lerpf(VillageHouse.WINDOW_DAY, VillageHouse.WINDOW_LIT, evening)
+	VillageKit.set_day(1.0 - evening)
+	_castle.set_evening(evening)
+	_window_glass.set_shader_parameter("glow", lerpf(VillageHouse.WINDOW_DAY, VillageHouse.WINDOW_LIT, evening))
 	_lamp_glass.emission_energy_multiplier = lerpf(VillageHouse.LAMP_GLOW_DAY, VillageHouse.LAMP_GLOW_NIGHT, evening)
 	for i: int in _lights.size():
 		_lights[i].light_energy = _energies[i] * evening
@@ -499,8 +517,9 @@ func stone() -> Material:
 
 
 ## Uma torre quadrada de dois módulos de lado, com janelas estreitas nos andares
-## ímpares e o telhado em ponta. "scale" aumenta a pedra junto.
-func add_tower(place: Transform3D, floors: int, tower_scale: float = 1.0) -> void:
+## ímpares e o telhado em ponta. "scale" aumenta a pedra junto; "open_top" levanta o telhado,
+## deixando um vão embaixo dele (m).
+func add_tower(place: Transform3D, floors: int, tower_scale: float = 1.0, open_top: float = 0.0) -> void:
 	var scaled := place * Transform3D(Basis.from_scale(Vector3.ONE * tower_scale), Vector3.ZERO)
 	for level: int in floors:
 		for side: int in 4:
@@ -516,7 +535,7 @@ func add_tower(place: Transform3D, floors: int, tower_scale: float = 1.0) -> voi
 			_batch.add(&"Corner_ExteriorWide_Brick", scaled * Transform3D(Basis(Vector3.UP, (corner - 1) * PI / 2.0),
 					Vector3(spot.x, level * VillageKit.FLOOR_HEIGHT, spot.y)))
 	var height := floors * VillageKit.FLOOR_HEIGHT
-	_batch.add(&"Roof_Tower_RoundTiles", scaled * Transform3D(Basis.IDENTITY, Vector3(0.0, height, 0.0)))
+	_batch.add(&"Roof_Tower_RoundTiles", scaled * Transform3D(Basis.IDENTITY, Vector3(0.0, height + open_top / tower_scale, 0.0)))
 	var side_length := (VillageKit.MODULE * 2.0 + 0.3) * tower_scale
 	add_solid(place * Transform3D(Basis.IDENTITY, Vector3(0.0, height * tower_scale / 2.0, 0.0)),
 			Vector3(side_length, height * tower_scale, side_length))
@@ -545,11 +564,16 @@ func add_solid(place: Transform3D, size: Vector3) -> void:
 	_block(place, Vector2(size.x, size.z))
 
 
-## Um lampião pendurado em "hook", com a luz dele. Sem sombra e de alcance curto.
+## Um lampião pendurado em "hook", com a luz dele.
 func add_lantern(hook: Transform3D, energy: float, reach: float, lantern_scale: float = VillageHouse.LAMP_SCALE) -> void:
 	var place := hook * Transform3D(Basis.from_scale(Vector3.ONE * lantern_scale), Vector3.ZERO)
 	_batch.add_mesh(VillageKit.lantern(), place)
 	_lamp_batch.add_mesh(TrailModels.mesh("lookout/lantern", "glass"), place)
+	add_light(hook * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.35 * lantern_scale, 0.05)), energy, reach)
+
+
+## Uma luz que acende à noite. Sem sombra e de alcance curto; longe, ela se apaga.
+func add_light(place: Transform3D, energy: float, reach: float) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = VillageHouse.LIGHT_COLOR
 	light.omni_range = reach
@@ -558,7 +582,7 @@ func add_lantern(hook: Transform3D, energy: float, reach: float, lantern_scale: 
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = VillageHouse.LIGHT_FADE_BEGIN
 	light.distance_fade_length = VillageHouse.LIGHT_FADE_LENGTH
-	light.position = hook * Vector3(0.0, -0.35 * lantern_scale, 0.05)
+	light.position = place.origin
 	add_child(light)
 	_lights.append(light)
 	_energies.append(energy)
@@ -607,31 +631,44 @@ static func _glass_material(albedo: Color, glow: Color) -> StandardMaterial3D:
 # --- O chão ------------------------------------------------------------------
 
 ## A neve da mureta até a montanha, abrindo para os lados como ela, com colisão e a
-## marca dos passos. Nas pontas, a cor chega à do chão de fora: sem corte reto.
+## marca dos passos. No meio ela é plana; depois da mureta de pedra sobe a ENCOSTA, coberta
+## de pinheiros, que esconde o fim do mundo de quem está na vila (26.14). Nas pontas, a cor
+## chega à do chão de fora numa borda torta: sem corte reto.
 func _build_ground() -> void:
 	var near_z := -_half
 	var far_z := _plan.trail_start.z
-	var near_x := maxf(_half, FOREST_REACH)
-	var far_x := -far_z
-	var dark := CitySkyline.OUTSKIRTS_COLOR
+	var last := ceili((-far_z + SNOW_FADE + SNOW_WOBBLE) / GROUND_CELL)
+	var rows := ceili((near_z - far_z) / GROUND_CELL)
+	var wobble := FastNoiseLite.new()
+	wobble.seed = LAYOUT_SEED
+	wobble.frequency = 0.02
+	# A cor do vértice é linear e multiplica a da neve: descontada, a borda fica igual ao chão de fora.
+	var snow_color := BiomeBuilder.snow_tint(_biome.ground_tint).srgb_to_linear() * SNOW_TEXTURE_LIGHT
+	var outside := CitySkyline.OUTSKIRTS_COLOR.srgb_to_linear()
+	var dark := Color(outside.r / snow_color.r, outside.g / snow_color.g, outside.b / snow_color.b)
+	# Os pontos já sem neve e sem encosta: um quadrado só deles não entra na malha.
+	var bare: Array[bool] = []
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Cada coluna: o x perto da cidade, o x lá no fundo, a cor na linha da mureta (só
-	# a frente da cidade é branca nela) e a cor no resto.
-	var columns: Array[Array] = [
-		[-near_x - SNOW_FADE, -far_x - SNOW_FADE, dark, dark], [-near_x, -far_x, dark, Color.WHITE],
-		[-_half - 1.0, -_half - 1.0, Color.WHITE, Color.WHITE], [_half + 1.0, _half + 1.0, Color.WHITE, Color.WHITE],
-		[near_x, far_x, dark, Color.WHITE], [near_x + SNOW_FADE, far_x + SNOW_FADE, dark, dark]]
-	var rows: Array[float] = [0.0, SNOW_FADE / (near_z - far_z), 1.0]
-	for column: Array in columns:
-		for row: float in rows:
-			tool.set_normal(Vector3.UP)
-			tool.set_color(column[2] if row == 0.0 else column[3])
-			tool.add_vertex(Vector3(lerpf(column[0], column[1], row), GROUND_TOP, lerpf(near_z, far_z, row)))
-	for i: int in columns.size() - 1:
-		for j: int in rows.size() - 1:
-			for index: int in [0, 1, 3, 3, 1, 4]:
-				tool.add_index(i * 3 + j + index)
+	for row: int in rows + 1:
+		var z := lerpf(near_z, far_z, float(row) / rows)
+		for column: int in range(-last, last + 1):
+			var at := Vector2(column * GROUND_CELL, z)
+			var slope := Vector2(slope_height(at + Vector2(1.0, 0.0)) - slope_height(at - Vector2(1.0, 0.0)),
+					slope_height(at + Vector2(0.0, 1.0)) - slope_height(at - Vector2(0.0, 1.0))) / 2.0
+			tool.set_normal(Vector3(-slope.x, 1.0, -slope.y).normalized())
+			var white := _snow_left(at, wobble.get_noise_2dv(at) * SNOW_WOBBLE)
+			tool.set_color(dark.lerp(Color.WHITE, white))
+			bare.append(white == 0.0 and slope_height(at) == 0.0)
+			tool.add_vertex(Vector3(at.x, GROUND_TOP + slope_height(at), at.y))
+	var width := last * 2 + 1
+	for row: int in rows:
+		for column: int in width - 1:
+			var corner := row * width + column
+			if bare[corner] and bare[corner + 1] and bare[corner + width] and bare[corner + width + 1]:
+				continue
+			for index: int in [0, width, 1, 1, width, width + 1]:
+				tool.add_index(corner + index)
 	var snow := BiomeBuilder.ground_material(_biome).duplicate() as StandardMaterial3D
 	snow.vertex_color_use_as_albedo = true
 	var ground := MeshInstance3D.new()
@@ -652,6 +689,66 @@ func _build_ground() -> void:
 	shape.position = Vector3(0.0, GROUND_TOP - 0.5, _plan.area.get_center().y)
 	body.add_child(shape)
 	add_child(body)
+
+
+## Quanto de neve há neste ponto: 1 = branco, 0 = a cor do chão de fora. Só a frente da cidade
+## é branca na linha da mureta; os lados abrem com a montanha. "push" entorta a borda (m).
+func _snow_left(at: Vector2, push: float) -> float:
+	var share := inverse_lerp(-_half, _plan.trail_start.z, at.y)
+	var side := lerpf(maxf(_half, FOREST_REACH), -_plan.trail_start.z, share)
+	var white := 1.0 - smoothstep(0.0, SNOW_FADE, absf(at.x) - side + push)
+	if absf(at.x) > _half + 1.0:
+		white *= smoothstep(0.0, SNOW_FADE, -_half - at.y + push * 0.5)
+	return white
+
+
+## A altura da encosta dos lados acima do chão da vila (m): 0 na vila, na mureta da cidade e no
+## pé da montanha.
+func slope_height(at: Vector2) -> float:
+	var out := absf(at.x) - SLOPE_FROM
+	if out <= 0.0:
+		return 0.0
+	var rise := smoothstep(0.0, SLOPE_CREST, out) * (1.0 - smoothstep(SLOPE_CREST + 8.0, SLOPE_CREST + 44.0, out))
+	var along := smoothstep(4.0, 34.0, -_half - at.y) * smoothstep(6.0, 46.0, at.y - _plan.trail_start.z)
+	var waves := 1.0 + 0.22 * sin(at.y * 0.061 + signf(at.x) * 1.9) + 0.12 * sin(at.y * 0.137 + at.x * 0.05)
+	return SLOPE_HEIGHT * rise * along * waves
+
+
+## A neve do largo entrando no asfalto das três ruas em volta: uma faixa por cima do encontro.
+func _build_yard_edge() -> void:
+	var side := CityLayout.BLOCK_SIZE / 2.0
+	var near := VillagePlan.PATH_START_Z
+	var yard := Rect2(-side, -_half, side * 2.0, _half + near)
+	# As duas ruas dos lados e a da praça, que leva os cantos.
+	var strips: Array[Rect2] = [Rect2(-side - YARD_EDGE, -_half, YARD_EDGE + YARD_EDGE_IN, yard.size.y - YARD_EDGE_IN),
+			Rect2(side - YARD_EDGE_IN, -_half, YARD_EDGE + YARD_EDGE_IN, yard.size.y - YARD_EDGE_IN),
+			Rect2(-side - YARD_EDGE, near - YARD_EDGE_IN, (side + YARD_EDGE) * 2.0, YARD_EDGE + YARD_EDGE_IN)]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	tool.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
+	for strip: Rect2 in strips:
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1)]:
+			var spot := strip.position + strip.size * corner
+			tool.add_vertex(Vector3(spot.x, YARD_EDGE_TOP, spot.y))
+	var textures := CityDecor.pbr_textures(_biome.ground_folder)
+	var material := ShaderMaterial.new()
+	material.shader = SNOW_EDGE_SHADER
+	material.set_shader_parameter("snow_albedo", textures["albedo"])
+	material.set_shader_parameter("snow_normal", textures["normal"])
+	# O largo é uma "rua coberta" do bioma: a faixa tem o mesmo tom e o mesmo relevo dela.
+	material.set_shader_parameter("snow_tint", BiomeBuilder.street_material(_biome).albedo_color)
+	material.set_shader_parameter("normal_strength", _biome.ground_normal_strength)
+	material.set_shader_parameter("inset", YARD_EDGE_IN - 0.4)
+	material.set_shader_parameter("snow_meters", _biome.ground_meters)
+	material.set_shader_parameter("yard", Vector4(yard.get_center().x, yard.get_center().y, yard.size.x / 2.0, yard.size.y / 2.0))
+	material.set_shader_parameter("reach", YARD_EDGE)
+	var edge := MeshInstance3D.new()
+	edge.name = "YardEdge"
+	edge.mesh = tool.commit()
+	edge.material_override = material
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(edge)
 
 
 ## Uma fita de pedra que segue a curva, do largo até a trilha.
@@ -1009,7 +1106,7 @@ func _build_forest(from_z: float) -> void:
 		while x < FOREST_REACH:
 			var spot := Vector2(x + rng.randf() * FOREST_STEP, z - rng.randf() * FOREST_STEP)
 			var tree := _make_tree(rng, spot, pine)
-			var keep := rng.randf() < _amount * lerpf(1.0, 0.3, smoothstep(LIMIT_X, FOREST_REACH, absf(spot.x)))
+			var keep := rng.randf() < _amount * lerpf(1.0, FOREST_FAR, smoothstep(LIMIT_X, FOREST_REACH, absf(spot.x)))
 			x += FOREST_STEP
 			if keep and _is_free(spot, to_z, tree.basis.x.length() * _trees.crown_radius()):
 				trees.append(tree)
@@ -1030,7 +1127,7 @@ func _pine() -> ScatterSpec:
 func _make_tree(rng: RandomNumberGenerator, spot: Vector2, pine: ScatterSpec) -> Transform3D:
 	var height := rng.randf_range(pine.height_range.x, pine.height_range.y)
 	var turn := Basis(Vector3.UP, rng.randf() * TAU)
-	return Transform3D(turn * Basis.from_scale(Vector3.ONE * height / _trees.model_height()), Vector3(spot.x, 0.0, spot.y))
+	return Transform3D(turn * Basis.from_scale(Vector3.ONE * height / _trees.model_height()), Vector3(spot.x, slope_height(spot), spot.y))
 
 
 ## As duas fileiras do largo. A estação do metrô fica no começo dele, sem árvore.

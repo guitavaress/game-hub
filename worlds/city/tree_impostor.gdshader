@@ -33,6 +33,10 @@ uniform float near_band = 4.0;
 // 19.3: quanto a distância da troca de cada árvore varia (fração, para cada
 // lado; a mesma conta do tree_model.gdshader).
 uniform float near_jitter = 0.0;
+// 26.14: a luz que atravessa as folhas e o reflexo do céu. O bosque denso usa os do modelo
+// (tree_model.gdshader): lá a troca é perto, e a foto parecia mais clara que a árvore.
+uniform vec3 leaf_light = vec3(0.25, 0.3, 0.2);
+uniform float shine = 0.5;
 
 varying flat float frame;
 // 0 = o modelo desenha esta cópia; 1 = a impostora (só com near_hide > 0).
@@ -94,7 +98,8 @@ void fragment() {
 	// Normal um pouco para cima: a copa pega o sol de cima; e um pouco de luz
 	// "atravessando" as folhas quando o sol está atrás.
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.5));
-	BACKLIGHT = vec3(0.25, 0.3, 0.2) * tint;
+	BACKLIGHT = leaf_light * tint;
+	SPECULAR = shine;
 	// Na faixa da troca: os pontos do modelo saem daqui.
 	if (near_hide > 0.0 && tree_swap_dither(FRAGCOORD.xy) >= far_weight) {
 		discard;
