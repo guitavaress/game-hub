@@ -158,7 +158,7 @@ func _test_dark_door() -> void:
 
 func _test_hold() -> void:
 	print("== segurar E ==")
-	var shelf: GDScript = load("res://worlds/home/library_shelf.gd")
+	var shelf: GDScript = load("res://components/library_shelf/library_shelf.gd")
 	_new_portal()
 	_check("o mesmo tempo da estante", portal.INSTALL_HOLD_SECONDS == shelf.HOLD_SECONDS)
 	_check("o ponto da mão fica na porta, à altura da mão", portal.hand_point.global_position.y > 0.9

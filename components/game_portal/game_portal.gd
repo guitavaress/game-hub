@@ -56,8 +56,8 @@ const RETURN_FADE_TIME: float = 0.8
 ## Distância entre amigos lado a lado, e quantos cabem por fileira.
 const FRIEND_SPACING: float = 1.5
 const FRIENDS_PER_ROW: int = 6
-## Segundos segurando E até pedir a instalação (o mesmo tempo da estante da casa).
-const INSTALL_HOLD_SECONDS: float = 1.2
+## Segundos segurando E até pedir a instalação.
+const INSTALL_HOLD_SECONDS: float = InstallHold.SECONDS
 ## Onde a mão alcança a porta que instala: a altura de uma maçaneta (m).
 const HAND_SPOT: Vector3 = Vector3(0.0, 1.05, 0.0)
 
@@ -79,8 +79,14 @@ const CHARGE_VOLUME_DB: Vector2 = Vector2(-20.0, -6.0)
 ## lugar). O -Z entra na porta, como o AvatarHand espera. Hoje quem pede é a mira; a
 ## VR vai pedir por aqui.
 var hand_point: Marker3D = null
+## A regra de segurar E para instalar (a mesma da estante).
+var _install_hold := InstallHold.new()
 ## A janela do hub está na frente? Só os testes trocam.
-var focus_checker: Callable = func() -> bool: return DisplayServer.window_is_focused()
+var focus_checker: Callable:
+	get:
+		return _install_hold.focus_checker
+	set(value):
+		_install_hold.focus_checker = value
 
 ## Bonequinhos dos amigos jogando este jogo agora.
 var _friend_npcs: Array[FriendNpc] = []
@@ -96,11 +102,6 @@ var _waiting_for_game: bool = false
 var _last_ratio: float = 0.0
 ## Último estado avisado em state_changed. Serve só para não repetir o aviso.
 var _last_state: State = State.READY
-## A SEGURADA do E: o círculo está na tela por causa desta porta; ele encheu; ou a
-## segurada não vale (só soltar e segurar de novo resolve).
-var _hold_shown: bool = false
-var _hold_filled: bool = false
-var _hold_refused: bool = false
 var _charge_sound: AudioStreamPlayer3D
 var _enter_sound: AudioStreamPlayer
 
@@ -122,7 +123,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_on_install_hold(0.0)  # a porta que some no meio não deixa o círculo na tela
+	_install_hold.cancel()  # a porta que some no meio não deixa o círculo na tela
 
 
 func _process(delta: float) -> void:
@@ -184,9 +185,13 @@ func _build_sounds() -> void:
 ## qualquer caminho: pedido daqui, começado na Steam, cancelado, desinstalado por fora
 ## ou terminado com o hub dormindo.
 func get_state() -> State:
-	if not installable:
-		return State.READY
-	match InstallWatch.state_of(app_id):
+	return state_of(app_id) if installable else State.READY
+
+
+## Como está um jogo agora, nos três estados de uma porta. Serve também a quem mostra
+## jogos sem ser um portal (a estante).
+static func state_of(game_id: int) -> State:
+	match InstallWatch.state_of(game_id):
 		InstallWatch.State.READY:
 			return State.READY
 		InstallWatch.State.NONE, InstallWatch.State.REQUESTED:
@@ -218,43 +223,6 @@ func _build_install_target() -> void:
 	add_child(hand_point)
 
 
-## Dá para pedir agora? Com a janela da Steam na frente, não: o controle continua
-## chegando ao hub, e o botão apertado lá pediria de novo aqui.
-func _can_ask_install() -> bool:
-	return app_id > 0 and get_state() == State.NOT_INSTALLED and focus_checker.call()
-
-
-## O E está sendo segurado (0 = acabou: soltou, desviou o olhar ou encheu). Se num
-## momento dela não dava para pedir, a segurada inteira não vale: quem volta da janela
-## da Steam com o botão ainda apertado não pede nada sem querer.
-func _on_install_hold(ratio: float) -> void:
-	if ratio <= 0.0:
-		_hold_refused = false
-	else:
-		_hold_refused = _hold_refused or not _can_ask_install()
-		if _hold_refused:
-			ratio = 0.0
-		_hold_filled = ratio >= 1.0
-	if ratio <= 0.0 and not _hold_shown:
-		return
-	_hold_shown = ratio > 0.0
-	ScreenFade.set_door_charge(ratio, get_game_name(),
-			GameCategories.get_neon_color(GameCategories.get_category_id(app_id)),
-			InputDevice.fill("solte {interact} para cancelar"), true)
-
-
-## A segurada encheu. Se a pessoa fechou a janela da Steam sem confirmar, segurar de
-## novo a abre outra vez.
-func _on_install_asked(player: Player) -> void:
-	if not _hold_filled:
-		return  # a segurada não valia
-	_hold_filled = false
-	if InstallWatch.request(app_id):
-		return
-	player.get_hud().show_report("Não consegui pedir a instalação de %s\n" % get_game_name()
-			+ "Abra a Steam e tente de novo.", Toast.Kind.ERROR)
-
-
 ## O alvo do olhar da porta que instala: o LookArea, respondendo ao "segurar E" (o
 ## contrato está no Player._update_interact). Fica no LookArea, e não no portal, porque
 ## os amigos na porta são filhos do portal: olhar para um deles e segurar E pediria a
@@ -266,10 +234,10 @@ class InstallTarget extends Area3D:
 		return INSTALL_HOLD_SECONDS
 
 	func set_hold(ratio: float) -> void:
-		portal._on_install_hold(ratio)
+		portal._install_hold.hold(ratio, portal.app_id, portal.get_game_name())
 
 	func interact(player: Node) -> void:
-		portal._on_install_asked(player as Player)
+		portal._install_hold.ask(portal.app_id, portal.get_game_name(), player as Player)
 
 
 # --- O cartão ----------------------------------------------------------------
