@@ -739,6 +739,7 @@ func _make_city(count: int, without_place: bool) -> Node:
 		for game: SteamGame in games:
 			if root.get_node("GameCategories").get_category_id(game.app_id) == PLACE_ID:
 				store._cache[str(game.app_id)]["tags"] = [Profiles.district("acao").tags[0]]
+		fake.set_account(root, games)  # nem na conta (26.8.1)
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
 	city.play_intro = false
 	root.add_child(city)

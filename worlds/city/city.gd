@@ -306,7 +306,7 @@ func _ready() -> void:
 		_report_progress("Pronto!", 1.0)
 		player.world_loading = false
 		_set_door_progress("")
-		_show_city_state_at_door(games)
+		_show_city_state_at_door()
 		player.get_hud().show_message("A cidade está pronta", "A porta da rua já abre.",
 				Toast.Kind.INFO, -1.0, "", CITY_READY_SOUND, &"Música")
 	else:
@@ -592,6 +592,8 @@ func _update_store_info(games: Array[SteamGame]) -> void:
 
 ## Agrupa os jogos por categoria, na ordem da tabela de categorias.
 ## Devolve uma lista de {"id": "rpg", "games": [SteamGame, ...]} (só bairros com jogos).
+## O bairro com lugar próprio existe também só com jogos da conta, com "games" vazio
+## (26.8.1): as portas dele instalam, e quem não tem nada no disco é quem mais precisa delas.
 func _group_into_districts(games: Array[SteamGame]) -> Array[Dictionary]:
 	var games_by_category: Dictionary[String, Array] = {}
 	for game in games:
@@ -604,6 +606,9 @@ func _group_into_districts(games: Array[SteamGame]) -> Array[Dictionary]:
 	for category_id in GameCategories.get_category_ids():
 		if games_by_category.has(category_id):
 			districts.append({"id": category_id, "games": games_by_category[category_id]})
+		elif _place_of(category_id) != null and OwnedGames.get_games().any(func(game: SteamGame) -> bool:
+				return GameCategories.get_category_id(game.app_id) == category_id):
+			districts.append({"id": category_id, "games": []})
 	return districts
 
 
@@ -907,9 +912,11 @@ static func _metro_plaza_distance(stop: TransitStop) -> float:
 
 
 ## A estação do largo da vila: os jogos prontos, nas casas e na estante do castelo. A porta
-## apagada não conta: "perto" é o que dá para jogar.
+## apagada não conta: "perto" é o que dá para jogar. O título do bairro diz o mesmo número.
 func _describe_yard_stop(stop: TransitStop, village: Village) -> void:
-	stop.detail = "perto da praça · " + _games_near(village.ready_count())
+	var count := village.ready_count()
+	_map.set_games(village.category_id, count)
+	stop.detail = "perto da praça · " + (_games_near(count) if count > 0 else "jogos para instalar")
 
 
 static func _games_near(count: int) -> String:
@@ -1820,11 +1827,15 @@ func _show_startup_messages(player: Player, games: Array[SteamGame]) -> void:
 	var hud := player.get_hud()
 	if not AppConfig.load_problem.is_empty():
 		hud.show_report(AppConfig.load_problem, Toast.Kind.ERROR)
-	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), games.size())
+	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _sectors.size())
 	if not empty_reason.is_empty():
 		var no_steam := SteamLibrary.get_steam_path().is_empty()
 		hud.show_message(empty_reason[0], empty_reason[1],
 				Toast.Kind.ERROR if no_steam else Toast.Kind.INFO, 10.0)
+		return
+	if games.is_empty():
+		hud.show_message("Nenhum jogo instalado na Steam", "O bairro \"%s\" tem jogos da sua conta para instalar." \
+				% GameCategories.get_category_name(_sectors.keys()[0]), Toast.Kind.INFO, 10.0)
 		return
 
 	# Só os que ficaram mesmo em "Outros": para muitos, a conta já diz o bairro.
@@ -1840,11 +1851,11 @@ func _show_startup_messages(player: Player, games: Array[SteamGame]) -> void:
 
 
 ## Por que a cidade ficou vazia: [o que houve, o que fazer], ou [] se ela
-## tem jogos. Serve ao aviso do topo e à placa da porta da casa.
-static func empty_city_reason(steam_path: String, game_count: int) -> PackedStringArray:
+## tem algum bairro. Serve ao aviso do topo e à placa da porta da casa.
+static func empty_city_reason(steam_path: String, district_count: int) -> PackedStringArray:
 	if steam_path.is_empty():
 		return ["Não encontrei a Steam neste PC", "Instale a Steam e abra o hub de novo."]
-	if game_count == 0:
+	if district_count == 0:
 		return ["Nenhum jogo instalado na Steam", "Instale um jogo pela Steam e abra o hub de novo."]
 	return []
 
@@ -1852,9 +1863,9 @@ static func empty_city_reason(steam_path: String, game_count: int) -> PackedStri
 ## Com a cidade pronta, a placa da porta da rua diz o que ainda importa: por
 ## que a cidade está vazia (fica lá, para quem não leu o aviso de 10 s) ou
 ## quantas capas ainda estão chegando (some quando acabam).
-func _show_city_state_at_door(games: Array[SteamGame]) -> void:
+func _show_city_state_at_door() -> void:
 	var front_door := _home.get_front_door()
-	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), games.size())
+	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _sectors.size())
 	if not empty_reason.is_empty():
 		front_door.detail = "%s (a praça está vazia)" % FRONT_DOOR_DETAIL
 		_home.set_door_status("A cidade está vazia.\n%s. %s" % [empty_reason[0], empty_reason[1]])

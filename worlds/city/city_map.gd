@@ -64,6 +64,11 @@ func add_block(id: String, cell: Vector2i, games: int) -> void:
 	(area["rects"] as Array[Rect2]).append(block_rect(cell))
 
 
+## Troca a contagem do bairro "id": na vila, ela muda com a cidade aberta (26.8.1).
+func set_games(id: String, games: int) -> void:
+	_area(id)["games"] = games
+
+
 ## Uma ZONA do bairro "id": um pedaço do território dele (quarteirão ou vaga;
 ## na Fase 15.9, também a montanha). O clima e a névoa do bairro valem nas
 ## zonas. O título do bairro não: ele continua só nos quarteirões (area_id_at).
@@ -183,7 +188,7 @@ func get_map_data() -> Dictionary:
 			"gap": CityLayout.STREET_WIDTH}
 
 
-## Quantos jogos o bairro tem (0 = não existe).
+## Quantos jogos o bairro tem (0 = não existe, ou só tem jogos para instalar).
 func area_games(id: String) -> int:
 	return int(_areas[_area_index[id]]["games"]) if _area_index.has(id) else 0
 

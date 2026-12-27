@@ -108,7 +108,7 @@ func _run() -> void:
 	var urls: Array[String] = ["http://127.0.0.1:9/capa.jpg"]
 	art._queue_download(FAKE_ART_ID, stem, urls)
 	_check("baixando, progresso 0 de 1", art.is_downloading() and art.get_download_progress() == Vector2i(0, 1))
-	city._show_city_state_at_door(games)
+	city._show_city_state_at_door()
 	_check("a porta conta as capas: \"%s\"" % city.get_home().get_door_status(),
 			city.get_home().get_door_status().ends_with("Baixando as capas… 0 de 1"))
 	var deadline := Time.get_ticks_msec() + 20_000  # o GameArt desiste em 15 s
@@ -134,6 +134,7 @@ func _run() -> void:
 
 	print("== sem jogos ==")
 	load("res://tests/fake_library.gd").install(root, 0)
+	load("res://tests/fake_library.gd").set_account(root, [] as Array[SteamGame])  # com RPGs na conta, haveria a vila (26.8.1)
 	city = load("res://worlds/city/city.tscn").instantiate()
 	city.play_intro = true
 	root.add_child(city)

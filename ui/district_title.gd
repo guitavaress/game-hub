@@ -130,7 +130,7 @@ func show_title(district_name: String, games: int, color: Color) -> void:
 		return
 	_title.text = district_name.to_upper()
 	HubTheme.tint(_title, color)  # o neon do bairro é dado
-	_subtitle.text = "%d %s" % [games, "jogo" if games == 1 else "jogos"]
+	_subtitle.text = "%d %s" % [games, "jogo" if games == 1 else "jogos"] if games > 0 else "jogos para instalar"
 	_showing = true
 	_sound.play()
 	if _tween != null and _tween.is_valid():
