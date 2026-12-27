@@ -214,7 +214,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 26.13: A busca acha a conta inteira`
 
 **Parte 4: o fechamento**
-- [ ] **26.14 O acabamento da vila** (grande: visual e som · Opus, worker · high · trilha A)
+- [x] **26.14 O acabamento da vila** — `bf69224`, 2026-12-27 (grande: visual e som · Opus, worker · high · trilha A)
   - Faz: o encontro da neve com a rua, a mata larga dos dois lados, a vista da praça com a torre alta, o som (vento, sinos, lareira, os robôs), a Leve e a Média. As fotos são comparadas com as da rodada 2.
   - Arquivos: `worlds/city/village/`, `autoload/graphics_quality.gd`, `profiles/districts/rpg.tres`.
   - Teste: `check_village` nas três qualidades, dentro da matriz.
