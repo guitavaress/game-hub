@@ -24,6 +24,7 @@ extends Node3D
 ##   var village := Village.new()
 ##   add_child(village)
 ##   village.setup(profile.place, half, "rpg", biome, "alta")
+##   (o primeiro build_next() decide os moradores: só depois dele get_game_ids() responde)
 ##   while village.build_next():
 ##       await get_tree().process_frame
 
@@ -112,6 +113,11 @@ const PATH_SHADER: Shader = preload("res://worlds/city/village/village_path.gdsh
 ## no arquivo do dono.
 static var residents_path: String = VillageResidents.PATH
 
+## O que prefetch() pediu à outra thread. A vila recebe no primeiro passo e segura até o fim,
+## para cada peça achar tudo pronto (26.15).
+static var _asked: Array[String] = []
+var _held: Array[Resource] = []
+
 var category_id: String = ""
 
 var _plan: VillagePlan
@@ -155,6 +161,40 @@ var _crew_sites: Dictionary[int, LightCrew.Site] = {}
 var _castle_site: LightCrew.Site
 
 
+## Pede à outra thread o que a vila lê do disco, para nenhum quadro parar esperando por ele.
+## A cidade chama cedo, antes dos prédios. Quem não chama só lê na hora. Sem janela não vale:
+## veja TrailModels.prefetch().
+static func prefetch(biome: BiomeSpec) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	TrailModels.prefetch([Campfire.MODEL, "lookout/lantern"])
+	var paths: Array[String] = [VillageKit.FOLDER + "pieces.glb"]
+	var folders: Array[String] = [biome.ground_folder, biome.path_folder, VillageKit.SNOW_FOLDER, "Wood049"]
+	for spec: Dictionary in VillageKit.MATERIALS.values():
+		if spec.has("hub"):
+			folders.append(spec["hub"])
+		if spec.has("own"):
+			for map: String in ["_color.jpg", "_normal.jpg", "_shade.jpg"]:
+				paths.append(VillageKit.FOLDER + spec["own"] + map)
+	for folder: String in folders:
+		for map: String in ["Color", "NormalGL", "Roughness"]:
+			paths.append("%s%s/%s_1K-JPG_%s.jpg" % [CityDecor.AMBIENTCG, folder, folder, map])
+	for spec: ScatterSpec in biome.scatter:
+		if spec.kind == "tree":
+			paths.append_array([spec.source, TreeModel.impostor_path(spec.source)])
+	for path: String in paths:
+		if not path in _asked and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_asked.append(path)
+
+
+## Recebe um dos arquivos que prefetch() pediu. Verdadeiro = ainda há outros.
+func _receive() -> bool:
+	if not _asked.is_empty():
+		_held.append(ResourceLoader.load_threaded_get(_asked.pop_front()))
+	return not _asked.is_empty()
+
+
 ## Faz as contas e prepara a construção. "half" é a borda da cidade (m).
 func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: String) -> void:
 	category_id = id
@@ -169,7 +209,7 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	_level = level
 	_amount = GraphicsQuality.scatter_amount(level)
 	_plan = VillagePlan.create(place, half)
-	_start_residents()
+	set_process(false)  # já aqui: entre este quadro e o primeiro passo ainda não há moradores
 
 	_stone = BiomeBuilder.snow_cover_material(biome, biome.path_folder, STONE_TINT, BiomeBuilder.ARCH_METERS)
 	_window_glass = _glass_material(VillageHouse.GLASS_COLOR, VillageHouse.WINDOW_LIT_COLOR)
@@ -177,13 +217,12 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	_castle = VillageCastle.new()
 	add_child(_castle)
 	_castle.setup(self, _plan, level)
-	_stock_castle()
 
 	for lot: VillagePlan.Lot in _plan.houses + _plan.back_houses + ([_plan.gate, _plan.tower] as Array[VillagePlan.Lot]):
 		reserve(lot.place, lot.size)
 	reserve(_crew_castle_place(), Vector2(8.0, 10.0))
 
-	_steps = [_build_ground, _build_path, _build_gate, _build_limits]
+	_steps = [_move_in, _receive, _build_ground, _build_path, _build_gate, _build_limits]
 	for i: int in _plan.houses.size():
 		_steps.append(_build_house.bind(i))
 	for i: int in _plan.back_houses.size():
@@ -207,6 +246,7 @@ func build_next() -> bool:
 	if not _steps[0].call():
 		_steps.pop_front()
 	if _steps.is_empty():
+		_held.clear()
 		_apply_night()
 	return not _steps.is_empty()
 
@@ -303,6 +343,12 @@ func ready_count() -> int:
 	return count
 
 
+## O primeiro passo: quem mora em cada casa, e quem fica na estante.
+func _move_in() -> void:
+	_start_residents()
+	_stock_castle()
+
+
 ## A ordem importa (veja o VillageResidents): as horas, a lista, os downloads em andamento
 ## e, só então, os avisos.
 func _start_residents() -> void:
@@ -311,7 +357,6 @@ func _start_residents() -> void:
 	var hours_known: bool = SteamLibrary.get_playtime_minutes(0) >= 0
 	_residents = VillageResidents.new(_plan.houses.size(), AppConfig.is_read_only() or not hours_known, residents_path)
 	_update_residents()
-	set_process(false)
 	_residents.changed.connect(_on_residents_changed)
 	InstallWatch.state_changed.connect(_on_install_changed)
 	OwnedGames.loaded.connect(_on_account_loaded)
@@ -361,18 +406,35 @@ func _mark(app_id: int, state: InstallWatch.State) -> void:
 
 
 ## Com o mundo em pausa, a troca espera: a busca aberta tem os portais na mão, e o que saísse
-## agora viraria uma linha morta na lista dela.
+## agora viraria uma linha morta na lista dela. E espera a logo de quem chega: ler uma do
+## disco leva de 10 a 160 ms, então ela vem de outra thread, em alguns quadros (26.15).
 func _on_residents_changed() -> void:
-	if get_tree().paused:
+	GameArt.preload_world_art(_newcomers())
+	if get_tree().paused or not _is_art_ready():
 		set_process(true)
 	else:
 		_settle_homes()
 
 
-## Só roda depois de uma troca que esperou a pausa acabar.
+## Só roda enquanto uma troca espera.
 func _process(_delta: float) -> void:
-	set_process(false)
-	_settle_homes()
+	if _is_art_ready():
+		set_process(false)
+		_settle_homes()
+
+
+## Os jogos que já têm casa, mas ainda não a porta.
+func _newcomers() -> Array[int]:
+	var ids: Array[int] = []
+	for i: int in _houses.size():
+		var app_id := _residents.resident_of(i)
+		if app_id > 0 and (_houses[i].game == null or _houses[i].game.app_id != app_id):
+			ids.append(app_id)
+	return ids
+
+
+func _is_art_ready() -> bool:
+	return _newcomers().all(func(app_id: int) -> bool: return GameArt.is_world_art_ready(app_id))
 
 
 ## Troca só as casas que mudaram, e a estante do castelo. Primeiro todas se esvaziam: um jogo

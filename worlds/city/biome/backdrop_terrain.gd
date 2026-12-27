@@ -128,8 +128,6 @@ const VIEW_SAMPLES: int = 7
 ## que passar da maior folga pedida (parede + walkable_clearance + copa).
 const TRAIL_BUCKET: float = 8.0
 const TRAIL_REACH: float = 20.0
-## Quantas células são sorteadas por chamada do build_next().
-const REGIONS_PER_STEP: int = 16
 const SCATTER_NAME: String = "SlopeScatter"
 
 ## Tamanho do quadrado da grade (m) e se a malha faz sombra (15.14): quem monta
@@ -151,6 +149,9 @@ var scatter_amount: float = 1.0
 
 var _coords: Array[Vector2i] = []
 var _next: int = 0
+var _deck_done: bool = false
+var _dressing_done: bool = false
+var _stop_search: TrailDressing.StopSearch
 var _material: ShaderMaterial
 var _collision_rect: Rect2 = Rect2()
 var _faces: PackedVector3Array = PackedVector3Array()
@@ -165,12 +166,13 @@ var _view_eye: Vector3 = Vector3.ZERO
 var _view_dir: Vector3 = Vector3.ZERO
 var _view_length: float = 0.0
 ## O espalhamento em andamento no build_next(): a família (posição na lista
-## slope_families), a próxima célula, as cópias já sorteadas e o que já foi posto.
+## slope_families), a malha e as medidas de cada família e as cópias que a outra
+## thread já calculou para ela (_plan_slope, 26.15).
 var _scatter_family: int = 0
-var _scatter_cell: int = 0
-var _scatter_items: Array[Dictionary] = []
-var _scatter_occupied: Array[Vector3] = []
-var _scatter_source: Dictionary = {}
+var _sources: Dictionary[int, Dictionary] = {}
+var _plan: Dictionary[int, Array] = {}
+var _plan_started: bool = false
+var _plan_task: int = -1
 ## A clareira do pé da trilha (23.8): onde fica a construção (a origem no chão
 ## da clareira, o -Z para a praça), o lado da trilha (1 ou -1, o de
 ## TrailDressing) e o meio do portão do lado. Sem reserva, _trailhead_side = 0.
@@ -221,6 +223,10 @@ func use_material(material: ShaderMaterial) -> void:
 ## Monta o próximo pedaço da malha. Falso quando acabou (aí entram a colisão,
 ## a plataforma do mirante, os limites e a sinalização e a rede de segurança).
 func build_next() -> bool:
+	if not _plan_started:
+		if not find_stops():
+			_start_plan()
+		return true
 	if _next < _coords.size():
 		var mesh := TerrainMesh.build_chunk(field, _coords[_next], cell_meters, _material)
 		if mesh != null:
@@ -237,20 +243,30 @@ func build_next() -> bool:
 	if _next == _coords.size():
 		_next += 1
 		_add_collision()
+		return true
+	if _next == _coords.size() + 1:
+		_next += 1
 		# O mirante (17.8): planeja agora e monta um pedaço por chamada.
 		var deck := LookoutDeck.new()
 		deck.setup(field, trail)
 		add_child(deck)
 		return true
 	var building := get_deck()
-	if building != null and building.build_next():
+	if building != null and not _deck_done:
+		_deck_done = not building.build_next()
 		return true
-	if get_dressing() == null:
-		var dressing := TrailDressing.new()
+	var dressing := get_dressing()
+	if dressing == null:
+		dressing = TrailDressing.new()
 		dressing.gate_center = _trailhead_gate
 		dressing.gate_radius = TRAILHEAD_GATE_RADIUS
 		add_child(dressing)
-		dressing.setup(field, trail, stone_material)
+		dressing.setup(field, trail, stone_material, _all_stops())
+		return true
+	if not _dressing_done:
+		if dressing.build_next():
+			return true
+		_dressing_done = true
 		_add_safety_floor()
 		# 19.12: depois, os pinheiros e as rochas da encosta, aos pedaços.
 		return _start_scatter()
@@ -314,6 +330,8 @@ func get_openings() -> Array[Rect2]:
 ## trilha ou numa parada, o outro lado. Sem lugar, não reserva nada e devolve
 ## falso. Quem usa: a cidade, para o endereço "trilha" da casa (a cabana).
 func reserve_trailhead(yard: Rect2) -> bool:
+	if has_trailhead():
+		_stop_search = null
 	_trailhead_side = 0.0
 	_trailhead_gate = Vector2.INF
 	_trailhead_area = Rect2()
@@ -326,12 +344,28 @@ func reserve_trailhead(yard: Rect2) -> bool:
 		_trailhead = site["place"]
 		_trailhead_area = site["area"]
 		field.set_clearing(site["clearing_place"], site["clearing_rect"])
+		_stop_search = null  # o chão mudou: as paradas são procuradas de novo
 		_trailhead_gate = trail.start + trail.outward * TRAILHEAD_GATE_ALONG + _away(side) * TrailDressing.WALL_OFFSET
 		break
 	# A malha e a colisão passam a cobrir a clareira (a reserva vem antes da montagem).
 	_coords = TerrainMesh.chunk_coords(field, cell_meters)
 	_collision_rect = TerrainCollision.aligned_rect(field, _collision_bounds(), cell_meters)
 	return has_trailhead()
+
+
+## Procura mais um pedaço das paradas da trilha, no chão de agora. Falso quando acabou. Uma
+## procura serve a todos: a clareira, o enfeite, os estandartes e a encosta. Chamar antes de
+## reserve_trailhead() é opcional: sem isso, ela procura tudo de uma vez (80 ms).
+func find_stops() -> bool:
+	if _stop_search == null:
+		_stop_search = TrailDressing.StopSearch.new(field, trail)
+	return _stop_search.next()
+
+
+func _all_stops() -> Array[Dictionary]:
+	while find_stops():
+		pass
+	return _stop_search.spots
 
 
 ## Há clareira reservada (e coube)?
@@ -439,7 +473,7 @@ func _site_is_clear(site: Dictionary, side: float) -> bool:
 		var flat := Vector2(local.dot(_away(side)), local.dot(trail.outward))
 		if flat.x > 1.0 and keep.has_point(flat):
 			return false
-	for spot in TrailDressing.stop_spots(field, trail):
+	for spot in _all_stops():
 		var place: Transform3D = spot["transform"]
 		var points := TrailDressing.outer_points(spot)
 		points.append(Vector2(place.origin.x, place.origin.z))
@@ -588,6 +622,7 @@ func scatter_seed(index: int) -> int:
 ## do BiomeScatter.plan (no chão em y = 0). É a mesma conta da montagem, de
 ## uma vez só ("amount" faz o papel do scatter_amount).
 func scatter_plan(amount: float) -> Dictionary:
+	_finish_plan()
 	_prepare_scatter()
 	var result := {}
 	var occupied: Array[Vector3] = []
@@ -601,6 +636,7 @@ func scatter_plan(amount: float) -> Dictionary:
 ## A linha da vista da luneta: [ocular, direção unitária, comprimento até o
 ## alvo]. Vazia se não houver luneta.
 func view_line() -> Array:
+	_finish_plan()
 	_prepare_scatter()
 	if _view_dir == Vector3.ZERO:
 		return []
@@ -661,44 +697,61 @@ func _start_scatter() -> bool:
 	node.name = SCATTER_NAME
 	add_child(node)
 	_scatter_family = 0
-	_scatter_cell = 0
-	_scatter_items = []
-	_scatter_occupied = []
-	_scatter_source = {}
 	return true
 
 
-## Um pedaço da encosta: a preparação, ou REGIONS_PER_STEP células de uma
-## família; quando a família acaba, ela vai para o chão. Falso quando acabou.
+## Começa a conta da encosta noutra thread, enquanto a malha sobe. As malhas das famílias são
+## lidas aqui: a conta só usa as medidas delas, o chão e a trilha, que não mudam mais, e não
+## toca em nó nenhum.
+func _start_plan() -> void:
+	_plan_started = true
+	for index in slope_families():
+		_sources[index] = BiomeScatter.source_of(biome.scatter[index], biome)
+		if _sources[index].is_empty():
+			push_warning("O elemento %s do bioma %s não carregou." % [biome.scatter[index].source, biome.id])
+	if not _sources.is_empty():
+		_plan_task = WorkerThreadPool.add_task(_plan_slope, true, "BackdropTerrain: a encosta")
+
+
+## Roda na outra thread.
+func _plan_slope() -> void:
+	_prepare_scatter()
+	var occupied: Array[Vector3] = []
+	for index: int in _sources:
+		if _sources[index].is_empty():
+			continue
+		var items := _plan_cells(index, _sources[index], 0, _cells.size(), occupied, scatter_amount)
+		if biome.scatter[index].kind == "mesh":
+			_vary_rocks(index, biome.scatter[index], items)
+		_plan[index] = items
+
+
+## Espera a conta acabar, se ela estiver rodando.
+func _finish_plan() -> void:
+	if _plan_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_plan_task)
+		_plan_task = -1
+
+
+## A conta usa este nó: ele não pode sumir antes dela (o hub fechando no meio da montagem).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_finish_plan()
+
+
+## Põe no chão a próxima família da encosta. Falso quando acabou.
 func _scatter_next() -> bool:
 	var node := get_scatter()
 	var families := slope_families()
 	if node == null or _scatter_family >= families.size():
 		return false
-	if not _scatter_ready:
-		_prepare_scatter()
+	if _plan_task >= 0 and not WorkerThreadPool.is_task_completed(_plan_task):
+		OS.delay_usec(500)  # quem chama num laço, sem esperar o quadro, não gira à toa
 		return true
+	_finish_plan()
 	var index := families[_scatter_family]
-	var spec := biome.scatter[index]
-	if _scatter_source.is_empty():
-		_scatter_source = BiomeScatter.source_of(spec, biome)
-	if _scatter_source.is_empty():
-		push_warning("O elemento %s do bioma %s não carregou." % [spec.source, biome.id])
-		_scatter_cell = _cells.size()
-	else:
-		var to := mini(_scatter_cell + REGIONS_PER_STEP, _cells.size())
-		_scatter_items.append_array(_plan_cells(index, _scatter_source, _scatter_cell, to,
-				_scatter_occupied, scatter_amount))
-		_scatter_cell = to
-	if _scatter_cell < _cells.size():
-		return true
-	if not _scatter_source.is_empty():
-		if spec.kind == "mesh":
-			_vary_rocks(index, spec, _scatter_items)
-		node.add_on_ground(index, spec, _scatter_source, _scatter_items, field.surface_at)
-	_scatter_items = []
-	_scatter_source = {}
-	_scatter_cell = 0
+	if _plan.has(index):
+		node.add_on_ground(index, biome.scatter[index], _sources[index], _plan[index], field.surface_at)
 	_scatter_family += 1
 	return _scatter_family < families.size()
 
@@ -728,14 +781,14 @@ func _vary_rocks(index: int, spec: ScatterSpec, items: Array[Dictionary]) -> voi
 			item["height"] = height * look.x * look.y
 			item["radius"] = radius * look.x
 			item["tilt"] = Vector2(tilt.x, look.z)
-			if _rock_shows(spec, item):
+			if _rock_shows(spec, _sources[index], item):
 				break
 
 
 ## O topo da rocha assentada fica para fora da neve?
-func _rock_shows(spec: ScatterSpec, item: Dictionary) -> bool:
-	var top_y := float(_scatter_source["bottom"]) + float(_scatter_source["height"])
-	var top := BiomeScatter._seat(spec, _scatter_source, item, field.surface_at) * Vector3(0.0, top_y, 0.0)
+func _rock_shows(spec: ScatterSpec, source: Dictionary, item: Dictionary) -> bool:
+	var top_y := float(source["bottom"]) + float(source["height"])
+	var top := BiomeScatter._seat(spec, source, item, field.surface_at) * Vector3(0.0, top_y, 0.0)
 	return top.y > field.surface_at(Vector2(top.x, top.z)) + ROCK_MIN_SHOWN
 
 
@@ -786,7 +839,7 @@ func _prepare_scatter() -> void:
 
 	# As paradas: o meio e o raio que cobre a peça e o que ela põe lá fora.
 	_stops.clear()
-	for spot in TrailDressing.stop_spots(field, trail):
+	for spot in _all_stops():
 		var place: Transform3D = spot["transform"]
 		var middle := Vector2(place.origin.x, place.origin.z)
 		var reach := (spot["size"] as Vector2).x / 2.0
@@ -803,8 +856,7 @@ func _prepare_scatter() -> void:
 			_deck_rect = _deck_rect.expand(Vector2(p.x, p.z))
 
 	# A luneta: da ocular até o alvo (a praça).
-	var deck := get_deck()
-	var layout: Dictionary = deck.get_layout() if deck != null else LookoutDeck.layout(LookoutDeck.site(field, trail))
+	var layout := LookoutDeck.layout(LookoutDeck.site(field, trail))
 	_view_dir = Vector3.ZERO
 	if layout.has("telescope"):
 		_view_eye = (layout["telescope"] as Transform3D) * LookoutTelescope.EYEPIECE

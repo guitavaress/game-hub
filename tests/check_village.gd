@@ -319,6 +319,25 @@ func _check_moves(place: PlaceSpec) -> void:
 	_set_state(newcomer, "READY")
 	house = _home_of(newcomer)
 	_check("ficou pronto: a casa é dele, acesa", house != null and _look(house) == LIT)
+	# 26.15: a logo de quem chega ainda está sendo lida em outra thread. O quadro não espera por ela.
+	var late: int = range(FIRST_ID, FIRST_ID + 30).filter(func(id: int) -> bool: return _home_of(id) == null)[0]
+	var art := root.get_node("GameArt")
+	var reading := Semaphore.new()
+	art._pending["logo:%d" % late] = WorkerThreadPool.add_task(func() -> void:
+		for i: int in 200:  # no máximo 2 s: quem esperar por ela na hora falha, e não trava o teste
+			if reading.try_wait():
+				return
+			OS.delay_msec(10))
+	_set_state(late, "DOWNLOADING")
+	await process_frame
+	await process_frame
+	_check("com a logo ainda a caminho, a casa fica com o morador de antes, e nenhuma se esvazia",
+			_home_of(late) == null and get_nodes_in_group("game_portal").size() == 24)
+	reading.post()
+	for i: int in 30:
+		await process_frame
+	_check("a logo chegou: a troca acontece sozinha", _home_of(late) != null
+			and get_nodes_in_group("game_portal").size() == 24 and not village.is_processing())
 	village.free()
 	await process_frame
 
@@ -447,7 +466,17 @@ func _check_hours(place: PlaceSpec) -> void:
 	_build(place, HALVES[0], "leve").free()
 	_check("com elas, a lista vai para o arquivo", FileAccess.file_exists(RESIDENTS_FILE))
 	fake.set_playtimes(root, {FIRST_ID + 7: 999999})
-	var village := _build(place, HALVES[0], "leve")
+	# Como na abertura (26.15): passam quadros entre o preparo e o primeiro passo, e é esse
+	# passo que decide os moradores, para a cidade pedir a arte deles antes das casas.
+	var village: Node3D = load("res://worlds/city/village/village.gd").new()
+	root.add_child(village)
+	village.setup(place, HALVES[0], PLACE_ID, Profiles.district(PLACE_ID).biome, "leve")
+	await process_frame
+	village.build_next()
+	_check("o primeiro passo decide os moradores, antes de a primeira casa subir",
+			village.get_game_ids().size() == 8 and village._houses.is_empty())
+	while village.build_next():
+		pass
 	_check("e jogar mais não muda ninguém de casa", village._houses[0].game.app_id != FIRST_ID + 7
 			and village._houses[0].game.app_id == FIRST_ID)
 	village.free()

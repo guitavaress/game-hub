@@ -250,16 +250,20 @@ func _ready() -> void:
 	_place_home()
 	_home_settled = true
 	_refresh_home_locks()
+	await _keep_frame_light()
 	# Os marcos sem telhado (a torre do RPG) vêm depois da montanha (eles ficam
 	# no mirante) e antes dos pinheiros (que não nascem na base deles).
 	_build_anchored_landmarks(districts)
+	await _keep_frame_light()
 	_build_ground_and_walls(half, openings)
+	await _keep_frame_light()
 	# O clima vem com todos os bairros e a montanha prontos: ele cobre as zonas
 	# do bairro (quarteirões, vagas e a montanha).
-	_build_weather(districts)
+	await _build_weather(districts)
 	await _keep_frame_light()
 	# O chão dos biomas cobre as ruas dos bairros deles: faixas e poças pulam essas zonas.
-	var covered := _build_biome_covers(districts, half, player)
+	var covered := await _build_biome_covers(districts, half, player)
+	await _keep_frame_light()
 	CityDecor.add_street_markings(self, cells, half, covered)
 	CityDecor.add_puddles(self, half, covered)
 	await _keep_frame_light()
@@ -468,10 +472,20 @@ func _rebuild_backdrop() -> void:
 				_sectors[_backdrop_district], _backdrop_half, level, _place_of(_backdrop_district))
 		if fresh == null:
 			break
-		fresh.reserve_trailhead(HomeCabin.yard())
 		fresh.visible = false
-		while fresh.build_next():
-			await get_tree().process_frame
+		# Vários pedaços por quadro, até o orçamento: um só por quadro levaria muitos segundos.
+		var started := Time.get_ticks_usec()
+		var reserved := false
+		while true:
+			if reserved:
+				if not fresh.build_next():
+					break
+			elif not fresh.find_stops():
+				fresh.reserve_trailhead(HomeCabin.yard())
+				reserved = true
+			if Time.get_ticks_usec() - started >= int(BUILD_BUDGET_MS * 1000.0):
+				await get_tree().process_frame
+				started = Time.get_ticks_usec()
 		# Os estandartes entram ainda escondidos, para a troca ser num quadro só.
 		fresh.get_dressing().set_games(_backdrop_games)
 		# A montagem é a mesma de antes, então o nome e o lugar não mudam.
@@ -628,6 +642,7 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 	for district in districts:
 		if outside < 0 and _place_of(district["id"]) != null:
 			outside = ids.size()
+			Village.prefetch(BiomeBuilder.biome_of(district["id"]))
 		counts.append(ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK)))
 		ids.append(district["id"])
 		levels.append(_district_levels.get(district["id"], 0))
@@ -702,10 +717,14 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 		var place := _place_of(district["id"])
 		if place == null:
 			continue
+		await _keep_frame_light()
 		var village := Village.new()
 		add_child(village)
 		village.setup(place, half, district["id"], BiomeBuilder.biome_of(district["id"]), AppConfig.get_quality())
 		village.homes_changed.connect(_update_plaza_friends)
+		await _keep_frame_light()
+		village.build_next()  # os moradores: a arte deles é pedida antes de as casas subirem
+		await _keep_frame_light()
 		# As casas têm também jogos da conta, fora do disco: a arte deles ainda não foi pedida.
 		GameArt.preload_world_art(village.get_game_ids())
 		for app_id: int in village.get_game_ids():
@@ -756,9 +775,11 @@ func _build_biome_covers(districts: Array[Dictionary], half: float, player: Play
 			(town if inside.encloses(zone) else mountain).append(zone)
 		var rects := BiomeBuilder.covered_rects(town, half, biome.cover_streets)
 		BiomeBuilder.add_cover(self, district["id"], biome, rects)
+		await _keep_frame_light()
 		# Os enfeites só mudam ao abrir a cidade (não se refazem na troca da qualidade).
 		BiomeBuilder.add_scatter(self, district["id"], biome, town,
 				GraphicsQuality.scatter_amount(AppConfig.get_quality()))
+		await _keep_frame_light()
 		# A névoa e o som de fundo valem também na trilha e no mirante.
 		BiomeBuilder.add_atmosphere(self, district["id"], biome, rects + mountain, player, _day_night)
 		if biome.cover_streets:
@@ -780,17 +801,23 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 				AppConfig.get_quality(), _place_of(district["id"]))
 		if terrain == null:
 			return []
+		await _keep_frame_light()
+		while terrain.find_stops():
+			await _keep_frame_light()
 		# A clareira do pé da trilha (23.8): o lugar da cabana, reservado antes
 		# da montagem (o chão plano, a colisão e a folga dos pinheiros).
 		terrain.reserve_trailhead(HomeCabin.yard())
 		_backdrop_district = district["id"]
 		_backdrop_half = half
 		_backdrop_cell = terrain.cell_meters
+		await _keep_frame_light()
 		while terrain.build_next():
 			await _keep_frame_light()
+		await _keep_frame_light()
 		# A trilha só existe depois da montagem: aí entram os seus jogos.
 		_backdrop_games = district["games"]
 		terrain.get_dressing().set_games(_backdrop_games)
+		await _keep_frame_light()
 		for zone in terrain.get_zone_rects():
 			_map.add_zone_rect(district["id"], zone)
 		_map.add_landmark("trilha", TrailDressing.SIGN_TEXT, terrain.trail.start,
@@ -813,6 +840,7 @@ func _build_weather(districts: Array[Dictionary]) -> void:
 			continue
 		_add_weather("DistrictWeather_%s" % district["id"], profile.effective_weather(), zones.duplicate(), [])
 		own.append_array(zones)
+		await _keep_frame_light()
 	_add_weather(CITY_WEATHER_NAME, WeatherSpec.new(), [], own)
 	# Os que acabaram de nascer recebem o tempo de agora.
 	_weather_director.publish(true)
