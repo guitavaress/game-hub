@@ -220,11 +220,22 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `check_village` nas três qualidades, dentro da matriz.
   - Manual: a folha final, às 13h, 17h30 e 22h.
   - Commit: `Fase 26.14: O acabamento da vila`
-- [ ] **26.15 A medida e os cortes** (grande: desempenho · Opus, worker · high · trilha A)
+- [x] **26.15 A medida e os cortes** — `6993b54`, 2026-12-27 (grande: desempenho · Opus, worker · high · trilha A)
   - Faz: mede em 2560 x 1440, contra a base da 26.1. Se faltar FPS, corta nesta ordem: os pinheiros escondidos atrás das casas, a luz dos lampiões distantes e as casas de fundo. Se a tela for a virtual do acesso remoto (1920 x 1080), mede com `scaling_3d_scale` em 1,3333, que desenha o 3D em 2560 x 1440, e anota isso. Confere também o tempo de abertura e o tamanho do pacote.
   - Arquivos: `worlds/city/village/`, `autoload/graphics_quality.gd`.
   - Teste: `check_scale` com 200 jogos e as medidas no plano.
-  - Commit: `Fase 26.15: A medida da vila`
+  - Commits: `Fase 26.15: A vila abre sem travar` (`6993b54`) e `Fase 26.15.1: O portão da trilha abre com a cabana` (`8f91324`).
+  - **A medida final** (Alta, 3D em 2560 x 1440, 200 jogos falsos, mediana de três rodadas, contra a `82767de` no mesmo dia). As metas passaram, e nenhum corte foi feito:
+
+    | Trecho | Hora | Antes | Agora |
+    |---|---|---|---|
+    | A vila, do portão ao castelo | 13h | não existia | 193 FPS |
+    | A vila, do portão ao castelo | 22h | não existia | 162 FPS |
+    | A caminhada pela cidade | 13h | 233 | 250 FPS (+7%) |
+    | A caminhada pela cidade | 22h | 221 | 238 FPS (+8%) |
+    | A abertura, com 200 jogos | | 8,6 s, pior quadro de 305 ms | 7,5 s, pior quadro de 93 ms |
+
+    Parte do ganho da cidade vem de ela ter encolhido: os RPGs saíram dos quarteirões, e a borda veio de 176 para 138 m.
 - [ ] **26.16 O vídeo e o Release** (pequena · coordenadora, com o Haiku nos textos)
   - Faz: o vídeo de 30 segundos, a bateria completa e a `--matriz`, o README, a ROADMAP e o Início. Depois do merge, o Release 0.26.0, com o exe do zip aberto e fotografado.
   - Commit: `Versão 0.26.0: A vila do RPG`
