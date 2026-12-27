@@ -5,6 +5,7 @@ extends SceneTree
 
 const HOUSES: int = 24
 const RANDOM_LISTS: int = 200
+const RANDOM_LOTS: int = 4000
 ## Uma casa olha para o caminho com no máximo este desvio (graus).
 const MAX_OFF_PATH_DEGREES: float = 15.0
 
@@ -29,6 +30,7 @@ func _run() -> void:
 		shapes.append(_describe(plan, half))
 	_check("a vila tem a mesma forma em todas as bordas", shapes.count(shapes[0]) == shapes.size())
 	_check_place_data(place)
+	_check_shortcuts(place)
 
 	print("\n-- o largo do portão no SectorLayout")
 	_check_reserve()
@@ -126,6 +128,45 @@ func _check_place_data(place: PlaceSpec) -> void:
 	var deep := PlaceSpec.new()
 	deep.depth = 220.0
 	_check("depth muda onde a trilha começa", VillagePlan.create(deep, half).trail_start.z == -320.0)
+
+
+## Os atalhos da planta (26.9.1) decidem igual à conta inteira: dois lugares se cruzam
+## (o polígono) e um lugar pisa no caminho (os 40 pontos perto dele).
+func _check_shortcuts(place: PlaceSpec) -> void:
+	var plan := VillagePlan.create(place, 100.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2691
+	var wrong_free: int = 0
+	var crossed: int = 0
+	var wrong_path: int = 0
+	var stepped: int = 0
+	for i: int in RANDOM_LOTS:
+		var lots: Array[VillagePlan.Lot] = []
+		var on_path := plan.path.sample_baked(rng.randf_range(plan.gate.offset, plan.castle.offset))
+		for k: int in 2:
+			var lot := VillagePlan.Lot.new()
+			lot.size = VillagePlan.HOUSE_SIZES[rng.randi_range(0, VillagePlan.HOUSE_SIZES.size() - 1)] + Vector2.ONE * 2.0
+			lot.offset = plan.path.get_closest_offset(on_path)
+			lot.place = Transform3D(Basis(Vector3.UP, rng.randf_range(-PI, PI)),
+					on_path + Vector3(rng.randf_range(-14.0, 14.0), 0.0, rng.randf_range(-14.0, 14.0)))
+			lots.append(lot)
+		var margin := rng.randf_range(0.0, 6.0)
+		var crosses := not Geometry2D.intersect_polygons(lots[0].corners(margin), lots[1].corners(0.6)).is_empty()
+		crossed += int(crosses)
+		wrong_free += int(VillagePlan._is_free(lots[0], margin, [lots[1]] as Array[VillagePlan.Lot], 0.6) == crosses)
+
+		var to_lot := lots[0].place.affine_inverse()
+		var steps_on := false
+		for s: int in range(maxi(int(lots[0].offset) - VillagePlan.NEARBY, 0), int(lots[0].offset) + VillagePlan.NEARBY):
+			var local := to_lot * plan.path.sample_baked(s)
+			var outside := Vector2(absf(local.x), absf(local.z)) - lots[0].size / 2.0
+			steps_on = steps_on or outside.max(Vector2.ZERO).length() < VillagePlan.PATH_WIDTH / 2.0 + 0.2
+		stepped += int(steps_on)
+		wrong_path += int(plan._is_on_path(lots[0]) != steps_on)
+	_check("dois lugares se cruzam? igual ao polígono, em %d pares (%d cruzados, %d erros)" % [RANDOM_LOTS, crossed, wrong_free],
+			wrong_free == 0 and crossed > RANDOM_LOTS / 5.0 and crossed < RANDOM_LOTS * 0.9)
+	_check("o lugar pisa no caminho? igual à conta ponto a ponto (%d pisam, %d erros)" % [stepped, wrong_path],
+			wrong_path == 0 and stepped > RANDOM_LOTS / 5.0 and stepped < RANDOM_LOTS * 0.9)
 
 
 ## Com o largo, a coluna do norte fica livre e nenhum bairro perde quarteirão.

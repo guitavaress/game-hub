@@ -29,7 +29,7 @@ var _line: PackedVector3Array = PackedVector3Array()
 var _path_line: PackedVector3Array = PackedVector3Array()
 ## O caminho da porta da cabana até a trilha (vazio sem a cabana).
 var _cabin: PackedVector3Array = PackedVector3Array()
-## As paredes da vila numa malha. Feita na primeira rota que precisa dela.
+## As paredes da vila numa malha. Feita junto com a cidade: a primeira rota já a acha pronta.
 var _grid: AStarGrid2D
 
 
@@ -40,6 +40,7 @@ func _init(village_plan: VillagePlan) -> void:
 	for i: int in steps + 1:
 		_path_line.append(plan.path.sample_baked(length * i / steps))
 	_line = _path_line
+	_build_grid()
 
 
 ## Os caminhos depois do castelo: a trilha, do pé para cima, e o da cabana, da escada
@@ -95,7 +96,6 @@ func _join(point: Vector3) -> Dictionary:
 	# Na vila se entra pelo caminho dela: a trilha pode passar mais perto, do outro lado
 	# da mureta.
 	index = _nearest(_path_line, point)
-	_build_grid()
 	var free := _free_cell(point)
 	var goal := _free_cell(_line[index])
 	if _sees(free, goal):
@@ -127,7 +127,6 @@ func _front_of(door: Transform3D) -> Vector3:
 	var spot := door.origin
 	if not plan.area.has_point(Vector2(spot.x, spot.z)):
 		return spot
-	_build_grid()
 	for i: int in ceili(FREE_REACH / CELL):
 		if not _is_solid(_cell(spot)):
 			return spot
@@ -138,8 +137,6 @@ func _front_of(door: Transform3D) -> Vector3:
 # --- A malha de desvio -------------------------------------------------------
 
 func _build_grid() -> void:
-	if _grid != null:
-		return
 	_grid = AStarGrid2D.new()
 	var width := ceili((Village.LIMIT_X - BODY_GAP) / CELL)
 	var north := floori(plan.area.position.y / CELL)
@@ -153,30 +150,40 @@ func _build_grid() -> void:
 	# A muralha, de lado a lado.
 	_fill(plan.castle.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, VillageCastle.TOWERS[0].y)),
 			Vector2(Village.LIMIT_X, VillageCastle.WALL_DEPTH))
-	# O caminho passa por dentro do portão e do castelo.
-	var reach := ceili(FREE_HALF / CELL)
+	# O caminho passa por dentro do portão e do castelo. Um círculo livre em volta de cada
+	# ponto dele, em faixas de leste a oeste.
+	var reach := roundi(FREE_HALF / CELL)
 	for point: Vector3 in _path_line:
 		var middle := _cell(point)
-		for x: int in range(-reach, reach + 1):
-			for z: int in range(-reach, reach + 1):
-				var cell := middle + Vector2i(x, z)
-				if Vector2(x, z).length() * CELL <= FREE_HALF and _grid.region.has_point(cell):
-					_grid.set_point_solid(cell, false)
+		for z: int in range(-reach, reach + 1):
+			var half_row := floori(sqrt(reach * reach - z * z))
+			_grid.fill_solid_region(Rect2i(middle.x - half_row, middle.y + z, half_row * 2 + 1, 1) \
+					.intersection(_grid.region), false)
 
 
-## Marca como parede um retângulo do chão, com a folga do corpo em volta.
+## Marca como parede um retângulo do chão, com a folga do corpo em volta. Vai em faixas
+## de leste a oeste, uma por linha da malha: em cada linha, a parede é um trecho só.
 func _fill(place: Transform3D, half_size: Vector2) -> void:
 	var half := half_size + Vector2.ONE * BODY_GAP
 	var to_local := place.affine_inverse()
-	var bounds := Rect2(Vector2(place.origin.x, place.origin.z), Vector2.ZERO)
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var world := place * Vector3(corner.x * half.x, 0.0, corner.y * half.y)
-		bounds = bounds.expand(Vector2(world.x, world.z))
-	for x: int in range(floori(bounds.position.x / CELL), ceili(bounds.end.x / CELL) + 1):
-		for z: int in range(floori(bounds.position.y / CELL), ceili(bounds.end.y / CELL) + 1):
-			var local := to_local * Vector3(x * CELL, 0.0, z * CELL)
-			if absf(local.x) <= half.x and absf(local.z) <= half.y and _grid.region.has_point(Vector2i(x, z)):
-				_grid.set_point_solid(Vector2i(x, z))
+	# Quanto as medidas do lugar (para o lado, para a frente) mudam por metro a leste.
+	var slope := Vector2(to_local.basis.x.x, to_local.basis.x.z)
+	var reach := absf(place.basis.x.z) * half.x + absf(place.basis.z.z) * half.y
+	for z: int in range(ceili((place.origin.z - reach) / CELL), floori((place.origin.z + reach) / CELL) + 1):
+		var local := to_local * Vector3(0.0, 0.0, z * CELL)
+		var west := -INF
+		var east := INF
+		for side: Vector3 in [Vector3(local.x, slope.x, half.x), Vector3(local.z, slope.y, half.y)]:
+			if absf(side.y) < 0.00001:
+				continue  # este lado corre de leste a oeste: não limita a faixa
+			var one := (-side.z - side.x) / side.y
+			var two := (side.z - side.x) / side.y
+			west = maxf(west, minf(one, two))
+			east = minf(east, maxf(one, two))
+		var first := ceili(west / CELL)
+		var last := floori(east / CELL)
+		if last >= first:
+			_grid.fill_solid_region(Rect2i(first, z, last - first + 1, 1).intersection(_grid.region))
 
 
 func _cell(point: Vector3) -> Vector2i:

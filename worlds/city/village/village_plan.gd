@@ -55,6 +55,9 @@ const MAX_GAP: float = 12.0
 const PLACE_STEP: float = 0.5
 ## Até onde se procura o caminho embaixo de uma casa, para a frente e para trás (m).
 const NEARBY: int = 20
+## Os atalhos das contas (o que se decide sem medir tudo) só valem com esta sobra (m):
+## perto do limite, quem decide é a conta inteira.
+const SURE: float = 0.01
 const LAYOUT_SEED: int = 2026
 ## A torre da curva, que se vê da entrada: o chão dela (com o telhado) e em que
 ## parte do caminho fica, do portão ao castelo.
@@ -117,6 +120,8 @@ var trail_start: Vector3 = Vector3.ZERO
 
 ## O caminho em pontos de 1 em 1 m (x, z), para conferir quem pisa nele.
 var _path_points: PackedVector2Array = PackedVector2Array()
+## Os mesmos pontos, no chão do mundo.
+var _path_ground: PackedVector3Array = PackedVector3Array()
 
 
 ## A planta da vila de "place" numa cidade que vai até "half" metros do centro
@@ -158,6 +163,7 @@ func _draw_path(bends: PackedVector2Array, half: float) -> void:
 	for s: int in ceili(path.get_baked_length()):
 		var point := path.sample_baked(s)
 		_path_points.append(Vector2(point.x, point.z))
+		_path_ground.append(Vector3(point.x, 0.0, point.z))
 
 
 ## As casas, metade de cada lado do caminho, em ordem do portão ao castelo.
@@ -177,15 +183,14 @@ func _place_houses(count: int) -> void:
 
 ## A torre da curva e a segunda fila de casas, no que sobrou atrás da primeira.
 func _place_background() -> void:
-	var taken: Array[PackedVector2Array] = [gate.corners(), castle.corners()]
-	for house: Lot in houses:
-		taken.append(house.corners(MIN_GAP))
+	var ends: Array[Lot] = [gate, castle]
+	var taken: Array[Lot] = houses.duplicate()
 	tower = _beside_path(lerpf(gate.offset, castle.offset, TOWER_SHARE), 1.0,
 			{"size": TOWER_SIZE, "setback": 0.0, "turn": 0.0})
 	var away := -tower.place.basis.z
-	while not _is_free(tower.corners(), taken):
+	while not (_is_free(tower, 0.0, ends, 0.0) and _is_free(tower, 0.0, taken, MIN_GAP)):
 		tower.place.origin += away * PLACE_STEP
-	taken.append(tower.corners(MIN_GAP))
+	taken.append(tower)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = LAYOUT_SEED + 1
@@ -195,9 +200,9 @@ func _place_background() -> void:
 			var distance := rng.randf_range(BACK_DISTANCE.x, BACK_DISTANCE.y)
 			var lot := _beside_path(at, side, {"setback": distance - PATH_WIDTH / 2.0, "turn": rng.randf_range(-BACK_TURN, BACK_TURN),
 					"size": BACK_SIZES[rng.randi_range(0, BACK_SIZES.size() - 1)] + Vector2.ONE * EAVES * 2.0})
-			if _is_free(lot.corners(MIN_GAP), taken):
+			if _is_free(lot, MIN_GAP, ends, 0.0) and _is_free(lot, MIN_GAP, taken, MIN_GAP):
 				back_houses.append(lot)
-				taken.append(lot.corners(MIN_GAP))
+				taken.append(lot)
 			at += rng.randf_range(BACK_STEP.x, BACK_STEP.y)
 
 
@@ -213,12 +218,15 @@ func distance_to_path(point: Vector2) -> float:
 ## As casas de um lado (1 = leste, -1 = oeste), com a maior folga em que todas
 ## cabem: assim elas ocupam o caminho inteiro, e não só o começo.
 func _spread(shapes: Array, side: float) -> Array[Lot]:
-	var best: Array[Lot] = _line_up(shapes, side, MIN_GAP)
+	# O lugar de uma casa num ponto do caminho não depende da folga: cada um se calcula
+	# uma vez, e as filas seguintes o reaproveitam.
+	var known: Dictionary[Vector2, Lot] = {}
+	var best: Array[Lot] = _line_up(shapes, side, MIN_GAP, known, false)
 	var low := MIN_GAP
 	var high := MAX_GAP
 	while best.size() == shapes.size() and high - low > 0.1:
 		var gap := (low + high) / 2.0
-		var tried: Array[Lot] = _line_up(shapes, side, gap)
+		var tried: Array[Lot] = _line_up(shapes, side, gap, known, true)
 		if tried.size() == shapes.size():
 			best = tried
 			low = gap
@@ -228,21 +236,33 @@ func _spread(shapes: Array, side: float) -> Array[Lot]:
 
 
 ## Uma fila de casas com pelo menos "gap" metros entre vizinhas. Devolve menos
-## casas quando o caminho acaba antes.
-func _line_up(shapes: Array, side: float, gap: float) -> Array[Lot]:
+## casas quando o caminho acaba antes. "known" guarda os lugares já calculados deste
+## lado: x = qual casa, y = em que ponto do caminho. Com "need_all", desiste assim que as
+## casas que faltam não cabem nem encostadas: quem chamou só quer a fila inteira.
+func _line_up(shapes: Array, side: float, gap: float, known: Dictionary[Vector2, Lot], need_all: bool) -> Array[Lot]:
 	var line: Array[Lot] = []
-	var taken: Array[PackedVector2Array] = [gate.corners(), castle.corners()]
+	var taken: Array[Lot] = [gate, castle]
 	var at := gate.offset + GATE_YARD
 	var last := castle.offset - CASTLE_SIZE.y / 2.0 - CASTLE_YARD
+	var waiting := 0.0  # a largura das casas que vêm depois desta
+	if need_all:
+		for shape: Dictionary in shapes:
+			waiting += shape["size"].x
 	for shape: Dictionary in shapes:
 		var width: float = shape["size"].x
+		if need_all:
+			waiting -= width
 		while true:
-			if at + width > last:
+			if at + width + waiting > last:
 				return line
-			var lot := _beside_path(at + width / 2.0, side, shape)
-			if _is_free(lot.corners(gap), taken):
+			var key := Vector2(line.size(), at)
+			var lot: Lot = known.get(key)
+			if lot == null:
+				lot = _beside_path(at + width / 2.0, side, shape)
+				known[key] = lot
+			if _is_free(lot, gap, taken, 0.0):
 				line.append(lot)
-				taken.append(lot.corners())
+				taken.append(lot)
 				at += width
 				break
 			at += PLACE_STEP
@@ -266,20 +286,62 @@ func _beside_path(offset: float, side: float, shape: Dictionary) -> Lot:
 
 
 func _is_on_path(lot: Lot) -> bool:
-	var to_lot := lot.place.affine_inverse()
-	# Só o pedaço do caminho perto dela: há um ponto por metro.
-	var nearby := _path_points.slice(maxi(int(lot.offset) - NEARBY, 0), int(lot.offset) + NEARBY)
-	for point: Vector2 in nearby:
-		var local := to_lot * Vector3(point.x, 0.0, point.y)
-		var outside := Vector2(absf(local.x), absf(local.z)) - lot.size / 2.0
-		# 0,2 m de sobra: entre dois pontos de 1 em 1 m, a curva chega mais perto.
-		if outside.max(Vector2.ZERO).length() < PATH_WIDTH / 2.0 + 0.2:
+	var half_size := lot.size / 2.0
+	# 0,2 m de sobra: entre dois pontos de 1 em 1 m, a curva chega mais perto.
+	var limit := PATH_WIDTH / 2.0 + 0.2
+	var near := half_size + Vector2.ONE * (limit + SURE)
+	# Só o pedaço do caminho perto dela: há um ponto por metro. Ele vai inteiro, de uma
+	# vez, para as medidas do lugar (x = para o lado, z = para a frente).
+	var from := maxi(int(lot.offset) - NEARBY, 0)
+	var nearby := lot.place.affine_inverse() * _path_ground.slice(from, int(lot.offset) + NEARBY)
+	# De um ponto ao seguinte há no máximo 1 m: se o da ponta está 9 m longe demais para o
+	# lado, os 8 depois dele também estão.
+	var skip := maxi(int(absf(nearby[0].x) - near.x), 0)
+	var skip_end := maxi(int(absf(nearby[-1].x) - near.x), 0)
+	for local: Vector3 in nearby.slice(skip, nearby.size() - skip_end):
+		if local.z > near.y or absf(local.x) > near.x:
+			continue
+		if (Vector2(absf(local.x), absf(local.z)) - half_size).max(Vector2.ZERO).length() < limit:
 			return true
 	return false
 
 
-static func _is_free(corners: PackedVector2Array, taken: Array[PackedVector2Array]) -> bool:
-	for other: PackedVector2Array in taken:
-		if not Geometry2D.intersect_polygons(corners, other).is_empty():
+## O lugar, com "margin" metros a mais de cada lado, não cruza nenhum dos já ocupados
+## (cada um com "taken_margin")?
+static func _is_free(lot: Lot, margin: float, taken: Array[Lot], taken_margin: float) -> bool:
+	var half_size := lot.size / 2.0 + Vector2.ONE * margin
+	var outer := half_size.length()
+	var inner := minf(half_size.x, half_size.y)
+	# Do último para o primeiro: quem atrapalha quase sempre é o vizinho.
+	for i: int in range(taken.size() - 1, -1, -1):
+		var other := taken[i]
+		var other_half := other.size / 2.0 + Vector2.ONE * taken_margin
+		# Os círculos primeiro, que são baratos.
+		var distance := lot.place.origin.distance_to(other.place.origin)
+		if distance > outer + other_half.length() + SURE:
+			continue  # nem os de fora se tocam
+		if distance < inner + minf(other_half.x, other_half.y) - SURE:
+			return false  # os de dentro já se cruzam
+		var gap := _gap_between(lot.place, half_size, other.place, other_half)
+		if gap < -SURE:
 			return false
+		if gap <= SURE and not Geometry2D.intersect_polygons(lot.corners(margin), other.corners(taken_margin)).is_empty():
+			return false  # encostados: quem decide é o polígono
 	return true
+
+
+## O vão entre dois retângulos do chão, visto dos quatro lados de que eles podem se
+## separar (negativo = um entra no outro). Os tamanhos são as metades.
+static func _gap_between(a: Transform3D, a_half: Vector2, b: Transform3D, b_half: Vector2) -> float:
+	var between := b.origin - a.origin
+	var ax := a.basis.x
+	var az := a.basis.z
+	var bx := b.basis.x
+	var bz := b.basis.z
+	var along := absf(ax.dot(bx))
+	var across := absf(ax.dot(bz))
+	return maxf(
+			maxf(absf(between.dot(ax)) - a_half.x - b_half.x * along - b_half.y * across,
+				absf(between.dot(az)) - a_half.y - b_half.x * across - b_half.y * along),
+			maxf(absf(between.dot(bx)) - b_half.x - a_half.x * along - a_half.y * across,
+				absf(between.dot(bz)) - b_half.y - a_half.x * across - a_half.y * along))
