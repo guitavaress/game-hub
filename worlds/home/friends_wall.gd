@@ -109,6 +109,12 @@ func get_destination(friend: SteamFriend) -> Dictionary:
 			if portal != null and portal.app_id == friend.game_id:
 				return {"found": true, "transform": portal.get_arrival_transform(),
 						"message": portal.get_game_name(), "to_game": true}
+		# Sem porta, o jogo pode estar numa estante do mundo (veja Village.find_game).
+		for place in get_tree().get_nodes_in_group("game_place"):
+			var spot: Dictionary = place.call("find_game", friend.game_id)
+			if not spot.is_empty():
+				return {"found": true, "transform": spot["arrival"],
+						"message": GameInfo.game_name(friend.game_id), "to_game": true, "shelf": spot["shelf"]}
 	if fallback_door != null and fallback_door.is_open():
 		return {"found": true, "transform": fallback_door.destination, "message": "Praça", "to_game": false}
 	return {"found": false}
@@ -296,7 +302,8 @@ class FriendCard extends Area3D:
 		if not destination["found"]:
 			info["friends"] = "Montando a cidade…"
 		elif destination["to_game"]:
-			info["action"] = "{interact} para ir até a porta"
+			info["action"] = "{interact} para ir até a estante" if destination.get("shelf") != null \
+					else "{interact} para ir até a porta"
 		else:
 			info["action"] = "{interact} para ir até a praça"
 		return info
@@ -304,6 +311,8 @@ class FriendCard extends Area3D:
 	func interact(player: Node) -> void:
 		var destination := wall.get_destination(friend)
 		if destination["found"] and player.has_method("travel_to"):
+			if destination.get("shelf") != null:
+				(destination["shelf"] as LibraryShelf).show_game(friend.game_id)
 			player.travel_to(destination["transform"], destination["message"])
 
 

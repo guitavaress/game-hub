@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste da planta da cidade como dado (Fase 8.2), com a biblioteca de verdade
-## e com 200 jogos falsos:
+## e com 196 jogos falsos:
 ##   - o CityMap está no grupo "world_map";
 ##   - cada quarteirão pertence a um bairro só, sem sobrepor ninguém;
 ##   - os limites batem com o tamanho do mapa;
@@ -10,12 +10,17 @@ extends SceneTree
 ##   - (19.9) com horas falsas, o bairro de nível 3 ganha território, o de
 ##     nível 0 não cresce, e a planta continua contígua e com borda;
 ##   - (26.9) a vila no mapa: o caminho, o castelo e um ponto por casa, cheio ou vazado
-##     conforme o jogo; com 200 jogos, a rota chega a cada porta sem bater em nada.
+##     conforme o jogo; com 196 jogos, a rota chega a cada porta sem bater em nada;
+##   - (26.10) o jogo sem casa está na estante do castelo: a frente dela fica no bairro
+##     dele, e a rota chega lá.
 
 const RouteWalls: GDScript = preload("res://tests/route_walls.gd")
 
 var failures := 0
 var _route_signals := 0
+## Uma cidade grande, com 7 quarteirões de Ação e lugar para ela crescer. Com 200 jogos a
+## borda é a mesma e já está quase cheia: a Ação pede 4 vagas e só acha 1 livre.
+const COUNT: int = 196
 ## Um jogo que não está em nenhuma biblioteca de teste.
 const NOT_INSTALLED_ID: int = 999999001
 
@@ -32,9 +37,9 @@ func _run() -> void:
 	city.queue_free()
 	await process_frame
 
-	print("== 200 jogos falsos ==")
+	print("== %d jogos falsos ==" % COUNT)
 	var library_script: GDScript = load("res://tests/fake_library.gd")
-	library_script.install(root, 200)
+	library_script.install(root, COUNT)
 	city = await _new_city()
 	await _check_map(city, false)
 	var without_hours: Dictionary = _town_zone_counts()
@@ -45,8 +50,8 @@ func _run() -> void:
 	city.queue_free()
 	await process_frame
 
-	print("== 200 jogos falsos, com horas falsas (19.9) ==")
-	library_script.install(root, 200, true)
+	print("== %d jogos falsos, com horas falsas (19.9) ==" % COUNT)
+	library_script.install(root, COUNT, true)
 	city = await _new_city()
 	await _check_map(city, false)
 	_check_growth(city, without_hours)
@@ -98,18 +103,19 @@ func _check_map(city: Node, with_route: bool) -> void:
 
 	var wrong := 0
 	var outside_wrong := 0
-	var portals := _portals()
+	var places := _places(games)
+	_check("todo jogo da biblioteca tem um lugar (%d de %d)" % [places.size(), games.size()], places.size() == games.size())
 	for game in games:
-		var portal: Node3D = portals[game.app_id]
-		if not bounds.has_point(Vector2(portal.global_position.x, portal.global_position.z)) \
+		var place: Vector3 = places.get(game.app_id, Vector3.INF)
+		if not bounds.has_point(Vector2(place.x, place.z)) \
 				and Profiles.district(root.get_node("GameCategories").get_category_id(game.app_id)).place == null:
 			outside_wrong += 1
 		var expected: String = root.get_node("GameCategories").get_category_name(root.get_node("GameCategories").get_category_id(game.app_id))
-		if map.area_name_at(portal.global_position) != expected:
+		if map.area_name_at(place) != expected:
 			wrong += 1
-	_check("area_name_at acerta a porta de cada jogo (erros: %d)" % wrong, wrong == 0)
+	_check("area_name_at acerta o lugar de cada jogo (erros: %d)" % wrong, wrong == 0)
 
-	_check("só um bairro com lugar próprio tem porta fora da mureta", outside_wrong == 0)
+	_check("só um bairro com lugar próprio tem jogo fora da mureta", outside_wrong == 0)
 	await _check_village(city, map, data, with_route)
 
 	var gates_ok := true
@@ -133,7 +139,7 @@ func _check_map(city: Node, with_route: bool) -> void:
 
 
 ## A VILA NO MAPA (26.9): o caminho, o castelo e um ponto por casa de jogo saem da planta
-## (VillagePlan); o ponto é cheio só com o jogo pronto, e muda na hora. Com 200 jogos, a
+## (VillagePlan); o ponto é cheio só com o jogo pronto, e muda na hora. Com 196 jogos, a
 ## rota de fora chega a cada porta sem bater em nada.
 func _check_village(city: Node, map: Node, data: Dictionary, small: bool) -> void:
 	var village: Node3D = get_first_node_in_group(&"village")
@@ -156,7 +162,7 @@ func _check_village(city: Node, map: Node, data: Dictionary, small: bool) -> voi
 	_check("o nome do bairro vale dentro da vila", map.area_id_at(in_path) == with_place[0]["id"]
 			and map.area_name_at(in_path) == with_place[0]["name"])
 
-	# Um ponto por casa com jogo: nem as de cenário, nem as portas do castelo.
+	# Um ponto por casa com jogo: nem as de cenário, nem os jogos da estante do castelo.
 	var in_houses: Array[Node] = []
 	for portal: Node in get_nodes_in_group("game_portal"):
 		if portal.get_parent().get_parent() == village:
@@ -193,10 +199,22 @@ func _check_village(city: Node, map: Node, data: Dictionary, small: bool) -> voi
 				walls.append("%v -> %s: %s" % [starts[i], doors[j].get_parent().name, hit])
 			if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING) or points[-1] != doors[j].global_position:
 				walls.append("%v -> %s: fora do portão ou da porta" % [starts[i], doors[j].get_parent().name])
+	# O jogo da estante (26.10): o destino é a frente dela, dentro do salão.
+	var on_shelf: Array = village.get_castle().get_hall().get_games()
+	var spot: Dictionary = village.find_game(on_shelf[0].app_id)
+	for from: Vector3 in starts:
+		var points: PackedVector3Array = guide.points_to(from, spot["door"])
+		for hit: String in RouteWalls.hits(root.world_3d, points):
+			walls.append("%v -> estante: %s" % [from, hit])
+		if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING) or points[-1] != spot["door"].origin:
+			walls.append("%v -> estante: fora do portão ou da estante" % from)
+	guide.show_route_to(city.get_node("Player"), spot["door"], Color.WHITE)
+	_check("a faixa de luz acende até a estante", guide.has_route() and guide.get_target_position().is_equal_approx(spot["door"].origin))
+	guide.clear_route()
 	for line: String in walls.slice(0, 12):
 		print("   ", line)
 	_check("%d saídas, %d portas: nenhuma rota bate em nada (erros: %d)" % [starts.size(), doors.size(), walls.size()],
-			walls.is_empty() and doors.size() > 24)
+			walls.is_empty() and doors.size() >= 24)
 
 
 ## Uma porta que instala, no lugar da de uma casa: vazado, vazado baixando e cheio na
@@ -281,12 +299,11 @@ func _check_zones(city: Node, map: Node, areas: Array, bounds: Rect2, games: Arr
 	_check("o pórtico fica no anel do bairro mais perto da praça", gate_inside)
 
 	var wrong := 0
-	var portals := _portals()
+	var places := _places(games)
 	for game in games:
-		var portal: Node3D = portals[game.app_id]
-		if map.zone_id_at(portal.global_position) != root.get_node("GameCategories").get_category_id(game.app_id):
+		if map.zone_id_at(places.get(game.app_id, Vector3.INF)) != root.get_node("GameCategories").get_category_id(game.app_id):
 			wrong += 1
-	_check("zone_id_at acerta a porta de cada jogo (erros: %d)" % wrong, wrong == 0)
+	_check("zone_id_at acerta o lugar de cada jogo (erros: %d)" % wrong, wrong == 0)
 	_check("na praça não há zona", map.zone_id_at(Vector3.ZERO).is_empty())
 
 
@@ -316,15 +333,24 @@ func _check_growth(city: Node, before: Dictionary) -> void:
 			level0_after <= level0_before)
 	var blocks: int = (city._district_cells["acao"] as Array).size()
 	_check("a Ação tem vagas além dos quarteirões (%d zonas, %d quarteirões)" % [after.get("acao", 0), blocks],
-			int(after.get("acao", 0)) >= blocks + 1)
+			int(after.get("acao", 0)) >= blocks + 2)
 	_check("o RPG não monta quarteirão nenhum na grade", not city._district_cells.has("rpg"))
 
 
-## A porta de cada jogo, por App ID (o grupo vale na grade e na vila).
-func _portals() -> Dictionary:
+## O lugar de cada jogo no mundo, por App ID: a porta (na grade e na vila) ou, sem ela, a
+## frente da estante do castelo.
+func _places(games: Array) -> Dictionary:
 	var result: Dictionary = {}
 	for portal: Node in get_nodes_in_group("game_portal"):
-		result[portal.app_id] = portal
+		result[portal.app_id] = portal.global_position
+	for game in games:
+		for village: Node in get_nodes_in_group(&"game_place"):
+			var spot: Dictionary = village.find_game(game.app_id)
+			if not result.has(game.app_id) and not spot.is_empty():
+				result[game.app_id] = spot["arrival"].origin
+	for app_id: int in result.keys():
+		if not games.any(func(game) -> bool: return game.app_id == app_id):
+			result.erase(app_id)  # as portas de quem é para instalar
 	return result
 
 

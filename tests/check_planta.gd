@@ -4,8 +4,9 @@ extends SceneTree
 ## NÃO se regrava). Os bairros só mudam de lugar: mesmos bairros, quarteirões,
 ## jogos, cascas, andares e paredes, e cada prédio num quarteirão do seu bairro.
 ## Desde a 26.5, o RPG saiu da grade: ele continua com os mesmos jogos e uma estação,
-## mas não tem quarteirão, pórtico nem letreiro, e cada porta dele fica na vila. A
-## cidade tem uma coluna reservada para o largo do portão, então a borda pode crescer.
+## mas não tem quarteirão, pórtico nem letreiro, e cada jogo dele fica na vila: numa casa
+## ou, desde a 26.10, na estante do castelo (que não é uma casca). A cidade tem uma coluna
+## reservada para o largo do portão, então a borda é a dos anéis que o SectorLayout pede.
 var failures: int = 0
 
 func _initialize() -> void:
@@ -28,8 +29,7 @@ func _run() -> void:
 		# Normaliza os números para o formato do JSON histórico.
 		var actual: Dictionary = JSON.parse_string(JSON.stringify(captured))
 		var expected: Dictionary = portrait["cases"][str(count)]
-		_check("%d jogos: a borda é a de antes ou um anel a mais ou a menos (%.0f, era %.0f)" % [count, actual["half"], expected["half"]],
-				absf(actual["half"] - expected["half"]) <= CityLayout.BLOCK_PITCH + 0.1)
+		_check_edge(count, city, actual["half"])
 		_compare_districts(count, actual, expected)
 		_compare_games(count, city, actual, expected)
 		_check_sectors(count, city)
@@ -37,6 +37,16 @@ func _run() -> void:
 		await process_frame
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
+
+
+## A borda é, exata, a do anel que o SectorLayout pede para estes quarteirões.
+func _check_edge(count: int, city: Node, half: float) -> void:
+	var counts: Array[int] = []
+	for id: String in city._district_cells:
+		counts.append((city._district_cells[id] as Array).size())
+	var ring: int = SectorLayout.base_ring(counts, get_first_node_in_group(&"village") != null)
+	var wanted: float = ring * CityLayout.BLOCK_PITCH + CityLayout.BLOCK_SIZE / 2.0 + CityLayout.STREET_WIDTH
+	_check("%d jogos: a borda é a do anel %d (%.0f m, veio %.0f)" % [count, ring, wanted, half], is_equal_approx(half, wanted))
 
 
 ## Mesmos bairros, com o mesmo número de quarteirões e de jogos; cada um com
@@ -61,14 +71,16 @@ func _compare_districts(count: int, actual: Dictionary, expected: Dictionary) ->
 ## Cada jogo: mesmo bairro, casca, andares e parede; o lugar pode mudar, mas o
 ## prédio fica num quarteirão do próprio bairro.
 func _compare_games(count: int, city: Node, actual: Dictionary, expected: Dictionary) -> void:
-	var same_look: bool = actual["games"].size() == count and actual["games"].keys().size() == expected["games"].keys().size()
+	var village := get_first_node_in_group(&"village")
+	var on_shelf: int = village.get_castle().get_hall().get_games().filter(func(game: SteamGame) -> bool:
+			return expected["games"].has(str(game.app_id))).size() if village != null else 0
+	var same_look: bool = actual["games"].size() + on_shelf == count and expected["games"].size() == count
 	var in_district: bool = true
 	var shells: Dictionary = {}
 	for portal: Node in get_nodes_in_group("game_portal"):
 		if city.is_ancestor_of(portal):
 			shells[str(portal.app_id)] = portal.get_parent()
 	# 26.8: as casas da vila que sobram são de jogos da conta, com a porta apagada.
-	var village := get_first_node_in_group(&"village")
 	var houses: int = village.get_plan().houses.size() if village != null else 0
 	var at_home: int = mini(actual["districts"].get("rpg", {}).get("games", 0), houses)
 	_check("%d jogos: %d casas da vila acesas e %d apagadas" % [count, at_home, actual["to_install"].size()],
@@ -78,7 +90,7 @@ func _compare_games(count: int, city: Node, actual: Dictionary, expected: Dictio
 		var mine: Dictionary = actual["games"][app_id]
 		var before: Dictionary = expected["games"].get(app_id, {})
 		if Profiles.district(mine["district"]).place != null:
-			# 26.5: casa ou porta do castelo, dentro do chão da vila (e não na grade).
+			# 26.5: uma casa, dentro do chão da vila (e não na grade).
 			var area: Rect2 = get_first_node_in_group(&"village").get_plan().area
 			var at: Vector3 = shells[app_id].global_position
 			same_look = same_look and mine["district"] == before.get("district", "")

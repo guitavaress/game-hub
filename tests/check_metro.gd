@@ -211,7 +211,8 @@ func _check_yard_station(by_color: Dictionary, categories: Node, village: Node3D
 
 
 ## Nome só com o bairro (sem "· 2"), detail com "praça", e a soma dos
-## "N jogos perto" das estações do bairro = as portas do bairro.
+## "N jogos perto" das estações do bairro = os jogos PRONTOS dele (26.10): os da estante do
+## castelo entram, a porta apagada não.
 func _check_names_and_details(stops: Array, by_color: Dictionary, categories: Node) -> void:
 	var bad_name := 0
 	var bad_detail := 0
@@ -222,11 +223,12 @@ func _check_names_and_details(stops: Array, by_color: Dictionary, categories: No
 			bad_detail += 1
 	_check("nenhum nome de estação tem \"·\" (%d)" % bad_name, bad_name == 0)
 	_check("todo detail de estação de bairro diz \"praça\" (%d)" % bad_detail, bad_detail == 0)
-	var doors: Dictionary = {}
-	for node in get_nodes_in_group("game_portal"):
-		if node.app_id > 0:
-			var neon: Color = categories.get_neon_color(categories.get_category_id(node.app_id))
-			doors[neon] = int(doors.get(neon, 0)) + 1
+	var ready: Dictionary = {}
+	var watch := root.get_node("InstallWatch")
+	for game: SteamGame in root.get_node("OwnedGames").get_games():
+		if watch.state_of(game.app_id) == watch.State.READY:
+			var neon: Color = categories.get_neon_color(categories.get_category_id(game.app_id))
+			ready[neon] = int(ready.get(neon, 0)) + 1
 	var regex := RegEx.create_from_string("(\\d+) jogos? perto")
 	var wrong := 0
 	for neon: Color in by_color:
@@ -234,13 +236,13 @@ func _check_names_and_details(stops: Array, by_color: Dictionary, categories: No
 		for stop in by_color[neon]:
 			var found := regex.search(stop.detail)
 			sum += int(found.get_string(1)) if found != null else 0
-		if sum != int(doors.get(neon, 0)):
+		if sum != int(ready.get(neon, 0)):
 			wrong += 1
-			print("   soma errada: ", sum, " x ", doors.get(neon, 0))
+			print("   soma errada: ", sum, " x ", ready.get(neon, 0))
 		if by_color[neon].size() >= 2:
 			for stop in by_color[neon]:
 				print("   ", stop.stop_name, " | ", stop.detail)
-	_check("a soma dos \"jogos perto\" de cada bairro = as portas dele (erros: %d)" % wrong, wrong == 0)
+	_check("a soma dos \"jogos perto\" de cada bairro = os prontos dele (erros: %d)" % wrong, wrong == 0)
 	# Ordem: dentro do bairro, a mais perto da praça (Central) vem primeiro e é
 	# a "perto da praça"; o painel e os atalhos 1-9 seguem o "order".
 	var plaza := Vector2(stops[0].position.x, stops[0].position.z)

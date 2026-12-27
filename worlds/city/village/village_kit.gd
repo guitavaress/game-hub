@@ -213,7 +213,8 @@ class Batch extends RefCounted:
 	var _copies: Dictionary[Mesh, Array] = {}
 
 	## Põe uma peça do kit em "place" (no espaço do nó que vai para o build).
-	## "tint" é o tom da casa (só o reboco usa).
+	## "tint" é o tom da casa (só o reboco usa). O alfa é a neve: 0 = a peça fica num lugar
+	## coberto e não tem nenhuma.
 	func add(piece: StringName, place: Transform3D, tint: Color = Color.WHITE) -> void:
 		add_mesh(VillageKit.mesh(piece), place, tint)
 

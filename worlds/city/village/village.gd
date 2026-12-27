@@ -10,8 +10,11 @@ extends Node3D
 ##
 ## Quem mora em cada casa é conta do VillageResidents (26.8): os RPGs da conta, com a porta
 ## acesa se o jogo está no disco e apagada se é para instalar. Sobrou casa, ela é de
-## cenário. O jogo do disco que ficou sem casa tem uma porta na muralha do castelo. A vila
-## entrega aos moradores as listas e o estado de cada download, e troca só a casa que mudou.
+## cenário. Quem ficou sem casa está na estante do salão do castelo (VillageHall, 26.10). A
+## vila entrega aos moradores as listas e o estado de cada download, e troca só o que mudou.
+##
+## ONDE FICA UM JOGO, quem responde é find_game(): a porta da casa ou a frente da estante. É
+## o contrato do grupo "game_place", para quem procura um jogo sem conhecer a vila.
 ##
 ## Uso:
 ##   var village := Village.new()
@@ -25,6 +28,8 @@ signal homes_changed
 
 ## Quem procura a vila (a medida de desempenho, os testes) acha por aqui.
 const GROUP: StringName = &"village"
+## Os lugares que respondem find_game(): têm jogos que não são só portas (GamePortal).
+const PLACE_GROUP: StringName = &"game_place"
 
 ## O topo do chão da vila: o mesmo das ruas cobertas de neve (BiomeBuilder.COVER_TOP).
 const GROUND_TOP: float = 0.02
@@ -126,6 +131,7 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	category_id = id
 	name = "Village_%s" % id
 	add_to_group(GROUP)
+	add_to_group(PLACE_GROUP)
 	add_to_group("city_night")
 	add_to_group("city_windows")
 	add_to_group(DistrictLandmark.KEEP_OUT_GROUP)
@@ -141,7 +147,8 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	_lamp_glass = _glass_material(VillageHouse.LAMP_COLOR.darkened(0.6), VillageHouse.LAMP_COLOR)
 	_castle = VillageCastle.new()
 	add_child(_castle)
-	_castle.setup(self, _plan, _homeless())
+	_castle.setup(self, _plan, level)
+	_stock_castle()
 
 	for lot: VillagePlan.Lot in _plan.houses + _plan.back_houses + ([_plan.gate, _plan.tower] as Array[VillagePlan.Lot]):
 		reserve(lot.place, lot.size)
@@ -167,7 +174,6 @@ func build_next() -> bool:
 	if not _steps[0].call():
 		_steps.pop_front()
 	if _steps.is_empty():
-		_castle.remove_doors(_has_house)  # alguém ganhou casa durante a montagem
 		_apply_night()
 	return not _steps.is_empty()
 
@@ -223,15 +229,45 @@ func _apply_night() -> void:
 
 # --- Os moradores -------------------------------------------------------------
 
-## Os jogos com porta na vila agora, para a cidade esperar as capas deles.
+## Os jogos com casa na vila agora, para a cidade esperar as capas deles. Os da estante não
+## entram: podem ser centenas, e ela carrega as capas da página aos poucos.
 func get_game_ids() -> Array[int]:
 	var ids: Array[int] = []
 	for house: int in _residents.house_count():
 		if _residents.resident_of(house) > 0:
 			ids.append(_residents.resident_of(house))
-	for game: SteamGame in _homeless():
-		ids.append(game.app_id)
 	return ids
+
+
+## ONDE FICA ESTE JOGO, agora. {} = não está na vila. Senão:
+##   door     Transform3D, a origem no chão e o +Z para fora (CityRouteGuide.show_route_to);
+##   arrival  Transform3D, onde o jogador chega, já olhando para o jogo (Player.travel_to);
+##   shelf    a estante onde ele está (null = ele tem porta). Antes de levar alguém até lá,
+##            chame shelf.show_game(app_id): ela abre na página dele.
+## Só responde: perguntar não muda nada.
+func find_game(app_id: int) -> Dictionary:
+	if app_id <= 0:
+		return {}
+	for house: VillageHouse in _houses:
+		if house.game != null and house.game.app_id == app_id:
+			return {"door": house.portal.global_transform, "arrival": house.portal.get_arrival_transform(), "shelf": null}
+	var hall := _castle.get_hall()
+	if hall.get_shelf() == null or not hall.has_game(app_id):
+		return {}
+	return {"door": hall.get_shelf().global_transform, "arrival": hall.get_shelf().get_return_transform(),
+			"shelf": hall.get_shelf()}
+
+
+## Quantos jogos da vila abrem agora: os das casas acesas e os prontos da estante.
+func ready_count() -> int:
+	var count := 0
+	for house: VillageHouse in _houses:
+		if house.game != null and house.portal.get_state() == GamePortal.State.READY:
+			count += 1
+	for game: SteamGame in _castle.get_hall().get_games():
+		if GamePortal.state_of(game.app_id) == GamePortal.State.READY:
+			count += 1
+	return count
 
 
 ## A ordem importa (veja o VillageResidents): as horas, a lista, os downloads em andamento
@@ -245,10 +281,17 @@ func _start_residents() -> void:
 	set_process(false)
 	_residents.changed.connect(_on_residents_changed)
 	InstallWatch.state_changed.connect(_mark)
-	OwnedGames.loaded.connect(_update_residents)
+	OwnedGames.loaded.connect(_on_account_loaded)
 
 
-## Entrega as listas de agora: na montagem e a cada releitura da conta (o hub acordou).
+## A conta chegou, ou foi relida (o hub acordou). Mesmo sem ninguém trocar de casa, a estante
+## se refaz: sem a conta, ela só sabia o número de alguns jogos.
+func _on_account_loaded() -> void:
+	_update_residents()
+	_on_residents_changed()
+
+
+## Entrega as listas de agora: na montagem e a cada releitura da conta.
 func _update_residents() -> void:
 	var disk: Array[int] = []
 	var account: Array[int] = []
@@ -293,8 +336,8 @@ func _process(_delta: float) -> void:
 	_settle_homes()
 
 
-## Troca só as casas que mudaram. Primeiro todas se esvaziam: um jogo que muda de casa nunca
-## tem duas portas, nem por um instante.
+## Troca só as casas que mudaram, e a estante do castelo. Primeiro todas se esvaziam: um jogo
+## que muda de casa nunca tem duas portas, nem por um instante.
 func _settle_homes() -> void:
 	var stale: Array[int] = []
 	for i: int in _houses.size():
@@ -304,12 +347,18 @@ func _settle_homes() -> void:
 			_settle(i, null)
 	for i: int in stale:
 		_settle(i, _game_of(_residents.resident_of(i)))
-	_castle.remove_doors(_has_house)
+	_stock_castle()
 	homes_changed.emit()
 
 
-func _has_house(app_id: int) -> bool:
-	return _residents.house_of(app_id) >= 0
+## Todos os jogos da conta sem casa vão para a estante do castelo, prontos ou não. Sem a
+## conta lida, os moradores lembram também de jogos que só têm número: esses esperam por ela.
+func _stock_castle() -> void:
+	var games: Array[SteamGame] = []
+	for app_id: int in _residents.castle_games():
+		if OwnedGames.get_game(app_id) != null or not SteamLibrary.get_game_name(app_id).is_empty():
+			games.append(_game_of(app_id))
+	_castle.get_hall().set_games(games)
 
 
 func _settle(index: int, game: SteamGame) -> void:
@@ -334,15 +383,6 @@ func _game_of(app_id: int) -> SteamGame:
 		if game.name.is_empty():
 			game.name = "Jogo %d" % app_id
 	return game
-
-
-## Os jogos do disco sem casa: as portas provisórias do castelo, até a 26.10.
-func _homeless() -> Array[SteamGame]:
-	var games: Array[SteamGame] = []
-	for app_id: int in _residents.castle_games():
-		if InstallWatch.state_of(app_id) == InstallWatch.State.READY:
-			games.append(_game_of(app_id))
-	return games
 
 
 # --- O que o castelo também usa ----------------------------------------------

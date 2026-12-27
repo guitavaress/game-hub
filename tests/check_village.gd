@@ -3,19 +3,21 @@ extends SceneTree
 ## (Fase 26.8).
 ##
 ## Cobre:
-##   - 1, 8, 24 e 200 jogos no bairro: todo jogo tem UMA porta, os 24 mais jogados
+##   - 1, 8, 24, 25 e 200 jogos no bairro: todo jogo tem UM lugar, os 24 mais jogados
 ##     moram nas casas da beira do caminho (o primeiro, a mais perto do portão), o
-##     resto ganha a porta provisória do castelo, e dá para chegar a pé em todas;
+##     resto fica na estante do castelo (26.10), e dá para chegar a pé em todas as portas
+##     e na frente da estante;
 ##   - os jogos da conta moram nas casas: aceso é o que está no disco, e o estado do
 ##     portal muda a casa na hora, nos dois sentidos, sem criar nem deixar nó;
 ##   - trocar o morador troca só a casa dele, e nenhum jogo fica com duas portas;
 ##   - a luz acende em sequência com o jogador por perto, e direto quando não há quem veja;
-##   - o amigo aparece uma vez só, na porta (acesa ou apagada) ou na praça;
+##   - o amigo aparece uma vez só, na porta (acesa ou apagada) ou ao lado da estante;
 ##   - a mata não entra em casa nenhuma nem no caminho, e a Leve tem menos árvores e
 ##     menos luzes; nenhuma luz da vila faz sombra;
 ##   - a montanha atrás da vila existe da menor à maior cidade, com trilha;
-##   - na cidade de verdade: o jogador anda da praça ao mirante sem parar em nada, a
-##     volta do jogo cai na mesma porta, e trocar a qualidade refaz a montanha no
+##   - na cidade de verdade: o jogador anda da praça ao mirante sem parar em nada, em 1ª e
+##     em 3ª pessoa, e no salão do castelo a câmera de trás nunca encolhe; a volta do jogo
+##     cai na mesma porta, e trocar a qualidade refaz a montanha no
 ##     mesmo lugar;
 ##   - sem nenhum jogo do bairro, não há vila nem montanha, e a mureta fica inteira.
 
@@ -28,6 +30,8 @@ const BODY_RADIUS: float = 0.4
 ## O tempo da caminhada corre mais depressa, com o mesmo passo de física.
 const WALK_SPEEDUP: int = 6
 const FIRST_ID: int = 9500000
+## Um jogo que não está em nenhuma biblioteca de teste.
+const NOWHERE_ID: int = 999999001
 const RESIDENTS_FILE: String = "user://village_falsa.json"
 
 var failures: int = 0
@@ -45,7 +49,7 @@ func _run() -> void:
 	var place := Profiles.district(PLACE_ID).place
 	_check("o bairro mora num lugar próprio (o dado, no perfil)", place != null)
 	if place != null:
-		for count: int in [1, 8, 24, 200]:
+		for count: int in [1, 8, 24, 25, 200]:
 			await _check_count(place, count)
 		await _check_lit_and_dark(place)
 		await _check_moves(place)
@@ -110,18 +114,19 @@ func _check_count(place: PlaceSpec, count: int) -> void:
 	var plan: VillagePlan = village.get_plan()
 
 	var by_house: Array[Node] = []
-	var by_wall: Array[Node] = []
 	var ids := {}
 	for portal: Node in get_nodes_in_group("game_portal"):
-		var shell := portal.get_parent()
 		ids[portal.get("app_id")] = true
-		if shell.get_parent() == village:
-			by_house.append(shell)
-		else:
-			by_wall.append(shell)
-	_check("cada jogo tem a sua porta, e só uma", ids.size() == count and by_house.size() + by_wall.size() == count)
-	_check("%d nas casas e %d no castelo" % [by_house.size(), by_wall.size()],
-			by_house.size() == mini(count, plan.houses.size()))
+		by_house.append(portal.get_parent())
+	var shelf: Node3D = village.get_castle().get_hall().get_shelf()
+	for page: int in shelf.get_page_count():
+		for app_id: int in shelf.get_visible_app_ids():
+			ids[app_id] = true
+		shelf.next_page()
+	_check("cada jogo tem o seu lugar, e só um", ids.size() == count and by_house.size() + shelf.get_total() == count)
+	_check("%d nas casas e %d na estante do castelo" % [by_house.size(), shelf.get_total()],
+			by_house.size() == mini(count, plan.houses.size())
+			and by_house.all(func(house: Node) -> bool: return house.get_parent() == village))
 	var scenery := village.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("SceneryHouse_"))
 	_check("as casas que sobram são de cenário",
 			scenery.size() == plan.houses.size() - by_house.size() + plan.back_houses.size())
@@ -145,6 +150,8 @@ func _check_count(place: PlaceSpec, count: int) -> void:
 		if not reached.has(_cell(Vector2(spot.x, spot.z))):
 			closed.append(portal.get_parent().name)
 	_check("dá para chegar a pé em toda porta %s" % [closed], closed.is_empty())
+	var front: Vector3 = shelf.get_return_transform().origin
+	_check("e na frente da estante", reached.has(_cell(Vector2(front.x, front.z))))
 	_check("e atravessar o castelo até o pé da trilha", reached.has(_cell(Vector2(0.0, plan.trail_start.z + 1.5))))
 	_check("ninguém sai da vila para o vazio", not reached.keys().any(func(cell: Vector2i) -> bool:
 			return absf(cell.x * GRID) > village.LIMIT_X))
@@ -203,7 +210,8 @@ func _check_lit_and_dark(place: PlaceSpec) -> void:
 	_check("as acesas são as dos jogos do disco, as mais perto do portão", lit == village._houses.slice(0, 5)
 			and lit.all(func(h: Node3D) -> bool: return h.game.app_id < FIRST_ID + 5))
 	_check("cada casa se vê como o jogo está %s" % [_wrong_looks(village)], _wrong_looks(village).is_empty())
-	_check("quem sobrou na conta não tem porta", get_nodes_in_group("game_portal").size() == 24)
+	_check("quem sobrou na conta não tem porta: está na estante do castelo", get_nodes_in_group("game_portal").size() == 24
+			and village.get_castle().get_hall().get_games().size() == 6)
 	var bad_hands: Array[String] = []
 	for house: Node3D in village._houses:
 		var hand: Vector3 = house.portal.position + house.portal.hand_point.position
@@ -319,19 +327,20 @@ func _check_moves(place: PlaceSpec) -> void:
 	village.free()
 	await process_frame
 
-	# 25 no disco: um tem a porta do castelo. Se ele ganha casa, a porta de lá sai.
+	# 25 no disco: um está na estante do castelo. Se ele ganha casa, sai de lá.
 	_games(25)
 	village = _build(place, HALVES[0], "alta")
-	var castle: Node = village.get_castle()
-	var at_castle: Array = get_nodes_in_group("game_portal").filter(func(p: Node) -> bool: return castle.is_ancestor_of(p))
-	_check("com 25 no disco, um fica no castelo", at_castle.size() == 1)
-	var last: int = at_castle[0].app_id
+	var hall: Node = village.get_castle().get_hall()
+	_check("com 25 no disco, um fica na estante, sem porta", hall.get_games().size() == 1
+			and get_nodes_in_group("game_portal").size() == 24)
+	var last: int = hall.get_games()[0].app_id
+	_check("pronto para abrir de lá", hall.get_shelf().is_game_ready(last))
 	_set_state(last, "NONE")
-	_check("desinstalado, a porta do castelo não abre mais", at_castle[0].get_state() == at_castle[0].State.NOT_INSTALLED)
+	_check("desinstalado, continua na estante, apagado", hall.has_game(last) and not hall.get_shelf().is_game_ready(last))
 	_set_state(village._houses[4].game.app_id, "NONE")
 	_set_state(last, "DOWNLOADING")
 	_check("ganhou a casa que se apagou, e tem uma porta só", _home_of(last) == village._houses[4]
-			and get_nodes_in_group("game_portal").size() == 24)
+			and get_nodes_in_group("game_portal").size() == 24 and not hall.has_game(last))
 	village.free()
 	await process_frame
 
@@ -618,13 +627,15 @@ func _check_city() -> void:
 	_check_friends(city, village)
 	await _check_return(city, village)
 	await _check_quality(city, plan)
-	await _check_walk(city, plan)
+	for view: String in ["first", "third"]:
+		await _check_walk(city, plan, view)
 	city.queue_free()
 	await process_frame
 	await process_frame
 
 
-## O amigo aparece uma vez só: na porta do jogo, acesa ou apagada, ou na praça.
+## O amigo aparece uma vez só: na porta do jogo, acesa ou apagada, ou ao lado da estante do
+## castelo; na praça, só se o jogo não está na cidade.
 func _check_friends(city: Node, village: Node3D) -> void:
 	var service := root.get_node("FriendsService")
 	var dark: Node3D = village._houses.filter(func(h: Node3D) -> bool: return not h.is_lit())[0]
@@ -636,7 +647,7 @@ func _check_friends(city: Node, village: Node3D) -> void:
 		return
 	var saved: Array[SteamFriend] = service._friends
 	var friends: Array[SteamFriend] = []
-	for game_id: int in [dark.game.app_id, homeless[0].app_id]:
+	for game_id: int in [dark.game.app_id, homeless[0].app_id, NOWHERE_ID]:
 		var friend := SteamFriend.new()
 		friend.steam_id = "amigo-%d" % game_id
 		friend.name = "Amigo Inventado"
@@ -649,17 +660,21 @@ func _check_friends(city: Node, village: Node3D) -> void:
 		var doors: Array = []
 		for portal: Node in get_nodes_in_group("game_portal"):
 			doors.append_array(portal._friend_npcs.map(func(npc: Node) -> int: return npc.friend.game_id))
-		return [plaza, doors]
-	_check("o que joga o da porta apagada está nela; o do castelo, na praça (%s)" % [spots.call()],
-			spots.call() == [[homeless[0].app_id], [dark.game.app_id]])
+		var hall: Array = village.get_castle().get_hall()._friends.map(func(npc: Node) -> int: return npc.friend.game_id)
+		return [plaza, doors, hall]
+	_check("o que joga o da porta apagada está nela; o do castelo, no salão; o outro, na praça (%s)" % [spots.call()],
+			spots.call() == [[NOWHERE_ID], [dark.game.app_id], [homeless[0].app_id]])
 	_set_state(homeless[0].app_id, "DOWNLOADING")
-	_check("o jogo ganhou casa: o amigo sai da praça e vai para a porta (%s)" % [spots.call()],
-			spots.call()[0].is_empty() and spots.call()[1].count(homeless[0].app_id) == 1)
+	_check("o jogo ganhou casa: o amigo sai do salão e vai para a porta (%s)" % [spots.call()],
+			spots.call()[0] == [NOWHERE_ID] and spots.call()[1].count(homeless[0].app_id) == 1
+			and not spots.call()[2].has(homeless[0].app_id))
 	_set_state(homeless[0].app_id, "NONE")
-	_check("e volta, se o download for cancelado", spots.call()[0].has(homeless[0].app_id) and not spots.call()[1].has(homeless[0].app_id))
+	_check("e volta, se o download for cancelado (%s)" % [spots.call()], spots.call()[2].count(homeless[0].app_id) == 1
+			and spots.call()[0] == [NOWHERE_ID] and not spots.call()[1].has(homeless[0].app_id))
 	var launcher := root.get_node("GameLauncher")
-	_check("um jogo com porta aberto por fora faz o hub dormir; um sem porta nem disco, não",
-			launcher._is_city_game(dark.game.app_id) and not launcher._is_city_game(homeless[0].app_id))
+	_check("um jogo com lugar na cidade, aberto por fora, faz o hub dormir; um que não está nela, não",
+			launcher._is_city_game(dark.game.app_id) and launcher._is_city_game(homeless[0].app_id)
+			and not launcher._is_city_game(NOWHERE_ID))
 	service._set_friends(saved)
 
 
@@ -702,8 +717,15 @@ func _check_quality(city: Node, plan: VillagePlan) -> void:
 		await process_frame
 
 
-## Da praça ao mirante, correndo, com a física e as teclas de verdade.
-func _check_walk(city: Node, plan: VillagePlan) -> void:
+## Da praça ao mirante, correndo, com a física e as teclas de verdade. Em 3ª pessoa, a câmera
+## vai atrás do corpo: dentro do salão do castelo, nada pode puxá-la para perto.
+func _check_walk(city: Node, plan: VillagePlan, view: String) -> void:
+	print("  -- %s pessoa --" % ("1ª" if view == "first" else "3ª"))
+	var config := root.get_node("AppConfig")
+	var original: String = config.get_view()
+	config.set_view(view)
+	var in_hall := 0
+	var shortest := INF
 	var terrain: Node3D = city.get_node("BackdropTerrain_%s" % PLACE_ID)
 	var route: PackedVector3Array = plan.path.get_baked_points()
 	route.append_array(terrain.trail_world_points())
@@ -726,6 +748,10 @@ func _check_walk(city: Node, plan: VillagePlan) -> void:
 	for frame: int in ticks * 240:
 		await physics_frame
 		var here: Vector3 = player.global_position
+		var in_castle: Vector3 = plan.castle.place.affine_inverse() * here
+		if view == "third" and absf(in_castle.z) < 10.0:
+			in_hall += 1
+			shortest = minf(shortest, player.get_arm_length())
 		var best := INF
 		for i: int in range(near, mini(near + 24, route.size())):
 			var distance := Vector2(here.x - route[i].x, here.z - route[i].z).length()
@@ -754,6 +780,10 @@ func _check_walk(city: Node, plan: VillagePlan) -> void:
 			% [player.global_position.distance_to(goal), slowest, slow_at, worst_off])
 	_check("o jogador anda da praça ao mirante", near >= route.size() - 2 or player.global_position.distance_to(goal) < 4.0)
 	_check("sem parar em nada (sempre mais de 2 m por segundo)", slowest > 2.0)
+	if view == "third":
+		_check("a câmera de trás atravessa o salão inteira (%.2f m, em %d quadros)" % [shortest, in_hall],
+				player.is_third_person() and in_hall > 60 and shortest > player.ARM_LENGTH_OUTDOOR - 0.1)
+	config.set_view(original)
 
 
 # --- Sem jogo do bairro ------------------------------------------------------

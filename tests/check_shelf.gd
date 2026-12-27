@@ -794,8 +794,12 @@ func _aim_at(who: Node3D, wall: Node3D, box: Node3D) -> void:
 	# No chão da casa (o móvel fica no chão; 23.2: a casa pode morar no alto da torre).
 	who.global_position = Vector3(box.global_position.x, wall.global_position.y + 0.1, box.global_position.z) + front * 1.5
 	who.rotation = Vector3(0.0, atan2(front.x, front.z), 0.0)
+	# Em 3ª pessoa a mira sai do ombro, e não dos olhos (Player._look_ray): o jogador dá esse
+	# passo para o lado. Em 1ª, o ombro é zero.
+	var shoulder: Vector3 = who.get_camera_arm().position
+	who.global_position -= who.global_basis.x * shoulder.x
 	var head: Node3D = who.get_node("Head")
-	head.rotation.x = atan2(box.global_position.y - head.global_position.y, 1.5)
+	head.rotation.x = atan2(box.global_position.y - head.global_position.y - shoulder.y, 1.5)
 
 
 func _frames(count: int) -> void:
