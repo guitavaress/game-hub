@@ -25,7 +25,8 @@ extends Node
 ## Este sistema NÃO conhece mundos: não sabe o que é porta, casa ou robô.
 
 ## O estado desse jogo mudou. Sai uma vez por mudança, na thread principal, e
-## state_of/progress_of já respondem o valor novo. O que já estava em andamento
+## state_of/progress_of já respondem o valor novo. No READY, o SteamLibrary já acha
+## o jogo (is_installed e get_game_name). O que já estava em andamento
 ## ou pronto quando o hub abriu NÃO avisa: quem chega pergunta state_of e depois
 ## escuta.
 signal state_changed(app_id: int, state: State)
@@ -103,7 +104,7 @@ func _ready() -> void:
 		return  # sem Steam não há o que vigiar
 
 	# A primeira conferida é na hora, para state_of nunca responder errado.
-	_files = SteamFiles.new(steam_path, SteamClient.content_log_path(), mtime_reader)
+	_files = SteamFiles.new(steam_path, mtime_reader)
 	_files.read()
 	_update_installs(false)
 
@@ -196,6 +197,9 @@ func _update_installs(announce: bool) -> void:
 
 	if not announce:
 		return
+	# Quem escuta o "pronto" já pode abrir o jogo, mesmo numa biblioteca nova.
+	if State.READY in new_states.values():
+		SteamLibrary.reload_folders()
 	# Quem escuta pode chamar request() no meio: um valor que já mudou de novo não
 	# é avisado aqui (o próprio request avisou).
 	for app_id in new_states:
@@ -208,7 +212,7 @@ func _update_installs(announce: bool) -> void:
 
 func _update_install(install: Install, app_id: int, now: float) -> void:
 	var manifest: Manifest = _files.manifests.get(app_id)
-	if manifest == null or not manifest.is_active():
+	if manifest == null:
 		# Nada no disco (ou cancelado): só um pedido recente continua valendo.
 		var waiting := install.state == State.REQUESTED and now - install.requested_at < REQUEST_TIMEOUT
 		install.state = State.REQUESTED if waiting else State.NONE
@@ -221,7 +225,6 @@ func _update_install(install: Install, app_id: int, now: float) -> void:
 	if install.state == State.READY:
 		# Deixou de estar pronto (ex.: foi reinstalado): a conta começa do zero.
 		install.progress = UNKNOWN_PROGRESS
-		install.downloaded = -1
 
 	# Sem resposta ("não sei"), conta como atualizando: melhor "baixando" sem
 	# porcentagem do que uma pausa inventada.
@@ -233,6 +236,10 @@ func _update_install(install: Install, app_id: int, now: float) -> void:
 		install.counting_since = manifest.written_at
 	elif not updating:
 		install.counting_since = now  # parado: este tempo não conta
+	elif install.state != State.DOWNLOADING:
+		# Começou (ou voltou) agora, com os mesmos bytes de antes: a espera na fila
+		# também não conta. Nela a velocidade do log era de outro jogo.
+		install.counting_since = maxf(install.counting_since, manifest.written_at)
 	# (Se o manifesto foi regravado com o MESMO valor, a contagem segue: a Steam
 	# faz isso, e recomeçar dali atrasaria a porcentagem.)
 
@@ -248,7 +255,7 @@ func _update_install(install: Install, app_id: int, now: float) -> void:
 
 func _update_progress(install: Install, manifest: Manifest, updating: bool, now: float) -> void:
 	var since := _files.bytes_between(install.counting_since, now) if updating else -1.0
-	if manifest.total <= 0 or (since < 0.0 and install.progress < 0.0):
+	if manifest.total <= 0 or (updating and since < 0.0 and install.progress < 0.0):
 		return  # sem tamanho, ou a velocidade ainda não apareceu nenhuma vez
 	var ratio := (manifest.downloaded + maxf(since, 0.0)) / float(manifest.total)
 	install.progress = maxf(install.progress, minf(ratio, ALMOST_DONE))
@@ -316,9 +323,9 @@ class SteamFiles:
 	var _rate_times := PackedFloat64Array()
 	var _rates := PackedFloat64Array()
 
-	func _init(steam_path: String, log_path: String, mtime_reader: Callable) -> void:
+	func _init(steam_path: String, mtime_reader: Callable) -> void:
 		_folders_file = steam_path + "/steamapps/libraryfolders.vdf"
-		_log_path = log_path
+		_log_path = steam_path + "/logs/content_log.txt"  # o mesmo no Windows e no Linux
 		_mtime_reader = mtime_reader
 
 	func read() -> void:
@@ -379,13 +386,16 @@ class SteamFiles:
 			if not (file_name.begins_with("appmanifest_") and file_name.ends_with(".acf")):
 				continue
 			var id_text := file_name.trim_prefix("appmanifest_").trim_suffix(".acf")
+			# (O tamanho vem antes do to_int, que escreve um ERROR para número gigante.)
 			if not id_text.is_valid_int() or id_text.length() > MAX_DIGITS or id_text.to_int() <= 0:
 				continue
 			var app_id := id_text.to_int()
 			var manifest := _read_manifest(folder, file_name, app_id)
 			if manifest == null:
 				manifest = manifests.get(app_id)  # ilegível agora: vale a leitura de antes
-			if manifest != null:
+			# A sobra de um jogo desinstalado não pode esconder o download dele em
+			# outra biblioteca.
+			if manifest != null and manifest.is_active():
 				_keep(found, app_id, manifest)
 
 	## O mesmo jogo em duas bibliotecas (sobra de uma mudança): vale o pronto.

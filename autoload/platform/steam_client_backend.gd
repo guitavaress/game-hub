@@ -55,10 +55,3 @@ func request_install(app_id: int) -> Error:
 ## Um jogo fora da lista é "não sei". Roda numa thread separada.
 func read_updating() -> Dictionary[int, bool]:
 	return {} as Dictionary[int, bool]
-
-
-## O registro de downloads da Steam: mesmo lugar, dentro da pasta dela, em todos
-## os sistemas.
-func content_log_path() -> String:
-	var steam := steam_path()
-	return "" if steam.is_empty() else steam + "/logs/content_log.txt"

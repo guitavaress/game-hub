@@ -86,12 +86,6 @@ static func read_updating() -> Dictionary[int, bool]:
 	return _backend.read_updating()
 
 
-## O registro de downloads da Steam (logs/content_log.txt), ou "" sem a Steam.
-## O arquivo pode não existir.
-static func content_log_path() -> String:
-	return _backend.content_log_path()
-
-
 ## O backend para esta pasta de teste ("" = o do sistema operacional).
 static func _create_backend(test_root: String) -> SteamClientBackend:
 	var os_backend := _create_os_backend()

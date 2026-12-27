@@ -65,6 +65,7 @@ func _run() -> void:
 	_test_replay()
 	_test_pauses()
 	_test_same_bytes()
+	await _test_waiting()
 	_test_cancel()
 	_test_failed_download()
 	_test_started_outside()
@@ -75,6 +76,7 @@ func _run() -> void:
 	_test_log()
 	_test_linux_pause()
 	_test_libraries()
+	_test_ready_can_open()
 	_test_no_steam()
 	await _test_sleep()
 	await _test_cost()
@@ -182,6 +184,17 @@ func _test_pauses() -> void:
 	now += 3600.0
 	_start_watch()
 	_check("já abre como pausado, sem aviso", watch.state_of(GAME) == S.PAUSED and states.is_empty())
+	_check("e mostra os 30% do manifesto", is_equal_approx(watch.progress_of(GAME), 0.3))
+
+	print("   -- o hub abre com uma pausa que acabou de começar --")
+	_begin()
+	_write_manifest(GAME, STARTED_FLAGS, 300000000, TOTAL)
+	backend.updating[GAME] = false
+	now += 5.0
+	_start_watch()
+	_check("5 s parada: ainda não é pausa", watch.state_of(GAME) == S.DOWNLOADING)
+	_look(10.0)
+	_check("15 s: pausado", watch.state_of(GAME) == S.PAUSED)
 
 
 ## Visto no download observado: a Steam regrava o manifesto sem mudar os bytes.
@@ -195,6 +208,49 @@ func _test_same_bytes() -> void:
 	_look(10.0)
 	_check("a conta segue (de %.0f%% a %.0f%%)" % [before * 100.0, watch.progress_of(GAME) * 100.0],
 			watch.progress_of(GAME) > before + 0.09)
+
+
+## A espera na fila e a pausa não são tempo de download: nelas, a velocidade do
+## log é de outro jogo. Nos dois casos o jogo começa (ou volta) com os MESMOS bytes.
+func _test_waiting() -> void:
+	print("== a espera atrás de outro jogo não conta ==")
+	_begin()
+	_write_manifest(OTHER, 1030, 0, TOTAL)  # pronto e se atualizando: o log nem é lido
+	backend.updating[OTHER] = true
+	_start_watch()
+	_write_manifest(GAME, QUEUED_FLAGS, 0, TOTAL)
+	backend.updating[GAME] = false
+	for i in 10:
+		_look(60.0)
+		_write_log("Current download rate: 80.000 Mbps")
+	_check("10 min na fila", watch.state_of(GAME) == S.QUEUED)
+	_write_manifest(GAME, STARTED_FLAGS, 0, TOTAL)
+	backend.updating[GAME] = true
+	_look(2.0)
+	_check("chegou a vez: baixando, ainda sem porcentagem (veio %.0f%%)" % (watch.progress_of(GAME) * 100.0),
+			watch.state_of(GAME) == S.DOWNLOADING and watch.progress_of(GAME) == watch.UNKNOWN_PROGRESS)
+	now += 8.0
+	_write_log("Current download rate: 80.000 Mbps")
+	_look()
+	_check("só o tempo dele conta (10%%; veio %.0f%%)" % (watch.progress_of(GAME) * 100.0),
+			absf(watch.progress_of(GAME) - 0.10) < 0.01)
+
+	print("   -- pausado a 10%, e o hub dorme enquanto outro baixa --")
+	_begin_downloading()
+	_write_log("Current download rate: 80.000 Mbps")
+	_pause(GAME, 100000000)
+	_look(20.0)
+	_check("pausado a 10%", watch.state_of(GAME) == S.PAUSED and is_equal_approx(watch.progress_of(GAME), 0.10))
+	hub.sleep(false)
+	for i in 20:
+		now += 60.0
+		_write_log("Current download rate: 80.000 Mbps")
+	_resume(GAME, 100000000)
+	now += 2.0
+	hub.wake()
+	await _wait_task()
+	_check("acorda baixando, perto de 10%% (veio %.0f%%)" % (watch.progress_of(GAME) * 100.0),
+			watch.state_of(GAME) == S.DOWNLOADING and watch.progress_of(GAME) < 0.12)
 
 
 func _test_cancel() -> void:
@@ -215,6 +271,19 @@ func _test_cancel() -> void:
 	_delete_manifest(GAME)
 	_look(2.0)
 	_check("cancelar um jogo pedido pelo hub volta a nada, e não a pedido", watch.state_of(GAME) == S.NONE)
+
+	print("   -- dois cancelados juntos, e quem escuta pede o segundo de novo --")
+	_begin_downloading()
+	_write_manifest(OTHER, STARTED_FLAGS, 0, TOTAL)
+	_look()
+	_delete_manifest(GAME)
+	_delete_manifest(OTHER)
+	watch.state_changed.connect(func(app_id: int, state: int) -> void:
+		if app_id == GAME and state == S.NONE:
+			watch.request(OTHER))
+	_look(2.0)
+	_check("o último aviso do segundo é 'pedido', como o estado", others.back() == [OTHER, S.REQUESTED]
+			and watch.state_of(OTHER) == S.REQUESTED)
 
 
 func _test_failed_download() -> void:
@@ -250,6 +319,23 @@ func _test_started_outside() -> void:
 	_write_manifest(GAME, 1, 0, 0)
 	_look(2.0)
 	_check("um manifesto de jogo desinstalado (bit 1) é nada", watch.state_of(GAME) == S.NONE)
+
+	print("   -- pronto e reinstalado, sem o hub ver o meio --")
+	_begin_downloading()
+	_write_manifest(GAME, READY_FLAGS, TOTAL, TOTAL)
+	_look(2.0)
+	for i in 10:
+		now += 60.0
+		_write_log("Current download rate: 80.000 Mbps")  # outro jogo
+	_write_manifest(GAME, STARTED_FLAGS, 0, TOTAL)
+	_look(2.0)
+	_check("a porcentagem volta a 'não sei', e não fica nos 100%", watch.state_of(GAME) == S.DOWNLOADING
+			and watch.progress_of(GAME) == watch.UNKNOWN_PROGRESS)
+	now += 8.0
+	_write_log("Current download rate: 80.000 Mbps")
+	_look()
+	_check("e a conta começa do zero (10%%; veio %.0f%%)" % (watch.progress_of(GAME) * 100.0),
+			absf(watch.progress_of(GAME) - 0.10) < 0.01)
 
 	print("   -- o hub abre no meio de um download --")
 	_begin()
@@ -357,9 +443,24 @@ func _test_strange_manifest() -> void:
 		_write_text(folder + "/steamapps/" + name, _manifest_text(OTHER, READY_FLAGS, TOTAL, TOTAL))
 	_look()
 	_check("nome de arquivo estranho é ignorado", others.is_empty())
+	_write_text(folder + "/steamapps/appmanifest_-1.acf",
+			_manifest_text(OTHER, READY_FLAGS, TOTAL, TOTAL).replace("appid", "sem_id"))
+	_write_text(folder + "/steamapps/appmanifest_%d - Copia.acf" % GAME, _manifest_text(GAME, READY_FLAGS, TOTAL, TOTAL))
+	_look()
+	_check("nem o arquivo -1 nem uma cópia do manifesto valem", others.is_empty() and watch.state_of(GAME) == S.DOWNLOADING)
+	_write_text(_manifest_path(GAME), _manifest_text(GAME, READY_FLAGS, TOTAL, TOTAL)
+			.replace("brazilian", "b".repeat(watch.MANIFEST_MAX_BYTES)))
+	_look()
+	_check("um arquivo de mais de 1 MB não é um manifesto", watch.state_of(GAME) == S.DOWNLOADING)
 
 	var before: float = watch.progress_of(GAME)
-	for pair: Array in [["-1", "1000"], ["99999999999999999999", "1000"], ["500", "-1000"], ["500", "0"], ["abc", "def"]]:
+	for pair: Array in [["500", "0"], ["500", "-1000"], ["abc", "def"]]:
+		_write_text(_manifest_path(GAME), _manifest_text(GAME, STARTED_FLAGS, 111, 222)
+				.replace("\"111\"", "\"%s\"" % pair[0]).replace("\"222\"", "\"%s\"" % pair[1]))
+		_look(2.0)
+		_check("baixado %s de %s: sem tamanho, a porcentagem fica onde estava" % pair,
+				watch.state_of(GAME) == S.DOWNLOADING and watch.progress_of(GAME) == before)
+	for pair: Array in [["-1", "1000"], ["99999999999999999999", "1000"]]:
 		_write_text(_manifest_path(GAME), _manifest_text(GAME, STARTED_FLAGS, 111, 222)
 				.replace("\"111\"", "\"%s\"" % pair[0]).replace("\"222\"", "\"%s\"" % pair[1]))
 		_look()
@@ -423,6 +524,21 @@ func _test_log() -> void:
 	var stopped: float = watch.progress_of(GAME)
 	_look(3600.0)
 	_check("sem anotação nova, a conta para", watch.progress_of(GAME) == stopped and stopped < watch.ALMOST_DONE)
+	_write_log("Current download rate: 8.000 Mbps")
+	_look()
+	_check("a rede volta: as 2 horas sem rede não contam (veio %.0f%%)" % (watch.progress_of(GAME) * 100.0),
+			watch.progress_of(GAME) < 0.08)
+
+	print("   -- uma anotação do futuro (o relógio voltou 1 h) --")
+	_begin_downloading()
+	now += 3600.0
+	_write_log("Current download rate: 80.000 Mbps")
+	now -= 3600.0
+	now += 9.0
+	_write_log("Current download rate: 80.000 Mbps")
+	_look()
+	_check("ela não conta nem atrapalha a de agora (10%%; veio %.0f%%)" % (watch.progress_of(GAME) * 100.0),
+			absf(watch.progress_of(GAME) - 0.10) < 0.01)
 
 	print("   -- um log enorme --")
 	_begin_downloading()
@@ -460,6 +576,24 @@ func _test_linux_pause() -> void:
 	_look(2.0)
 	_look(16.0)
 	_check("o log diz que parou: pausado", watch.state_of(GAME) == S.PAUSED)
+	backend.updating[GAME] = true
+	_look(2.0)
+	_check("mas, se o sistema responde, vale a resposta dele", watch.state_of(GAME) == S.DOWNLOADING)
+
+	print("   -- na pasta da Steam do Linux --")
+	_begin()
+	var home := folder
+	folder = home + "/.local/share/Steam"
+	DirAccess.make_dir_recursive_absolute(folder + "/steamapps")
+	DirAccess.make_dir_recursive_absolute(folder + "/logs")
+	client._backend = load("res://autoload/platform/steam_client_linux.gd").new(home, "")
+	library.reload()
+	_write_manifest(GAME, STARTED_FLAGS, 300000000, TOTAL)
+	_write_log("AppID %d state changed : Update Required,Update Queued,Update Started, (Suspended)" % GAME)
+	now += 60.0
+	_start_watch()
+	_check("o log é achado lá: pausado a 30%", library.get_steam_path() == folder
+			and watch.state_of(GAME) == S.PAUSED and is_equal_approx(watch.progress_of(GAME), 0.3))
 
 
 func _test_libraries() -> void:
@@ -487,6 +621,52 @@ func _test_libraries() -> void:
 	_write_manifest(GAME, STARTED_FLAGS, 0, TOTAL)
 	_look(2.0)
 	_check("o mesmo jogo em duas bibliotecas: vale o pronto", watch.state_of(GAME) == S.READY)
+	_write_manifest(GAME, 1, 0, 0)
+	_write_manifest(GAME, STARTED_FLAGS, 0, TOTAL, 0, second)
+	_look(2.0)
+	_check("a sobra de um jogo desinstalado não esconde o download na outra", watch.state_of(GAME) == S.DOWNLOADING)
+
+
+## Pronto numa biblioteca que não existia quando o hub abriu: a porta tem de abrir.
+func _test_ready_can_open() -> void:
+	print("== quem escuta o pronto já pode abrir o jogo ==")
+	const REMOVED := 990030
+	_begin()
+	_write_manifest(OTHER, READY_FLAGS, TOTAL, TOTAL)
+	_write_manifest(REMOVED, READY_FLAGS, TOTAL, TOTAL)
+	var at_open: Array = library.get_installed_games().duplicate()
+	var second := folder + "/disco2"
+	DirAccess.make_dir_recursive_absolute(second + "/steamapps")
+	_write_folders([second])
+	_start_watch()
+	_look(2.0)
+	_check("o que já estava pronto na abertura não relê as pastas", library.get_library_folders().size() == 1)
+
+	_delete_manifest(REMOVED)  # desinstalado com o hub aberto: a porta dele continua lá
+	_write_manifest(GAME, STARTED_FLAGS, 0, TOTAL, 0, second)
+	backend.updating[GAME] = true
+	_look(2.0)
+	_check("baixando também não relê", library.get_library_folders().size() == 1 and not library.is_installed(GAME))
+	var inside: Array = []
+	watch.state_changed.connect(func(app_id: int, state: int) -> void:
+		if app_id == GAME and state == S.READY:
+			inside.append_array([library.is_installed(GAME), library.get_game_name(GAME)]))
+	_write_manifest(GAME, READY_FLAGS, TOTAL, TOTAL, 0, second)
+	_look(2.0)
+	_check("dentro do sinal, está instalado e tem o nome certo", inside == [true, "Avent\u00fara Inventada"])
+	_check("a lista de jogos é a da abertura", at_open.size() == 2 and library.get_installed_games() == at_open
+			and library.get_game(GAME) == null)
+	_check("o desinstalado não perde o nome", library.get_game_name(REMOVED) == "Avent\u00fara Inventada")
+
+	_write_folders([second, folder + "/disco3"])
+	_look(2.0)
+	_look(2.0)
+	_check("continuar pronto não relê a cada conferida", library.get_library_folders().size() == 2)
+	_write_text(folder + "/steamapps/libraryfolders.vdf", "\"libraryfolders\"\n{\n\t\"0\"")
+	_write_manifest(990040, READY_FLAGS, TOTAL, TOTAL)
+	_look(2.0)
+	_check("outro pronto com a lista pela metade: o disco 2 não some", library.is_installed(GAME)
+			and library.is_installed(990040))
 
 
 func _test_no_steam() -> void:
@@ -530,10 +710,15 @@ func _test_sleep() -> void:
 
 	print("   -- o nó sai da árvore com uma conferida no ar --")
 	_begin_downloading()
+	_write_manifest(OTHER, READY_FLAGS, TOTAL, TOTAL)
+	var files: RefCounted = watch._files
+	files._mtime_reader = func(_path: String) -> int:
+		OS.delay_msec(100)  # um disco lento: a thread ainda está lendo quando o nó sai
+		return 0
 	watch._timer.timeout.emit()
 	_free_watch()
+	_check("o nó só sai depois que a thread termina", files.manifests.has(OTHER))
 	await process_frame
-	_check("não quebra", true)
 
 
 func _test_cost() -> void:
@@ -580,10 +765,7 @@ func _test_platform() -> void:
 	print("== os backends do sistema ==")
 	var home := ProjectSettings.globalize_path("res://tests/fixtures/linux/home")
 	var linux = load("res://autoload/platform/steam_client_linux.gd").new(home, "")
-	_check("Linux: o log fica na pasta da Steam",
-			linux.content_log_path() == home + "/.local/share/Steam/logs/content_log.txt")
 	_check("Linux: quem está atualizando é 'não sei'", linux.read_updating().is_empty())
-	_check("sem Steam, sem log", SteamClientBackend.new().content_log_path().is_empty())
 	if OS.get_name() != "Windows":
 		print("   pulado: o registro é só do Windows")
 		return
@@ -743,9 +925,13 @@ func _write_bytes(path: String, bytes: PackedByteArray) -> void:
 
 
 func _remove_folder(path: String) -> void:
-	for sub in DirAccess.get_directories_at(path):
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.include_hidden = true  # no Linux, a .local do caso da Steam de lá
+	for sub in dir.get_directories():
 		_remove_folder(path.path_join(sub))
-	for file_name in DirAccess.get_files_at(path):
+	for file_name in dir.get_files():
 		DirAccess.remove_absolute(path.path_join(file_name))
 	DirAccess.remove_absolute(path)
 
