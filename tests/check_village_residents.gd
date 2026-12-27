@@ -6,7 +6,8 @@ extends SceneTree
 ##   - o jogo do castelo que se instala: a troca só vale no fim, e o cancelamento a desfaz;
 ##   - as casas todas acesas, dois downloads juntos, o apagado que resolve se instalar;
 ##   - RPG novo, jogo que saiu da conta ou deixou de ser RPG, número de casas que muda;
-##   - o arquivo: ida e volta, quebrado, com lixo, e a queda no meio da gravação.
+##   - o arquivo: ida e volta, quebrado, com lixo, e a queda no meio da gravação;
+##   - o arquivo bom não se perde: disco cheio, arquivo preso, arquivo de um hub mais novo.
 ## O arquivo é um só do teste: o village.json de quem roda não é tocado.
 
 const Residents := preload("res://worlds/city/village/village_residents.gd")
@@ -15,6 +16,31 @@ const PATH := "user://teste_moradores.json"
 var failures := 0
 ## Quantas vezes o sinal changed saiu.
 var _changes := 0
+var _warnings := WarningLog.new()
+
+
+## Guarda os avisos que a Godot escreve no log.
+class WarningLog extends Logger:
+	var texts: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			texts.append(rationale if not rationale.is_empty() else code)
+
+
+## Os moradores num disco cheio: só cabe a metade do arquivo, e ninguém conta que falhou.
+class FullDisk extends Residents:
+	var full := false
+
+	func _write_new(text: String) -> void:
+		super(text.left(text.length() >> 1) if full else text)
+
+
+## Os moradores com o arquivo preso por outro programa: ele existe, mas não abre.
+class StuckFile extends Residents:
+	func _open_file(_file_path: String) -> FileAccess:
+		return null
 
 
 func _initialize() -> void:
@@ -23,6 +49,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	OS.add_logger(_warnings)
 	_check_first_list()
 	_check_nobody_moves()
 	_check_castle_swap()
@@ -34,7 +61,10 @@ func _run() -> void:
 	_check_house_count()
 	_check_garbage()
 	_check_write()
+	_check_full_disk()
+	_check_unreadable()
 	_clean()
+	OS.remove_logger(_warnings)
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -186,6 +216,26 @@ func _check_all_lit() -> void:
 	_check("instalado outra vez, com uma apagada, ele ganha a casa", reopened.house_of(25) == 9
 			and reopened.house_of(10) == -1)
 
+	# As 4 acesas e o 5 pronto no castelo. O 2 é desinstalado, e chega uma lista do disco ainda
+	# velha (com o 2, sem o 5): em qualquer ordem, o 5 não toma a casa do 2.
+	var stale: Array[int] = [1, 2, 3, 4]
+	residents = _lit_village()
+	residents.update(stale, _ids(1, 6), true, _hours())
+	residents.mark_absent(2)
+	residents.mark_ready(5)
+	_check("lista velha antes dos avisos: a casa apagada continua do dono", _homes(residents) == stale)
+	residents = _lit_village()
+	residents.mark_absent(2)
+	residents.mark_ready(5)
+	residents.update(stale, _ids(1, 6), true, _hours())
+	residents.update([1, 3, 4, 5], _ids(1, 6), true, _hours())
+	_check("lista velha depois dos avisos: também", _homes(residents) == stale)
+	_lit_village()
+	_open(4).update([1, 3, 4], _ids(1, 6), true, _hours())
+	residents = _open(4)
+	residents.update([1, 3, 4, 5], _ids(1, 6), true, _hours())
+	_check("o disco externo do 5 desligado por um dia: também", _homes(residents) == stale)
+
 
 func _check_two_downloads() -> void:
 	print("== dois downloads ao mesmo tempo ==")
@@ -200,6 +250,13 @@ func _check_two_downloads() -> void:
 	residents.mark_ready(5)
 	_check("os dois prontos, cada um com a sua", _homes(residents) == ([1, 2, 6, 5] as Array[int])
 			and residents.castle_games() == ([3, 4] as Array[int]))
+
+	# Com duas casas vazias, cada download também vai para a sua.
+	residents = _small_village()
+	residents.update([1, 2], [1, 2, 5, 6], true, _hours())
+	residents.mark_installing(5)
+	residents.mark_installing(6)
+	_check("com casas vazias, cada um numa", _homes(residents) == ([1, 2, 5, 6] as Array[int]))
 
 	# Só uma apagada para dois: o segundo fica no castelo, e no fim ganha a que sobrar.
 	residents = _small_village()
@@ -232,6 +289,19 @@ func _check_owner_wants_house() -> void:
 	_check("prontos na mesma lista, o dono fica com a dele", _homes(residents) == ([1, 2, 6, 4] as Array[int])
 			and residents.castle_games() == ([3, 5] as Array[int]))
 
+	# O dono fica pronto sem ninguém ter dito que ele baixava.
+	residents = _small_village()
+	residents.mark_installing(6)
+	residents.mark_ready(4)
+	_check("o dono pronto de repente também volta para a dele", _homes(residents) == ([1, 2, 6, 4] as Array[int]))
+
+	# O que perdeu a casa se instala com o hub fechado: vale a mesma regra para ele.
+	residents = _small_village()
+	residents.mark_ready(6)
+	residents = _open(4)
+	residents.update([1, 2, 4, 6], _ids(1, 6), true, _hours())
+	_check("quem cedeu a casa ganha outra ao se instalar", _homes(residents) == ([1, 2, 4, 6] as Array[int]))
+
 
 func _resident_downloading_is_safe() -> bool:
 	var residents := _small_village()
@@ -260,9 +330,11 @@ func _check_new_and_gone() -> void:
 			_homes(residents) == ([1, 2, 9, 0] as Array[int]))
 
 	residents = _small_village()
+	_changes = 0
 	residents.update([1, 2], _ids(1, 7), true, {7: 99999})
 	_check("sem casa de cenário, ele vai para o castelo", _homes(residents) == ([1, 2, 3, 4] as Array[int])
 			and residents.castle_games() == ([7, 5, 6] as Array[int]))
+	_check("e a estante é avisada", _changes == 1)
 
 	residents.update([1, 2], _without(_ids(1, 7), 3), true, _hours())
 	_check("um jogo que saiu da conta deixa a casa vazia", _homes(residents) == ([1, 2, 0, 4] as Array[int]))
@@ -276,6 +348,14 @@ func _check_new_and_gone() -> void:
 	reopened.update([1, 2], _without(_without(_ids(1, 8), 3), 5), true, _hours())
 	_check("quem saiu da conta no meio do download larga a casa",
 			_homes(reopened) == ([1, 2, 8, 4] as Array[int]) and reopened.castle_games() == ([6, 7] as Array[int]))
+
+	# O 4 emprestou a casa ao 6 e sai da conta: a casa parece igual, mas a estante mudou.
+	residents = _small_village()
+	residents.mark_installing(6)
+	_changes = 0
+	residents.update([1, 2], _without(_ids(1, 6), 4), true, _hours())
+	_check("quem emprestou a casa e saiu da conta some da estante, com aviso",
+			residents.castle_games() == ([5] as Array[int]) and residents.house_of(6) == 3 and _changes == 1)
 
 	# Fora da conta, mas no disco (emprestado pela família): continua em casa.
 	residents = _small_village()
@@ -319,7 +399,7 @@ func _check_garbage() -> void:
 		"cortado no meio": '{"version":1,"houses":[4,3,2',
 		"que não é um dicionário": "[4,3,2,1]",
 		"sem versão": '{"houses":[4,3,2,1],"castle":[]}',
-		"de outra versão": '{"version":2,"houses":[4,3,2,1],"castle":[]}',
+		"de uma versão que não existe": '{"version":0,"houses":[4,3,2,1],"castle":[]}',
 		"com a versão em texto": '{"version":"1","houses":[4,3,2,1],"castle":[]}',
 		"com as casas em texto": '{"version":1,"houses":"4321","castle":7,"waiting":null}',
 		"grande demais": '{"version":1,"houses":[4,3,2,1],"castle":[]}' + " ".repeat(1024 * 1024),
@@ -374,6 +454,62 @@ func _check_write() -> void:
 	reader.mark_ready(5)
 	_check("a segunda janela de teste muda a vila dela, mas não o arquivo",
 			reader.house_of(5) == 3 and _text() == text)
+	DirAccess.remove_absolute(PATH)
+	_write(text, PATH + ".novo")
+	reader = _open(4, true)
+	_check("e nem troca o nome do arquivo ao lado", _homes(reader) == ([1, 2, 3, 4] as Array[int])
+			and not FileAccess.file_exists(PATH) and FileAccess.file_exists(PATH + ".novo"))
+
+
+func _check_full_disk() -> void:
+	print("== o disco cheio ==")
+	_small_village()
+	var text := _text()
+	var residents := FullDisk.new(4, false, PATH)
+	residents.update([1, 2], _ids(1, 6), true, _hours())
+	residents.full = true
+	_warnings.texts.clear()
+	residents.mark_installing(6)
+	residents.mark_ready(6)
+	_check("a gravação que falhou deixa o arquivo bom no lugar", _text() == text)
+	_check("e sai um aviso no log, sem o caminho", _one_warning())
+	_check("reabrir dá a vila de antes", _homes(_open(4)) == ([1, 2, 3, 4] as Array[int]))
+	residents.full = false
+	residents.mark_ready(6)
+	_check("com espaço de novo, a próxima gravação vale", _homes(_open(4)) == ([1, 2, 3, 6] as Array[int]))
+
+
+func _check_unreadable() -> void:
+	print("== o arquivo bom que não deu para ler ==")
+	# A ordem do arquivo é outra de propósito: uma lista nova daria 1, 2, 3, 4.
+	var text := '{"castle":[5,6],"houses":[4,3,2,1],"version":1,"waiting":[]}'
+	_clean()
+	_write(text)
+	_warnings.texts.clear()
+	var residents: Residents = StuckFile.new(4, false, PATH)
+	residents.update([1, 2], _ids(1, 6), true, _hours())
+	residents.mark_ready(6)
+	_check("preso por outro programa ao abrir, ele fica como estava", _text() == text)
+	_check("e sai um aviso no log, sem o caminho", _one_warning())
+	_check("na próxima vez, a vila é a de sempre", _homes(_open(4)) == ([4, 3, 2, 1] as Array[int]))
+
+	text = '{"version":2,"houses":[4,3,2,1],"castle":[],"novidade":true}'
+	_write(text)
+	_warnings.texts.clear()
+	residents = _open(4)
+	residents.update([1, 2], _ids(1, 6), true, _hours())
+	_check("o arquivo de um hub mais novo não é regravado", _text() == text and _one_warning())
+
+	_clean()
+	_warnings.texts.clear()
+	residents = StuckFile.new(4, false, PATH)
+	residents.update([1, 2], _ids(1, 6), true, _hours())
+	_check("sem arquivo nenhum (a primeira vez), grava sem aviso", not _text().is_empty() and _warnings.texts.is_empty())
+
+
+func _one_warning() -> bool:
+	return _warnings.texts.size() == 1 and not _warnings.texts[0].contains("moradores.json") \
+			and not _warnings.texts[0].contains("://")
 
 
 # --- Ajudas --------------------------------------------------------------------------------
@@ -383,6 +519,15 @@ func _small_village() -> Residents:
 	_clean()
 	var residents := _open(4)
 	residents.update([1, 2], _ids(1, 6), true, _hours())
+	return residents
+
+
+## A mesma, com as 4 acesas e o 5 pronto no castelo.
+func _lit_village() -> Residents:
+	_clean()
+	var residents := _open(4)
+	residents.update([1, 2, 3, 4], _ids(1, 6), true, _hours())
+	residents.mark_ready(5)
 	return residents
 
 

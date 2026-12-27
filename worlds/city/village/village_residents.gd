@@ -5,10 +5,12 @@ extends RefCounted
 ## conhece nó nenhum: as listas chegam de fora, e as casas são números (a 0 é a mais perto do
 ## portão).
 ##
-## Uso:
+## Uso, NESTA ORDEM:
 ##   var residents := VillageResidents.new(24, AppConfig.is_read_only())
+##   # 1. com as horas já lidas: é o primeiro update que decide a primeira lista, para sempre
 ##   residents.update(rpgs_do_disco, rpgs_da_conta, OwnedGames.has_account(), minutos)
-##   # depois do update, e a cada InstallWatch.state_changed:
+##   # 2. DEPOIS de cada update (um jogo que ele ainda não viu é ignorado aqui), o estado de
+##   #    cada download em andamento; e, daí em diante, a cada InstallWatch.state_changed:
 ##   #   na fila, baixando ou pausado -> mark_installing(app_id)
 ##   #   pronto                       -> mark_ready(app_id)
 ##   #   nada ou pedido               -> mark_absent(app_id)
@@ -37,6 +39,7 @@ const MAX_FILE_BYTES: int = 1024 * 1024
 const MAX_APP_ID: int = 0x7FFFFFFF
 
 var _path: String
+## Não grava nada: é a segunda janela de teste, ou o arquivo é bom e não deu para ler.
 var _read_only: bool
 ## O morador de cada casa, como vai para o arquivo (0 = casa de cenário).
 var _homes: Array[int] = []
@@ -115,9 +118,6 @@ func update(disk: Array[int], account: Array[int], account_read: bool, minutes: 
 	# Uma conta sem nenhum RPG é mais provável ser leitura ruim: não esvazia a vila por isso.
 	if account_read and not account.is_empty():
 		_forget_missing(current)
-	for app_id: int in _castle:
-		if not _disk.has(app_id):
-			_castle[app_id] = false
 
 	# A primeira lista também sai daqui: com a vila vazia, todos são novos.
 	var in_order: Array[int] = []
@@ -255,9 +255,10 @@ func _comes_first(a: int, b: int) -> bool:
 	return minutes_a > minutes_b if minutes_a != minutes_b else a < b
 
 
-## Quem aparece em cada casa e quem é do castelo, para saber se algo mudou.
+## Quem aparece em cada casa e todos os que podem estar no castelo (um morador também pode, com
+## a casa emprestada), para saber se algo mudou.
 func _picture() -> Array:
-	return [range(_homes.size()).map(resident_of), _castle.keys()]
+	return [range(_homes.size()).map(resident_of), _castle.keys(), _homes.duplicate()]
 
 
 func _finish(before: Array) -> void:
@@ -294,9 +295,13 @@ func _load() -> void:
 
 ## O arquivo, ou {}. Se o hub caiu bem no meio da troca, o bom é o ".novo": ele toma o lugar já,
 ## para a próxima gravação não escrever por cima da única cópia.
+## Um arquivo preso por outro programa, ou de um hub mais novo, é bom e não dá para ler: nesta
+## sessão nada é gravado, para não perdê-lo. O quebrado não tem o que salvar: vira lista nova.
 func _read() -> Dictionary:
 	for path: String in [_path, _new_path()]:
-		var file := FileAccess.open(path, FileAccess.READ)
+		var file := _open_file(path)
+		if file == null and FileAccess.file_exists(path):
+			_stop_saving()
 		if file == null or file.get_length() > MAX_FILE_BYTES:
 			continue
 		var text := file.get_as_text()
@@ -304,7 +309,10 @@ func _read() -> Dictionary:
 		var json := JSON.new()
 		if json.parse(text) != OK or not json.data is Dictionary:
 			continue
-		if _to_app_id(json.data.get("version")) != FILE_VERSION:
+		var version := _to_app_id(json.data.get("version"))
+		if version > FILE_VERSION:
+			_stop_saving()
+		if version != FILE_VERSION:
 			continue
 		if path == _path:
 			_saved_text = text
@@ -314,7 +322,12 @@ func _read() -> Dictionary:
 	return {}
 
 
-## Grava ao lado e só depois troca: o arquivo nunca fica pela metade.
+func _stop_saving() -> void:
+	_read_only = true
+	push_warning("Não consegui ler os moradores da vila. Nada será gravado até reabrir o hub.")
+
+
+## Grava ao lado, confere e só depois troca: o arquivo nunca fica pela metade.
 func _save() -> void:
 	var waiting: Array[int] = []
 	for app_id: int in _castle:
@@ -324,14 +337,26 @@ func _save() -> void:
 			"waiting": waiting})
 	if _read_only or text == _saved_text:
 		return
-	var file := FileAccess.open(_new_path(), FileAccess.WRITE)
-	var ok := file != null and file.store_string(text)
-	if file != null:
-		file.close()
-	if ok and DirAccess.rename_absolute(_new_path(), _path) == OK:
+	_write_new(text)
+	# Com o disco cheio, a escrita falha no close(), e a Godot não conta: só relendo se sabe.
+	if FileAccess.get_file_as_string(_new_path()) == text \
+			and DirAccess.rename_absolute(_new_path(), _path) == OK:
 		_saved_text = text
 	else:
 		push_warning("Não consegui gravar os moradores da vila.")
+
+
+# As duas são separadas para o teste poder fazer a leitura e a escrita falharem.
+
+func _open_file(path: String) -> FileAccess:
+	return FileAccess.open(path, FileAccess.READ)
+
+
+func _write_new(text: String) -> void:
+	var file := FileAccess.open(_new_path(), FileAccess.WRITE)
+	if file != null:
+		file.store_string(text)
+		file.close()
 
 
 func _new_path() -> String:
