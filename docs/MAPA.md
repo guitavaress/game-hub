@@ -201,6 +201,7 @@
 - `worlds/city/tree_model.gd` — Árvores de VERDADE de perto e a foto delas de longe (Fase 19.2; em uso desde a 19.3).
 - `worlds/city/village/village.gd` — A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre a
 - `worlds/city/village/village_castle.gd` — O CASTELO DA VILA por fora (Fase 26.5): quatro torres em volta da passagem por onde
+- `worlds/city/village/village_hall.gd` — O SALÃO DO CASTELO (Fase 26.10): a passagem entre as quatro torres, agora com teto,
 - `worlds/city/village/village_house.gd` — UMA CASA DA VILA (Fase 26.3), montada com as peças do VillageKit a partir da
 - `worlds/city/village/village_kit.gd` — AS PEÇAS DA VILA (Fase 26.3): paredes, telhados, portas e janelas do Medieval
 - `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro

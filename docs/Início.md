@@ -7,8 +7,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 ## Agora
 - **Em andamento (desde 2026-12-26):** [Fase 26, A vila do RPG](plans/fase-26.md), com o [spec](plans/fase-26-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#a-vila).
   - **O que muda:** o RPG vira uma vila na neve, com 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala. Três robozinhos lampiões trabalham na porta enquanto o jogo baixa.
-  - **Prontas:** a vila está na cidade, com o portão, as 24 casas e o castelo por fora. A casa do jogo pronto fica acesa, e a do que falta instalar fica apagada, com neve na porta (26.8). O mapa mostra as casas, e a faixa de luz da busca segue a rua até a porta (26.9). Os robôs e a estante estão prontos, mas ainda não aparecem nela.
-  - **Agora:** o salão do castelo com a estante (26.10), a equipe de robôs na porta (26.12) e a busca (26.13), em paralelo.
+  - **Prontas:** a vila está na cidade, com o portão, as 24 casas e o castelo. A casa do jogo pronto fica acesa, e a do que falta instalar fica apagada, com neve na porta (26.8). O mapa mostra as casas, e a faixa de luz da busca segue a rua até a porta (26.9). No castelo, um salão com lareira guarda a estante dos RPGs sem casa (26.10). Quando um jogo baixa, três robozinhos trabalham na porta dele (26.12). A busca acha também o que falta instalar (26.13).
+  - **Agora:** o acabamento da vila (26.14) e a medida de desempenho (26.15). Depois, o vídeo e o Release (26.16).
   - **Espera você:** nada que pare a fase. Há uma pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
 - **Feita (2026-12-25):** [Fase 25, Avatares sem limite](plans/fase-25.md), na `main` pelo PR #19, com os Releases [0.25.0](https://github.com/guitavaress/game-hub/releases/tag/v0.25.0) e [0.25.1](https://github.com/guitavaress/game-hub/releases/tag/v0.25.1). Tem o [spec](plans/fase-25-spec.md) e o [estudo](design/estudo-avatares-2026-12-23.md).
   - **O que muda:** o espelho vira um Provador com três abas. **Personagens** traz 16 avatares prontos e o Clássico. **Montar** faz uma pessoa do seu jeito. **Trazer** abre um arquivo `.vrm` seu.

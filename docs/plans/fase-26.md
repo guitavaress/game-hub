@@ -183,12 +183,12 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Manual: fotos do mapa com cidade pequena e com 200 jogos.
   - Commit: `Fase 26.9: A vila no mapa, na rota e no metrô`
   - **Correções da revisão da 26.5, feitas aqui:** com só RPGs instalados, a estação do bairro nascia embaixo da montanha; agora fica sempre no largo. A planta da vila caiu de 53 para 9,5 ms, e a primeira rota, de 15 para 3 ms (26.9.1, `f286667`).
-- [ ] **26.10 O castelo e a estante** (grande: interior e integração · Opus, worker · high · trilha A)
+- [x] **26.10 O castelo e a estante** — `f003379`, 2026-12-27 (grande: interior e integração · Opus, worker · high · trilha A)
   - Faz: o salão coberto na passagem do castelo, com tochas, e a estante nas paredes. A capa colorida abre o jogo, e a apagada pede a instalação.
   - Arquivos: `components/library_shelf/` (a estante muda de pasta), `worlds/home/` (passa a lista do disco), `worlds/city/village/village_castle.gd`.
   - Teste: `tests/check_castle.gd` (novo): a estante tem quem não tem casa, e só eles; a volta do jogo cai na frente dela; ela se refaz quando um morador muda. A estante da casa continua igual.
   - Commit: `Fase 26.10: O castelo e a estante`
-  - **Em duas partes** (2026-12-27): a estante virou peça genérica, com a lista de fora e a capa apagada (`8fbac4d`), e já está na `fase-26`. Falta o salão do castelo, depois da 26.8. A regra de segurar E para instalar mora no `InstallHold`, usada pela porta e pela estante.
+  - **Em duas partes** (2026-12-27): a estante virou peça genérica, com a lista de fora e a capa apagada (`8fbac4d`), e já está na `fase-26`. O salão veio depois (`f003379`). A regra de segurar E para instalar mora no `InstallHold`, usada pela porta e pela estante.
 
 **Parte 3: a equipe da luz**
 - [x] **26.11 O robô lampião** — `162efbc`, 2026-12-27 (grande: modelo 3D · Opus, worker · high · trilha B)
@@ -197,7 +197,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_light_crew_model.gd` (novo): as peças têm os nomes combinados, os pés tocam o chão, e cada arquivo cabe no orçamento.
   - Manual: uma folha com o robô de perto, de longe, de dia e de noite.
   - Commit: `Fase 26.11: O robô lampião`
-- [ ] **26.12 A equipe trabalha** (grande: comportamento e integração · Opus, worker · high · trilha B · revisão de risco)
+- [x] **26.12 A equipe trabalha** — `a804ca2`, 2026-12-27 (grande: comportamento e integração · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o trio chega andando quando o download começa. Um sobe a escada, um segura a lâmpada, e um cuida da caixa. A barriga enche com a porcentagem.
     - Na fila, só a escada e a caixa ficam na porta. Na pausa de mais de 15 s, eles sentam na neve e cochilam.
     - No fim, a luz acende, eles comemoram e vão embora. No cancelamento, guardam tudo e saem.
@@ -206,8 +206,8 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_light_crew.gd` (novo): cada estado dá a cena certa, também com a ordem trocada, com o hub dormindo no meio e com a qualidade mudada; nada sobra na cena depois.
   - Manual: um vídeo curto com o download simulado, do começo ao fim.
   - Commit: `Fase 26.12: A equipe da luz`
-  - **Em duas partes** (2026-12-27): a equipe sozinha (`6f81571`) e as correções da revisão (26.12.1, `f683016`: o trio podia travar no caminho) já estão na `fase-26`. Falta o encaixe na vila, depois da 26.8.
-- [ ] **26.13 A busca acha a conta** (pequena · Sonnet, worker · medium · trilha B)
+  - **Em duas partes** (2026-12-27): a equipe sozinha (`6f81571`) e as correções da revisão (26.12.1, `f683016`: o trio podia travar no caminho) vieram antes. O encaixe na vila é o `0eed89b`, e a 26.12.2 (`a804ca2`) corrige a revisão dele: no castelo, a escada sobrava sem ninguém, e o segundo jogo da fila tirava a festa do primeiro.
+- [x] **26.13 A busca acha a conta** — `314458a`, 2026-12-27 (pequena · Sonnet, worker · medium · trilha B)
   - Faz: a busca mostra todos os RPGs da conta, com os prontos primeiro e a marca "para instalar". O jogo do castelo leva ao castelo, e a estante abre na página dele.
   - Arquivos: `ui/game_search.gd`, `tests/check_search.gd`.
   - Teste: `check_search` cresce com um jogo de cada tipo, pelo teclado e pelo controle.
@@ -240,7 +240,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 
 ## Fora do escopo
 - Instalar jogos e a equipe da luz nos outros bairros, e o néon e a tocha no lugar do lampião (o próximo bairro do [item 13](../ROADMAP.md#13-o-mundo-novo)).
-- Amigos andando pela vila ([item 6](../ROADMAP.md#6-amigos-andando-pela-cidade)). O amigo que joga um RPG seu aparece na porta do jogo, acesa ou apagada. Se o jogo mora no castelo, ele fica na praça, como hoje.
+- Amigos andando pela vila ([item 6](../ROADMAP.md#6-amigos-andando-pela-cidade)). O amigo que joga um RPG seu aparece na porta do jogo, acesa ou apagada. Se o jogo mora no castelo, ele fica ao lado da estante.
 - Pausar, cancelar ou desinstalar por dentro do hub: isso continua na Steam.
 - A conta pela Steam Web API, como segunda fonte.
 - A conferência no notebook com Linux: fica no [dia de conferência](conferencia-desktop.md).
@@ -270,6 +270,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-27: **a primeira lista de moradores espera as horas lidas** (revisão da 26.7). Sem as horas, a ordem sairia errada e ficaria assim para sempre. É a 26.8 que cuida disso.
 - 2026-12-27: **a busca lista também as portas apagadas,** porque elas são portas da cidade. A marca "para instalar" vem na 26.13.
 - 2026-12-27: **"N jogos perto", no metrô, conta só os jogos prontos.** Entra na 26.10.
+- 2026-12-27: **a vila existe quando há RPG no disco ou na conta** (26.8.1, `5bc30d7`). Antes ela só nascia com um RPG instalado, e quem mais precisa das portas de instalar ficava sem ela. Sem RPG nenhum, nem na conta, ela não existe.
+- 2026-12-27: **o amigo que joga um RPG do castelo fica ao lado da estante,** e não na praça. O mural da casa leva até lá.
+- 2026-12-27: **"onde fica este jogo" tem uma resposta só:** `Village.find_game()`, usada pela busca, pelo mural, pelos amigos e pela volta do jogo.
 
 ## Limites conhecidos
 Achados nas revisões, provados, e aceitos por serem raros ou pequenos:
@@ -280,6 +283,9 @@ Achados nas revisões, provados, e aceitos por serem raros ou pequenos:
 - **Um programa que deixa abrir o `village.json`, mas tranca a leitura:** a vila faria uma lista nova. Não foi testado.
 - **Trocar a qualidade no menu** refaz a montanha na hora, mas a quantidade de árvores e de luzes da vila só muda ao reabrir o hub.
 - **O robô da escada,** com o jogador parado bem entre ele e o pé dela, às vezes sobe deslizando (3 de 150 lugares testados).
+- **Um jogo que sai da conta no meio do download:** a equipe some na hora, sem ir embora andando.
+- **Mais de quatro amigos no salão** formam uma segunda fileira, que entra um pouco no caminho.
+- **Se a leitura da conta falhar e não houver RPG no disco,** a vila não aparece até reabrir o hub.
 - **Nada foi visto no Linux de verdade:** o download, a pausa e o registro da Steam foram testados só com pastas inventadas.
 
 ## Decisões que esperam você
