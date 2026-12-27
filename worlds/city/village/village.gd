@@ -13,6 +13,10 @@ extends Node3D
 ## cenário. O jogo do disco que ficou sem casa tem uma porta na muralha do castelo. A vila
 ## entrega aos moradores as listas e o estado de cada download, e troca só a casa que mudou.
 ##
+## A equipe da luz (LightCrew, 26.12) é uma só: a vila diz a ela onde fica cada porta, por
+## onde se chega e quando a luz acendeu. O jogo que baixa sem ter casa é atendido na torre
+## do castelo, ao lado da passagem.
+##
 ## Uso:
 ##   var village := Village.new()
 ##   add_child(village)
@@ -76,6 +80,24 @@ const YARD_CLEAR: float = 22.0
 const CRATES: int = 26
 const WAGONS: int = 2
 const LAYOUT_SEED: int = 2026
+## A equipe da luz brota na neve da beira do caminho, a esta distância do meio dele, e vem
+## pela rua por esta linha (m).
+const CREW_EDGE: float = 4.4
+const CREW_LANE: float = 2.3
+## A quantos metros da porta, pela rua: a menor e a maior distância tentadas.
+const CREW_FROM: Vector2 = Vector2(8.5, 15.0)
+## A folga do meio do caminho dela até qualquer coisa sólida, e do lugar em que ela brota até
+## a frente das portas (m).
+const CREW_GAP: float = 0.6
+const CREW_DOOR_GAP: float = 2.5
+## Onde ela para na frente da porta: para o lado de onde vem, sem tapar o meio (m).
+const CREW_STOP: Vector2 = Vector2(0.8, 2.0)
+## A distância do meio da porta até a caixa de ferramentas (m).
+const CREW_BOX: float = 1.4
+## No castelo, o lugar dela na frente da torre do leste (x, z), fora da passagem, e o gancho
+## do lampião em que trabalha, a partir dali.
+const CREW_CASTLE: Vector2 = Vector2(8.2, 8.24)
+const CREW_CASTLE_HOOK: Vector3 = Vector3(1.0, 2.62, -0.2)
 ## A pedra das caixas (ameias, mureta), perto do bege das paredes do kit.
 const STONE_TINT: Color = Color(0.80, 0.72, 0.60)
 
@@ -110,6 +132,8 @@ var _body: StaticBody3D
 var _castle: VillageCastle
 ## Quem ocupa o chão: [o inverso do lugar, metade do tamanho]. A mata não entra.
 var _taken: Array[Array] = []
+## O que ninguém atravessa, do mesmo jeito: as paredes das casas e tudo o que é add_solid.
+var _blocks: Array[Array] = []
 var _lamp_spots: Array[Vector3] = []
 var _props: Array[Vector3] = []
 ## As portas das casas e onde o jogador reaparece em cada uma.
@@ -119,6 +143,11 @@ var _lights: Array[OmniLight3D] = []
 var _energies: PackedFloat32Array = PackedFloat32Array()
 var _night: float = 0.0
 var _windows: float = 0.0
+var _crew: LightCrew
+## Por onde a equipe chega a cada casa, e o lugar dela em cada uma que tem morador.
+var _crew_paths: Array[PackedVector3Array] = []
+var _crew_sites: Dictionary[int, LightCrew.Site] = {}
+var _castle_site: LightCrew.Site
 
 
 ## Faz as contas e prepara a construção. "half" é a borda da cidade (m).
@@ -145,6 +174,7 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 
 	for lot: VillagePlan.Lot in _plan.houses + _plan.back_houses + ([_plan.gate, _plan.tower] as Array[VillagePlan.Lot]):
 		reserve(lot.place, lot.size)
+	reserve(_crew_castle_place(), Vector2(8.0, 10.0))
 
 	_steps = [_build_ground, _build_path, _build_gate, _build_limits]
 	for i: int in _plan.houses.size():
@@ -153,7 +183,10 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 		_steps.append(_build_back_house.bind(i))
 	_steps.append(_build_curve_tower)
 	_steps.append_array(_castle.steps())
-	_steps.append_array([_build_lamps, _build_props, _build_batches] as Array[Callable])
+	_steps.append_array([_build_lamps, _build_props] as Array[Callable])
+	for i: int in _plan.houses.size():
+		_steps.append(_find_crew_path.bind(i))
+	_steps.append_array([_build_crew, _build_batches] as Array[Callable])
 	var row := -_half + YARD_CLEAR
 	while row > _plan.trail_start.z:
 		_steps.append(_build_forest.bind(row))
@@ -244,7 +277,7 @@ func _start_residents() -> void:
 	_update_residents()
 	set_process(false)
 	_residents.changed.connect(_on_residents_changed)
-	InstallWatch.state_changed.connect(_mark)
+	InstallWatch.state_changed.connect(_on_install_changed)
 	OwnedGames.loaded.connect(_update_residents)
 
 
@@ -266,6 +299,12 @@ func _update_residents() -> void:
 		var state := InstallWatch.state_of(app_id)
 		if state != InstallWatch.State.READY:
 			_mark(app_id, state)
+	_pick_castle_game()
+
+
+func _on_install_changed(app_id: int, state: InstallWatch.State) -> void:
+	_mark(app_id, state)
+	_pick_castle_game()
 
 
 func _mark(app_id: int, state: InstallWatch.State) -> void:
@@ -304,6 +343,7 @@ func _settle_homes() -> void:
 			_settle(i, null)
 	for i: int in stale:
 		_settle(i, _game_of(_residents.resident_of(i)))
+		_place_crew(i)
 	_castle.remove_doors(_has_house)
 	homes_changed.emit()
 
@@ -400,6 +440,7 @@ func add_solid(place: Transform3D, size: Vector3) -> void:
 	shape.shape = box
 	shape.transform = place
 	_solids().add_child(shape)
+	_block(place, Vector2(size.x, size.z))
 
 
 ## Um lampião pendurado em "hook", com a luz dele. Sem sombra e de alcance curto.
@@ -428,6 +469,10 @@ func wood() -> Material:
 ## Marca um pedaço de chão como ocupado ("size" = x e z): a mata não entra nele.
 func reserve(place: Transform3D, size: Vector2) -> void:
 	_taken.append([place.affine_inverse(), size / 2.0])
+
+
+func _block(place: Transform3D, size: Vector2) -> void:
+	_blocks.append([place.affine_inverse(), size / 2.0])
 
 
 func _solids() -> StaticBody3D:
@@ -630,6 +675,7 @@ func _add_house(lot: VillagePlan.Lot, house_seed: int, game: SteamGame) -> Villa
 	house.transform = lot.place
 	house.batch = _batch
 	add_child(house)
+	_block(lot.place, lot.walls() + Vector2.ONE * VillageHouse.WALL_FACE * 2.0)
 	house.set_night(_night)
 	for reach: float in [0.0, 3.0]:
 		_doors.append(house.transform * (house.portal_position() + Vector3(0.0, 0.0, reach)))
@@ -702,6 +748,121 @@ func _build_props() -> void:
 ## Tem porta, lampião ou enfeite a menos de "distance" m?
 func _is_busy(point: Vector3, distance: float) -> bool:
 	return _near_any(point, _doors, distance) or _near_any(point, _lamp_spots, distance) or _near_any(point, _props, distance)
+
+
+# --- A equipe da luz ---------------------------------------------------------
+
+## Uma equipe só para a vila toda. As casas já existem, e a rua também: dali em diante cada
+## morador novo só ganha o lugar dele (_place_crew).
+func _build_crew() -> void:
+	_crew = LightCrew.new()
+	_crew.name = "LightCrew"
+	add_child(_crew)
+	_crew.set_night(_night)  # o aviso da hora só sai quando ela muda
+	for i: int in _houses.size():
+		var house := _houses[i]
+		house.light_came_on.connect(func() -> void: _crew.celebrate(house.portal))
+		_place_crew(i)
+
+	var place := _crew_castle_place()
+	var spot := Marker3D.new()
+	spot.name = "CrewSpot"
+	spot.transform = place
+	add_child(spot)
+	var hook := place * Transform3D(Basis.IDENTITY, CREW_CASTLE_HOOK)
+	add_block(hook * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.04, -0.2)), Vector3(0.08, 0.08, 0.5), wood())
+	add_lantern(hook, LAMP_ENERGY, LAMP_RANGE)
+	_castle_site = _crew.add_site(spot, _crew_path(place))
+	_castle_site.lamp = CREW_CASTLE_HOOK + Vector3.UP * VillageKit.lantern().get_aabb().position.y * VillageHouse.LAMP_SCALE
+	_castle_site.box_x = -CREW_BOX
+	_pick_castle_game()
+
+
+## A porta da casa nasce de novo quando o morador muda, no mesmo lugar: a equipe continua a
+## cena na porta nova. A casa sem morador não tem porta, e a equipe a esquece sozinha.
+func _place_crew(index: int) -> void:
+	if _crew == null:
+		return
+	var house := _houses[index]
+	if house.portal == null:
+		_crew_sites.erase(index)
+	elif _crew_sites.has(index):
+		_crew_sites[index].portal = house.portal
+	else:
+		var site := _crew.add_site(house.portal, _crew_paths[index])
+		site.lamp = house.lamp_spot()
+		site.wall_z = house.wall_z()
+		site.box_x = house.free_side() * CREW_BOX
+		site.house_leads = true
+		_crew_sites[index] = site
+
+
+## O jogo que a equipe atende no castelo: entre os que não têm casa, o que está baixando;
+## senão o pausado; senão o da fila. Sem nenhum, fica o último, para a festa ou a saída dele.
+func _pick_castle_game() -> void:
+	if _castle_site == null:
+		return
+	var games := _residents.castle_games()
+	for state: InstallWatch.State in [InstallWatch.State.DOWNLOADING, InstallWatch.State.PAUSED, InstallWatch.State.QUEUED]:
+		for app_id: int in games:
+			if InstallWatch.state_of(app_id) == state:
+				_castle_site.app_id = app_id
+				return
+
+
+func _crew_castle_place() -> Transform3D:
+	return _plan.castle.place * Transform3D(Basis.IDENTITY, Vector3(CREW_CASTLE.x, 0.0, CREW_CASTLE.y))
+
+
+func _find_crew_path(index: int) -> void:
+	var house := _houses[index]
+	_crew_paths.append(_crew_path(house.transform * Transform3D(Basis.IDENTITY, house.portal_position())))
+
+
+## Por onde a equipe chega a uma porta: brota na neve da beira do caminho, a poucos metros, vem
+## pela rua e para na frente dela. Vale o primeiro jeito livre: antes a beira do lado da porta,
+## depois a outra, e sempre do mais perto para o mais longe.
+func _crew_path(door: Transform3D) -> PackedVector3Array:
+	var near := _blocks.filter(func(lot: Array) -> bool: return _is_on(lot, door.origin, CREW_FROM.y + PATH_DRAWN))
+	var at := _plan.path.get_closest_offset(door.origin)
+	var side := signf((_beside(at, 1.0, 1.0).affine_inverse() * door.origin).z) * -1.0
+	for edge: float in [side, -side]:
+		var reach := CREW_FROM.x
+		while reach <= CREW_FROM.y:
+			for way: float in [-1.0, 1.0]:
+				var start := _beside(at + reach * way, edge, CREW_EDGE).origin
+				if _near_any(start, _doors, CREW_DOOR_GAP):
+					continue
+				var points := _crew_curve(door, start, at + reach * way * 0.5, side)
+				if not _hits_any(points, near):
+					return points
+			reach += 0.5
+	push_warning("Village: a equipe da luz não achou caminho livre até uma porta")
+	return PackedVector3Array([_plan.path.sample_baked(at), door * Vector3(0.0, 0.0, CREW_STOP.y)])
+
+
+## Da neve ("start") para a rua, na altura "along" do caminho, e dali para a frente da porta.
+func _crew_curve(door: Transform3D, start: Vector3, along: float, side: float) -> PackedVector3Array:
+	var lane := _beside(along, side, CREW_LANE).origin
+	var stop := door * Vector3(signf((door.affine_inverse() * start).x) * CREW_STOP.x, 0.0, CREW_STOP.y)
+	var onward := _heading(along) * signf(_heading(along).dot(stop - start))
+	var pull := lane.distance_to(stop) * 0.4
+	var curve := Curve3D.new()
+	curve.add_point(start)
+	curve.add_point(lane, -onward * pull, onward * pull)
+	curve.add_point(stop, door.basis.z * pull)
+	var points := curve.get_baked_points()
+	for i: int in points.size():
+		points[i].y = GROUND_TOP
+	return points
+
+
+static func _hits_any(points: PackedVector3Array, blocks: Array[Array]) -> bool:
+	for point: Vector3 in points:
+		for block: Array in blocks:
+			if _is_on(block, point, CREW_GAP):
+				return true
+	return false
 
 
 ## Vira nós o que as casas, o castelo e a rua juntaram, uma malha por chamada.
@@ -791,12 +952,14 @@ func _is_free(spot: Vector2, far_z: float, crown: float) -> bool:
 
 
 func _is_taken(spot: Vector2, margin: float) -> bool:
-	for lot: Array in _taken:
-		var local: Vector3 = lot[0] * Vector3(spot.x, 0.0, spot.y)
-		var half_size: Vector2 = lot[1]
-		if absf(local.x) < half_size.x + margin and absf(local.z) < half_size.y + margin:
-			return true
-	return false
+	return _taken.any(func(lot: Array) -> bool: return _is_on(lot, Vector3(spot.x, 0.0, spot.y), margin))
+
+
+## O ponto cai neste pedaço de chão, com "margin" metros a mais de cada lado?
+static func _is_on(lot: Array, spot: Vector3, margin: float) -> bool:
+	var local: Vector3 = lot[0] * spot
+	var half_size: Vector2 = lot[1]
+	return absf(local.x) < half_size.x + margin and absf(local.z) < half_size.y + margin
 
 
 ## Os troncos seguram quem anda, como no resto do bioma. A copa, não.
