@@ -8,9 +8,9 @@
 - **As casas:** a acesa abre o jogo, com fumaça na chaminé e tabuleta colorida. A apagada é um RPG seu para instalar, com geada na tabuleta e neve na porta.
 - **Instalar:** você segura E na porta apagada e confirma na janela da Steam. Três robozinhos lampiões chegam, trabalham e enchem a barriga de luz junto com o download. No fim, a casa acende.
 - **O castelo:** uma estante com todos os outros RPGs da sua conta.
-- **Agora:** a 26.1 (a planta e a medida de antes) e a 26.2 (a conta inteira) começaram. As fotos do protótipo estão em `C:\Projetos\game-hub-referencias\fase-26\rodada-2\`.
+- **Agora:** o andamento fica no [Início](../Início.md#agora). As fotos do protótipo estão em `C:\Projetos\game-hub-referencias\fase-26\rodada-2\`.
 - **O fim da fase:** o Release 0.26.0, um vídeo de 30 segundos e uma noite jogando pela vila.
-- **Decisões que esperam você:** nenhuma.
+- **Decisões que esperam você:** uma, que não para a fase: o que fazer com a [casa de um jogo que some da conta](#decisões-que-esperam-você).
 
 ## Contexto
 É o [item 13 da ROADMAP](../ROADMAP.md#13-o-mundo-novo) com a menor versão do [item 7](../ROADMAP.md#7-instalar-jogos-pelo-hub). O RPG é o piloto do mundo novo: um bairro com arquitetura e planta próprias, que mostra a conta inteira e não só o disco.
