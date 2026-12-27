@@ -288,27 +288,31 @@ func _check_same(terrain, city: Node, families: Array[int], built: Dictionary) -
 	for index in families:
 		again = again and _same_positions(_plan_transforms(plan.get(index, [])), built[index], 1.0)
 	_check("a conta de novo dá os mesmos lugares", again)
-	var twin = load("res://worlds/city/biome/backdrop_terrain.gd").new()
-	twin.biome = terrain.biome
-	twin.scatter_amount = terrain.scatter_amount
-	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], city._backdrop_half, Profiles.district("rpg").place)
-	# Como a cidade faz (23.8): a clareira da cabana faz parte da montanha.
-	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
-	var twin_plan: Dictionary = twin.scatter_plan(terrain.scatter_amount) if ok else {}
-	var equal := ok
+	var twin = _new_mountain(terrain, city)
+	var twin_plan: Dictionary = twin.scatter_plan(terrain.scatter_amount)
+	twin.free()
+	var equal := true
 	for index in families:
 		equal = equal and _same_positions(_plan_transforms(twin_plan.get(index, [])), built[index], 1.0)
 	_check("outra montanha igual dá a mesma encosta", equal)
 	_check("a cidade: as paradas e os estandartes onde a conta inteira os põe", _trail_in_place(terrain, city))
-	_check_steps(twin, built)
-	twin.free()
-	var closing = load("res://worlds/city/biome/backdrop_terrain.gd").new()
-	closing.biome = terrain.biome
-	closing.setup(terrain.biome.backdrop, city._sectors["rpg"], city._backdrop_half, Profiles.district("rpg").place)
-	_check_closing(closing)
+	_check_steps(_new_mountain(terrain, city), built)
+	_check_closing(_new_mountain(terrain, city))
 
 
-## 26.15: a abertura só não trava se cada passo fizer uma coisa só, e pouca.
+## Uma montanha igual à da cidade, por montar. A clareira da cabana faz parte dela (23.8).
+func _new_mountain(terrain, city: Node):
+	var twin = load("res://worlds/city/biome/backdrop_terrain.gd").new()
+	twin.biome = terrain.biome
+	twin.scatter_amount = terrain.scatter_amount
+	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], city._backdrop_half, Profiles.district("rpg").place)
+	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
+	_check("outra montanha igual, com a clareira", ok)
+	return twin
+
+
+## 26.15: a abertura só não trava se cada passo fizer uma coisa só, e pouca. A montanha chega
+## aqui sem conta nenhuma feita: o scatter_plan() já acharia as paradas.
 func _check_steps(twin, built: Dictionary) -> void:
 	print("\n== um passo, uma coisa ==")
 	root.add_child(twin)
@@ -330,6 +334,7 @@ func _check_steps(twin, built: Dictionary) -> void:
 	_check("nenhum dos %d passos junta duas partes %s" % [steps, mixed], mixed.is_empty())
 	_check("a encosta feita aos pedaços é a mesma", built.keys().all(func(index: int) -> bool:
 			return _same_positions(twin.get_scatter().get_transforms(index), built[index])))
+	twin.free()
 
 
 ## O hub fecha no meio da montagem: a conta da encosta ainda roda noutra thread, e usa a montanha.

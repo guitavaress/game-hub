@@ -21,7 +21,8 @@ extends SceneTree
 ##   - a cabana some com o loft (o portão fecha) e volta com a cabana; quem
 ##     estava na varanda ou no quintal entra em casa (não fica preso);
 ##   - depois da troca de qualidade (a montanha refeita), a cabana continua no
-##     pé da trilha, assentada, com o portão da montanha nova aberto.
+##     pé da trilha, assentada, com o portão da montanha nova aberto;
+##   - o tema vira cabana com a montanha ainda subindo (26.15.1): o portão termina aberto.
 ## (Scripts que usam autoloads vão por load(), sem o nome da classe.)
 
 const CONFIG: String = "user://config.cfg"
@@ -82,6 +83,7 @@ func _run() -> void:
 	city.queue_free()
 	await process_frame
 	await process_frame
+	await _check_late_theme(app)
 
 	app.set_home_theme("")
 	app.set_quality(original_quality)
@@ -585,6 +587,30 @@ func _check_quality(city: Node3D, app: Node, original_quality: String) -> void:
 	while (city._backdrop_terrain() == fresh or city._backdrop_rebuilding) and Time.get_ticks_msec() - started < 60000:
 		await process_frame
 	await _physics(3)
+
+
+## A abertura com a casa na torre, e o jogador troca para a cabana com a malha da montanha
+## ainda subindo: a cabana chega antes de a trilha ter portão, e ele termina aberto.
+func _check_late_theme(app: Node) -> void:
+	print("== o tema vira cabana com a montanha subindo ==")
+	app.set_home_theme("")
+	var city: Node3D = load("res://worlds/city/city.tscn").instantiate()
+	city.play_intro = true
+	root.add_child(city)
+	var early := false
+	while not city.is_city_ready():
+		await process_frame
+		var terrain: Node3D = city._backdrop_terrain()
+		if not early and terrain != null and terrain._next > 0 and terrain.get_dressing() == null:
+			app.set_home_theme("cabana")
+			early = city.get_home_cabin() != null
+	_check("a cabana chegou antes de a trilha ter portão", early)
+	var dressing: Node3D = city._backdrop_terrain().get_dressing()
+	_check("com a cidade pronta, o portão da trilha está aberto, e a parede dele, desligada",
+			dressing.is_side_gate_open() and dressing._gate_wall.disabled)
+	city.queue_free()
+	await process_frame
+	await process_frame
 
 
 # --- Utilidades ------------------------------------------------------------------------

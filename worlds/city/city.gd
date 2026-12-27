@@ -813,6 +813,8 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 		await _keep_frame_light()
 		while terrain.build_next():
 			await _keep_frame_light()
+		# O tema pode ter virado cabana com a montanha subindo: ela pediu o portão antes de ele existir.
+		terrain.set_trailhead_gate_open(_home_cabin != null)
 		await _keep_frame_light()
 		# A trilha só existe depois da montagem: aí entram os seus jogos.
 		_backdrop_games = district["games"]

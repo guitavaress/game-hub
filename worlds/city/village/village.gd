@@ -185,7 +185,7 @@ static func prefetch(biome: BiomeSpec) -> void:
 		return
 	TrailModels.prefetch([Campfire.MODEL, "lookout/lantern"])
 	var paths: Array[String] = [VillageKit.FOLDER + "pieces.glb"]
-	var folders: Array[String] = [biome.ground_folder, biome.path_folder, VillageKit.SNOW_FOLDER, "Wood049"]
+	var folders: Array[String] = [biome.ground_folder, biome.path_folder, VillageKit.SNOW_FOLDER, "Wood049", "Rock058"]
 	for spec: Dictionary in VillageKit.MATERIALS.values():
 		if spec.has("hub"):
 			folders.append(spec["hub"])

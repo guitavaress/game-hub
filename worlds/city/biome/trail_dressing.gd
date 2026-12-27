@@ -292,7 +292,7 @@ class StopSearch extends RefCounted:
 		_kind += 1
 		_picky = true
 		_offset = 0
-		return _kind < STOP_KINDS.size()
+		return true
 
 	func _try_offset() -> Dictionary:
 		var wanted := roundi((_trail.points.size() - 1) * STOP_SHARES[_kind])
