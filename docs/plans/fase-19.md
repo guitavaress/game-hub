@@ -1,6 +1,6 @@
 # Fase 19: Biomas baratos, árvores e céu vivo
 
-**Status:** aprovado em 2026-11-12; em andamento
+**Status:** feita: aprovada em 2026-11-12, fechada em 2026-11-15 e na `main` (PR #5, 2026-11-16), com o Release 0.19.0
 **Branch:** `fase-19`, criada da `main` (`bccc8eb`).
 
 ## Para o dono (até 10 linhas)

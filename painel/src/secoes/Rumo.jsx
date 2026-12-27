@@ -4,13 +4,15 @@
 import { Fragment } from 'react';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
+import { emAberto } from '../util.js';
 
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default function Rumo({ roadmap, atual, abrir }) {
-  const { visao, proximas, parados, horizonte } = roadmap;
-  // A primeira das próximas é a de agora quando o nome bate com a fase em andamento.
-  const agoraIdx = proximas.findIndex((p) => atual && p.titulo.toLowerCase().includes(atual.nome.toLowerCase().slice(0, 10)));
+  const { visao, parados, horizonte } = roadmap;
+  const proximas = emAberto(roadmap.proximas);
+  // O item de agora é o que aponta para o plano da fase em andamento.
+  const agoraIdx = proximas.findIndex((p) => atual && p.fase === atual.numero);
 
   return (
     <section id="rumo" className="secao" aria-labelledby="titulo-rumo">

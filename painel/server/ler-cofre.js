@@ -147,11 +147,11 @@ function primeiroParagrafo(trecho) {
 
 function situacaoDaFase(status) {
   const s = status.toLowerCase();
-  if (s.includes('em andamento')) return 'andamento';
+  if (s.includes('em andamento') || s.includes('em execução')) return 'andamento';
   if (s.includes('reaberta')) return 'reaberta';
-  if (s.includes('concluída') || s.includes('feita')) return 'feita';
+  if (s.includes('concluída') || s.includes('feita') || s.includes('fechada')) return 'feita';
   if (s.includes('em planejamento')) return 'planejamento';
-  if (s.includes('aprovado')) return 'aprovada';
+  if (/aprovad[oa]/.test(s)) return 'aprovada';
   return 'outra';
 }
 
@@ -249,7 +249,9 @@ export function lerRoadmap(texto) {
 
   const blocoProximas = secao(texto, 'Próximas fases');
   const proximas = [];
-  const partes = blocoProximas.split(/^### /m).slice(1);
+  const [abertura, ...partes] = blocoProximas.split(/^### /m);
+  // "A ordem de agora": o primeiro "[item N]" de cada linha numerada.
+  const ordemDeAgora = [...abertura.matchAll(/^\d+\. .*?\[item (\d+)\]/gm)].map((m) => Number(m[1]));
   for (const parte of partes) {
     const [cab, ...corpo] = parte.split('\n');
     const m = cab.match(/^(\d+)\.\s*(.+)$/);
@@ -257,7 +259,12 @@ export function lerRoadmap(texto) {
     const objetivo = (corpoTexto.match(/\*\*Objetivo:\*\*\s*([^\n]+)/) || [, ''])[1].trim();
     const pronto = (corpoTexto.match(/\*\*Pronto quando:\*\*\s*([^\n]+)/) || [, ''])[1].trim();
     const entregas = itensDeLista(corpoTexto);
-    proximas.push({ n: m ? Number(m[1]) : proximas.length + 1, titulo: m ? m[2].trim() : cab.trim(), cabecalho: cab.trim(), objetivo, prontoQuando: pronto, itens: entregas });
+    const n = m ? Number(m[1]) : proximas.length + 1;
+    // A fase do item: "feita na Fase N" no título, ou "é a [Fase N](...)" no texto.
+    const fase = (cab.match(/feita na Fase (\d+)/i) || corpoTexto.match(/é a \[Fase (\d+)\]/i) || [, ''])[1];
+    const feita = /feita na Fase/i.test(cab) || /^\*\*Feita\b/m.test(corpoTexto);
+    const posicao = ordemDeAgora.indexOf(n);
+    proximas.push({ n, titulo: m ? m[2].trim() : cab.trim(), cabecalho: cab.trim(), objetivo, prontoQuando: pronto, itens: entregas, fase, feita, ordem: posicao < 0 ? 1000 + n : posicao });
   }
 
   const parados = tabela(secao(texto, 'Parados')).map(([oQue, porQue]) => ({ oQue, porQue }));
@@ -472,7 +479,8 @@ export function lerCofre(raiz) {
   const ordemNum = (f) => (f.numero === 'Linux' ? 13.5 : Number(f.numero) || 999);
   const soFases = fases.filter((f) => f.ehFase).sort((a, b) => ordemNum(a) - ordemNum(b));
   const outros = fases.filter((f) => !f.ehFase);
-  const atual = soFases.find((f) => f.situacao === 'andamento') || null;
+  // Se um plano antigo ficou "em andamento" por esquecimento, vale a fase mais nova.
+  const atual = soFases.filter((f) => f.situacao === 'andamento').at(-1) || null;
 
   const ideias = arquivos
     .filter((p) => /^ideias\//.test(doCofre(p)) && !/README\.md$/i.test(p))

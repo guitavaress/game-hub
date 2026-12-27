@@ -185,9 +185,11 @@ gantt
     section Avatar
     Fase 25 Avatares sem limite      :done, f25, 2026-12-23, 2026-12-25
 
+    section Vila
+    Fase 26 A vila do RPG            :active, f26, 2026-12-26, 7d
+
     section Próximas, sem data
-    A vila do RPG, com a sua conta   :u13, after f25, 7d
-    Visitar amigos pela internet     :u9, after u13, 7d
+    Visitar amigos pela internet     :u9, after f26, 7d
     Amigos andando e o segundo bairro :u6, after u9, 7d
 ```
 Ao fechar uma fase, troque `active` por `done` e acerte a data do fim. A fase que começar ganha uma linha com a data de início e sai de "Próximas".

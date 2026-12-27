@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import Contador from '../pecas/Contador.jsx';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
-import { slug } from '../util.js';
+import { emAberto, slug } from '../util.js';
 
 // As ilustrações (geradas no ComfyUI, em public/visao/). Versão sem imagem fica só com cor.
 const IMAGENS = new Set(['V1', 'V2', 'V3', 'V4', 'V5', 'V6']);
@@ -66,10 +66,9 @@ export default function Agora({ dados, atual, abrir, mudou }) {
 
   // as próximas fases do ROADMAP, sem a que já está em andamento
   const seguintes = useMemo(() => {
-    const nomeAtual = atual?.nome.toLowerCase().slice(0, 10) || '\u0000';
-    return proximas
-      .filter((p) => !p.titulo.toLowerCase().includes(nomeAtual))
-      .map((p) => ({ ...p, plano: fases.find((f) => f.situacao !== 'feita' && p.titulo.toLowerCase().includes(f.nome.toLowerCase().slice(0, 10))) }));
+    return emAberto(proximas)
+      .filter((p) => !atual || p.fase !== atual.numero)
+      .map((p) => ({ ...p, plano: p.fase ? fases.find((f) => f.numero === p.fase) : null }));
   }, [proximas, fases, atual]);
 
   // commits por dia nos últimos 30 dias (hoje incluído)
