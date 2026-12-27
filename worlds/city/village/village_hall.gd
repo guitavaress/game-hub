@@ -39,7 +39,7 @@ const TORCH_ENERGY: float = 3.0
 const TORCH_RANGE: float = 9.0
 const HEARTH_ENERGY: float = 4.5
 const HEARTH_RANGE: float = 12.0
-const FIRE_COLOR: Color = Color(1.0, 0.60, 0.29)
+const FIRE_COLOR: Color = Color(1.0, 0.68, 0.40)
 ## De longe, a luz do salão se apaga e o miolo não se desenha (m).
 const FADE_BEGIN: float = 60.0
 const FADE_LENGTH: float = 20.0
@@ -47,9 +47,10 @@ const INSIDE_RANGE: float = 110.0
 ## Quanto a luz do fogo balança.
 const FLICKER: float = 0.16
 ## A luz que sobra num canto sem tocha. Ela troca a do céu, que acenderia o salão como se não
-## houvesse teto.
-const AMBIENT_COLOR: Color = Color(1.0, 0.74, 0.52)
-const AMBIENT_ENERGY: float = 0.32
+## houvesse teto. É fria (26.14): a sombra azulada separa a pedra, a madeira e o tapete, que
+## na luz do fogo eram um laranja só.
+const AMBIENT_COLOR: Color = Color(0.50, 0.62, 0.86)
+const AMBIENT_ENERGY: float = 0.34
 
 const WOOD_TINT: Color = Color(0.42, 0.28, 0.18)
 const PANEL_TINT: Color = Color(0.24, 0.16, 0.11)
@@ -60,6 +61,12 @@ const SOOT_COLOR: Color = Color(0.035, 0.03, 0.028)
 const RUG_DARKNESS: float = 0.32
 ## O tom das cópias de dentro: o alfa zero diz à peça do kit que aqui não cai neve.
 const NO_SNOW: Color = Color(1.0, 1.0, 1.0, 0.0)
+
+## A luz da estante: quase branca, para a capa pronta ter a cor dela no meio do fogo, e o
+## brilho próprio das capas prontas.
+const SHELF_LIGHT: Color = Color(1.0, 0.93, 0.84)
+const SHELF_ENERGY: float = 1.5
+const SHELF_COVER_GLOW: float = 0.32
 
 const SHELF_TITLE: String = "ESTANTE DO CASTELO"
 const SHELF_EMPTY: String = "Por enquanto, todos os seus RPGs têm casa na vila"
@@ -146,6 +153,9 @@ func _build_shelf() -> void:
 	_shelf.has_filter = false  # aqui só há um bairro
 	_shelf.title = SHELF_TITLE
 	_shelf.empty_text = SHELF_EMPTY
+	_shelf.showcase_color = SHELF_LIGHT
+	_shelf.showcase_energy = SHELF_ENERGY
+	_shelf.cover_glow = SHELF_COVER_GLOW
 	_shelf.frame_material = CityDecor.pbr_material("Wood049", 0.9, WOOD_TINT)
 	_shelf.panel_material = CityDecor.pbr_material("Wood049", 0.9, PANEL_TINT)
 	_shelf.transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(WALL_X, FLOOR_TOP, MIDDLE_Z))
@@ -386,7 +396,7 @@ func _build_inside() -> void:
 	flame.shader = Campfire.FLAME_SHADER
 	var torches := VillageKit.Batch.new()
 	for spot: Transform3D in _flames:
-		torches.add_mesh(_flame_mesh(), spot)
+		torches.add_mesh(flame_mesh(), spot)
 	for node: MultiMeshInstance3D in torches.build(self, 0.0):
 		node.material_override = flame
 		nodes.append(node)
@@ -395,8 +405,9 @@ func _build_inside() -> void:
 		node.visibility_range_end = INSIDE_RANGE
 
 
-## A chama de uma tocha: dois planos em cruz, cada um com o seu desenho (UV2.x).
-static func _flame_mesh() -> Mesh:
+## A chama de uma tocha (e a do farol): dois planos em cruz de 1 m, cada um com o seu desenho
+## (UV2.x).
+static func flame_mesh() -> Mesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for plane: int in 2:

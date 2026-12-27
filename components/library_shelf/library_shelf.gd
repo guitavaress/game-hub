@@ -56,6 +56,11 @@ const COVER_FROST: Shader = preload("res://components/library_shelf/frosted_cove
 ## A caixa e o nome de um jogo apagado.
 const DARK_BOX_COLOR: Color = Color(0.1, 0.12, 0.15)
 const DARK_TITLE_COLOR: Color = Color(0.62, 0.68, 0.74)
+## O nome na caixa sem capa: a letra maior, o tamanho de um pixel dela (m) e o que ele pode
+## ocupar da caixa.
+const TITLE_FONT_SIZE: int = 96
+const TITLE_PIXEL: float = 0.0014
+const TITLE_SPACE: Vector2 = Vector2(0.35, 0.52)
 ## A placa da estante vazia. Cabe no vão entre duas prateleiras (0,69 m).
 const EMPTY_PLATE_SIZE: Vector3 = Vector3(2.4, 0.5, 0.05)
 
@@ -74,6 +79,11 @@ var empty_text: String = ""
 ## A madeira do móvel e a do fundo (null = uma cor lisa).
 var frame_material: Material = null
 var panel_material: Material = null
+## A luz da vitrine, e o brilho próprio das capas prontas (0 = só a luz do lugar). Num lugar
+## de luz muito colorida, é o que deixa a capa pronta com a cor dela.
+var showcase_color: Color = SHOWCASE_COLOR
+var showcase_energy: float = SHOWCASE_ENERGY
+var cover_glow: float = 0.0
 ## As camadas de render das peças (quais luzes e câmeras as veem).
 var render_layers: int = 1
 
@@ -436,16 +446,16 @@ func _build_frame() -> void:
 ## A fita acesa embaixo da borda da frente do tampo e as duas luzes que ela
 ## "faz" (uma em cada metade, para clarear as capas por igual).
 func _build_showcase_light(width: float, top: float, depth: float) -> void:
-	var strip := _plain(SHOWCASE_COLOR)
+	var strip := _plain(showcase_color)
 	strip.emission_enabled = true
-	strip.emission = SHOWCASE_COLOR
+	strip.emission = showcase_color
 	strip.emission_energy_multiplier = 3.0
 	_add_part("ShowcaseStrip", Vector3(width - 0.1, 0.015, 0.02), Vector3(0.0, top - 0.06, depth - 0.02), strip, false)
 	for side in [-1.0, 1.0]:
 		var light := OmniLight3D.new()
 		light.name = "ShowcaseLight"
-		light.light_color = SHOWCASE_COLOR
-		light.light_energy = SHOWCASE_ENERGY
+		light.light_color = showcase_color
+		light.light_energy = showcase_energy
 		light.omni_range = 2.8
 		light.position = Vector3(side * width / 4.0, top - 0.2, depth + 0.5)
 		add_child(light)
@@ -554,6 +564,18 @@ class ShelfBox extends Area3D:
 		var scale_to_fit := minf(area.x / tex_size.x, area.y / tex_size.y)
 		return tex_size * scale_to_fit
 
+	## O tamanho da letra do nome (m por pixel): diminui até ele caber sem partir palavra (o
+	## mesmo critério da placa da casa da vila).
+	static func title_pixel(text: String) -> float:
+		var pixel := TITLE_PIXEL
+		while pixel > 0.0003:
+			var size := HubFonts.SIGN.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER,
+					TITLE_SPACE.x / pixel, TITLE_FONT_SIZE) * pixel
+			if size.x <= TITLE_SPACE.x and size.y <= TITLE_SPACE.y:
+				break
+			pixel *= 0.94
+		return pixel
+
 	func _ready() -> void:
 		collision_layer = 4
 		collision_mask = 0
@@ -576,10 +598,9 @@ class ShelfBox extends Area3D:
 		_cover.visible = false
 		_front.add_child(_cover)
 		_title = Label3D.new()
-		_title.font_size = 32
-		_title.pixel_size = 0.0035
-		_title.width = 100.0
-		_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_title.font = HubFonts.SIGN
+		_title.font_size = TITLE_FONT_SIZE
+		_title.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_title.position = Vector3(0.0, 0.0, BOX_SIZE.z / 2.0 + 0.005)
 		_front.add_child(_title)
 		for node: GeometryInstance3D in [_front, _cover, _title]:
@@ -606,6 +627,8 @@ class ShelfBox extends Area3D:
 		box_material.albedo_color = GameCategories.get_neon_color(_shown[1]).darkened(0.6) if ready_to_play else DARK_BOX_COLOR
 		_front.material_override = box_material
 		_title.text = _shown[0]
+		_title.pixel_size = title_pixel(_shown[0])
+		_title.width = TITLE_SPACE.x / _title.pixel_size
 		_title.modulate = Color.WHITE if ready_to_play else DARK_TITLE_COLOR
 		_title.visible = _art == null
 		# Apagada sem capa, a geada cobre a caixa inteira.
@@ -616,6 +639,10 @@ class ShelfBox extends Area3D:
 			var cover_material := StandardMaterial3D.new()
 			cover_material.roughness = 0.6
 			cover_material.albedo_texture = _art
+			if shelf.cover_glow > 0.0 and _art != null:
+				cover_material.emission_enabled = true
+				cover_material.emission_texture = _art
+				cover_material.emission_energy_multiplier = shelf.cover_glow
 			_cover.material_override = cover_material
 		else:
 			var frost_material := ShaderMaterial.new()

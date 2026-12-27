@@ -10,6 +10,7 @@ extends SceneTree
 ##   - "onde fica este jogo" (Village.find_game) responde para quem tem casa, para quem está
 ##     na estante e para quem não está em lugar nenhum, sem mexer em nada;
 ##   - o salão: teto na passagem inteira, chão de pedra, nada no caminho, e sem neve dentro;
+##   - a capa pronta tem brilho próprio e a apagada não, e nenhum nome é partido no meio (26.14);
 ##   - o amigo que joga um jogo de lá fica ao lado da estante, sem tampar caixa nem caminho;
 ##   - na cidade: a volta do jogo cai na frente da estante, na página dele; o mural da casa
 ##     leva até lá; o metrô conta só os prontos; a estante da casa continua igual.
@@ -341,6 +342,28 @@ func _check_hall() -> void:
 	var covered := AABB(roof.position - roof.size / 2.0, roof.size)
 	_check("a neve que cai não entra", covered.encloses(AABB(Vector3(-4.5, 0.1, -6.3), Vector3(9.0, 9.5, 11.8))))
 	_check("a luz lá dentro não é a do céu", hall.get_node("HallProbe").interior)
+
+	# 26.14: no meio do fogo, a capa pronta mostra a cor dela; a apagada, não.
+	var shelf: Node3D = hall.get_shelf()
+	var art := ImageTexture.create_from_image(Image.create(4, 6, false, Image.FORMAT_RGB8))
+	var glows := {true: 0, false: 0}
+	for app_id: int in shelf.get_visible_app_ids():
+		var box: Node = shelf.get_box(app_id)
+		for ready_to_play: bool in [true, false]:
+			box._art = art
+			box._shown[2] = ready_to_play
+			box._draw()
+			var cover := box._cover.material_override as StandardMaterial3D
+			if cover != null and cover.emission_enabled and cover.emission_texture == art:
+				glows[ready_to_play] += 1
+	_check("só a capa pronta brilha (%s)" % glows, glows[true] > 0 and glows[true] == shelf.get_visible_app_ids().size() and glows[false] == 0)
+	var broken: Array[String] = []
+	for title: String in ["Crônica Inventada", "Extraordinariamente", "O Nome Comprido de um Jogo com Muitas Palavras: Edição Definitiva"]:
+		var pixel: float = shelf.ShelfBox.title_pixel(title)
+		for word: String in title.split(" "):
+			if HubFonts.SIGN.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, shelf.TITLE_FONT_SIZE).x * pixel > shelf.BOX_SIZE.x:
+				broken.append(word)
+	_check("nenhuma palavra passa da caixa (%s)" % [broken], broken.is_empty())
 
 	# As luzes do fogo não esperam a noite, e a Leve tem menos.
 	call_group("city_night", "set_night", 0.0)

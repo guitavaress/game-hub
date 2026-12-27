@@ -479,10 +479,12 @@ func _village_glows(node: Node, want: float) -> bool:
 	var window := lerpf(house.WINDOW_DAY, house.WINDOW_LIT, evening)
 	var lamp := lerpf(house.LAMP_GLOW_DAY, house.LAMP_GLOW_NIGHT, evening)
 	if not "_window_glass" in node:  # uma casa
+		if node.game == null:
+			window *= house.WINDOW_SCENERY
 		if not node.is_lit():
 			window = house.WINDOW_EMBER * evening  # apagada: só a brasa
-		return absf(node._glass_material.emission_energy_multiplier - window) < 0.03
-	return absf(node._window_glass.emission_energy_multiplier - window) < 0.03 \
+		return absf(float(node._glass_material.get_shader_parameter("glow")) - window) < 0.03
+	return absf(float(node._window_glass.get_shader_parameter("glow")) - window) < 0.03 \
 			and absf(node._lamp_glass.emission_energy_multiplier - lamp) < 0.05
 
 

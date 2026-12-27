@@ -40,7 +40,7 @@ func _run() -> void:
 	_check_seed()
 	print("\n-- acesa e apagada")
 	await _check_look()
-	_check_scenery()
+	await _check_scenery()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
 
@@ -235,6 +235,7 @@ func _check_look() -> void:
 	call_group("city_windows", "set_windows", 1.0)
 	_check("acesa, à noite: janela com força 2,4, dois lampiões, fumaça, capa sem geada e porta limpa",
 			_look(house) == [2.4, true, 2, true, 0.0, false])
+	_check("acesa, a janela é uma sala; apagada, a brasa fica no pé dela", _room(house, true) == 1.0 and _room(house, false) == 0.0)
 	_check("os lampiões não têm sombra", house._lights.all(func(light: OmniLight3D) -> bool: return not light.shadow_enabled))
 	var nodes := _all_nodes(house)
 	house.set_lit(false)
@@ -249,6 +250,13 @@ func _check_look() -> void:
 	call_group("city_night", "set_night", 0.0)
 	call_group("city_windows", "set_windows", 0.0)
 	_check("de dia, os lampiões não gastam luz", _look(house)[2] == 0)
+	# 26.14: de dia também se vê quem mora ali; e o fogo só se ouve na casa acesa, de perto.
+	var hearth: AmbientEmitter = house.get_node("Hearth")
+	_check("de dia, a janela acesa tem luz lá dentro (%.2f), e a lareira se ouve só de perto" % _look(house)[0],
+			_look(house)[0] >= 0.5 and hearth.playing and hearth.bus == &"Ambiente" and hearth.max_distance <= 12.0)
+	house.set_lit(false)
+	_check("apagada, de dia, a janela é só vidro, e a lareira se cala", _look(house)[0] == 0.0 and not hearth.playing)
+	house.set_lit(true)
 
 	# A capa pode chegar depois; até lá, a tabuleta mostra o nome.
 	var names: Array[Node] = house.find_children("*", "Label3D", true, false)
@@ -272,9 +280,18 @@ func _check_look() -> void:
 	await process_frame
 
 
+## Quanto da janela a luz enche, com a casa acesa ou apagada (volta como estava).
+func _room(house: Node3D, on: bool) -> float:
+	var before: bool = house.is_lit()
+	house.set_lit(on)
+	var result: float = house._glass_material.get_shader_parameter("room")
+	house.set_lit(before)
+	return result
+
+
 ## [a força da janela, o lampião emite, luzes ligadas, fumaça, geada, neve na porta]
 func _look(house: Node3D) -> Array:
-	return [snappedf(house._glass_material.emission_energy_multiplier, 0.001), house._lamp_material.emission_enabled,
+	return [snappedf(house._glass_material.get_shader_parameter("glow"), 0.001), house._lamp_material.emission_enabled,
 			house._lights.filter(func(light: OmniLight3D) -> bool: return light.visible and light.light_energy > 0.0).size(),
 			house._smoke.visible and house._smoke.emitting, house._cover_material.get_shader_parameter("frost"),
 			house._door_snow.any(func(snow: Node3D) -> bool: return snow.visible)]
@@ -285,9 +302,22 @@ func _check_scenery() -> void:
 	var house: Node3D = _house_script.create(Vector2(6, 6), 2, 5)
 	root.add_child(house)
 	house.set_night(1.0)
+	# A lareira é só da casa de jogo; a que nasce acesa e apaga no mesmo quadro também se cala.
+	var hut: Node3D = _house_script.create(Vector2(6, 8), 2, 3, _game())
+	root.add_child(hut)
+	hut.set_lit(false)
+	await process_frame
+	await physics_frame
+	_check("a casa de cenário e a apagada logo que nasce não tocam a lareira",
+			house.is_lit() and not house.get_node("Hearth").playing and not hut.get_node("Hearth").playing)
+	hut.free()
 	house.set_lit(false)
 	_check("a casa de cenário não tem portal, tabuleta nem lampião, e também apaga", house.portal == null
 			and house._cover == null and house._lights.is_empty() and not house._smoke.visible)
+	# 26.14: de noite, a luz mais forte da vila é a de um jogo pronto, e não a do cenário.
+	house.set_lit(true)
+	var glow: float = house._glass_material.get_shader_parameter("glow")
+	_check("e a luz dela é mais fraca que a de um jogo (%.2f)" % glow, glow > house.WINDOW_EMBER and glow < house.WINDOW_LIT * 0.6)
 	house.free()
 
 
