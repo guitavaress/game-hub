@@ -1,0 +1,7 @@
+Medieval Village MegaKit, edição Standard, de Quaternius (https://quaternius.com).
+Licença: CC0 1.0 Universal (domínio público)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Usado: 39 das 176 peças, juntas em pieces.glb (posição, normal e um UV; o vidro num nó à
+parte), e seis texturas reduzidas para JPG. Quem escolhe as peças e faz a redução é
+tools/gerar_pecas_vila.py. Os outros materiais são do próprio hub (assets/ambientcg/).

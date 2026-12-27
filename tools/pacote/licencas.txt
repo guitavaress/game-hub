@@ -16,6 +16,7 @@ assets/avatar_montar/LICENSE.txt                           game-hub-miniaturas-a
 assets/ambientcg/LICENSE.txt                               ambientcg.txt
 assets/polyhaven/LICENSE.txt                               polyhaven.txt
 assets/quaternius/LICENSE.txt                              quaternius.txt
+assets/quaternius/medieval_village/LICENSE                 quaternius-vila.txt
 assets/generated/LICENSE.txt                               sons-gerados.txt
 assets/fonts/barlow/OFL.txt                                fonte-barlow-ofl.txt
 assets/kenney/casino-audio/License.txt                     kenney-casino-audio.txt
