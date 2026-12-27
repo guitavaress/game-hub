@@ -100,7 +100,9 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 
 **Pronto quando:** um amigo instala sozinho, abre um jogo pelo hub e conta o que achou.
 
-**Andamento:** é a [Fase 18](plans/fase-18.md), em andamento desde 2026-11-10. As subetapas **18.0 a 18.6 estão feitas**: versão 0.18.0, executável do Windows, primeira abertura guiada, amigos opcionais sem cobrança, botão "Contar o que achei" e zip com LEIA-ME e licenças. O `tools/empacotar_windows.sh` gera e confere o pacote, recusando dados pessoais e sobras de desenvolvimento, inclusive dentro do pck. O [README](../README.md) foi reorganizado em 2026-11-11 para apresentar o mundo e orientar quem vai experimentar. **O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12** (PR #4 na `main`, tag `v0.18.0`). **Falta só o retorno dos amigos:** a fase fecha quando o primeiro resumo entrar no plano.
+**Andamento:** é a [Fase 18](plans/fase-18.md), em andamento desde 2026-11-10. **Falta só o retorno dos amigos:** a fase fecha quando o primeiro resumo entrar no plano.
+
+As subetapas 18.0 a 18.6 estão feitas: versão 0.18.0, executável do Windows, primeira abertura guiada, amigos opcionais sem cobrança, botão "Contar o que achei" e zip com LEIA-ME e licenças. O `tools/empacotar_windows.sh` gera e confere o pacote, recusando dados pessoais e sobras de desenvolvimento, inclusive dentro do pck. O [README](../README.md) foi reorganizado em 2026-11-11 para apresentar o mundo e orientar quem vai experimentar. O [Release 0.18.0](https://github.com/guitavaress/game-hub/releases/tag/v0.18.0) foi publicado em 2026-11-12 (PR #4 na `main`, tag `v0.18.0`).
 
 ### 3. Biomas baratos (PoC) — feita na Fase 19
 **Objetivo:** provar o coração da V3 ("o que você joga molda o lugar") sem o custo da montanha.
@@ -113,7 +115,19 @@ Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a f
 
 **Pronto quando:** um bioma novo é um perfil novo, e dá para ver um bairro maior que outro pelas horas jogadas.
 
-**Andamento:** é a [Fase 19](plans/fase-19.md), aprovada em 2026-11-12. A 19.1 a 19.6 estão feitas (o código aceita mais de um bioma; o dono aprovou o pinheiro por script em 2026-11-13; todas as árvores do hub são modelos do Blender, com a foto do mesmo modelo de longe; o dia passa por nascer do sol, manhã, tarde, pôr do sol e noite, sem pulo; a chuva nova, em camadas, aprovada pelo dono em 2026-11-14; o tempo muda sozinho na cidade toda, com a opção "Clima" no menu). A revisão de risco da 19.6 foi feita e corrigida. A 19.6.1, pedida pelo dono ao testar a casa, está feita: a janela mostra a chuva no vidro, e a vista não deforma mais ao andar pela sala (a lente da foto ficou mais larga). A 19.9 (o bairro que você mais joga ocupa mais terreno) foi adiantada e está feita; a revisão de risco achou dois problemas graves, corrigidos em 2026-11-14 (com horas, a cidade e a montanha não mudam de tamanho; o bairro cresce só nas vagas que já existiam). A 19.7 está feita: a Aventura virou floresta (grama, árvores de mata feitas no Blender, rochas com musgo, pássaros, folhas na chuva), com arcos no lugar dos prédios; o dono escolhe entre arcos e prédios pelas capturas, e a escolha vale para o deserto. A 19.8 está feita: a Sobrevivência virou deserto (areia, rochas com areia por cima, sem árvores, vento, poeira no lugar da chuva e névoa quente), também com arcos. A 19.10 (o marco cresce com as horas, 15% de altura por nível) está feita. A 19.12 está feita: a montanha do RPG ganhou pinheiros e rochas na encosta (fora da trilha, do mirante e da vista da luneta), com cerca de 20% menos FPS na montanha, aceito pelo dono. A 19.13 fechou a fase em 2026-11-15: bateria completa ok, e a caminhada no desktop (Alta, 200 jogos) não caiu em relação ao começo da fase (132 FPS antes, 136 agora, medidos na mesma hora; a chuva forte custa cerca de 1%). **A fase está feita e na `main`** (PR #5, 2026-11-16), com o Release 0.19.0 publicado no mesmo dia.
+**Andamento:** é a [Fase 19](plans/fase-19.md), aprovada em 2026-11-12, **feita e na `main`** (PR #5, 2026-11-16), com o Release 0.19.0 publicado no mesmo dia.
+
+As árvores e o céu (19.1 a 19.6): o código aceita mais de um bioma. Todas as árvores do hub são modelos do Blender, com a foto do mesmo modelo de longe; o dono aprovou o pinheiro por script em 2026-11-13. O dia passa por nascer do sol, manhã, tarde, pôr do sol e noite, sem pulo. A chuva nova, em camadas, foi aprovada pelo dono em 2026-11-14. O tempo muda sozinho na cidade toda, com a opção "Clima" no menu. A revisão de risco da 19.6 foi feita e corrigida.
+
+A janela da casa (19.6.1, pedida pelo dono ao testar a casa): ela mostra a chuva no vidro, e a vista não deforma mais ao andar pela sala, porque a lente da foto ficou mais larga.
+
+Os biomas (19.7 e 19.8): a Aventura virou floresta, com grama, árvores de mata feitas no Blender, rochas com musgo, pássaros e folhas na chuva. A Sobrevivência virou deserto, com areia, rochas com areia por cima, vento, poeira no lugar da chuva e névoa quente, sem árvores. Nos dois, as portas são arcos no lugar dos prédios: o dono escolheu entre arcos e prédios pelas capturas da floresta, e a escolha vale para o deserto.
+
+As horas jogadas (19.9 e 19.10): o bairro que você mais joga ocupa mais terreno, e o marco cresce 15% de altura por nível. A 19.9 foi adiantada, e a revisão de risco achou dois problemas graves, corrigidos em 2026-11-14: com horas, a cidade e a montanha não mudam de tamanho, e o bairro cresce só nas vagas que já existiam.
+
+A montanha do RPG (19.12): pinheiros e rochas na encosta, fora da trilha, do mirante e da vista da luneta. Custa cerca de 20% dos FPS na montanha, aceito pelo dono.
+
+O fechamento (19.13, 2026-11-15): bateria completa ok. No desktop (Alta, 200 jogos), a caminhada não caiu em relação ao começo da fase: 132 FPS antes, 136 agora, medidos na mesma hora. A chuva forte custa cerca de 1%.
 
 ### 4. Visitar amigos — feita na Fase 21 (na mesma rede)
 **Objetivo:** o encontro com os amigos acontece **dentro do hub**: avatar próprio, espelho, voz, sala de encontro e uma rede simples. Substitui a "visita sem servidor" de antes.
@@ -132,7 +146,15 @@ O V-Sekai entra como leitura de ideias (o código é MIT e continua aberto), e n
 
 **Pronto quando:** o plano da fase sai do estudo, com o menor encontro definido.
 
-**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20). A 21.1 (o [estudo](design/estudo-visitar-amigos-2026-11-16.md)) está feita: o menor encontro são dois avatares na casa de quem convida, na mesma rede, sem peça de fora; depois a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2); a 21.3 (o contrato do encontro) e a 21.4 (o avatar remoto) estão feitas, e a revisão de risco não achou nada grave; a 21.3.1 (correções) e a 21.5 (a casa recebe visita) também estão feitas; a 21.6 (a aba "Encontro") também: o passo 1 (dois avatares na casa, na mesma rede) está pronto para o teste do dono. A voz (21.7, 21.8 e 21.8.1) também está feita: a voz do amigo sai do avatar dele, com o microfone fechado por padrão; a revisão de risco achou 2 graves, corrigidos. **A fase está feita** (2026-11-29) **e na `main`** (PR #9, 2026-12-14, junto com a Fase Ambiente), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0): o dono testou sozinho, com duas janelas, e funcionou. Medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
+**Andamento:** é a [Fase 21](plans/fase-21.md), aprovada em 2026-11-16 (o dono retomou a fase depois da Fase 20) e **feita em 2026-11-29**. Está na `main` (PR #9, 2026-12-14, junto com a Fase Ambiente), com o [Release 0.21.0](https://github.com/guitavaress/game-hub/releases/tag/v0.21.0). O dono testou sozinho, com duas janelas, e funcionou.
+
+O [estudo](design/estudo-visitar-amigos-2026-11-16.md) (21.1) definiu o menor encontro: dois avatares na casa de quem convida, na mesma rede, sem peça de fora. Depois viria a voz por proximidade, e por último o caminho da internet. O plano das subetapas foi aprovado em 2026-11-17 (21.2).
+
+O encontro (21.3 a 21.6): o contrato, o avatar remoto, a casa que recebe visita e a aba "Encontro". A revisão de risco não achou nada grave, e as correções saíram na 21.3.1.
+
+A voz (21.7, 21.8 e 21.8.1): a voz do amigo sai do avatar dele, com o microfone fechado por padrão. A revisão de risco achou 2 graves, corrigidos.
+
+A medida no desktop (Alta): a casa com 3 visitas andando e falando fica ~2% acima da casa vazia (meta: 3%). O caminho da internet (21.9) virou o [item 9](#9-visitar-amigos-pela-internet), para quando houver amigos para testar.
 
 ### 5. A janela de verdade — feita na Fase 23
 **Feita: a [Fase 23](plans/fase-23.md)** (2026-12-22, PR #14, [Release 0.23.0](https://github.com/guitavaress/game-hub/releases/tag/v0.23.0)), com o plano aprovado em 2026-12-19 (escolha do dono durante a Fase 22): a casa no mesmo ambiente da cidade, pelo vidro transparente. Ela resolve também a passagem de dentro para fora: com a casa fora da cidade, a exposição automática da Fase 22 não mostra o "olho se acostumando" ao sair de casa.

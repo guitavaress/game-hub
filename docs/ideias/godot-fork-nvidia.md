@@ -8,13 +8,15 @@ data: "2026-11-14"
 ## Resumo para o dono
 > Escrito pelo modelo grátis (`omniroute/free-reasoning`, OpenCode) e revisado pelo Opus em 2026-11-14. Os fatos do fork (versões do DLSS, tamanhos, data do último commit) vêm das fontes do fim da nota e **têm de ser conferidos de novo no dia do spike**. É uma ideia: só vira trabalho se entrar na ROADMAP como fase.
 
-O fork da NVIDIA (NVIDIA-RTX/godot, branch `nvidia-pt-dlss`) adiciona **path tracing em tempo real** + **DLSS 4.5** (Super Sampling, Frame Generation, DLAA, Ray Reconstruction) ao Godot 4.x. O hub ganharia iluminação global realista, reflexos e sombras fisicamente corretos sem baking — o "uau" visual que falta. Custo do teste: uma branch spike, compilar ou baixar binário (~120 MB Windows, ~80 MB Linux), rodar a bateria e as ferramentas de desempenho/captura lado a lado. **Não há binário oficial da NVIDIA**; o build de referência vem do itch.io do JohnLogostini.
+O fork da NVIDIA (NVIDIA-RTX/godot, branch `nvidia-pt-dlss`) adiciona path tracing em tempo real e DLSS 4.5 (Super Sampling, Frame Generation, DLAA, Ray Reconstruction) à Godot 4.x. O hub ganharia iluminação global realista, com reflexos e sombras fisicamente corretos, sem baking. É o "uau" visual que falta.
+
+Para testar, é preciso abrir uma branch de spike, compilar ou baixar o binário (~120 MB no Windows, ~80 MB no Linux) e rodar a bateria e as ferramentas de desempenho e de captura lado a lado. **Não há binário oficial da NVIDIA**; o build de referência vem do itch.io do JohnLogostini.
 
 ## O que se sabe do fork (com fonte)
 | Item | O que se sabe | Fonte |
 |------|---------------|-------|
 | Licença | MIT (mesma da Godot) | GitHub repo `NVIDIA-RTX/godot` |
-| Base Godot | Godot 4.x (demos citam "Godot 4.7"; **NAO CONFERIDO** se é 4.7.2 exato) | itch.io Godot RTX, Ziva.sh blog |
+| Base Godot | Godot 4.x (demos citam "Godot 4.7"; **não conferido** se é a 4.7.2 exata) | itch.io Godot RTX, Ziva.sh blog |
 | Acréscimos | Path tracing (Monte Carlo GI), DLSS SR/FG/DLAA, DLSS Ray Reconstruction (denoiser), integração RTX Kit (NRD, OMM, RTXDI, RTXGI, SHaRC) | RTXPT Design.md, RTX-Kit, Ziva.sh |
 | GPU exigida | Path tracer: GPU-agnóstico (Vulkan RT). DLSS/DLAA/DLRR: **RTX 20-series+** (fechado). Denoiser atual = DLRR (só NVIDIA); NRD para AMD/Intel **em desenvolvimento** | Godot Forum (JohnLogostini), itch.io, Omniverse reqs |
 | Binário pronto | **Não oficial da NVIDIA**. Builds Windows/Linux no itch.io do JohnLogostini (Windows 121 MB, Linux 77 MB, Source 72 MB) | itch.io Godot RTX |
@@ -41,8 +43,8 @@ O fork da NVIDIA (NVIDIA-RTX/godot, branch `nvidia-pt-dlss`) adiciona **path tra
 ## Plano de teste (spike em branch própria)
 
 1. **Pedir ao dono antes de baixar/compilar**: confirmar nome (`NVIDIA-RTX/godot`), origem (GitHub), branch (`nvidia-pt-dlss`), versão (commit hash ou tag), e tamanho do download (binário ~120 MB Windows / ~80 MB Linux) ou tempo de compilação (~30–60 min).
-2. **Copiar o projeto sem estragar o original**: `git worktree add ../godot-rtx-spike fase-N` (branch da fase atual) → abrir a cópia no fork (editor do fork aponta para `../godot-rtx-spike`).
-3. **Importar no fork**: deixar a Godot do fork importar o projeto (pode fechar na 1ª importação — defeito conhecido tipo Terrain3D). Reabrir.
+2. **Copiar o projeto sem estragar o original**: `git worktree add ../godot-rtx-spike fase-N` (branch da fase atual) e abrir a cópia no fork (editor do fork aponta para `../godot-rtx-spike`).
+3. **Importar no fork**: deixar a Godot do fork importar o projeto (pode fechar na 1ª importação, um defeito conhecido, como o do Terrain3D). Reabrir.
 4. **Rodar bateria básica**: primeiro um recorte rápido, `bash tests/run_tests.sh check_gates check_trees check_sky3d check_daynight check_window_view check_compositor`; passando, a **bateria completa** (`bash tests/run_tests.sh`), até `RESULTADO GERAL: TUDO OK`. Uma Godot por vez.
 5. **Medir desempenho (COM JANELA)**:  
    - Desktop (RTX 4070, Alta): `godot --path . -s tools/medir_desempenho.gd -- 200 alta 13` e `-- 200 alta 22` (200 jogos falsos, como nas medidas das fases)  
@@ -63,9 +65,9 @@ O fork da NVIDIA (NVIDIA-RTX/godot, branch `nvidia-pt-dlss`) adiciona **path tra
 | **Esperar** | Bateria passa mas path tracing ON está instável (crashes, ruído excessivo sem DLRR); NRD denoiser não saiu; fork está em base Godot > 4.7.2 (ex.: 4.8-dev) e a migração viraria upgrade de versão; dono decide que o ganho visual não justifica o risco agora. |
 
 ## Riscos e o que fica de fora
-- **Fork ≠ mainline**: manutenção por conta da NVIDIA; PR prometido mas sem data. Atualizações de segurança/bugs da Godot 4.7.x não chegam automaticamente.
+- **O fork não é a Godot oficial**: quem o mantém é a NVIDIA, e o PR prometido não tem data. As correções de segurança e de bugs da Godot 4.7.x não chegam automaticamente.
 - **DLSS/RR fechados**: só NVIDIA; AMD/Intel dependem do NRD (ainda não integrado no fork).
-- **Path tracing não é "grátis"**: os shaders do hub (céu, fachadas, árvores, chuva, janela) talvez precisem ser reescritos ou desligados no modo path tracing.
+- **O path tracing tem um custo no código**: os shaders do hub (céu, fachadas, árvores, chuva, janela) talvez precisem ser reescritos ou desligados no modo path tracing.
 - **Export templates**: precisam ser compilados para o fork (Windows + Linux x86_64) e guardados fora do repositório.
 - **Notebook (Radeon 610M)**: **fora da meta**. Se o fork não tem fallback raster estável, o hub não abre no notebook de viagem.
 - **O que NÃO entra no teste**: integração contínua, CI do GitHub Actions, build do compositor Rust no Linux (precisa toolchain Rust + Smithay), testes de amigos/Steam (precisam chave/API), migração de dados `user://`.
