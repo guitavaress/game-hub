@@ -26,7 +26,7 @@ const DOOR_B := Vector3(14.0, 0.0, -1.0)
 const STATES: Array[String] = ["nada", "fila", "baixando", "pausado", "pronto"]
 const SCENE_OF := {"nada": "vazia", "fila": "fila", "baixando": "trabalho", "pausado": "cochilo", "pronto": "vazia"}
 ## O robô inteiro tem uns 50 cm de largura: o meio dele não chega mais perto que isto da parede.
-const WALL_ROOM := 0.2
+const WALL_ROOM := 0.29
 
 var failures := 0
 var folder: String
@@ -83,6 +83,9 @@ func _run() -> void:
 			["jogador", _test_player_in_the_way],
 			["porta_some", _test_door_goes_away],
 			["sobras", _test_leftovers],
+			["preso", _test_stuck],
+			["perto_da_porta", _test_player_by_the_door],
+			["detalhes", _test_details],
 	]:
 		if only.is_empty() or part[0] in only:
 			await (part[1] as Callable).call()
@@ -322,6 +325,8 @@ func _test_two_downloads() -> void:
 			_scene(site_a) == "trabalho" and _scene(site_b) == "fila")
 	_set_state(GAME, "fila")
 	_set_state(OTHER, "baixando", 0.1)
+	_advance(2.0)
+	_check("a caixa fecha assim que eles saem dela", _seen_count() == 3 and not site_a.kit.lid_open)
 	_advance(LONG)
 	_check("a Steam trocou a vez: o trio troca de porta, e a escada fica na primeira",
 			_scene(site_a) == "fila" and _scene(site_b) == "trabalho")
@@ -346,6 +351,19 @@ func _test_two_downloads() -> void:
 
 func _test_sleep() -> void:
 	print("== o hub dormindo no meio ==")
+	# Aqui quem adianta a equipe é a Godot, como no jogo: dormindo, ela não pode trabalhar.
+	await _new_street("baixando")
+	crew.set_process(true)
+	await _frames(5)
+	var awake: float = crew._clock
+	hub.sleep(false)
+	await _frames(2)
+	var asleep: float = crew._clock
+	await _frames(20)
+	_check("com o hub dormindo, a equipe não trabalha", awake > 0.0 and crew._clock == asleep)
+	hub.wake()
+	await _frames(5)
+	_check("e volta quando ele acorda", crew._clock > asleep)
 	for to: String in STATES:
 		await _new_street("baixando")
 		_advance(3.0)
@@ -394,14 +412,39 @@ func _test_far() -> void:
 			and _scene(site_b) == "vazia" and parties == 0)
 
 
+	# A divisa: quem já está à vista só some um pouco mais longe.
+	player.position = Vector3(0.0, 0.0, 200.0)
+	_set_state(GAME, "baixando", 0.3)
+	_advance(1.0)
+	player.position = Vector3(0.0, 0.0, 65.0)
+	_advance(1.0)
+	_check("a 65 m, na Alta, ainda não há ninguém", _seen_count() == 0 and site_a.kit == null)
+	player.position = Vector3(0.0, 0.0, 55.0)
+	_advance(1.0)
+	_check("a 55 m eles estão lá", _scene(site_a) == "trabalho")
+	player.position = Vector3(0.0, 0.0, 65.0)
+	_advance(1.0)
+	_check("de volta aos 65 m, não piscam", _scene(site_a) == "trabalho")
+	player.position = Vector3(0.0, 0.0, 45.0)
+	app.set_quality("leve")
+	_advance(1.0)
+	_check("na Leve, a 45 m não há ninguém", _seen_count() == 0 and site_a.kit == null)
+	app.set_quality("alta")
+
+
 func _test_quality() -> void:
 	print("== a qualidade ==")
 	await _new_street("baixando")
 	_advance(2.0)
 	_check("na Alta há sombra", _shadow_count() > 0)
+	_check("de dia, nenhum brilho no chão", not crew._glow.visible)
+	crew.set_night(1.0)
+	_advance(STEP)
+	_check("de noite, a barriga clareia a neve", crew._glow.visible and crew._glow.light_energy > 0.3)
 	app.set_quality("leve")
 	_advance(1.0)
-	_check("trocou para a Leve no meio: a mesma cena, sem sombra", _scene(site_a) == "trabalho" and _shadow_count() == 0)
+	_check("trocou para a Leve no meio: a mesma cena, sem sombra e sem a luz no chão", _scene(site_a) == "trabalho"
+			and _shadow_count() == 0 and not crew._glow.visible)
 	_set_state(GAME, "pronto")
 	_advance(3.0)
 	_check("a mesma festa, sem fagulha nem neve voando", parties == 1 and not crew._sparks.emitting
@@ -494,6 +537,134 @@ func _test_door_goes_away() -> void:
 			crew._state_of(crew._sites[0]) == watch.State.READY)
 
 
+## O trio nunca para no meio do caminho com alguém precisando dele.
+func _test_stuck() -> void:
+	print("== ninguém trava no caminho ==")
+	var wrong: Array[String] = []
+	for leaving: float in [12.0, 13.0, 14.0, 15.0]:
+		for paused: float in [2.0, 5.0, 8.0]:
+			await _new_street("baixando")
+			_advance(5.0)
+			_set_state(GAME, "nada")
+			_advance(leaving)
+			_set_state(GAME, "pausado")
+			_advance(paused)
+			_set_state(OTHER, "baixando")
+			_advance(LONG)
+			if _scene(site_a) != "fila" or _scene(site_b) != "trabalho":
+				wrong.append("%d s e %d s: %s, %s" % [leaving, paused, _scene(site_a), _scene(site_b)])
+	_check("indo embora, uma pausa e outro download: eles chegam ao outro %s" % [wrong if wrong else ""], wrong.is_empty())
+
+	var robot: Node3D = crew._robots[0]
+	robot.wait_along = INF
+	robot.go_home(1.0, robot.Act.STAND)
+	_check("a volta nunca herda a espera de outra volta", robot.wait_along == -INF)
+
+	await _new_street()
+	_advance(1.0)
+	_set_state(GAME, "pausado")
+	_advance(5.0)
+	_check("a caminho de uma porta já pausada, vêm os três", _seen_count() == 3)
+	_advance(LONG)
+	_check("e cochilam", _scene(site_a) == "cochilo")
+
+	# Pronto com gente ainda embaixo da neve: ninguém pula lá dentro nem fica pela metade.
+	var buried_hops := 0
+	var halves := 0
+	for wait: float in [0.3, 0.6, 1.0, 1.9, 2.2, 3.2, 3.5]:
+		await _new_street()
+		_advance(1.0)
+		_set_state(GAME, "baixando", 0.9)
+		_advance(wait)
+		_set_state(GAME, "pronto")
+		for i: int in 150:
+			_advance(STEP)
+			for other: Node3D in crew._robots:
+				if other.buried > 0.0 and other.is_playing():
+					buried_hops += 1
+				if i == 100 and other.buried > 0.0 and other.buried < 1.0:
+					halves += 1
+		_advance(LONG)
+		_check("pronto %.1f s depois de saírem: tudo se acerta" % wait, _scene(site_a) == "vazia" and parties == 1)
+	_check("ninguém pula embaixo da neve (%d) nem festeja meio enterrado (%d)" % [buried_hops, halves],
+			buried_hops == 0 and halves == 0)
+
+
+func _test_player_by_the_door() -> void:
+	print("== o jogador parado perto da porta ==")
+	# Quem cochilava com alguém em cima vai a pé até a escada, e só então sobe. A segunda
+	# porta é estreita: ali o jogador fica no lugar do cochilo e no da escada ao mesmo tempo.
+	for narrow: bool in [false, true]:
+		await _new_street("pausado")
+		if narrow:
+			site_a.lamp.x = 0.6
+			site_a.box_x = -1.0
+		_advance(1.0)
+		var foot: Vector3 = site_a.ladder_place().origin
+		player.position = (site_a.seat(0) + foot) / 2.0 + Vector3(0.0, 0.0, 0.3) if narrow else site_a.seat(0) + Vector3(0.0, 0.0, 0.5)
+		_advance(6.0)
+		_set_state(GAME, "baixando", 0.5)
+		var from := -1.0
+		var fastest := 0.0
+		var last: Vector3 = crew._robots[0].global_position
+		for i: int in 600:
+			_advance(STEP)
+			var climber: Node3D = crew._robots[0]
+			fastest = maxf(fastest, climber._model.global_position.distance_to(last) / STEP if i > 0 else 0.0)
+			last = climber._model.global_position
+			if from < 0.0 and climber.climbed > 0.0:
+				from = _flat(climber.global_position, foot)
+		_check("ele sobe de perto da escada%s (de %.2f m, até %.1f m/s)" % [", na porta estreita" if narrow else "", from, fastest],
+				from >= 0.0 and from < 1.0 and fastest < 2.5)
+	# E a saída não depende de o jogador sair da frente.
+	var wrong: Array[String] = []
+	for spot: Vector3 in [Vector3(-0.25, 0.0, 1.05), Vector3(0.13, 0.0, 1.27), Vector3(-0.26, 0.0, 1.49), Vector3(0.0, 0.0, 1.71)]:
+		await _new_street("baixando")
+		player.position = spot
+		_advance(4.0)
+		_set_state(GAME, "pausado")
+		_advance(12.0)
+		_set_state(GAME, "nada")
+		_advance(45.0)
+		_set_state(OTHER, "baixando")
+		_advance(LONG)
+		if _scene(site_a) != "vazia" or _scene(site_b) != "trabalho":
+			wrong.append("%s: %s, %s" % [spot, _scene(site_a), _scene(site_b)])
+	_check("com ele parado ali, eles saem do mesmo jeito %s" % [wrong if wrong else ""], wrong.is_empty())
+	player.position = Vector3(0.0, 0.0, 8.0)
+
+
+func _test_details() -> void:
+	print("== os detalhes ==")
+	await _new_street("baixando")
+	_advance(1.0)
+	_check("a tampa da caixa abre de verdade", absf(site_a.kit._lid.rotation.x) > 1.0)
+	var wobbled := false
+	var slammed := false
+	for i: int in 1200:
+		_advance(STEP)
+		wobbled = wobbled or crew._robots[0]._gesture == crew._robots[0].Gesture.WOBBLE
+		slammed = slammed or (crew._mishap == crew_script.Mishap.LID and absf(site_a.kit._lid.rotation.x) < 0.1)
+	_check("em 40 s de trabalho há trapalhada: a escada balança e a tampa cai", wobbled and slammed)
+	player.position = Vector3(3.0, 0.0, 2.0)
+	_advance(1.5)
+	var bulb: Node3D = crew._robots[1]
+	var way := bulb.global_basis.inverse() * (player.position - bulb.global_position)
+	_check("quem chega perto é notado", absf(bulb._parts["head"].rotation.y) > 0.3
+			and signf(bulb._parts["head"].rotation.y) == signf(way.x))
+	player.position = Vector3(0.0, 0.0, 8.0)
+	_set_state(GAME, "pronto")
+	_advance(7.0)
+	_check("a música da festa toca inteira: nenhum passo toma a voz dela", crew._voices.filter(
+			func(voice: AudioStreamPlayer3D) -> bool: return voice.stream == crew_script.PARTY_SOUND).size() == 1)
+	_check("e os passos soam", crew._voices.any(
+			func(voice: AudioStreamPlayer3D) -> bool: return voice.stream in crew_script.STEP_SOUNDS))
+	_set_state(GAME, "baixando", 0.1)
+	_advance(30.0)
+	_check("o mesmo jogo volta a baixar enquanto guardam: a lâmpada está na mão (veio \"%s\")" % _scene(site_a),
+			_scene(site_a) == "trabalho")
+
+
 func _test_leftovers() -> void:
 	print("== nada sobra ==")
 	await _new_street()
@@ -527,6 +698,9 @@ func _scene(site: RefCounted) -> String:
 			and site.kit.ladder.global_position.distance_to(site.ladder_place().origin) < 0.01 \
 			and site.kit.box.global_position.distance_to(site.box_place().origin) < 0.01 \
 			and site.kit.ladder.visible and site.kit.box.visible
+	if has_kit and site.kit.lid_open != (here.size() == 3 and site.state == watch.State.DOWNLOADING) and kit_down \
+			and crew._mishap != crew_script.Mishap.LID:
+		return "a tampa da caixa ficou %s" % ("aberta" if site.kit.lid_open else "fechada")
 	if here.is_empty():
 		return "fila" if kit_down else ("vazia" if not has_kit else "sobrou a escada")
 	if here.size() == 3 and kit_down:
@@ -535,7 +709,7 @@ func _scene(site: RefCounted) -> String:
 		var climber: Node3D = here[0]
 		if climber.climbed > 0.5 and _flat(here[1].global_position, site.ladder_place().origin) < 1.0 \
 				and _flat(here[2].global_position, site.box_place().origin) < 0.75 and _climbing_count() == 1:
-			return "trabalho"
+			return "trabalho" if here[1]._bulb.is_visible_in_tree() else "o da lâmpada está sem ela"
 	return "%d robôs, escada no lugar: %s" % [here.size(), kit_down]
 
 

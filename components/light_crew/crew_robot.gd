@@ -20,10 +20,13 @@ enum Act { STAND, CARRY_LADDER, CARRY_BOX, HOLD_BULB, FIX, RUMMAGE, NAP, WAIT, S
 ## Gestos curtos, por cima da pose.
 enum Gesture { NONE, HOP, SPIN, WAVE, WOBBLE, DUCK, FLINCH, LOOK_BACK }
 
-const FOLDER: String = "res://assets/models/light_crew/"
+const MODEL: PackedScene = preload("res://assets/models/light_crew/robot.glb")
+const SHOVEL: PackedScene = preload("res://assets/models/light_crew/shovel.glb")
+const SCARF: PackedScene = preload("res://assets/models/light_crew/scarf.glb")
+const BULB: PackedScene = preload("res://assets/models/light_crew/bulb.glb")
+const HAT: PackedScene = preload("res://assets/models/light_crew/hat.glb")
 const PARTS: Array[String] = ["body", "belly", "key", "head", "eyes", "arm_left", "arm_right", "forearm_left",
 		"forearm_right", "hand_left", "hand_right", "leg_left", "leg_right", "foot_left", "foot_right"]
-const STEP_SOUND_REACH: float = 12.0
 
 const WALK_SPEED: float = 1.0
 const RUN_SPEED: float = 1.7
@@ -130,7 +133,7 @@ func _ready() -> void:
 	_rng.seed = 26 + role
 	# Cada um com o seu ritmo: três robôs respirando juntos parecem um só.
 	_clock = role * 1.7
-	_model = (load(FOLDER + "robot.glb") as PackedScene).instantiate() as Node3D
+	_model = MODEL.instantiate() as Node3D
 	add_child(_model)
 	for part: String in PARTS:
 		_parts[part] = _model.find_child(part, true, false) as Node3D
@@ -139,19 +142,19 @@ func _ready() -> void:
 	_belly = _parts["belly"] as MeshInstance3D
 	match role:
 		Role.CLIMBER:
-			_wear("shovel", body)
+			_wear(SHOVEL, body)
 		Role.BULB:
-			_scarf_tail = _wear("scarf", body).find_child("scarf_tail", true, false) as Node3D
-			_bulb = _wear("bulb", _parts["hand_right"])
+			_scarf_tail = _wear(SCARF, body).find_child("scarf_tail", true, false) as Node3D
+			_bulb = _wear(BULB, _parts["hand_right"])
 		Role.BOX:
-			_hat = _wear("hat", _parts["head"])
+			_hat = _wear(HAT, _parts["head"])
 	_pose.resize(JOINTS)
 	_pose[EYES] = 1.0
 	_apply_pose()
 
 
-func _wear(file: String, where: Node3D) -> Node3D:
-	var thing := (load(FOLDER + file + ".glb") as PackedScene).instantiate() as Node3D
+func _wear(scene: PackedScene, where: Node3D) -> Node3D:
+	var thing := scene.instantiate() as Node3D
 	where.add_child(thing)
 	return thing
 
@@ -184,6 +187,8 @@ func bury(behind: float) -> void:
 func set_post(at: Vector3, yaw: float, act: Act, rung: float = 0.0, pace: float = WALK_SPEED) -> void:
 	_course = 1
 	wait_along = -INF
+	if not at.is_equal_approx(_post):
+		_blocked = 0.0  # lugar novo, paciência nova
 	_post = at
 	_post_yaw = yaw
 	_act = act
@@ -194,6 +199,7 @@ func set_post(at: Vector3, yaw: float, act: Act, rung: float = 0.0, pace: float 
 ## Volta pelo caminho e some na neve do começo.
 func go_home(pace: float, act: Act) -> void:
 	_course = -1
+	wait_along = -INF
 	_pace = pace
 	_act = act
 	_rung = 0.0
@@ -315,8 +321,9 @@ func _advance_on_path(delta: float, avoid: PackedVector3Array) -> void:
 	if buried > 0.0 and _course > 0:
 		buried = maxf(buried - delta / RISE_SECONDS, 0.0)
 		return
-	if _course < 0:
-		buried = maxf(buried - delta / RISE_SECONDS, 0.0)
+	if buried >= 1.0:
+		return  # mandaram parar antes de ele brotar
+	buried = maxf(buried - delta / RISE_SECONDS, 0.0)
 	var wanted := _pace if _course != 0 and not is_equal_approx(along, goal) else 0.0
 	_speed = move_toward(_speed, wanted, ACCELERATION * delta)
 	along = move_toward(along, goal, _speed * delta)
@@ -329,6 +336,8 @@ func _advance_on_path(delta: float, avoid: PackedVector3Array) -> void:
 
 func _advance_at_door(delta: float, avoid: PackedVector3Array) -> void:
 	buried = maxf(buried - delta / RISE_SECONDS, 0.0)
+	# Só o lugar para onde ele vai agora conta: na saída, ele sempre pode andar.
+	_blocked = _blocked + delta if _course > 0 and _flat_distance(_post) < 1.5 and _is_taken(_post, avoid) else 0.0
 	# Quem está na escada desce antes de qualquer outra coisa.
 	if climbed > 0.0 or (_rung > 0.0 and _is_there(0.06)):
 		var speed := SLIDE_SPEED if _rung < climbed and _pace > WALK_SPEED else CLIMB_SPEED
@@ -350,7 +359,6 @@ func _advance_at_door(delta: float, avoid: PackedVector3Array) -> void:
 			along = _path.get_baked_length()
 			return
 	var left := _flat_distance(target)
-	_blocked = _blocked + delta if left < 1.5 and _is_taken(target, avoid) else 0.0
 	# Freia a tempo: a velocidade cai com o que falta.
 	var wanted := minf(_pace, sqrt(2.0 * ACCELERATION * 0.6 * left)) if left > 0.03 and _blocked < BLOCKED_PATIENCE else 0.0
 	_speed = move_toward(_speed, wanted, ACCELERATION * 1.6 * delta)
@@ -371,7 +379,8 @@ func _move_to(target: Vector3, speed: float, delta: float, avoid: PackedVector3A
 		if gap < other.y:
 			# Bem em cima dele: qualquer lado serve, menos ficar.
 			var side := away / gap if gap > 0.02 else Basis(Vector3.UP, _yaw).x
-			push += side * (other.y - gap)
+			# Também um pouco de lado, para ele dar a volta em quem está no meio.
+			push += side.rotated(Vector3.UP, 0.8) * (other.y - gap)
 	_push = push.length()
 	var before := global_position
 	var step := global_position.move_toward(target, speed * delta) + push * minf(delta * 9.0, 1.0)

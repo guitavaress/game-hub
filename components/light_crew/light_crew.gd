@@ -97,6 +97,9 @@ const GLOW_COLOR: Color = Color(1.0, 0.62, 0.26)
 const GLOW_ENERGY: float = 1.3
 const GLOW_RANGE: float = 3.5
 
+const LADDER_MODEL: PackedScene = preload("res://assets/models/light_crew/ladder.glb")
+const BOX_MODEL: PackedScene = preload("res://assets/models/light_crew/toolbox.glb")
+
 const LADDER_SOUND: AudioStream = preload("res://assets/kenney/impact-sounds/impactWood_light_002.ogg")
 const BOX_SOUND: AudioStream = preload("res://assets/kenney/rpg-audio/metalLatch.ogg")
 const LID_SOUND: AudioStream = preload("res://assets/kenney/rpg-audio/metalClick.ogg")
@@ -207,8 +210,8 @@ class Kit extends RefCounted:
 	var _moved: Array[float] = [1.0, 1.0]
 
 	func _init(parent: Node3D, held: bool, grows: bool) -> void:
-		ladder = (load(CrewRobot.FOLDER + "ladder.glb") as PackedScene).instantiate() as Node3D
-		box = (load(CrewRobot.FOLDER + "toolbox.glb") as PackedScene).instantiate() as Node3D
+		ladder = LADDER_MODEL.instantiate() as Node3D
+		box = BOX_MODEL.instantiate() as Node3D
 		_lid = box.find_child("lid", true, false) as Node3D
 		ladder_held = held
 		box_held = held
@@ -320,6 +323,8 @@ var _puffs: Array[GPUParticles3D] = []
 var _snores: Array[Label3D] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _next_voice: int = 0
+## A música da festa tem voz própria: os passos não a cortam.
+var _party_voice: AudioStreamPlayer3D
 var _was_buried: Array[bool] = [true, true, true]
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -564,16 +569,16 @@ func _settle(site: Site) -> void:
 func _work() -> void:
 	var kit := _site.kit
 	var state := _site.state
-	var pace := CrewRobot.WALK_SPEED
-	_put_down(pace)
+	_bulb.set_bulb_visible(true)
 	if state == InstallWatch.State.PAUSED:
+		kit.close_lid()
+		_mishap = Mishap.NONE
 		if kit.is_ladder_ready() and kit.is_box_ready():
 			for i: int in _robots.size():
 				_robots[i].lean_side = _site.seat_lean(i)
 				_robots[i].set_post(_site.seat(i), _site.yaw(0.0, 1.0), CrewRobot.Act.NAP)
-		kit.close_lid()
-		_mishap = Mishap.NONE
-		return
+			return
+	_put_down()
 	var gap := 0.27 if _mishap == Mishap.BUMP and not _mishap_hit else 0.6
 	_bulb.set_post(_site.at(_site.bulb_x(gap), _site.foot_z() + 0.22),
 			_site.yaw(_site.lamp.x - _site.bulb_x(gap), -0.15), CrewRobot.Act.HOLD_BULB)
@@ -588,12 +593,12 @@ func _work() -> void:
 
 
 ## O da escada e o da caixa vão ao lugar delas e, chegando, as põem no chão.
-func _put_down(pace: float) -> void:
+func _put_down() -> void:
 	var kit := _site.kit
 	_climber.set_post(_ladder_post(), _site.yaw(0.0, -1.0),
-			CrewRobot.Act.CARRY_LADDER if kit.ladder_held else CrewRobot.Act.STAND, 0.0, pace)
+			CrewRobot.Act.CARRY_LADDER if kit.ladder_held else CrewRobot.Act.STAND)
 	_boxer.set_post(_site.box_post(), _site.box_yaw(),
-			CrewRobot.Act.CARRY_BOX if kit.box_held else CrewRobot.Act.STAND, 0.0, pace)
+			CrewRobot.Act.CARRY_BOX if kit.box_held else CrewRobot.Act.STAND)
 	if kit.ladder_held and _climber.is_settled():
 		kit.hold_ladder(false)
 		_sound(LADDER_SOUND, _climber.global_position, -4.0, 0.9)
@@ -621,7 +626,7 @@ func _start_party() -> void:
 	_tossed = false
 	_bulb.set_bulb_visible(false)  # ela ficou no lampião
 	var lamp := _site.frame() * _site.lamp
-	_sound(PARTY_SOUND, lamp, 0.0, 1.0)
+	_play_voice(_party_voice, PARTY_SOUND, lamp, 0.0, 1.0)
 	if not _is_low:
 		_sparks.global_position = lamp
 		_sparks.restart()
@@ -662,6 +667,8 @@ func _leave() -> void:
 	var kit := _site.kit
 	for robot: CrewRobot in _robots:
 		robot.go_home(pace, act)
+	if kit != null:
+		kit.close_lid()
 	if kit != null and kit.ladder_held:
 		_climber.go_home(pace, CrewRobot.Act.CARRY_LADDER)
 	if kit != null and kit.box_held:
@@ -686,8 +693,10 @@ func _keep_file() -> void:
 
 ## Tira o trio da cena, na hora. O que está nos braços vai junto.
 func _vanish() -> void:
-	if _site != null and _site.kit != null and (_site.kit.ladder_held or _site.kit.box_held):
-		_drop_kit(_site)
+	if _site != null and _site.kit != null:
+		_site.kit.close_lid()
+		if _site.kit.ladder_held or _site.kit.box_held:
+			_drop_kit(_site)
 	for robot: CrewRobot in _robots:
 		robot.visible = false
 	for label: Label3D in _snores:
@@ -794,7 +803,7 @@ func _play_swing() -> void:
 func _play_party() -> void:
 	for i: int in _robots.size():
 		var robot := _robots[i]
-		if _mode_time < _hops[i] or robot.is_playing() or robot.climbed > 0.0:
+		if _mode_time < _hops[i] or robot.is_playing() or robot.climbed > 0.0 or robot.buried > 0.0:
 			continue
 		if _mode_time < HOPS_UNTIL:
 			_hops[i] = _mode_time + HOP_EVERY
@@ -889,7 +898,6 @@ func _bring_robots(site: Site) -> void:
 		_boxer = _robots[CrewRobot.Role.BOX]
 		_build_effects()
 		_apply_quality()
-	_bulb.set_bulb_visible(true)
 	for i: int in _robots.size():
 		_robots[i].visible = true
 		_robots[i].set_path(site.path, LANES[i])
@@ -997,8 +1005,11 @@ func _on_stepped(landed: bool, index: int) -> void:
 
 
 func _sound(stream: AudioStream, at: Vector3, volume_db: float, pitch: float) -> void:
-	var voice := _voices[_next_voice]
-	_next_voice = (_next_voice + 1) % _voices.size()
+	_play_voice(_voices[_next_voice], stream, at, volume_db, pitch)
+	_next_voice = (_next_voice + 1) % (_voices.size() - 1)  # a última é a da festa
+
+
+static func _play_voice(voice: AudioStreamPlayer3D, stream: AudioStream, at: Vector3, volume_db: float, pitch: float) -> void:
 	voice.stream = stream
 	voice.global_position = at
 	voice.volume_db = volume_db
@@ -1014,13 +1025,14 @@ func _puff(index: int) -> void:
 
 
 func _build_effects() -> void:
-	for i: int in 6:
+	for i: int in 7:
 		var voice := AudioStreamPlayer3D.new()
 		voice.bus = &"Efeitos"
 		voice.unit_size = 5.0
 		voice.max_distance = 35.0
 		add_child(voice)
 		_voices.append(voice)
+	_party_voice = _voices.back()
 	_glow = OmniLight3D.new()
 	_glow.light_color = GLOW_COLOR
 	_glow.omni_range = GLOW_RANGE
