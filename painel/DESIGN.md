@@ -248,6 +248,14 @@ A régua de subetapas tem um traço por subetapa, aceso quando ela está pronta.
 
 Três grupos, nesta ordem: em andamento, depois (sem data) e feitas, da mais nova para a mais antiga. Tracejado quer dizer que ainda não aconteceu, inclusive o resto da barra da fase em andamento. O selo "hoje" fica no eixo, no alto.
 
+### Endereço e índice do leitor
+
+O documento aberto mora no endereço (`?doc=...&trecho=...`): recarregar mantém o lugar, e o voltar do navegador anda de documento em documento. "Voltar" aparece a partir do segundo documento e devolve o ponto de leitura. A barra "Neste documento" fica fora do texto que rola, mostra o título atual e abre a lista; Esc fecha primeiro a lista e depois o documento.
+
+### Dicas dos ícones
+
+Botão só com ícone leva `data-dica`: o nome aparece ao passar o mouse e ao chegar pelo teclado. Não usar `title` junto.
+
 ### Leitor e paleta
 
 Diálogos com fundo de painel e borda forte. Leitor abre pela direita, com cabeçalho persistente e corpo rolável; paleta entra perto do topo com campo e resultados. Busca por Ctrl+K ou /; setas escolhem resultado e Enter abre. Tab permanece no diálogo da frente, Esc o fecha, foco retorna à origem; o conteúdo de fundo fica inerte.
@@ -275,6 +283,8 @@ Transições de estado usam 150ms ou 220ms com `cubic-bezier(0.16, 1, 0.3, 1)`. 
 - **Don't** transformar texto longo em resumo espremido num cartão.
 - **Don't** usar prédios como centro da linguagem visual do painel.
 - **Don't** espalhar neon ou sombras de elevação em superfícies comuns.
+- **Do** usar o texto do Início quando ele e o plano falam da mesma coisa ("Agora", "Espera você", o estado de uma fase que não é a atual).
+- **Don't** repetir as próximas fases: o detalhe fica no Rumo, e a abertura só cita a primeira.
 - **Don't** voltar com caixas de números soltos: a contagem entra numa frase.
 - **Don't** pôr link dentro de botão nem prender a página quando um link não abre.
 - **Don't** inventar dados, datas ou progresso para preencher a composição.

@@ -1,3 +1,9 @@
+# Os 10 achados do critique de 2026-12-27
+
+O critique (28/40, num contexto só) apontou 10 pontos, e os 10 foram corrigidos: o "Agora" velho do plano, o leitor sem voltar nem índice, o documento fora do endereço, a Fase 18 com dois estados, as próximas fases repetidas, as colunas vazias em Ideias, os nomes cortados e as linhas baixas na linha do tempo, os termos sem explicação e os ícones sem nome. A nota não foi refeita.
+
+**Conferido** no Chrome sem janela: voltar e avançar do navegador, recarregar, endereço direto, endereço de um documento que não existe, Esc duplo, índice, ponto de leitura devolvido, dicas pelo teclado, e de novo toda a lista da rodada abaixo.
+
 # Rodada de design de 2026-12-27
 
 Na branch `fase-26`, com a Impeccable 4.13.21. O conceito não mudou: mesmos nome, logo, paleta, ilustrações e tema escuro como padrão. Mudaram a ordem, a hierarquia e os textos. A revisão foi feita num contexto só, sem revisores independentes.

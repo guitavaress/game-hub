@@ -4,12 +4,20 @@
 import { motion } from 'motion/react';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
+import { notaNoInicio } from '../util.js';
 
 const facil = [0.16, 1, 0.3, 1];
 
-export default function FaseAtual({ atual, abrir, mudou }) {
+export default function FaseAtual({ atual, inicio, abrir, mudou }) {
   if (!atual) return null;
   const validas = atual.subetapas.filter((s) => !s.riscada);
+  // A abertura já mostra o "Agora" e o "Espera você" do Início, que é o mais atual:
+  // a versão do plano só aparece quando o Início não diz nada.
+  const paraODono = atual.paraODono.filter(
+    (item) =>
+      !(/^\*\*Agora/i.test(item) && notaNoInicio(inicio, atual.arquivo, 'agora')) &&
+      !(/^\*\*Decisões que esperam/i.test(item) && notaNoInicio(inicio, atual.arquivo, 'espera você')),
+  );
   const idxAberta = validas.findIndex((s) => !s.feita);
 
   return (
@@ -56,7 +64,7 @@ export default function FaseAtual({ atual, abrir, mudou }) {
         <aside className="dono" aria-labelledby="titulo-dono">
           <h3 id="titulo-dono">Para o dono</h3>
           <ul>
-            {atual.paraODono.map((item, i) => (
+            {paraODono.map((item, i) => (
               <li key={i}>
                 <Md texto={item} origem={atual.arquivo} abrir={abrir} inline />
               </li>

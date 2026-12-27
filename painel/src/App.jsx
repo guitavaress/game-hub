@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
 import { useCofre } from './dados.js';
+import useEndereco from './endereco.js';
 import Icone from './pecas/Icone.jsx';
 import Leitor from './pecas/Leitor.jsx';
 import Paleta from './pecas/Paleta.jsx';
@@ -52,7 +53,7 @@ export default function App() {
   const { dados, erro, conexao, mudanca } = useCofre();
   const [tema, setTema] = useState(() => document.documentElement.dataset.theme || 'dark');
   const [movimento, setMovimento] = useState(() => (lerPreferencia('painel-movimento', 'on') === 'off' ? 'off' : 'on'));
-  const [leitor, setLeitor] = useState(null); // { arquivo, ancora }
+  const { leitor, abrir: abrirDoc, fechar: fecharLeitor } = useEndereco(); // { arquivo, ancora, fundo, rolagem }
   const [paleta, setPaleta] = useState(false);
   const [menu, setMenu] = useState(false);
   const [avisos, setAvisos] = useState([]);
@@ -111,21 +112,27 @@ export default function App() {
 
   // Só abre o que o painel leu; o resto vira um aviso (a página nunca fica travada).
   const docs = dados?.docs;
+  const avisarFora = useCallback((arquivo) => {
+    const id = `fora-${Date.now()}`;
+    setAvisos((a) => [...a, { id, titulo: 'Este link não abre no painel', arquivos: [arquivo ? `${arquivo} não está entre os documentos lidos.` : 'Ele aponta para fora de docs/.'] }].slice(-4));
+    setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), 6500);
+  }, []);
   const abrir = useCallback(
     (arquivo, ancora = '') => {
-      if (!docs?.some((d) => d.arquivo === arquivo)) {
-        const id = `fora-${Date.now()}`;
-        setAvisos((a) => [...a, { id, titulo: 'Este link não abre no painel', arquivos: [arquivo ? `${arquivo} não está entre os documentos lidos.` : 'Ele aponta para fora de docs/.'] }].slice(-4));
-        setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), 6500);
-        return;
-      }
+      if (!docs?.some((d) => d.arquivo === arquivo)) return avisarFora(arquivo);
       setPaleta(false);
       setMenu(false);
-      setLeitor({ arquivo, ancora });
+      abrirDoc(arquivo, ancora);
     },
-    [docs],
+    [docs, abrirDoc, avisarFora],
   );
-  const fecharLeitor = useCallback(() => setLeitor(null), []);
+  // O endereço pode apontar para um documento que não existe (ou que sumiu agora).
+  const perdido = !!(docs && leitor && !docs.some((d) => d.arquivo === leitor.arquivo));
+  useEffect(() => {
+    if (!perdido) return;
+    avisarFora(leitor.arquivo);
+    fecharLeitor();
+  }, [perdido]); // eslint-disable-line react-hooks/exhaustive-deps
   const fecharPaleta = useCallback(() => setPaleta(false), []);
 
   // Ctrl+K (ou /) abre a busca; Esc fecha o menu do celular
@@ -204,7 +211,7 @@ export default function App() {
             {itensNav('marcador-nav')}
           </nav>
           <div className="ferramentas">
-            <button className="busca" onClick={() => setPaleta(true)} aria-label="Buscar nos documentos (Ctrl+K)">
+            <button className="busca" data-dica="Buscar nos documentos" onClick={() => setPaleta(true)} aria-label="Buscar nos documentos (Ctrl+K)">
               <Icone nome="busca" />
               <span className="busca-texto">Buscar</span>
               <kbd>Ctrl K</kbd>
@@ -213,7 +220,7 @@ export default function App() {
               className="botao-icone"
               onClick={() => setTema((t) => (t === 'dark' ? 'light' : 'dark'))}
               aria-label={tema === 'dark' ? 'Usar o tema claro' : 'Usar o tema escuro'}
-              title={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}
+              data-dica={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={tema} style={{ display: 'grid' }} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -226,7 +233,7 @@ export default function App() {
               onClick={() => setMovimento((m) => (m === 'on' ? 'off' : 'on'))}
               aria-pressed={movimento === 'off'}
               aria-label={movimento === 'on' ? 'Desligar as animações' : 'Ligar as animações'}
-              title={movimento === 'on' ? 'Desligar as animações' : 'Ligar as animações'}
+              data-dica={movimento === 'on' ? 'Desligar as animações' : 'Ligar as animações'}
             >
               <Icone nome={movimento === 'on' ? 'movimento' : 'parado'} />
             </button>
@@ -258,9 +265,9 @@ export default function App() {
 
       <main className="conteudo" id="conteudo" inert={dialogoAberto}>
         <Agora dados={dados} atual={atual} abrir={abrir} mudou={mudou} />
-        <FaseAtual atual={atual} abrir={abrir} mudou={mudou} />
-        <Rumo roadmap={dados.roadmap} atual={atual} abrir={abrir} />
-        <LinhaDoTempo gantt={dados.inicio.gantt} fases={dados.fases} abrir={abrir} />
+        <FaseAtual atual={atual} inicio={dados.inicio} abrir={abrir} mudou={mudou} />
+        <Rumo roadmap={dados.roadmap} fases={dados.fases} inicio={dados.inicio} atual={atual} abrir={abrir} />
+        <LinhaDoTempo inicio={dados.inicio} atual={atual} fases={dados.fases} abrir={abrir} />
         <OQueFalta tarefas={dados.tarefas} docs={dados.docs} atual={atual} abrir={abrir} mudou={mudou} />
         <Ideias ideias={dados.ideias} abrir={abrir} mudou={mudou} />
         <Atividade git={dados.git} novos={novosCommits} />
@@ -274,7 +281,7 @@ export default function App() {
       </main>
 
       <AnimatePresence>
-        {leitor && docAberto && <Leitor key="leitor" doc={docAberto} ancora={leitor.ancora} abrir={abrir} fechar={fecharLeitor} />}
+        {leitor && docAberto && <Leitor key="leitor" doc={docAberto} pedido={leitor} abrir={abrir} fechar={fecharLeitor} />}
       </AnimatePresence>
       <AnimatePresence>{paleta && <Paleta key="paleta" docs={dados.docs} abrir={abrir} fechar={fecharPaleta} />}</AnimatePresence>
       <Avisos avisos={avisos} abrir={abrir} />

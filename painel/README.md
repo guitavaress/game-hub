@@ -18,6 +18,7 @@ Depois abra **http://localhost:4170**. O painel volta sozinho quando o Docker ab
 ## O que ele faz
 - **Ao vivo:** a cada 2 s o servidor confere os `.md` e o git. Quando algo muda (um `[x]` marcado, uma ideia nova, um commit), aparece um aviso e o que mudou acende.
 - **Quanto o projeto andou:** a abertura mostra a fase em andamento, as subetapas prontas e o que o `Início.md` diz em **Agora** e **Espera você**. Logo abaixo, uma régua com todas as fases.
+- **Leitor com endereço próprio:** o documento aberto fica no endereço da página, tem um índice e um botão para voltar ao anterior.
 - **A visão V1–V6:** seis versões do produto com ilustrações e os estados do ROADMAP. As futuras ficam dessaturadas. Depois dela vêm as próximas fases, para quem é cada etapa do produto e o ritmo de commits.
 - **Leitor:** clique em qualquer fase, tarefa, ideia ou documento. Os links entre notas abrem dentro do painel, e "Abrir no Obsidian" abre a nota no cofre.
 - **Busca:** `Ctrl+K` ou `/`.

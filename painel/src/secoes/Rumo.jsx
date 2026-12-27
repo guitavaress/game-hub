@@ -4,15 +4,21 @@
 import { Fragment } from 'react';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
-import { emAberto } from '../util.js';
+import { emAberto, jaComecou, rotuloNoInicio } from '../util.js';
 
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export default function Rumo({ roadmap, atual, abrir }) {
+export default function Rumo({ roadmap, fases, inicio, atual, abrir }) {
   const { visao, parados, horizonte } = roadmap;
   const proximas = emAberto(roadmap.proximas);
   // O item de agora é o que aponta para o plano da fase em andamento.
   const agoraIdx = proximas.findIndex((p) => atual && p.fase === atual.numero);
+
+  // Outra fase já começada (ex.: a 18): o estado dela é o que o Início escreve.
+  const comecada = (p) => {
+    const plano = p.fase !== atual?.numero && jaComecou(inicio, p.fase) && fases.find((f) => f.numero === p.fase);
+    return plano ? (rotuloNoInicio(inicio, plano.arquivo) || 'em andamento').toLowerCase() : '';
+  };
 
   return (
     <section id="rumo" className="secao" aria-labelledby="titulo-rumo">
@@ -34,6 +40,7 @@ export default function Rumo({ roadmap, atual, abrir }) {
               <h3>
                 <button onClick={() => abrir('ROADMAP.md', p.cabecalho)}>{p.titulo}</button>
                 {i === agoraIdx && <span className="selo" data-s="agora">em andamento</span>}
+                {comecada(p) && <span className="selo">{comecada(p)}</span>}
               </h3>
               {p.objetivo && (
                 <p className="pf-objetivo">

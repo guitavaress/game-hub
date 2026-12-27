@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { motion } from 'motion/react';
-import { dataCurta } from '../util.js';
+import { dataCurta, rotuloNoInicio } from '../util.js';
 
 const DIA = 864e5;
 const ms = (d) => new Date(d + 'T00:00:00Z').getTime();
@@ -13,7 +13,8 @@ const GRUPOS = [
   { estado: 'feita', nome: 'Feitas, da mais nova para a mais antiga' },
 ];
 
-export default function LinhaDoTempo({ gantt, fases, abrir }) {
+export default function LinhaDoTempo({ inicio, fases, atual, abrir }) {
+  const { gantt } = inicio;
   const hoje = Date.now();
   const { ini, fim, marcas, grupos } = useMemo(() => {
     const ini = Math.min(...gantt.map((g) => ms(g.inicio)));
@@ -80,6 +81,8 @@ export default function LinhaDoTempo({ gantt, fases, abrir }) {
                 const larg = Math.max(parte(ms(g.fim)) - parte(ms(g.inicio)), 0.006);
                 // quanto da barra já passou (o resto da fase em andamento fica tracejado)
                 const passou = g.estado === 'andamento' ? Math.min(1, Math.max(0, (hoje - ms(g.inicio)) / (ms(g.fim) - ms(g.inicio)))) : 1;
+                // já começou, mas não é a de agora: o Início diz o que ela espera
+                const espera = g.estado === 'andamento' && plano && plano !== atual ? rotuloNoInicio(inicio, plano.arquivo) : '';
                 const datas = g.semData ? 'sem data, só a ordem' : `${dataCurta(g.inicio)} a ${dataCurta(g.fim)}`;
                 return (
                   <div key={g.id || g.nome} className="tempo-linha" data-e={g.estado}>
@@ -98,6 +101,11 @@ export default function LinhaDoTempo({ gantt, fases, abrir }) {
                         viewport={{ once: true, margin: '-30px' }}
                         transition={{ duration: 0.7, delay: Math.min(n * 0.045, 0.8), ease: [0.16, 1, 0.3, 1] }}
                       />
+                      {espera && (
+                        <span className="barra-nota" style={{ left: pct(ms(g.fim)) }}>
+                          {espera}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

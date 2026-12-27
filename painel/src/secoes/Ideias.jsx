@@ -41,7 +41,7 @@ export default function Ideias({ ideias, abrir, mudou }) {
       </div>
 
       <LayoutGroup id="quadro-ideias">
-        <div className="quadro">
+        <div className="quadro" style={{ '--colunas': COLUNAS.map((c) => (visiveis.some((i) => i.status === c.id) ? 'minmax(0, 1fr)' : '168px')).join(' ') }}>
           {COLUNAS.map((c) => {
             const daColuna = visiveis.filter((i) => i.status === c.id);
             return (

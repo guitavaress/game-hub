@@ -74,6 +74,7 @@ const CAMINHOS = {
     </>
   ),
   proxima: <path d="M5 12h14M13 6l6 6-6 6" />,
+  voltar: <path d="M19 12H5M11 6l-6 6 6 6" />,
   pausa: <path d="M9 6v12M15 6v12" />,
   horizonte: <path d="M3 16h18M6 16a6 6 0 0 1 12 0M12 5v2M5 8.5l1.4 1.4M19 8.5l-1.4 1.4" />,
   vivo: <path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" />,

@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import Contador from '../pecas/Contador.jsx';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
-import { emAberto, slug } from '../util.js';
+import { emAberto, jaComecou, noInicio, notaNoInicio, rotuloNoInicio, slug } from '../util.js';
 
 // As ilustrações (geradas no ComfyUI, em public/visao/). Versão sem imagem fica só com cor.
 const IMAGENS = new Set(['V1', 'V2', 'V3', 'V4', 'V5', 'V6']);
@@ -73,12 +73,12 @@ export default function Agora({ dados, atual, abrir, mudou }) {
   const iProxima = validas.findIndex((s) => !s.feita);
   const proxima = iProxima >= 0 ? validas[iProxima] : null;
 
-  // as próximas fases do ROADMAP, sem a que já está em andamento
+  // as próximas fases do ROADMAP, sem as que já começaram
   const seguintes = useMemo(() => {
     return emAberto(proximas)
-      .filter((p) => !atual || p.fase !== atual.numero)
-      .map((p) => ({ ...p, plano: p.fase ? fases.find((f) => f.numero === p.fase) : null }));
-  }, [proximas, fases, atual]);
+      .map((p) => ({ ...p, plano: p.fase ? fases.find((f) => f.numero === p.fase) : null }))
+      .filter((p) => p.fase !== atual?.numero && !jaComecou(dados.inicio, p.fase));
+  }, [proximas, fases, atual, dados.inicio]);
 
   // commits por dia nos últimos 30 dias (hoje incluído)
   const ritmo = useMemo(() => {
@@ -100,8 +100,8 @@ export default function Agora({ dados, atual, abrir, mudou }) {
   const semPlano = seguintes.filter((p) => !p.plano).length;
 
   // O que o Início diz da fase em andamento, e as notas que não são de fases já feitas.
-  const doInicio = atual && dados.inicio.agora.find((i) => i.plano === atual.arquivo);
-  const nota = (rotulo) => doInicio?.subitens.find((s) => s.rotulo.toLowerCase() === rotulo)?.texto;
+  const doInicio = atual && noInicio(dados.inicio, atual.arquivo);
+  const nota = (rotulo) => atual && notaNoInicio(dados.inicio, atual.arquivo, rotulo);
   const notas = [
     ['Agora', nota('agora')],
     ['Espera você', nota('espera você')],
@@ -110,8 +110,17 @@ export default function Agora({ dados, atual, abrir, mudou }) {
   const outrasNotas = dados.inicio.agora.filter((i) => i !== doInicio && !feitas.has(i.plano) && !/:(\*\*)?$/.test(i.texto));
 
   const { gantt } = dados.inicio;
-  const emCurso = gantt.filter((g) => g.estado === 'andamento').map(rotuloDaFase);
   const planoDe = (g) => g.fase && fases.find((f) => f.numero === g.fase);
+  // "feita", "sem data", "em andamento" ou, noutra fase já começada, o que o Início diz dela
+  const estadoDe = (g) => {
+    const plano = planoDe(g);
+    const escrito = g.estado === 'andamento' && plano && plano !== atual ? rotuloNoInicio(dados.inicio, plano.arquivo).toLowerCase() : '';
+    return escrito || ESTADO_FASE[g.estado];
+  };
+  const emCurso = gantt
+    .filter((g) => g.estado === 'andamento')
+    .sort((a, b) => (planoDe(b) === atual) - (planoDe(a) === atual))
+    .map((g) => `a ${rotuloDaFase(g)} (${estadoDe(g)})`);
 
   return (
     <section id="agora" className="agora" aria-labelledby="titulo-agora">
@@ -184,15 +193,15 @@ export default function Agora({ dados, atual, abrir, mudou }) {
           <div className="caminho-cabeca">
             <h2>Todas as fases</h2>
             <p>
-              <span className="num">{feitasTodas}</span> de <span className="num">{totalTodas}</span> subetapas prontas nas fases com plano
+              Uma fase é uma entrega do projeto, dividida em subetapas. <span className="num">{feitasTodas}</span> de <span className="num">{totalTodas}</span> subetapas prontas nas fases com plano
               {semPlano > 0 && <>; {semPlano === 1 ? 'uma fase do ROADMAP ainda não tem plano' : `${semPlano} fases do ROADMAP ainda não têm plano`}</>}.
-              {emCurso.length > 0 && ` No traço mais forte, em andamento: ${juntar(emCurso)}.`}
+              {emCurso.length > 0 && ` No traço mais forte, ${juntar(emCurso)}.`}
             </p>
           </div>
           <ol style={{ '--n': gantt.length }}>
             {gantt.map((g) => {
               const plano = planoDe(g);
-              const descricao = `${g.nome}: ${ESTADO_FASE[g.estado]}`;
+              const descricao = `${g.nome}: ${estadoDe(g)}`;
               return (
                 <li key={g.id || g.nome} data-e={g.estado} data-atual={!!atual && plano === atual}>
                   <button title={descricao} aria-label={descricao} onClick={() => (plano ? abrir(plano.arquivo) : abrir('Início.md', 'Linha do tempo'))}>
@@ -210,7 +219,7 @@ export default function Agora({ dados, atual, abrir, mudou }) {
 
       <div className="visao-cabeca">
         <h2>A visão, da V1 à V6</h2>
-        {resumo && <p>{resumo}</p>}
+        <p>Cada V é uma versão do produto. {resumo}</p>
       </div>
 
       <ol className="quadro-visao" aria-label="As versões da visão">
@@ -250,16 +259,11 @@ export default function Agora({ dados, atual, abrir, mudou }) {
         <div className="faixa-bloco">
           <h2>Depois desta</h2>
           {seguintes.length ? (
-            <ol className="seguintes">
-              {seguintes.map((p) => (
-                <li key={p.titulo}>
-                  <button onClick={() => abrir('ROADMAP.md', p.cabecalho)}>
-                    <b>{p.titulo}</b>
-                    <small>{p.plano ? `Fase ${p.fase}, já tem plano` : 'sem plano ainda'}</small>
-                  </button>
-                </li>
-              ))}
-            </ol>
+            <div className="seguinte">
+              <b>{seguintes[0].titulo}</b>
+              <small>{seguintes[0].plano ? `Fase ${seguintes[0].fase}, já tem plano` : 'sem plano ainda'}</small>
+              <a href="#rumo">{seguintes.length > 1 ? `Ver no Rumo, com mais ${seguintes.length - 1}` : 'Ver no Rumo'}</a>
+            </div>
           ) : (
             <p className="vazio">O ROADMAP não lista próximas fases.</p>
           )}
