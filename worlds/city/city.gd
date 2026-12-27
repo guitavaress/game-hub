@@ -270,6 +270,9 @@ func _ready() -> void:
 	# Faixa de luz até a porta de um jogo (busca com Tab).
 	var route_guide := CityRouteGuide.new()
 	route_guide.name = "RouteGuide"
+	if village != null:
+		route_guide.village = VillageRoute.new(village.get_plan())
+		route_guide.ways = _ways_behind_village
 	add_child(route_guide)
 	ScreenFade.splash.complete_stage("bairros")
 	_watch_friends_stage()
@@ -649,7 +652,7 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 			_map.add_zone(district["id"], cell)
 		if district_index == outside:
 			# O largo do portão é só neve: as portas ficam na vila (_build_village).
-			# No mapa ele é o quarteirão do bairro, e o portão, a entrada (26.9 desenha a vila).
+			# No mapa ele é o quarteirão do bairro, e a vila entra depois (CityMap.set_place).
 			_map.add_block(district["id"], sector.territory[0], (district["games"] as Array).size())
 			continue
 		var district_games: Array = district["games"]
@@ -703,9 +706,7 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 		_report_progress("Construindo a vila…", 0.9)
 		while village.build_next():
 			await _keep_frame_light()
-		_map.add_zone_rect(district["id"], village.get_plan().area)
-		var gate := village.get_plan().gate.place.origin
-		_map.set_gate(district["id"], Vector2(gate.x, gate.z))
+		_map.set_place(district["id"], village.get_plan())
 		return village
 	return null
 
@@ -846,8 +847,9 @@ func _build_metro(districts: Array[Dictionary]) -> void:
 		var cells: Array = _district_cells.get(id, [])
 		var in_yard := _place_of(id) != null
 		if in_yard:
-			# O quarteirão do largo junto ao portão (o último antes da mureta).
-			cells = [Vector2i(0, -_sectors[id].territory.size())]
+			# O quarteirão do largo junto ao portão. O anel da mureta é o da última célula do
+			# território, também quando o bairro está sozinho e fica com o chão todo.
+			cells = [Vector2i(0, -CityLayout.ring_of(_sectors[id].territory[-1]))]
 		if cells.is_empty():
 			continue
 		var stop_name := GameCategories.get_category_name(id)
@@ -927,7 +929,7 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 static func _nearest_stop_walk(stops: Array[TransitStop], portal: GamePortal) -> float:
 	var best := INF
 	for stop in stops:
-		var points := CityRouteGuide.route_points(stop.get_exit_transform().origin, portal)
+		var points := CityRouteGuide.street_points(stop.get_exit_transform().origin, portal.global_transform)
 		var length := 0.0
 		for k in points.size() - 1:
 			length += points[k].distance_to(points[k + 1])
@@ -1618,6 +1620,14 @@ func _sync_home_cabin() -> void:
 		terrain.set_trailhead_gate_open(true)
 		_home_cabin.set_night(_day_night.get_night())
 	_home.set_rain_roof_top(HomeCabin.ROOM_RAIN_TOP if _home_cabin != null else -1.0)
+
+
+## Os caminhos depois do castelo, para a rota (26.9): [a trilha, do pé para cima; o da
+## cabana, da escada até a trilha]. Vazios sem a montanha ou sem a cabana.
+func _ways_behind_village() -> Array[PackedVector3Array]:
+	var terrain := _backdrop_terrain()
+	return [terrain.trail_world_points() if terrain != null else PackedVector3Array(),
+			_home_cabin.get_path_points() if _home_cabin != null else PackedVector3Array()]
 
 
 ## A cabana da casa por fora (null fora do endereço "trilha").

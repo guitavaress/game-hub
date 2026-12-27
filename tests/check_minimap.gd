@@ -106,9 +106,10 @@ func _check_world_map(city: Node) -> void:
 						kinds.append(callback.get_bound_arguments()[1])
 						if callback.get_bound_arguments()[1] == "marco":
 							tower_icon = child
-		_check("legenda explica os cinco símbolos", labels == ["você", "casa", "metrô", "torre", "trilha"] and icons == 5)
+		_check("legenda explica os oito símbolos", labels == ["você", "casa", "metrô", "torre", "trilha",
+				"castelo", "jogo pronto", "para instalar"] and icons == 8)
 		_check("legenda usa o desenho de símbolos da planta",
-			kinds == ["player", "home", "metro", "marco", "trilha"])
+			kinds == ["player", "home", "metro", "marco", "trilha", "castelo", "casa_acesa", "casa_apagada"])
 		var view: Control = world_map.get_view()
 		var landmarks: Array = get_first_node_in_group("world_map").get_map_data()["landmarks"]
 		var towers: Array = landmarks.filter(func(mark: Dictionary) -> bool: return mark["kind"] == "marco")
@@ -120,6 +121,7 @@ func _check_world_map(city: Node) -> void:
 			view.refresh()
 			_check("atualizar os dados restaura a cor da torre na legenda",
 				tower_icon.self_modulate.is_equal_approx(towers[0]["color"]))
+		_check_legend_of_place(legend, view)
 		_check("legenda cabe no painel e fica fora da planta",
 			legend.size.x >= legend.get_combined_minimum_size().x
 			and legend.get_global_rect().position.y >= view.get_global_rect().end.y)
@@ -134,6 +136,23 @@ func _check_world_map(city: Node) -> void:
 	_check("com a busca aberta, o mapa não abre", not world_map.can_open())
 	search.close()
 	await process_frame
+
+
+## Os símbolos da vila (26.9) só aparecem na legenda quando há um bairro fora da grade.
+func _check_legend_of_place(legend: Node, view: Control) -> void:
+	var shown := func() -> int:
+		return legend.get_children().filter(func(item: Control) -> bool: return item.visible).size()
+	_check("com a vila, os oito aparecem", shown.call() == 8)
+	var areas: Array = get_first_node_in_group("world_map").get_map_data()["areas"]
+	var places: Array = areas.map(func(area: Dictionary) -> Dictionary: return area["place"])
+	for area: Dictionary in areas:
+		area["place"] = {}
+	view._data["areas"] = areas
+	view.refreshed.emit()
+	_check("sem a vila, só os cinco de sempre", shown.call() == 5)
+	for i: int in areas.size():
+		areas[i]["place"] = places[i]
+	view.refreshed.emit()
 
 
 ## Com o mapa grande aberto, todos os quarteirões cabem na área do controle.

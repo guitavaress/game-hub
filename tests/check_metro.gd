@@ -8,12 +8,15 @@ extends SceneTree
 ##   - com um jogo abrindo, o painel não abre;
 ##   - com 200 jogos, toda porta fica a no máximo 180 m (pelas ruas) de uma
 ##     estação do seu bairro;
+##   - a estação da vila fica no largo do portão, também numa cidade só de RPGs (26.9);
 ##   - as estações aparecem no mapa (marcos do world_map);
 ##   - com até 40 amigos na praça, nenhum holograma fica na saída de uma estação.
 
 const MAX_WALK := 180.0
 
 var failures := 0
+## O guia da cidade de agora: ele conhece as ruas e a vila (26.9).
+var _guide: Node
 
 
 func _initialize() -> void:
@@ -37,6 +40,13 @@ func _run() -> void:
 	library_script.install(root, 200)
 	city = await _new_city()
 	_check_reach(city)
+	city.queue_free()
+	await process_frame
+
+	# Só o bairro que mora fora da grade: um PC novo, com um jogo ou poucos.
+	for count: int in [1, 8]:
+		print("== só o bairro da vila: %d jogo(s) ==" % count)
+		await _check_village_alone(library_script, count)
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
@@ -113,8 +123,8 @@ func _check_reach(city: Node) -> void:
 	var worst := 0.0
 	var far := 0
 	# 26.5: o bairro que mora fora da grade tem uma estação só, no largo do portão (o
-	# plano da vila): o limite dele é ir do largo ao castelo e até a ponta da muralha, em
-	# linha reta (a rota pelas ruas só aprende a vila na 26.9, e a conta dela cresce lá).
+	# plano da vila): o limite dele é andar do largo ao castelo e até a ponta da muralha,
+	# pela rota de verdade (26.9).
 	var village := get_first_node_in_group(&"village")
 	var in_village := 0
 	var worst_in_village := 0.0
@@ -127,8 +137,7 @@ func _check_reach(city: Node) -> void:
 			best = minf(best, _walk(stop.get_exit_transform().origin, node))
 		if village != null and village.is_ancestor_of(node):
 			in_village += 1
-			for stop in by_color.get(neon, []):
-				worst_in_village = maxf(worst_in_village, stop.get_exit_transform().origin.distance_to(node.global_position))
+			worst_in_village = maxf(worst_in_village, best)
 			continue
 		worst = maxf(worst, best)
 		if best > MAX_WALK:
@@ -136,8 +145,11 @@ func _check_reach(city: Node) -> void:
 	print("   %d estações; a porta mais longe fica a %.0f m da estação do bairro" % [stops.size(), worst])
 	print("   na vila: %d portas, a mais longe a %.0f m da estação do largo" % [in_village, worst_in_village])
 	_check("na vila, nenhuma porta passa do castelo", in_village > 0
-			and worst_in_village < village.get_plan().area.size.y + village.LIMIT_X + 30.0)
-	_check("toda porta %d m de uma estação do bairro (longe: %d)" % [MAX_WALK, far], far == 0)
+			and worst_in_village > 20.0
+			and worst_in_village < village.get_plan().path.get_baked_length() + village.LIMIT_X)
+	_check("a porta mais longe da cidade foi medida (%.0f m)" % worst, worst > 10.0)
+	_check_yard_station(by_color, categories, village)
+	_check("toda porta a no máximo %d m de uma estação do bairro (longe: %d)" % [MAX_WALK, far], far == 0)
 	var landmarks: Array = get_first_node_in_group("world_map").get_map_data()["landmarks"] \
 			.filter(func(landmark: Dictionary) -> bool: return landmark["kind"] == "metro")
 	_check("cada estação é um marco no mapa", landmarks.size() == stops.size())
@@ -145,6 +157,57 @@ func _check_reach(city: Node) -> void:
 	var blocked := _blocked_exits()
 	_check("a saída de toda estação está livre (bloqueadas: %d)" % blocked, blocked == 0)
 	_check_clearance(city, stops)
+
+
+## Uma cidade em que todo jogo é do bairro da vila: a estação dele fica no largo, com o
+## chão livre em volta e o céu em cima (e não embaixo da montanha).
+func _check_village_alone(library_script: GDScript, count: int) -> void:
+	var tag := 0
+	for profile: DistrictProfile in Profiles.world().districts:
+		if profile.place != null:
+			tag = profile.tags[0]
+	var store := root.get_node("StoreInfo")
+	for game: SteamGame in library_script.install(root, count, false, true):
+		store._cache[str(game.app_id)]["tags"] = [tag]
+	var city := await _new_city()
+	var categories := root.get_node("GameCategories")
+	var village: Node3D = get_first_node_in_group(&"village")
+	_check("a cidade tem a vila", village != null)
+	if village == null:
+		return
+	var neon: Color = categories.get_neon_color(village.category_id)
+	var by_color: Dictionary = {neon: _stops().filter(func(stop: Node3D) -> bool: return stop.color == neon)}
+	_check_yard_station(by_color, categories, village)
+	var bounds: Rect2 = get_first_node_in_group("world_map").get_map_data()["bounds"]
+	for stop: Node3D in by_color[neon]:
+		var out: Vector3 = stop.get_exit_transform().origin
+		_check("a saída fica dentro da mureta da cidade", bounds.has_point(Vector2(out.x, out.z)))
+		var highest := -INF
+		for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var ray := PhysicsRayQueryParameters3D.create(out + side + Vector3.UP * 100.0, out + side + Vector3.DOWN * 5.0, 1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+			highest = maxf(highest, hit["position"].y if not hit.is_empty() else INF)
+		_check("na saída só há chão, sem nada em cima (o mais alto a %.1f m)" % highest, highest < 0.3)
+	var blocked := _blocked_exits()
+	_check("a saída de toda estação está livre (bloqueadas: %d)" % blocked, blocked == 0)
+	_check_clearance(city, _stops())
+	city.queue_free()
+	await process_frame
+
+
+## A estação do bairro que mora fora da grade (26.9): uma só, no largo, perto do portão
+## (20 m) e com o caminho livre na frente dela.
+func _check_yard_station(by_color: Dictionary, categories: Node, village: Node3D) -> void:
+	var stations: Array = by_color.get(categories.get_neon_color(village.category_id), [])
+	_check("a vila tem uma estação só", stations.size() == 1)
+	var plan: VillagePlan = village.get_plan()
+	var gate := plan.gate.place.origin
+	for stop: Node3D in stations:
+		var away := gate.distance_to(stop.global_position)
+		_check("ela fica no largo do portão, do lado de fora (a %.0f m dele)" % away,
+				stop.global_position.z > gate.z and absf(stop.global_position.x) < CityLayout.BLOCK_PITCH / 2.0 and away < 45.0)
+		_check("sem tampar o caminho", plan.distance_to_path(Vector2(stop.global_position.x, stop.global_position.z))
+				> VillagePlan.PATH_WIDTH / 2.0 + 2.0)
 
 
 ## Nome só com o bairro (sem "· 2"), detail com "praça", e a soma dos
@@ -272,7 +335,7 @@ static func _rect_distance(rect: Rect2, point: Vector2) -> float:
 
 
 func _walk(from: Vector3, portal) -> float:
-	var points: PackedVector3Array = load("res://worlds/city/city_route_guide.gd").route_points(from, portal)
+	var points: PackedVector3Array = _guide.route_points(from, portal)
 	var length := 0.0
 	for k in points.size() - 1:
 		length += points[k].distance_to(points[k + 1])
@@ -340,6 +403,7 @@ func _new_city() -> Node:
 	while not city.is_city_ready():
 		await process_frame
 	await create_timer(1.0).timeout
+	_guide = city.get_node("RouteGuide")
 	return city
 
 

@@ -9,18 +9,24 @@ extends Node
 ## Tudo é em metros no plano do chão: Vector2(x, z), norte = -Z.
 ##
 ## get_map_data() devolve:
-##   {"bounds": Rect2,                      limites do mapa
+##   {"bounds": Rect2,                      a cidade: um quadrado que vai até a mureta
+##    "extent": Rect2,                      tudo o que o mapa grande mostra: a cidade e, se
+##                                          houver, o bairro que mora fora dela (26.9)
 ##    "plaza":  Rect2,                      a praça
 ##    "areas":  [{"id", "name", "color", "neon", "games": int,
 ##                "rects": Array[Rect2],    quarteirões (com meia rua em volta)
 ##                "zones": Array[Rect2],    o território todo: quarteirões e vagas (Fase 15.4)
 ##                                          e a montanha atrás da mureta (15.9, fora de "bounds")
-##                "gate": Vector2}],        pórtico (Vector2.INF = sem)
+##                "gate": Vector2,          pórtico (Vector2.INF = sem)
+##                "place": Dictionary}],    só do bairro que mora fora da grade (veja set_place);
+##                                          vazio nos outros
 ##    "gap": float,                         largura das ruas (quem desenha encolhe os retângulos)
 ##    "landmarks": [{"kind", "name", "pos": Vector2, "color"}]}   marcos: "metro" (estações), "home" (porta de casa), "marco" (torre do relógio),
 ##                                                                 "trilha" (a entrada da trilha da montanha, 15.9.3)
 
 const PLAZA_NAME: String = "Praça"
+## O caminho da vila vai para o mapa em pontos de tantos em tantos metros.
+const PATH_STEP: float = 3.0
 
 var _bounds: Rect2 = Rect2()
 var _plaza: Rect2 = Rect2()
@@ -28,6 +34,8 @@ var _plaza: Rect2 = Rect2()
 var _areas: Array[Dictionary] = []
 var _area_index: Dictionary[String, int] = {}
 var _landmarks: Array[Dictionary] = []
+## A planta de cada bairro que mora fora da grade, por id.
+var _plans: Dictionary[String, VillagePlan] = {}
 
 
 func _ready() -> void:
@@ -75,6 +83,43 @@ func zone_rects(id: String) -> Array[Rect2]:
 	return _areas[_area_index[id]]["zones"]
 
 
+## O bairro "id" mora fora da grade (26.9): o mapa mostra o lugar dele a partir da
+## planta. A área ganha em "place":
+##   {"area": Rect2, "path": PackedVector2Array, "castle": Vector2,
+##    "houses": [{"pos": Vector2, "lit": bool}]}   uma por casa COM jogo (veja _house_marks)
+func set_place(id: String, plan: VillagePlan) -> void:
+	_plans[id] = plan
+	add_zone_rect(id, plan.area)
+	set_gate(id, _flat(plan.gate.place.origin))
+	var path := PackedVector2Array()
+	var steps := ceili(plan.path.get_baked_length() / PATH_STEP)
+	for i: int in steps + 1:
+		path.append(_flat(plan.path.sample_baked(plan.path.get_baked_length() * i / steps)))
+	_area(id)["place"] = {"area": plan.area, "path": path, "castle": _flat(plan.castle.place.origin),
+			"houses": [] as Array[Dictionary]}
+
+
+## As casas com jogo, lidas AGORA das portas que existem: quem mora em cada casa e se
+## ela está acesa pode mudar com a cidade aberta. Porta que não fica numa casa (a do
+## castelo) não entra, e casa de cenário não tem porta.
+func _house_marks(plan: VillagePlan) -> Array[Dictionary]:
+	var marks: Array[Dictionary] = []
+	for node: Node in get_tree().get_nodes_in_group("game_portal"):
+		var portal := node as GamePortal
+		if portal == null or portal.app_id <= 0 or not plan.area.has_point(_flat(portal.global_position)):
+			continue
+		for lot: VillagePlan.Lot in plan.houses:
+			var local := lot.place.affine_inverse() * portal.global_position
+			if absf(local.x) <= lot.size.x / 2.0 and absf(local.z) <= lot.size.y / 2.0:
+				marks.append({"pos": _flat(lot.place.origin), "lit": portal.get_state() == GamePortal.State.READY})
+				break
+	return marks
+
+
+static func _flat(point: Vector3) -> Vector2:
+	return Vector2(point.x, point.z)
+
+
 ## O id do bairro cuja zona contém o ponto (x, z) ("" = praça, rua de fora ou nada).
 func zone_id_at(position: Vector3) -> String:
 	var point := Vector2(position.x, position.z)
@@ -98,6 +143,7 @@ func _area(id: String) -> Dictionary:
 			"rects": [] as Array[Rect2],
 			"zones": [] as Array[Rect2],
 			"gate": Vector2.INF,
+			"place": {},
 		})
 	return _areas[_area_index[id]]
 
@@ -129,7 +175,11 @@ func set_landmark(kind: String, landmark_name: String, position: Vector2, color:
 
 
 func get_map_data() -> Dictionary:
-	return {"bounds": _bounds, "plaza": _plaza, "areas": _areas, "landmarks": _landmarks,
+	var extent := _bounds
+	for id: String in _plans:
+		extent = extent.merge(_plans[id].area)
+		_area(id)["place"]["houses"] = _house_marks(_plans[id])
+	return {"bounds": _bounds, "extent": extent, "plaza": _plaza, "areas": _areas, "landmarks": _landmarks,
 			"gap": CityLayout.STREET_WIDTH}
 
 
@@ -145,6 +195,9 @@ func area_id_at(position: Vector3) -> String:
 		for rect: Rect2 in area["rects"]:
 			if rect.has_point(point):
 				return area["id"]
+	for id: String in _plans:
+		if _plans[id].area.has_point(point):
+			return id
 	return ""
 
 

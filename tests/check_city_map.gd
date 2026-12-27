@@ -8,10 +8,16 @@ extends SceneTree
 ##   - (15.4) as zonas cobrem a cidade; cada bairro é contíguo e chega à borda;
 ##   - a faixa de luz conta o destino e avisa quando muda (route_changed);
 ##   - (19.9) com horas falsas, o bairro de nível 3 ganha território, o de
-##     nível 0 não cresce, e a planta continua contígua e com borda.
+##     nível 0 não cresce, e a planta continua contígua e com borda;
+##   - (26.9) a vila no mapa: o caminho, o castelo e um ponto por casa, cheio ou vazado
+##     conforme o jogo; com 200 jogos, a rota chega a cada porta sem bater em nada.
+
+const RouteWalls: GDScript = preload("res://tests/route_walls.gd")
 
 var failures := 0
 var _route_signals := 0
+## Um jogo que não está em nenhuma biblioteca de teste.
+const NOT_INSTALLED_ID: int = 999999001
 
 
 func _initialize() -> void:
@@ -91,19 +97,20 @@ func _check_map(city: Node, with_route: bool) -> void:
 	_check("fora do mapa não há bairro", map.area_name_at(Vector3(bounds.end.x + 50.0, 0.0, 0.0)).is_empty())
 
 	var wrong := 0
+	var outside_wrong := 0
 	var portals := _portals()
 	for game in games:
 		var portal: Node3D = portals[game.app_id]
-		if not bounds.has_point(Vector2(portal.global_position.x, portal.global_position.z)):
-			# A vila (26.5) fica fora da mureta: o nome dela no mapa é da 26.9. A zona,
-			# conferida em _check_zones, já vale lá.
-			_check("só um bairro com lugar próprio tem porta fora da mureta",
-					Profiles.district(root.get_node("GameCategories").get_category_id(game.app_id)).place != null)
-			continue
+		if not bounds.has_point(Vector2(portal.global_position.x, portal.global_position.z)) \
+				and Profiles.district(root.get_node("GameCategories").get_category_id(game.app_id)).place == null:
+			outside_wrong += 1
 		var expected: String = root.get_node("GameCategories").get_category_name(root.get_node("GameCategories").get_category_id(game.app_id))
 		if map.area_name_at(portal.global_position) != expected:
 			wrong += 1
 	_check("area_name_at acerta a porta de cada jogo (erros: %d)" % wrong, wrong == 0)
+
+	_check("só um bairro com lugar próprio tem porta fora da mureta", outside_wrong == 0)
+	await _check_village(city, map, data, with_route)
 
 	var gates_ok := true
 	for area: Dictionary in areas:
@@ -123,6 +130,101 @@ func _check_map(city: Node, with_route: bool) -> void:
 	var before := _route_signals
 	guide.clear_route()
 	_check("route_changed avisou ao apagar", _route_signals > before and not guide.has_route())
+
+
+## A VILA NO MAPA (26.9): o caminho, o castelo e um ponto por casa de jogo saem da planta
+## (VillagePlan); o ponto é cheio só com o jogo pronto, e muda na hora. Com 200 jogos, a
+## rota de fora chega a cada porta sem bater em nada.
+func _check_village(city: Node, map: Node, data: Dictionary, small: bool) -> void:
+	var village: Node3D = get_first_node_in_group(&"village")
+	var with_place: Array = (data["areas"] as Array).filter(func(area: Dictionary) -> bool: return not area["place"].is_empty())
+	_check("um bairro com lugar próprio no mapa", with_place.size() == 1 and village != null)
+	if with_place.size() != 1 or village == null:
+		return
+	var plan: VillagePlan = village.get_plan()
+	var place: Dictionary = with_place[0]["place"]
+	var path: PackedVector2Array = place["path"]
+	var worst := 0.0
+	for point: Vector2 in path:
+		worst = maxf(worst, plan.distance_to_path(point))
+	_check("o caminho do mapa é o da planta, do largo à trilha (%d pontos)" % path.size(), path.size() > 40 and worst < 1.0
+			and path[-1].distance_to(Vector2(plan.trail_start.x, plan.trail_start.z)) < 1.0)
+	_check("o castelo também", place["castle"].is_equal_approx(Vector2(plan.castle.place.origin.x, plan.castle.place.origin.z)))
+	var extent: Rect2 = data["extent"]
+	_check("o mapa grande mostra a cidade e a vila", extent.encloses(data["bounds"]) and extent.encloses(plan.area))
+	var in_path := plan.path.sample_baked(plan.castle.offset - 30.0)
+	_check("o nome do bairro vale dentro da vila", map.area_id_at(in_path) == with_place[0]["id"]
+			and map.area_name_at(in_path) == with_place[0]["name"])
+
+	# Um ponto por casa com jogo: nem as de cenário, nem as portas do castelo.
+	var in_houses: Array[Node] = []
+	for portal: Node in get_nodes_in_group("game_portal"):
+		if portal.get_parent().get_parent() == village:
+			in_houses.append(portal)
+	var houses: Array = place["houses"]
+	var spots: Array = houses.map(func(house: Dictionary) -> Vector2: return house["pos"])
+	var expected := in_houses.map(func(portal: Node) -> Vector2:
+			return Vector2(portal.get_parent().position.x, portal.get_parent().position.z))
+	spots.sort()
+	expected.sort()
+	_check("um ponto por casa de jogo (%d), no lugar dela" % houses.size(), spots == expected and not houses.is_empty())
+	_check("todos cheios: os jogos estão no disco", houses.all(func(house: Dictionary) -> bool: return house["lit"]))
+	await _check_lit(map, in_houses[0])
+
+	if small:
+		return
+	var guide: Node = city.get_node("RouteGuide")
+	var walls: Array[String] = []
+	var starts: Array[Vector3] = [Vector3(0.0, 0.0, 8.0)]
+	for stop: Node3D in get_nodes_in_group("transit_stop"):
+		starts.append(stop.get_exit_transform().origin)
+	var doors := get_nodes_in_group("game_portal").filter(func(portal: Node) -> bool: return village.is_ancestor_of(portal))
+	for i: int in starts.size():
+		# Da praça, todas as portas; das estações, uma amostra (uma em cada 5).
+		for j: int in range(0 if i == 0 else i % 5, doors.size(), 1 if i == 0 else 5):
+			var points: PackedVector3Array = guide.route_points(starts[i], doors[j])
+			for hit: String in RouteWalls.hits(root.world_3d, points):
+				walls.append("%v -> %s: %s" % [starts[i], doors[j].get_parent().name, hit])
+			if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING) or points[-1] != doors[j].global_position:
+				walls.append("%v -> %s: fora do portão ou da porta" % [starts[i], doors[j].get_parent().name])
+	for line: String in walls.slice(0, 12):
+		print("   ", line)
+	_check("%d saídas, %d portas: nenhuma rota bate em nada (erros: %d)" % [starts.size(), doors.size(), walls.size()],
+			walls.is_empty() and doors.size() > 24)
+
+
+## Uma porta que instala, no lugar da de uma casa: vazado, vazado baixando e cheio na
+## hora em que o jogo fica pronto.
+func _check_lit(map: Node, portal: Node) -> void:
+	var watch := root.get_node("InstallWatch")
+	var here := Vector2(portal.get_parent().position.x, portal.get_parent().position.z)
+	var fake: Node3D = load("res://components/game_portal/game_portal.tscn").instantiate()
+	fake.app_id = NOT_INSTALLED_ID
+	fake.installable = true
+	portal.get_parent().add_child(fake)
+	fake.global_transform = portal.global_transform
+	portal.remove_from_group("game_portal")
+	var lit := func() -> Array:
+		var marks: Array = map.get_map_data()["areas"].filter(
+				func(area: Dictionary) -> bool: return not area["place"].is_empty())[0]["place"]["houses"]
+		return marks.filter(func(house: Dictionary) -> bool: return house["pos"].is_equal_approx(here)) \
+				.map(func(house: Dictionary) -> bool: return house["lit"])
+	_check("fora do disco: ponto vazado", lit.call() == [false])
+	# O mesmo jogo, do pedido ao pronto (os estados do InstallWatch, sem esperar por ele).
+	var install: RefCounted = watch.get_script().Install.new()
+	watch._installs[NOT_INSTALLED_ID] = install
+	var hollow := true
+	for state: int in [watch.State.REQUESTED, watch.State.QUEUED, watch.State.DOWNLOADING, watch.State.PAUSED]:
+		install.state = state
+		hollow = hollow and lit.call() == [false]
+	_check("pedido, na fila, baixando e pausado: ainda vazado", hollow)
+	install.state = watch.State.READY
+	_check("o jogo ficou pronto: ponto cheio, sem reabrir o mapa", lit.call() == [true])
+	watch._installs.erase(NOT_INSTALLED_ID)
+	_check("desinstalado: vazado de novo", lit.call() == [false])
+	portal.add_to_group("game_portal")
+	fake.free()
+	await process_frame
 
 
 ## Fase 15.4, setores: as zonas (quarteirões e vagas) cobrem a cidade inteira
