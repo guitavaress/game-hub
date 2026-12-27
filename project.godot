@@ -26,6 +26,7 @@ driver/enable_input=true
 AppConfig="*res://autoload/app_config.gd"
 InputDevice="*res://autoload/input_device.gd"
 SteamLibrary="*res://autoload/steam_library.gd"
+OwnedGames="*res://autoload/owned_games.gd"
 StoreInfo="*res://autoload/store_info.gd"
 GameCategories="*res://autoload/game_categories.gd"
 GameArt="*res://autoload/game_art.gd"
