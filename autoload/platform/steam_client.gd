@@ -5,9 +5,10 @@ extends RefCounted
 ## NÃO é um autoload: as funções são "static", então qualquer script chama
 ## SteamClient.steam_path() sem instanciar nada.
 ##
-## Os sistemas (SteamLibrary, GameLauncher) perguntam "onde está a Steam?" e
-## "qual jogo está rodando?", sem saber de onde vem a resposta. Quem sabe é o
-## backend do sistema operacional, escolhido uma vez só, quando o script carrega:
+## Os sistemas (SteamLibrary, GameLauncher, InstallWatch) perguntam "onde está a
+## Steam?", "qual jogo está rodando?" e "o que está baixando?", sem saber de onde
+## vem a resposta. Quem sabe é o backend do sistema operacional, escolhido uma
+## vez só, quando o script carrega:
 ##   Windows: SteamClientWindows (registro do Windows);
 ##   Linux:   SteamClientLinux (pasta da Steam e processos em /proc);
 ##   outros:  SteamClientBackend (ainda sem suporte: a Steam não é encontrada).
@@ -24,6 +25,9 @@ extends RefCounted
 
 ## A variável de ambiente da Steam de teste.
 const TEST_LIBRARY_ENV: String = "GAME_HUB_STEAM_ROOT"
+
+## O maior App ID possível: a Steam o guarda em 32 bits.
+const MAX_APP_ID: int = 0xFFFFFFFF
 
 ## A pasta da Steam de teste ("" = a Steam de verdade). Lida uma vez só.
 static var _test_root: String = OS.get_environment(TEST_LIBRARY_ENV).replace("\\", "/").trim_suffix("/")
@@ -65,6 +69,21 @@ static func game_process_ids(app_id: int) -> Array[int]:
 ## Pode rodar numa thread separada.
 static func read_state(app_id: int, check_steam: bool) -> Dictionary:
 	return _backend.read_state(app_id, check_steam)
+
+
+## Pede à Steam para instalar um jogo. Quem mostra a janela, escolhe o disco e
+## baixa é a Steam; o hub só sabe se o pedido saiu (OK) ou não.
+## O número é conferido ANTES de ir para o endereço steam://.
+static func request_install(app_id: int) -> Error:
+	if app_id <= 0 or app_id > MAX_APP_ID:
+		return ERR_INVALID_PARAMETER
+	return _backend.request_install(app_id)
+
+
+## Quais jogos a Steam está baixando ou atualizando agora: {app id: true/false}.
+## O jogo que não aparece aqui é "não sei". Pode rodar numa thread separada.
+static func read_updating() -> Dictionary[int, bool]:
+	return _backend.read_updating()
 
 
 ## O backend para esta pasta de teste ("" = o do sistema operacional).

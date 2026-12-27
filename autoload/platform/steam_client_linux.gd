@@ -72,7 +72,9 @@ func read_state(app_id: int, check_steam: bool) -> Dictionary:
 		"steam_running": scan["steam"] if check_steam else true,
 		"app_running": app_id > 0 and app_id in games,
 		# O Linux não diz isso de um jeito simples (no Windows vem do registro).
-		# Sem isso, a mensagem de "não abriu" só fica mais genérica.
+		# Sem isso, a mensagem de "não abriu" só fica mais genérica. Pelo mesmo
+		# motivo o read_updating fica o da base ("não sei"), e o InstallWatch
+		# descobre a pausa pelo log de downloads da Steam.
 		"app_updating": false,
 	}
 

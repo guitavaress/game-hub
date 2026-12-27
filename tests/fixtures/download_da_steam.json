@@ -1,0 +1,33 @@
+{
+"leia": ["Linha do tempo de um download da Steam, com nome, App ID e tamanho INVENTADOS.", "Os tempos (segundos desde o pedido) e as porcentagens são os de um download observado; bytes e velocidades passaram pela mesma escala.", "Quem toca: tests/check_install_watch.gd."],
+"eventos": [
+	{"t": 8.5, "manifesto": {"flags": 2, "baixado": 0, "total": 0, "resultado": 0}},
+	{"t": 8.5, "atualizando": true},
+	{"t": 8.5, "log": "AppID {id} state changed : Update Required,"},
+	{"t": 8.5, "log": "AppID {id} state changed : Update Required,Update Queued,"},
+	{"t": 8.5, "log": "AppID {id} state changed : Update Required,Update Queued,Update Running,"},
+	{"t": 10.2, "manifesto": {"flags": 1026, "baixado": 0, "total": 4083912475, "resultado": 0}},
+	{"t": 10.2, "log": "AppID {id} state changed : Update Required,Update Queued,Update Running,Update Started,"},
+	{"t": 14.5, "manifesto": {"flags": 1026, "baixado": 5789008, "total": 4083912475, "resultado": 0}},
+	{"t": 20.6, "log": "Current download rate: 163.387 Mbps"},
+	{"t": 82.1, "log": "Current download rate: 167.343 Mbps"},
+	{"t": 142.4, "log": "Current download rate: 159.369 Mbps"},
+	{"t": 183.7, "manifesto": {"flags": 1026, "baixado": 3733177162, "total": 4083912475, "resultado": 4}},
+	{"t": 183.7, "atualizando": false},
+	{"t": 183.7, "log": "AppID {id} state changed : Update Required,Update Queued,Update Started, (Suspended)"},
+	{"t": 184.4, "manifesto": {"flags": 1026, "baixado": 3627649074, "total": 4083912475, "resultado": 0}},
+	{"t": 184.4, "atualizando": true},
+	{"t": 184.4, "log": "AppID {id} state changed : Update Required,Update Queued,Update Running,Update Started,"},
+	{"t": 188.5, "manifesto": {"flags": 1026, "baixado": 3707480263, "total": 4083912475, "resultado": 4}},
+	{"t": 188.5, "log": "AppID {id} state changed : Update Required,Update Queued,Update Started, (Suspended)"},
+	{"t": 188.5, "log": "AppID {id} state changed : Update Required,Update Queued,Update Running,Update Started,"},
+	{"t": 189.2, "manifesto": {"flags": 1026, "baixado": 3701691254, "total": 4078123467, "resultado": 0}},
+	{"t": 194.8, "manifesto": {"flags": 1026, "baixado": 3701691254, "total": 4078123467, "resultado": 0}},
+	{"t": 203.6, "log": "Current download rate: 191.987 Mbps"},
+	{"t": 208.8, "manifesto": {"flags": 4, "baixado": 4078123467, "total": 4078123467, "resultado": 0}},
+	{"t": 208.8, "atualizando": false},
+	{"t": 208.8, "log": "AppID {id} state changed : Fully Installed,Update Queued,Update Running,"},
+	{"t": 208.8, "log": "AppID {id} state changed : Fully Installed,Update Queued,"},
+	{"t": 208.8, "log": "AppID {id} state changed : Fully Installed,"}
+]
+}
