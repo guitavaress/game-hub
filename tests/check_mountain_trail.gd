@@ -505,7 +505,9 @@ func _check_deck(terrain: Node, tower: Node3D) -> void:
 	var view_side := (Vector2(view.x, view.z) - trail.lookout_center).dot(side)
 	_check("o ponto da vista (capturas) fica na ponta da plataforma, do lado da praça", absf(view.y - top) < 0.01
 			and view_along > radius + _deck.REACH / 2.0 and view_along < tip
-			and absf(view_side) < _deck.WIDTH / 2.0 and view_side * side.dot(toward_plaza) > 0.0)
+			and absf(view_side) < _deck.WIDTH / 2.0
+			# (Desde a 26.5 a plataforma aponta direto para a praça: aí os dois lados servem.)
+			and (view_side * side.dot(toward_plaza) > 0.0 or absf(side.dot(toward_plaza)) < 0.01))
 
 
 ## 15.9.3: lampiões que acendem à noite, a placa da entrada e o marco no mapa;

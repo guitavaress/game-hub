@@ -90,6 +90,7 @@ GRUPO_MATRIZ=(
 	check_lookout                # o mirante: plataforma, deque e luneta
 	check_lookout_horas          # o mesmo, com as horas falsas
 	check_trail_content          # o que mora na trilha (lê as horas por bairro)
+	check_village                # a vila entre a cidade e a montanha (26.5): qualidade e horas
 	# As árvores e o bioma: a 19.3 (os pinheiros ignoravam a qualidade).
 	check_trees                  # a distância da troca vem da qualidade
 	check_biome                  # o bioma e a quantidade por qualidade

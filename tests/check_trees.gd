@@ -82,9 +82,9 @@ func _check_city(city: Node) -> void:
 		if node.scene_file_path.contains("tree"):
 			models += 1
 	_check("nenhuma cena de árvore instanciada (tudo em MultiMesh)", models == 0)
-	# Os pinheiros do RPG (o bioma da montanha: família "tree").
-	var scatter: Node = city.find_child("BiomeScatter_rpg", true, false)
-	var pines: TreeModel = scatter.get_node_or_null("Scatter_0") if scatter != null else null
+	# Os pinheiros do RPG (o bioma da montanha: família "tree"). Desde a 26.5 eles são a
+	# mata da vila: os quarteirões do RPG saíram da grade.
+	var pines: TreeModel = city.find_child("Forest", true, false) as TreeModel
 	_check("os pinheiros do RPG são um TreeModel com cópias",
 			pines != null and pines.get_transforms().size() > 0)
 	# Revisão da 19.3: os pinheiros são montados antes de entrar na cena e
@@ -148,6 +148,13 @@ func _check_tree_model() -> void:
 	_check("a distância da troca cresce com a qualidade",
 			TreeModel.swap_distance("leve") < TreeModel.swap_distance("media")
 			and TreeModel.swap_distance("media") < TreeModel.swap_distance("alta"))
+	# 26.5: na mata fechada da vila a troca vem mais cedo, na mesma ordem.
+	_check("a mata fechada também, e sempre mais perto que a cidade",
+			TreeModel.swap_distance("leve", true) < TreeModel.swap_distance("media", true)
+			and TreeModel.swap_distance("media", true) < TreeModel.swap_distance("alta", true)
+			and is_equal_approx(TreeModel.swap_distance("alta", true), 35.0)
+			and ["leve", "media", "alta"].all(func(level: String) -> bool:
+				return TreeModel.swap_distance(level, true) < TreeModel.swap_distance(level)))
 	_check("o atlas de um modelo é <nome>_impostor.png em assets/generated",
 			TreeModel.impostor_path(PINE) == "res://assets/generated/pine_impostor.png")
 	var data := TreeModel.species(PINE)

@@ -326,7 +326,7 @@ func _check_visit() -> void:
 	while Time.get_ticks_msec() - start < 500:
 		visitor.push_pose(clean)
 		await process_frame
-	_check("deitado, a visita aparece deitada, no mesmo lugar", visitor.get_body().get_rest() == 2.0
+	_check("deitado, a visita aparece deitada, no mesmo lugar", absf(visitor.get_body().get_rest() - 2.0) < 0.001  # (chega perto aos poucos)
 			and visitor.global_position.distance_to(player.get_avatar().get_full_body().global_position) < 0.02)
 	bed.cancel()
 	await _until(FREE)

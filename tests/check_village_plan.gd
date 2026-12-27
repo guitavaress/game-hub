@@ -207,7 +207,9 @@ func _check_profiles() -> void:
 	for profile: DistrictProfile in Profiles.world().districts:
 		if profile.place != null:
 			with_place.append(profile.id)
-	_check("nenhum perfil usa o lugar próprio ainda (%s)" % [with_place], with_place.is_empty())
+	# Desde a 26.5 o RPG mora na vila; um segundo lugar próprio não tem onde ficar
+	# (o SectorLayout reserva uma coluna só).
+	_check("só um perfil usa o lugar próprio, o do RPG (%s)" % [with_place], with_place == (["rpg"] as Array[String]))
 
 
 ## O chão de um lugar, em pontos de meio em meio metro (com as bordas).

@@ -190,8 +190,9 @@ static func add_atmosphere(parent: Node, category_id: String, biome: BiomeSpec, 
 ## null se o bioma não tem terreno ou se a montanha não cabe.
 ## 15.9.3: a montanha ganha a neve e a rocha do bioma, e os pilares da
 ## entrada, a pedra dos arcos.
+## "place" (26.5): o lugar próprio do bairro, se ele mora fora da grade.
 static func add_backdrop(parent: Node3D, category_id: String, biome: BiomeSpec, sector: DistrictSector,
-		half: float, level: String = "alta") -> BackdropTerrain:
+		half: float, level: String = "alta", place: PlaceSpec = null) -> BackdropTerrain:
 	if biome.backdrop == null:
 		return null
 	var terrain := BackdropTerrain.new()
@@ -202,7 +203,7 @@ static func add_backdrop(parent: Node3D, category_id: String, biome: BiomeSpec, 
 	# 19.12: os pinheiros e as rochas da encosta, na quantidade da qualidade.
 	terrain.biome = biome
 	terrain.scatter_amount = GraphicsQuality.scatter_amount(level)
-	if not terrain.setup(biome.backdrop, sector, half):
+	if not terrain.setup(biome.backdrop, sector, half, place):
 		terrain.free()
 		return null
 	terrain.use_material(terrain_material(biome))

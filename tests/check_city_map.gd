@@ -91,8 +91,15 @@ func _check_map(city: Node, with_route: bool) -> void:
 	_check("fora do mapa não há bairro", map.area_name_at(Vector3(bounds.end.x + 50.0, 0.0, 0.0)).is_empty())
 
 	var wrong := 0
+	var portals := _portals()
 	for game in games:
-		var portal: Node3D = city.get_node("Building_%d/GamePortal" % game.app_id)
+		var portal: Node3D = portals[game.app_id]
+		if not bounds.has_point(Vector2(portal.global_position.x, portal.global_position.z)):
+			# A vila (26.5) fica fora da mureta: o nome dela no mapa é da 26.9. A zona,
+			# conferida em _check_zones, já vale lá.
+			_check("só um bairro com lugar próprio tem porta fora da mureta",
+					Profiles.district(root.get_node("GameCategories").get_category_id(game.app_id)).place != null)
+			continue
 		var expected: String = root.get_node("GameCategories").get_category_name(root.get_node("GameCategories").get_category_id(game.app_id))
 		if map.area_name_at(portal.global_position) != expected:
 			wrong += 1
@@ -157,7 +164,8 @@ func _check_zones(city: Node, map: Node, areas: Array, bounds: Rect2, games: Arr
 				cells.append(_cell_of(rect.get_center()))
 		contiguous = contiguous and _is_connected(cells)
 		with_border = with_border and cells.any(func(c: Vector2i) -> bool: return CityLayout.ring_of(c) == ring)
-		var gate_ring := CityLayout.ring_of(city._district_cells[id][0])
+		# O primeiro quarteirão do bairro no mapa (o do RPG, desde a 26.5, é o largo do portão).
+		var gate_ring := CityLayout.ring_of(_cell_of((area["rects"] as Array)[0].get_center()))
 		for cell in cells:
 			gate_inside = gate_inside and CityLayout.ring_of(cell) >= gate_ring
 	_check("cada bairro é uma área contígua", contiguous)
@@ -165,8 +173,9 @@ func _check_zones(city: Node, map: Node, areas: Array, bounds: Rect2, games: Arr
 	_check("o pórtico fica no anel do bairro mais perto da praça", gate_inside)
 
 	var wrong := 0
+	var portals := _portals()
 	for game in games:
-		var portal: Node3D = city.get_node("Building_%d/GamePortal" % game.app_id)
+		var portal: Node3D = portals[game.app_id]
 		if map.zone_id_at(portal.global_position) != root.get_node("GameCategories").get_category_id(game.app_id):
 			wrong += 1
 	_check("zone_id_at acerta a porta de cada jogo (erros: %d)" % wrong, wrong == 0)
@@ -183,8 +192,10 @@ func _check_growth(city: Node, before: Dictionary) -> void:
 	for id: String in expected:
 		levels_ok = levels_ok and city.district_level(id) == expected[id]
 	_check("os níveis das horas falsas: RPG 3, Ação 2, Aventura 1, Sobrevivência 0", levels_ok)
-	_check("o RPG (nível 3) ganhou território (%d → %d zonas)" % [before.get("rpg", 0), after.get("rpg", 0)],
-			int(after.get("rpg", 0)) > int(before.get("rpg", 0)))
+	# 26.5: o RPG saiu da grade e o lugar dele não cresce com as horas. Quem prova o
+	# crescimento agora é a Ação (nível 2).
+	_check("a Ação (nível 2) ganhou território (%d → %d zonas)" % [before.get("acao", 0), after.get("acao", 0)],
+			int(after.get("acao", 0)) > int(before.get("acao", 0)))
 	# As fatias mudam de forma (um bairro pequeno pode ganhar uma célula); juntos,
 	# os de nível 0 cedem território aos que subiram.
 	var level0_before := 0
@@ -195,9 +206,18 @@ func _check_growth(city: Node, before: Dictionary) -> void:
 			level0_after += int(after.get(id, 0))
 	_check("os bairros de nível 0, juntos, não cresceram (%d → %d zonas)" % [level0_before, level0_after],
 			level0_after <= level0_before)
-	var rpg_blocks: int = (city._district_cells["rpg"] as Array).size()
-	_check("o RPG tem vagas além dos quarteirões (%d zonas, %d quarteirões)" % [after.get("rpg", 0), rpg_blocks],
-			int(after.get("rpg", 0)) >= rpg_blocks + 3)
+	var blocks: int = (city._district_cells["acao"] as Array).size()
+	_check("a Ação tem vagas além dos quarteirões (%d zonas, %d quarteirões)" % [after.get("acao", 0), blocks],
+			int(after.get("acao", 0)) >= blocks + 1)
+	_check("o RPG não monta quarteirão nenhum na grade", not city._district_cells.has("rpg"))
+
+
+## A porta de cada jogo, por App ID (o grupo vale na grade e na vila).
+func _portals() -> Dictionary:
+	var result: Dictionary = {}
+	for portal: Node in get_nodes_in_group("game_portal"):
+		result[portal.app_id] = portal
+	return result
 
 
 ## Quantas zonas (dentro da mureta) cada bairro tem no mapa de agora.

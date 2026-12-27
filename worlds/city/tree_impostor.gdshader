@@ -62,11 +62,18 @@ void vertex() {
 		// h * h: a base fica parada e a ponta é a que mais anda.
 		VERTEX.x += wave * sway_amount * h * h;
 	}
-	// Vira para a câmera só em Y (a árvore fica sempre em pé).
+	// Vira só em Y (a árvore fica sempre em pé), e para QUEM OLHA (26.5), não para
+	// o plano da câmera: na borda da tela, a foto ficava magra e torta ao lado do
+	// modelo. Na sombra (câmera ortogonal, sem um ponto de vista), segue o plano.
+	vec3 toward = INV_VIEW_MATRIX[2].xyz;
+	if (PROJECTION_MATRIX[3][3] == 0.0) {
+		toward = INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz;
+	}
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toward));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
-			vec4(normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz)) * scale_x, 0.0),
+			vec4(side * scale_x, 0.0),
 			vec4(0.0, scale_y, 0.0, 0.0),
-			vec4(normalize(cross(INV_VIEW_MATRIX[0].xyz, vec3(0.0, 1.0, 0.0))) * scale_x, 0.0),
+			vec4(normalize(cross(side, vec3(0.0, 1.0, 0.0))) * scale_x, 0.0),
 			MODEL_MATRIX[3]);
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	// De que lado da árvore a câmera está (descontando o giro do nó, que muda

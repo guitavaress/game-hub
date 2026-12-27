@@ -11,7 +11,7 @@ extends RefCounted
 ##   simulacao  obra: guindaste girando no telhado e tela de andaime na fachada
 ##   estrategia  mesa holográfica no miolo do quarteirão, com uma caixinha por prédio
 ##   casual  varal de lâmpadas coloridas ligando os postes, por cima das ruas
-##   rpg     estandartes de tecido balançando ao vento em cada poste
+##   rpg     não tem quarteirão (26.5): os estandartes ficam no portão e no castelo da vila
 ##   aventura  postes viram lampiões a gás (luz quente que treme) e calçada de pedra
 ##   (qualquer outro bairro, inclusive Outros)  totem de endereço com a lista dos jogos
 ##   (mais bairros entram aqui, um por vez)

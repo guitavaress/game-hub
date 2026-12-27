@@ -36,28 +36,35 @@ func _run() -> void:
 	_check("só o RPG, a Aventura e a Sobrevivência têm bioma", biome_ids == (["aventura", "rpg", "sobrevivencia"] as Array[String]))
 
 	print("\n== cascas ==")
-	var arches := 0
+	# Desde a 26.5, as portas do RPG são casas numa vila fora da grade: nenhum arco e
+	# nenhuma casca dele direto na cidade. Os outros biomas continuam como estavam.
+	var rpg_doors := 0
+	for portal: Node in get_nodes_in_group("game_portal"):
+		var shell := portal.get_parent()
+		if shell.get("category_id") == "rpg" and not shell.get_script().resource_path.ends_with("arch_shell.gd"):
+			rpg_doors += 1
 	var wrong_shell := 0
 	for child: Node in city.get_children():
 		if not String(child.name).begins_with("Building_"):
 			continue
 		var is_arch: bool = child.get_script().resource_path.ends_with("arch_shell.gd")
 		if child.category_id == "rpg":
-			arches += 1
-		# A casca é a do perfil: a do bioma (o RPG, sempre arcos; a floresta, a
-		# escolhida no gerador) ou a do bairro (prédios).
+			wrong_shell += 1
+		# A casca é a do perfil: a do bioma (a floresta, a escolhida no gerador) ou a
+		# do bairro (prédios).
 		if is_arch != (Profiles.district(child.category_id).effective_shell() == "arch"):
 			wrong_shell += 1
-	print("   arcos no RPG: ", arches)
-	_check("o RPG tem arcos e cada bairro tem a casca do perfil", arches > 0 and wrong_shell == 0)
+	print("   portas do RPG: ", rpg_doors)
+	_check("o RPG mora fora da grade, sem arcos, e cada bairro tem a casca do perfil",
+			rpg_doors == int(city.get_node("CityMap").area_games("rpg")) and rpg_doors > 0 and wrong_shell == 0)
 
 	print("\n== a fatia no norte ==")
-	var cells: Array = city._district_cells["rpg"]
+	var cells: Array = city._sectors["rpg"].territory  # 26.5: o largo do portão
 	var middle := Vector2.ZERO
 	for cell: Vector2i in cells:
 		middle += Vector2(cell)
 	middle /= float(cells.size())
-	print("   meio dos quarteirões do RPG: ", middle)
+	print("   meio do largo do RPG: ", middle)
 	_check("o RPG fica ao norte da praça (z < 0)", middle.y < 0.0 and absf(middle.x) <= absf(middle.y))
 
 	print("\n== setor coberto ==")
@@ -154,14 +161,19 @@ func _run() -> void:
 			weak += 1
 		elif inside != is_equal_approx(light.strength, scale):
 			wrong_lights += 1
-	_check("os postes dos quarteirões do RPG usam a força do bioma (%d)" % weak, weak > 0 and wrong_lights == 0)
+	# 26.5: o largo do portão não tem poste da cidade (são os lampiões da vila), e
+	# nenhum outro bairro ficou com a força do RPG.
+	_check("nenhum poste da cidade no largo do RPG (%d) nem com a força dele fora de lá (%d)" % [weak, wrong_lights],
+			weak == 0 and wrong_lights == 0)
 	_check("nenhuma poça na zona do bioma", puddles_in == 0 and puddles > 0)
 
 	print("\n== clima ==")
 	_check("o clima do RPG é neve", city.get_node_or_null("DistrictWeather_rpg") != null
 			and city.get_node("DistrictWeather_rpg").spec.kind == "neve")
 
-	_check_scatter(city, builder, "rpg")
+	# (O espalhamento nos quarteirões do RPG saiu na 26.5: o largo é livre para o caminho,
+	# e a mata da vila é conferida no check_village. As contas daqui seguem na floresta e
+	# no deserto.)
 	await _check_forest(city, builder, half)
 	_check_scatter(city, builder, "aventura")
 	await _check_desert(city, builder, half)

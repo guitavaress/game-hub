@@ -62,6 +62,8 @@ const TURN_STEP: float = deg_to_rad(5.0)
 const MAX_TURN: float = deg_to_rad(75.0)
 ## O ponto da vista fica a isto dos guarda-corpos da ponta e do lado da praça.
 const VIEW_INSET: float = 0.6
+## Nenhuma lanterna em pé mais perto que isto do ponto da vista (tapava a paisagem).
+const VIEW_CLEAR: float = 2.0
 const FOOTSTEP: String = "wood"
 
 # --- 17.8: o deque, os modelos e o lugar de cada coisa ---------------------------
@@ -804,7 +806,10 @@ static func layout(where: Site) -> Dictionary:
 	for k in mini(2, ends.size()):
 		lanterns.append(ends[k] + Vector3.UP * (POST_HEIGHT + 0.03 + LANTERN_BASE))
 	var nearest := Vector3.INF
+	var seen_from := view_spot(field, trail, where.along)
 	for post in posts:
+		if Vector2(post.x, post.z).distance_to(Vector2(seen_from.x, seen_from.z)) < VIEW_CLEAR:
+			continue
 		var distance := Vector2(post.x, post.z).distance_to(spot)
 		if distance > 0.9 and (nearest == Vector3.INF or distance < Vector2(nearest.x, nearest.z).distance_to(spot)) 				and not lanterns.has(post + Vector3.UP * (POST_HEIGHT + 0.03 + LANTERN_BASE)):
 			nearest = post

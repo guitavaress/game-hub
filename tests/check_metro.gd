@@ -112,6 +112,12 @@ func _check_reach(city: Node) -> void:
 		by_color[stop.color].append(stop)
 	var worst := 0.0
 	var far := 0
+	# 26.5: o bairro que mora fora da grade tem uma estação só, no largo do portão (o
+	# plano da vila): o limite dele é ir do largo ao castelo e até a ponta da muralha, em
+	# linha reta (a rota pelas ruas só aprende a vila na 26.9, e a conta dela cresce lá).
+	var village := get_first_node_in_group(&"village")
+	var in_village := 0
+	var worst_in_village := 0.0
 	for node in get_nodes_in_group("game_portal"):
 		if node.app_id <= 0:
 			continue
@@ -119,11 +125,19 @@ func _check_reach(city: Node) -> void:
 		var best := INF
 		for stop in by_color.get(neon, []):
 			best = minf(best, _walk(stop.get_exit_transform().origin, node))
+		if village != null and village.is_ancestor_of(node):
+			in_village += 1
+			for stop in by_color.get(neon, []):
+				worst_in_village = maxf(worst_in_village, stop.get_exit_transform().origin.distance_to(node.global_position))
+			continue
 		worst = maxf(worst, best)
 		if best > MAX_WALK:
 			far += 1
 	print("   %d estações; a porta mais longe fica a %.0f m da estação do bairro" % [stops.size(), worst])
-	_check("toda porta a no máximo %d m de uma estação do bairro (longe: %d)" % [MAX_WALK, far], far == 0)
+	print("   na vila: %d portas, a mais longe a %.0f m da estação do largo" % [in_village, worst_in_village])
+	_check("na vila, nenhuma porta passa do castelo", in_village > 0
+			and worst_in_village < village.get_plan().area.size.y + village.LIMIT_X + 30.0)
+	_check("toda porta %d m de uma estação do bairro (longe: %d)" % [MAX_WALK, far], far == 0)
 	var landmarks: Array = get_first_node_in_group("world_map").get_map_data()["landmarks"] \
 			.filter(func(landmark: Dictionary) -> bool: return landmark["kind"] == "metro")
 	_check("cada estação é um marco no mapa", landmarks.size() == stops.size())

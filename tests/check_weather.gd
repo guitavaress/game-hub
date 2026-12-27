@@ -45,7 +45,9 @@ func _run() -> void:
 	names.sort()
 	# Os bairros com clima próprio no perfil (o RPG, com a neve; a Aventura, com as folhas; a Sobrevivência, com a poeira).
 	var own: Array[String] = []
-	for id: String in city._district_cells:
+	# (26.5: pelo mapa, e não pelos quarteirões: o RPG mora na vila, fora da grade.)
+	for area: Dictionary in get_first_node_in_group("world_map").get_map_data()["areas"]:
+		var id: String = area["id"]
 		var profile = load("res://profiles/profiles.gd").district(id)
 		if profile != null and profile.effective_weather() != null:
 			own.append(id)

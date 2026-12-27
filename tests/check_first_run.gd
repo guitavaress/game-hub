@@ -84,8 +84,11 @@ func _run() -> void:
 	var categories := root.get_node("GameCategories")
 	var in_place := func(g: SteamGame) -> bool:
 		var expected := "rpg" if g.app_id == LOCAL_RPG else "outros"
-		return categories.get_category_id(g.app_id) == expected \
-				and city.get_node("Building_%d" % g.app_id).category_id == expected
+		# Desde a 26.5 a casa do RPG fica na vila: quem diz o bairro é a vila.
+		var shell: Node = city.find_child("Building_%d" % g.app_id, true, false)
+		if shell != null and expected == "rpg":
+			shell = shell.get_parent()
+		return categories.get_category_id(g.app_id) == expected and shell != null and shell.get("category_id") == expected
 	_check("todos os jogos no bairro \"Outros\", menos o que tem tags no PC", games.all(in_place))
 	_check("a porta destrancou, e a placa sumiu", city.get_home().get_front_door().is_open()
 			and city.get_home().get_door_status().is_empty())

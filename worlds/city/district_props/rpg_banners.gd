@@ -1,27 +1,27 @@
 class_name RpgBanners
 extends Node3D
-## Bairro RPG e Fantasia: um estandarte de tecido escuro (1 x 3 m) preso em cada
-## poste do quarteirão, como numa cidade medieval. O tecido balança ao vento
+## Os estandartes do bairro RPG e Fantasia: tecido escuro (1 x 3 m) pendurado nas
+## paredes do portão da vila e do castelo (até a 26.5, nos postes dos
+## quarteirões). O tecido balança ao vento
 ## (feito no shader, banner_wind.gdshader) e tem um símbolo na cor do bairro:
 ## espada, escudo ou losango, desenhado por código (sem imagens).
 ##
-## Todos os estandartes do quarteirão são UMA MultiMesh (um só desenho), e os
+## Todos os estandartes de um nó são UMA MultiMesh (um só desenho), e os
 ## suportes de ferro são outra. De noite, o símbolo brilha e o tecido clareia
 ## perto da barra (uma luz "de baixo para cima" falsa, feita no shader).
-##
-## O estandarte fica virado para o mesmo lado do braço do poste: para fora do
-## quarteirão, na diagonal, então as duas ruas da esquina enxergam ele.
 
 const SHADER: Shader = preload("res://worlds/city/district_props/banner_wind.gdshader")
 
-## Tamanho do estandarte (m) e onde fica no poste.
+## Tamanho do estandarte (m) e a distância da parede até o tecido.
 const BANNER_SIZE: Vector2 = Vector2(1.0, 3.0)
-const BANNER_TOP: float = 4.9        # altura da barra (a lâmpada fica em 5,6)
-const BANNER_OFFSET: float = 0.16    # distância do poste até o tecido
+const BANNER_OFFSET: float = 0.16
 ## Divisões do tecido na altura: o vento só entorta se houver vértices no meio.
 const CLOTH_ROWS: int = 12
 ## O tecido é o tom do bairro bem escurecido (0 = preto, 1 = a cor inteira).
 const CLOTH_DARKNESS: float = 0.3
+
+## O brilho da noite: pouco. São os lampiões que mostram o pano (26.5: sem néon).
+const NIGHT_GLOW: float = 0.3
 
 ## Atlas de símbolos: 3 células de 64 x 192 px, lado a lado.
 const CELL_SIZE: Vector2i = Vector2i(64, 192)
@@ -30,11 +30,11 @@ const SYMBOL_SWORD: int = 0
 const SYMBOL_SHIELD: int = 1
 const SYMBOL_DIAMOND: int = 2
 
-## Os prédios e o quarteirão (a cidade preenche antes de adicionar).
-var buildings: Array[CityBuilding] = []
-## Id do bairro (o DistrictProps preenche, a partir do perfil).
+## Onde vai cada estandarte (quem monta preenche antes de adicionar): a origem é o
+## meio da barra de ferro, o +Z sai da parede, e a escala vale para o pano todo.
+var spots: Array[Transform3D] = []
+## Id do bairro: a cor do tecido e do símbolo.
 var category_id: String = ""
-var cell: Vector2i = Vector2i.ZERO
 
 var _material: ShaderMaterial
 var _banners: MultiMeshInstance3D
@@ -54,7 +54,6 @@ func _ready() -> void:
 	_material.set_shader_parameter("cloth_color", color * CLOTH_DARKNESS)
 	_material.set_shader_parameter("trim_color", neon)
 
-	var lights := DistrictProps.lights_in_block(get_parent(), cell)
 	var cloth := QuadMesh.new()
 	cloth.size = BANNER_SIZE
 	cloth.subdivide_depth = CLOTH_ROWS
@@ -62,32 +61,24 @@ func _ready() -> void:
 	banners.transform_format = MultiMesh.TRANSFORM_3D
 	banners.use_custom_data = true  # x = símbolo, y = fase do vento
 	banners.mesh = cloth
-	banners.instance_count = lights.size()
+	banners.instance_count = spots.size()
 
-	# Cada suporte é uma barra de ferro no alto do tecido, presa ao poste.
+	# Cada suporte é uma barra de ferro no alto do tecido, presa à parede.
 	var bars := MultiMesh.new()
 	bars.transform_format = MultiMesh.TRANSFORM_3D
 	bars.mesh = _bracket_mesh()
-	bars.instance_count = lights.size()
+	bars.instance_count = spots.size()
 
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(cell)
-	var first_symbol := posmod(cell.x + cell.y * 2, SYMBOL_COUNT)
-	for i in lights.size():
-		var light := lights[i]
-		# O poste olha (-Z) para fora do quarteirão. Giramos 180° para a frente
-		# do tecido (+Z) ficar do mesmo lado.
-		var facing := light.transform.basis * Basis(Vector3.UP, PI)
-		var pole := light.position
-		var cloth_center := pole + light.transform.basis * Vector3(
-				0.0, BANNER_TOP - BANNER_SIZE.y / 2.0, -BANNER_OFFSET)
-		banners.set_instance_transform(i, Transform3D(facing, cloth_center))
+	rng.seed = hash(category_id)
+	for i in spots.size():
+		banners.set_instance_transform(i, spots[i] * Transform3D(Basis.IDENTITY,
+				Vector3(0.0, -BANNER_SIZE.y / 2.0, BANNER_OFFSET)))
 		# Fase do vento: cada estandarte numa fatia do ciclo (com um sorteio dentro
 		# dela), assim nunca dois balançam exatamente juntos.
-		var phase := TAU * (i + rng.randf_range(0.0, 0.7)) / maxi(lights.size(), 1)
-		banners.set_instance_custom_data(i, Color((first_symbol + i) % SYMBOL_COUNT, phase, 0.0, 0.0))
-		var bar_spot := pole + light.transform.basis * Vector3(0.0, BANNER_TOP + 0.03, 0.0)
-		bars.set_instance_transform(i, Transform3D(light.transform.basis, bar_spot))
+		var phase := TAU * (i + rng.randf_range(0.0, 0.7)) / maxi(spots.size(), 1)
+		banners.set_instance_custom_data(i, Color(i % SYMBOL_COUNT, phase, 0.0, 0.0))
+		bars.set_instance_transform(i, spots[i])
 
 	_banners = MultiMeshInstance3D.new()
 	_banners.name = "Banners"
@@ -111,24 +102,23 @@ func _ready() -> void:
 
 ## Acende com os postes (o brilho e a luz "de baixo" só aparecem à noite).
 func set_night(night: float) -> void:
-	_material.set_shader_parameter("night", smoothstep(0.3, 0.8, night))
+	_material.set_shader_parameter("night", smoothstep(0.3, 0.8, night) * NIGHT_GLOW)
 
 
-## Quantos estandartes tem o quarteirão (para os testes).
+## Quantos estandartes há neste nó (para os testes).
 func get_banner_count() -> int:
 	return _banners.multimesh.instance_count if _banners != null else 0
 
 
-## Suporte de ferro: uma barra no alto do tecido e uma haste até o poste.
-## Fica no espaço do poste (a frente dele é -Z).
+## Suporte de ferro: uma barra no alto do tecido e uma haste até a parede.
 func _bracket_mesh() -> ArrayMesh:
 	var bar := BoxMesh.new()
 	bar.size = Vector3(BANNER_SIZE.x + 0.14, 0.05, 0.05)
 	var stub := BoxMesh.new()
 	stub.size = Vector3(0.05, 0.05, BANNER_OFFSET + 0.06)
 	var builder := SurfaceTool.new()
-	builder.append_from(bar, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -BANNER_OFFSET)))
-	builder.append_from(stub, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -(BANNER_OFFSET + 0.06) / 2.0)))
+	builder.append_from(bar, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, BANNER_OFFSET)))
+	builder.append_from(stub, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, (BANNER_OFFSET + 0.06) / 2.0)))
 	return builder.commit()
 
 

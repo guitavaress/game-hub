@@ -56,6 +56,19 @@ const PLACE_STEP: float = 0.5
 ## Até onde se procura o caminho embaixo de uma casa, para a frente e para trás (m).
 const NEARBY: int = 20
 const LAYOUT_SEED: int = 2026
+## A torre da curva, que se vê da entrada: o chão dela (com o telhado) e em que
+## parte do caminho fica, do portão ao castelo.
+const TOWER_SIZE: Vector2 = Vector2(6.0, 6.0)
+const TOWER_SHARE: float = 0.4
+## A segunda fila, só de cenário: a distância até o caminho, o passo entre duas e
+## o quanto giram (m e rad). Ela dá miolo à vila, atrás das casas dos jogos.
+const BACK_DISTANCE: Vector2 = Vector2(21.0, 27.0)
+const BACK_STEP: Vector2 = Vector2(10.0, 16.0)
+const BACK_TURN: float = 0.7
+## Do fim da segunda fila até o castelo, o campo fica aberto.
+const BACK_CLEAR: float = 34.0
+## As casas de trás são pequenas.
+const BACK_SIZES: Array[Vector2] = [Vector2(4, 8), Vector2(6, 8), Vector2(4, 6)]
 
 
 ## Um pedaço de chão com dono: uma casa, o portão ou o castelo.
@@ -93,6 +106,10 @@ var path: Curve3D = Curve3D.new()
 var gate: Lot = Lot.new()
 ## Os lugares das casas, do mais perto do portão ao mais perto do castelo.
 var houses: Array[Lot] = []
+## As casas de cenário da segunda fila.
+var back_houses: Array[Lot] = []
+## A torre da curva.
+var tower: Lot = Lot.new()
 ## O castelo, com a frente para a vila.
 var castle: Lot = Lot.new()
 ## Onde o caminho acaba e a trilha da montanha começa.
@@ -110,6 +127,7 @@ static func create(place: PlaceSpec, half: float) -> VillagePlan:
 	plan.trail_start = Vector3(0.0, 0.0, -half - place.depth)
 	plan._draw_path(place.path_bends, half)
 	plan._place_houses(place.house_count)
+	plan._place_background()
 	return plan
 
 
@@ -155,6 +173,41 @@ func _place_houses(count: int) -> void:
 	houses.sort_custom(func(a: Lot, b: Lot) -> bool: return a.offset < b.offset)
 	if houses.size() < count:
 		push_warning("VillagePlan: só couberam %d de %d casas" % [houses.size(), count])
+
+
+## A torre da curva e a segunda fila de casas, no que sobrou atrás da primeira.
+func _place_background() -> void:
+	var taken: Array[PackedVector2Array] = [gate.corners(), castle.corners()]
+	for house: Lot in houses:
+		taken.append(house.corners(MIN_GAP))
+	tower = _beside_path(lerpf(gate.offset, castle.offset, TOWER_SHARE), 1.0,
+			{"size": TOWER_SIZE, "setback": 0.0, "turn": 0.0})
+	var away := -tower.place.basis.z
+	while not _is_free(tower.corners(), taken):
+		tower.place.origin += away * PLACE_STEP
+	taken.append(tower.corners(MIN_GAP))
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = LAYOUT_SEED + 1
+	for side: float in [1.0, -1.0]:
+		var at := gate.offset + BACK_STEP.x
+		while at < castle.offset - BACK_CLEAR:
+			var distance := rng.randf_range(BACK_DISTANCE.x, BACK_DISTANCE.y)
+			var lot := _beside_path(at, side, {"setback": distance - PATH_WIDTH / 2.0, "turn": rng.randf_range(-BACK_TURN, BACK_TURN),
+					"size": BACK_SIZES[rng.randi_range(0, BACK_SIZES.size() - 1)] + Vector2.ONE * EAVES * 2.0})
+			if _is_free(lot.corners(MIN_GAP), taken):
+				back_houses.append(lot)
+				taken.append(lot.corners(MIN_GAP))
+			at += rng.randf_range(BACK_STEP.x, BACK_STEP.y)
+
+
+## A que distância do meio do caminho fica um ponto do chão (x, z). O caminho tem um
+## ponto por metro: o erro não passa de uns centímetros longe dele.
+func distance_to_path(point: Vector2) -> float:
+	var nearest := INF
+	for along: Vector2 in _path_points:
+		nearest = minf(nearest, point.distance_squared_to(along))
+	return sqrt(nearest)
 
 
 ## As casas de um lado (1 = leste, -1 = oeste), com a maior folga em que todas

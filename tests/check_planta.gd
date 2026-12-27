@@ -3,6 +3,9 @@ extends SceneTree
 ## o retrato gravado antes dos setores (tests/fixtures/planta_atual.json, que
 ## NÃO se regrava). Os bairros só mudam de lugar: mesmos bairros, quarteirões,
 ## jogos, cascas, andares e paredes, e cada prédio num quarteirão do seu bairro.
+## Desde a 26.5, o RPG saiu da grade: ele continua com os mesmos jogos e uma estação,
+## mas não tem quarteirão, pórtico nem letreiro, e cada porta dele fica na vila. A
+## cidade tem uma coluna reservada para o largo do portão, então a borda pode crescer.
 var failures: int = 0
 
 func _initialize() -> void:
@@ -25,7 +28,8 @@ func _run() -> void:
 		# Normaliza os números para o formato do JSON histórico.
 		var actual: Dictionary = JSON.parse_string(JSON.stringify(captured))
 		var expected: Dictionary = portrait["cases"][str(count)]
-		_check("%d jogos: metade do mapa preservada" % count, actual["half"] == expected["half"])
+		_check("%d jogos: a borda é a de antes ou um anel a mais ou a menos (%.0f, era %.0f)" % [count, actual["half"], expected["half"]],
+				absf(actual["half"] - expected["half"]) <= CityLayout.BLOCK_PITCH + 0.1)
 		_compare_districts(count, actual, expected)
 		_compare_games(count, city, actual, expected)
 		_check_sectors(count, city)
@@ -44,12 +48,14 @@ func _compare_districts(count: int, actual: Dictionary, expected: Dictionary) ->
 	for id: String in actual["districts"]:
 		var mine: Dictionary = actual["districts"][id]
 		var before: Dictionary = expected["districts"].get(id, {})
-		same_counts = same_counts and not before.is_empty() \
-				and mine["blocks"].size() == before["blocks"].size() and mine["games"] == before["games"]
-		complete = complete and mine["gate"].size() == 12 and mine["sign"].size() == 12 and not mine["stations"].is_empty()
+		var outside: bool = Profiles.district(id).place != null
+		same_counts = same_counts and not before.is_empty() and mine["games"] == before["games"] \
+				and mine["blocks"].size() == (0 if outside else before["blocks"].size())
+		var pieces: int = 0 if outside else 12
+		complete = complete and mine["gate"].size() == pieces and mine["sign"].size() == pieces and not mine["stations"].is_empty()
 	_check("%d jogos: mesmos bairros" % count, same_ids)
 	_check("%d jogos: mesmos quarteirões e jogos por bairro" % count, same_counts)
-	_check("%d jogos: todo bairro com pórtico, letreiro e estação" % count, complete)
+	_check("%d jogos: todo bairro da grade com pórtico e letreiro, e todos com estação" % count, complete)
 
 
 ## Cada jogo: mesmo bairro, casca, andares e parede; o lugar pode mudar, mas o
@@ -57,10 +63,21 @@ func _compare_districts(count: int, actual: Dictionary, expected: Dictionary) ->
 func _compare_games(count: int, city: Node, actual: Dictionary, expected: Dictionary) -> void:
 	var same_look: bool = actual["games"].size() == count and actual["games"].keys().size() == expected["games"].keys().size()
 	var in_district: bool = true
+	var shells: Dictionary = {}
+	for portal: Node in get_nodes_in_group("game_portal"):
+		if city.is_ancestor_of(portal):
+			shells[str(portal.app_id)] = portal.get_parent()
 	for app_id: String in actual["games"]:
 		var mine: Dictionary = actual["games"][app_id]
 		var before: Dictionary = expected["games"].get(app_id, {})
-		# Desde a 15.6, o bairro com bioma troca a casca (ex.: o RPG vira arcos);
+		if Profiles.district(mine["district"]).place != null:
+			# 26.5: casa ou porta do castelo, dentro do chão da vila (e não na grade).
+			var area: Rect2 = get_first_node_in_group(&"village").get_plan().area
+			var at: Vector3 = shells[app_id].global_position
+			same_look = same_look and mine["district"] == before.get("district", "")
+			in_district = in_district and area.has_point(Vector2(at.x, at.z))
+			continue
+		# Desde a 15.6, o bairro com bioma troca a casca (ex.: a floresta, com arcos);
 		# o retrato é de antes e não se regrava. Os outros continuam iguais.
 		var keys: Array[String] = ["district", "shell", "floors", "wall"]
 		var biome: BiomeSpec = Profiles.district(mine["district"]).biome
@@ -69,12 +86,12 @@ func _compare_games(count: int, city: Node, actual: Dictionary, expected: Dictio
 			same_look = same_look and mine["shell"] == _shell_path(biome.shell)
 		for key: String in keys:
 			same_look = same_look and not before.is_empty() and mine[key] == before[key]
-		var building: Node3D = city.get_node("Building_" + app_id)
+		var building: Node3D = shells[app_id]
 		var cell := Vector2i(roundi(building.global_position.x / CityLayout.BLOCK_PITCH),
 				roundi(building.global_position.z / CityLayout.BLOCK_PITCH))
 		in_district = in_district and (city._district_cells[mine["district"]] as Array).has(cell)
 	_check("%d jogos: mesmas cascas, andares e paredes" % count, same_look)
-	_check("%d jogos: cada prédio num quarteirão do próprio bairro" % count, in_district)
+	_check("%d jogos: cada prédio no lugar do próprio bairro" % count, in_district)
 
 
 ## Os quarteirões montados são os do SectorLayout; as vagas têm chão; o
@@ -85,13 +102,16 @@ func _check_sectors(count: int, city: Node) -> void:
 	var bounds: Rect2 = map.get_map_data()["bounds"]
 	var counts: Array[int] = []
 	var ids: Array[String] = []
+	var outside: int = -1  # o bairro da vila (26.5)
 	for area: Dictionary in areas:
-		counts.append((city._district_cells[area["id"]] as Array).size())
+		if Profiles.district(area["id"]).place != null:
+			outside = ids.size()
+		counts.append((city._district_cells.get(area["id"], []) as Array).size())
 		ids.append(area["id"])
 	# Desde a 15.6, o bairro com terreno de fundo fica com a fatia no norte.
 	# (O BiomeBuilder usa autoloads: no teste vai por load(), sem o nome da classe.)
 	var builder: GDScript = load("res://worlds/city/biome/biome_builder.gd")
-	var plan: Array[DistrictSector] = SectorLayout.plan(counts, builder.focus_index(ids))
+	var plan: Array[DistrictSector] = SectorLayout.plan(counts, builder.focus_index(ids), [], outside)
 	var rings: Array[DistrictSector] = CityLayout.ring_plan(counts)
 	var same_blocks: bool = plan.size() == areas.size()
 	var zones_ok: bool = same_blocks
@@ -100,14 +120,14 @@ func _check_sectors(count: int, city: Node) -> void:
 	var moved: bool = false
 	for i: int in mini(plan.size(), areas.size()):
 		var id: String = areas[i]["id"]
-		var blocks: Array = city._district_cells[id]
+		var blocks: Array = city._district_cells.get(id, [])
 		same_blocks = same_blocks and blocks == plan[i].blocks
 		# A montanha (15.9) também é zona, mas fica fora da mureta: aqui só a cidade.
 		var town: Array = map.zone_rects(id).filter(func(r: Rect2) -> bool: return bounds.encloses(r))
 		zones_ok = zones_ok and town.size() == plan[i].territory.size()
 		for cell: Vector2i in plan[i].territory:
 			zones_ok = zones_ok and map.zone_rects(id).has(map.block_rect(cell))
-			if blocks.has(cell):
+			if blocks.has(cell) or i == outside:  # o largo do portão é só neve
 				continue
 			vacant += 1
 			vacant_ok = vacant_ok and city.get_node_or_null("Vacant_%s_%d_%d" % [id, cell.x, cell.y]) != null

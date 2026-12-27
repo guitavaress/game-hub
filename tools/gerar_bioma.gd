@@ -115,7 +115,6 @@ func _montanha() -> BiomeSpec:
 	biome.cover_streets = true
 	# A neve reflete umas três vezes mais luz que o asfalto (15.13.5).
 	biome.street_light_scale = 0.4
-	biome.shell = "arch"
 	biome.backdrop = TerrainSpec.new()
 	biome.backdrop.snow_folder = "Snow010A"
 	biome.backdrop.rock_folder = "Rock058"

@@ -64,6 +64,9 @@ const METRO_CENTRAL_SPOT: Vector3 = Vector3(-6.0, 0.0, -6.0)
 ## 20 s correndo (9 m/s).
 const METRO_MAX_WALK: float = 180.0
 const METRO_MAX_PER_DISTRICT: int = 4
+## A estação do bairro que mora fora da grade (26.5) fica no largo do portão, a
+## este tanto do meio dele: o caminho passa livre.
+const METRO_YARD_SIDE: float = 9.0
 ## O ENDEREÇO DA CASA (Fase 23.2; os números do protótipo, a 23.1). O tema
 ## diz o tipo (HomeProfile.address) e a cidade diz onde fica (_home_addresses).
 ## A TORRE: o núcleo fica num canto da praça, HOME_TOWER_CORNER m do centro em
@@ -230,6 +233,7 @@ func _ready() -> void:
 	var cells := await _build_districts(districts, games.size())
 	var half := CityLayout.half_extent(cells)
 	_map.set_bounds(half)
+	var village := await _build_village(districts, half)
 	await _build_metro(districts)
 	# A porta da casa vira um marco nos mapas (depois das estações: fica por
 	# cima). Ele anda com a casa (_publish_home_place).
@@ -237,6 +241,8 @@ func _ready() -> void:
 	await _keep_frame_light()
 	# A montanha vem antes da mureta: a trilha abre um vão nela.
 	var openings := await _build_backdrop(districts, half)
+	if village != null:
+		openings = village.get_openings()  # a trilha sai de trás da vila, e não da mureta
 	# Agora a cidade tem forma (os bairros e a montanha): a casa sai do endereço
 	# provisório e vai ao do tema. O jogador em casa vai junto, sem perceber. Só
 	# agora a porta da casa abre (na torre): antes, o patamar ainda mudaria de
@@ -456,7 +462,7 @@ func _rebuild_backdrop() -> void:
 				and old.casts_shadow == GraphicsQuality.terrain_casts_shadow(level):
 			break
 		var fresh := BiomeBuilder.add_backdrop(self, _backdrop_district, biome,
-				_sectors[_backdrop_district], _backdrop_half, level)
+				_sectors[_backdrop_district], _backdrop_half, level, _place_of(_backdrop_district))
 		if fresh == null:
 			break
 		fresh.reserve_trailhead(HomeCabin.yard())
@@ -610,12 +616,15 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 	# O nível de horas de cada bairro (19.9): mais horas, mais território.
 	_district_levels = LibraryStats.district_levels(LibraryStats.compute()["districts"])
 	var levels: Array[int] = []
+	var outside := -1  # o bairro com lugar próprio mora fora da grade (26.5)
 	for district in districts:
+		if outside < 0 and _place_of(district["id"]) != null:
+			outside = ids.size()
 		counts.append(ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK)))
 		ids.append(district["id"])
 		levels.append(_district_levels.get(district["id"], 0))
 	# O bairro com terreno de fundo (a montanha) fica com a fatia no norte.
-	var sectors: Array[DistrictSector] = SectorLayout.plan(counts, BiomeBuilder.focus_index(ids), levels)
+	var sectors: Array[DistrictSector] = SectorLayout.plan(counts, BiomeBuilder.focus_index(ids), levels, outside)
 	var cells: Array[Vector2i] = []
 	# Hero e logo de todos os jogos, em threads, na ordem em que os prédios
 	# vão ser montados: quando chegar a vez de cada prédio, a arte já está pronta.
@@ -638,6 +647,11 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 		# O território todo (quarteirões e vagas) vira zona do bairro no mapa.
 		for cell in sector.territory:
 			_map.add_zone(district["id"], cell)
+		if district_index == outside:
+			# O largo do portão é só neve: as portas ficam na vila (_build_village).
+			# No mapa ele é o quarteirão do bairro, e o portão, a entrada (26.9 desenha a vila).
+			_map.add_block(district["id"], sector.territory[0], (district["games"] as Array).size())
+			continue
 		var district_games: Array = district["games"]
 		var block_index: int = 0
 		# Cada quarteirão recebe até 4 jogos do bairro.
@@ -665,6 +679,35 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 		# altos de todos os quarteirões (a grua de um vizinho alcança a ponta dele).
 		_build_district_sign(sector.blocks, district["id"])
 	return cells
+
+
+## O lugar próprio de um bairro (null = ele mora na grade de ruas).
+static func _place_of(category_id: String) -> PlaceSpec:
+	var profile := Profiles.district(category_id)
+	return profile.place if profile != null else null
+
+
+## A vila do bairro que mora fora da grade (26.5), atrás da mureta, um pedaço por
+## vez (null se nenhum bairro desta biblioteca mora fora).
+func _build_village(districts: Array[Dictionary], half: float) -> Village:
+	for district in districts:
+		var place := _place_of(district["id"])
+		if place == null:
+			continue
+		for game: SteamGame in district["games"]:
+			await _wait_for_art(game.app_id)
+		var village := Village.new()
+		add_child(village)
+		village.setup(place, half, district["id"], district["games"], BiomeBuilder.biome_of(district["id"]),
+				AppConfig.get_quality())
+		_report_progress("Construindo a vila…", 0.9)
+		while village.build_next():
+			await _keep_frame_light()
+		_map.add_zone_rect(district["id"], village.get_plan().area)
+		var gate := village.get_plan().gate.place.origin
+		_map.set_gate(district["id"], Vector2(gate.x, gate.z))
+		return village
+	return null
 
 
 ## Uma vaga: um quarteirão do bairro sem jogo, perto da borda. Fica só o chão
@@ -726,7 +769,7 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 		if biome == null or biome.backdrop == null:
 			continue
 		var terrain := BiomeBuilder.add_backdrop(self, district["id"], biome, _sectors[district["id"]], half,
-				AppConfig.get_quality())
+				AppConfig.get_quality(), _place_of(district["id"]))
 		if terrain == null:
 			return []
 		# A clareira do pé da trilha (23.8): o lugar da cabana, reservado antes
@@ -801,15 +844,21 @@ func _build_metro(districts: Array[Dictionary]) -> void:
 	for i in districts.size():
 		var id: String = districts[i]["id"]
 		var cells: Array = _district_cells.get(id, [])
+		var in_yard := _place_of(id) != null
+		if in_yard:
+			# O quarteirão do largo junto ao portão (o último antes da mureta).
+			cells = [Vector2i(0, -_sectors[id].territory.size())]
 		if cells.is_empty():
 			continue
 		var stop_name := GameCategories.get_category_name(id)
 		var neon := GameCategories.get_neon_color(id)
 		var stops: Array[TransitStop] = []
 		var first: Array = _block_station_spot(cells[0])
+		if in_yard:
+			first[0].x += METRO_YARD_SIDE
 		stops.append(_add_metro_stop(stop_name, neon, (i + 1) * 10, "", first[0], first[1]))
 		var portals: Array = portals_by_district.get(id, [])
-		while stops.size() < METRO_MAX_PER_DISTRICT:
+		while stops.size() < METRO_MAX_PER_DISTRICT and not in_yard:
 			var farthest: GamePortal = null
 			var farthest_length := METRO_MAX_WALK
 			for portal: GamePortal in portals:
@@ -1030,11 +1079,10 @@ static func _has_backdrop(category_id: String) -> bool:
 func _build_anchored_landmarks(districts: Array[Dictionary]) -> void:
 	for district in districts:
 		var id: String = district["id"]
-		if not _district_cells.has(id) or get_node_or_null("DistrictLandmark_%s" % id) != null:
-			continue
 		var terrain := get_node_or_null("BackdropTerrain_%s" % id) as BackdropTerrain
-		var cells: Array[Vector2i] = _district_cells[id]
-		var anchor := terrain.tower_spot() if terrain != null else CityLayout.block_center(cells[0])
+		if (terrain == null and not _district_cells.has(id)) or get_node_or_null("DistrictLandmark_%s" % id) != null:
+			continue
+		var anchor := terrain.tower_spot() if terrain != null else CityLayout.block_center(_district_cells[id][0])
 		if _build_landmark(id, [] as Array[CityBuilding], anchor) == null:
 			continue
 		var district_sign := get_node_or_null("DistrictSign_%s" % id) as Node3D
@@ -1649,6 +1697,11 @@ func _build_ground_and_walls(half: float, openings: Array[Rect2] = []) -> void:
 	skyline.name = "Skyline"
 	skyline.environment = _environment
 	add_child(skyline)
+	# A montanha atrás da vila passa dos 400 m (26.5): o anel inteiro cresce até
+	# ficar atrás dela. Da praça, as silhuetas têm o mesmo tamanho.
+	var terrain := _backdrop_terrain()
+	if terrain != null:
+		skyline.scale = Vector3.ONE * maxf(1.0, terrain.field.outer_radius / CitySkyline.RADIUS)
 
 
 # --- Torre do relógio ----------------------------------------------------------
