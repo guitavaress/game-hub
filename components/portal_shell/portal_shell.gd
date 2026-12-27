@@ -27,6 +27,8 @@ var size: Vector3 = Vector3(10.0, 14.0, 10.0)
 var accent_color: Color = Color.GRAY
 ## Categoria do jogo: dá a cor de néon e o som ambiente da porta.
 var category_id: String = ""
+## A porta aceita um jogo que não está no disco (veja GamePortal.installable)?
+var installable: bool = false
 ## O GamePortal criado por build_portal().
 var portal: GamePortal = null
 
@@ -56,6 +58,13 @@ func _on_portal_charge(_ratio: float) -> void:
 	pass
 
 
+## O estado da porta mudou (só com "installable"). Cada casca decide como se veste. O
+## de quando ela nasceu não chega aqui: depois do build_portal(), pergunte
+## portal.get_state(). Por padrão não faz nada.
+func _on_portal_state(_state: GamePortal.State) -> void:
+	pass
+
+
 ## Cria o GamePortal na porta (nome do nó: "GamePortal") e pendura nele o som
 ## ambiente do bairro.
 func build_portal() -> GamePortal:
@@ -65,8 +74,10 @@ func build_portal() -> GamePortal:
 	portal.display_name = game.name
 	portal.look_size = portal_look_size()
 	portal.position = portal_position()
+	portal.installable = installable
 	add_child(portal)
 	portal.charge_changed.connect(_on_portal_charge)
+	portal.state_changed.connect(_on_portal_state)
 
 	for emitter in CategoryAmbience.create(category_id):
 		emitter.position = AMBIENCE_OFFSET
