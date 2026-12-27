@@ -22,20 +22,22 @@ extends Node
 ## Se a leitura falhar (a Steam mudou o formato, por exemplo), a lista é só a do
 ## disco e o has_account() devolve false. O hub abre igual.
 ##
+## Quando o hub acorda, a conta é lida de novo (um jogo pode ter sido comprado).
+## Até a resposta chegar, e também se ela falhar, vale o que já foi lido.
+##
 ## Só LÊ arquivos da Steam. Não conhece nenhum mundo: só responde perguntas.
 
-## A leitura terminou, tenha dado certo ou não. Quem chega depois do sinal
-## pergunta ao is_loaded().
+## Uma leitura terminou, tenha dado certo ou não. Quem chega depois da primeira
+## pergunta ao is_loaded(). Sai de novo a cada releitura.
 signal loaded
 
 const CACHE_PATH: String = "user://cache/owned_games.json"
 ## Aumente quando mudar o que o cache guarda ou o que o VdfBinary lê.
 const CACHE_VERSION: int = 1
 ## Um arquivo da Steam maior que isto não é aberto.
-const MAX_FILE_BYTES: int = 512 * 1024 * 1024
+const MAX_FILE_BYTES: int = 64 * 1024 * 1024
 
 var _loaded: bool = false
-var _has_account: bool = false
 ## Os jogos da conta, em ordem alfabética (sem ferramentas nem escondidos).
 var _account: Array[SteamGame] = []
 var _account_by_id: Dictionary[int, SteamGame] = {}
@@ -52,6 +54,7 @@ var _stop: bool = false
 
 
 func _ready() -> void:
+	HubWindow.woke_up.connect(_on_woke_up)
 	reload()
 
 
@@ -79,11 +82,12 @@ func get_game(app_id: int) -> SteamGame:
 
 ## As tags que a Steam guarda no PC, da mais votada para a menos votada ([] se
 ## não souber). São as da loja, mas sem usar a internet (compare com o StoreInfo).
+## Uma resposta dada não muda com o hub aberto: o bairro do prédio depende dela.
 func get_tags(app_id: int) -> Array[int]:
 	return _tags.get(app_id, [] as Array[int])
 
 
-## A leitura já terminou?
+## A primeira leitura já terminou? (Numa releitura, continua true.)
 func is_loaded() -> bool:
 	return _loaded
 
@@ -91,17 +95,23 @@ func is_loaded() -> bool:
 ## A conta foi lida? Se for false, get_games() é só o disco: um jogo que não
 ## aparece pode continuar na conta.
 func has_account() -> bool:
-	return _has_account
+	return not _account.is_empty()
 
 
-## Lê tudo de novo (o cache vale se os arquivos da Steam não mudaram). Avisa com
-## o sinal loaded.
+## Lê tudo de novo (o cache vale se os arquivos da Steam não mudaram). As
+## respostas de antes valem até o sinal loaded.
 func reload() -> void:
 	_stop_reading()
-	_loaded = false
 	_run += 1
 	_task = WorkerThreadPool.add_task(_read_in_thread.bind(
 			_run, SteamLibrary.get_steam_path(), AppConfig.get_excluded_app_ids()), false, "Ler a conta da Steam")
+
+
+## O sinal vem do HubWindow, então vale para tudo o que faz o hub dormir. Se uma
+## leitura ainda está no meio, ela serve.
+func _on_woke_up() -> void:
+	if _task == -1:
+		reload()
 
 
 func _stop_reading() -> void:
@@ -118,16 +128,21 @@ func _on_read(run: int, games: Array[SteamGame], tags: Dictionary[int, Array], p
 		return
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
-	_account = games
-	_tags = tags
-	_account_by_id = {}
-	for game in games:
-		_account_by_id[game.app_id] = game
-	_merged_from = []  # junta de novo na próxima pergunta
-	_has_account = not games.is_empty()
+	if not _loaded:
+		# Quem está no disco agora vira prédio: se não tem tags, continua sem.
+		for game in SteamLibrary.get_installed_games():
+			if not tags.has(game.app_id):
+				tags[game.app_id] = [] as Array[int]
+	_tags.merge(tags)  # sem trocar as que já tinha
+	if not games.is_empty():  # uma leitura que falhou não apaga a conta
+		_account = games
+		_account_by_id = {}
+		for game in games:
+			_account_by_id[game.app_id] = game
+		_merged_from = []  # junta de novo na próxima pergunta
 	_loaded = true
 	if not problem.is_empty():
-		push_warning("OwnedGames: não consegui ler o %s da Steam. Fica só o que está no disco." % problem)
+		push_warning("OwnedGames: não consegui ler o %s da Steam. Fica o que o hub já sabia." % problem)
 	loaded.emit()
 
 

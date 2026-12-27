@@ -2,7 +2,8 @@ extends SceneTree
 ## Teste da primeira abertura num PC limpo (Fase 18.3). Estende o
 ## check_first_time (o cartão de controles) com o que um amigo encontra:
 ##   - SEM INTERNET na primeira vez (sem cache da loja e a loja sem responder):
-##     a cidade monta com todos em "Outros", com UM aviso só sobre a loja, e a
+##     a cidade monta com quase todos em "Outros" (menos o jogo cujas tags a Steam
+##     guarda no PC), com UM aviso só sobre a loja, que conta só os de "Outros", e a
 ##     porta mostrou "Buscando capas e categorias… N de M" enquanto esperava;
 ##   - capas que falham sem conectar NÃO ficam anotadas por 7 dias (com
 ##     internet, na próxima vez, elas vêm); as que a loja respondeu sem ter, sim;
@@ -22,6 +23,8 @@ const ART_DIR := "user://cache/art"
 ## Endereço sem ninguém: o "sem internet" do teste.
 const NO_NET_URL := "http://127.0.0.1:9/?input_json="
 const FAKE_COUNT := 12
+## Um RPG da conta inventada (tools/gerar_steam_bateria.gd): sem a loja, valem as tags do PC.
+const LOCAL_RPG := 9500001
 ## App ID inventado para os downloads de teste (nenhum jogo de verdade tem).
 const FAKE_ART_ID := 9_999_001
 
@@ -55,6 +58,9 @@ func _run() -> void:
 
 	print("== sem internet na primeira vez ==")
 	var games: Array = load("res://tests/fake_library.gd").install(root, FAKE_COUNT, false, true)
+	library._games_by_id.erase(games[0].app_id)
+	games[0].app_id = LOCAL_RPG
+	library._games_by_id[LOCAL_RPG] = games[0]
 	store._cache = {}  # sem cache da loja: o PC limpo
 	store.api_url = NO_NET_URL
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
@@ -76,16 +82,19 @@ func _run() -> void:
 	_check("a loja terminou: %s de %d" % [store.get_progress(), FAKE_COUNT],
 			not store.is_fetching() and store.get_progress() == Vector2i(FAKE_COUNT, FAKE_COUNT))
 	var categories := root.get_node("GameCategories")
-	_check("todos os jogos no bairro \"Outros\"",
-			games.all(func(g: SteamGame) -> bool: return categories.get_category_id(g.app_id) == "outros"))
+	var in_place := func(g: SteamGame) -> bool:
+		var expected := "rpg" if g.app_id == LOCAL_RPG else "outros"
+		return categories.get_category_id(g.app_id) == expected \
+				and city.get_node("Building_%d" % g.app_id).category_id == expected
+	_check("todos os jogos no bairro \"Outros\", menos o que tem tags no PC", games.all(in_place))
 	_check("a porta destrancou, e a placa sumiu", city.get_home().get_front_door().is_open()
 			and city.get_home().get_door_status().is_empty())
 	await _frames(2)
 	var messages := Array(hud.get_messages())
 	print("   avisos: ", messages)
 	var store_notes := messages.filter(func(m: String) -> bool: return "loja" in m.to_lower())
-	_check("um aviso só sobre a loja, dizendo os %d em \"Outros\"" % FAKE_COUNT,
-			store_notes.size() == 1 and ("%d jogo(s)" % FAKE_COUNT) in store_notes[0])
+	_check("um aviso só sobre a loja, dizendo os %d em \"Outros\"" % (FAKE_COUNT - 1),
+			store_notes.size() == 1 and (" %d jogo(s)" % (FAKE_COUNT - 1)) in " " + store_notes[0].replace("\n", " "))
 	_check("nenhum aviso de erro sobre capas ou Steam",
 			not messages.any(func(m: String) -> bool: return "capa" in m.to_lower() or "Não encontrei" in m))
 

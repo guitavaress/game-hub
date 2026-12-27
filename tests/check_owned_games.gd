@@ -3,7 +3,9 @@ extends SceneTree
 ##
 ## Tudo vem da conta inventada de tools/gerar_steam_bateria.gd, nunca da Steam
 ## do PC. As partes que precisam de arquivos quebrados montam uma Steam pequena
-## numa pasta temporária, apagada no fim.
+## numa pasta temporária, apagada no fim. Cada Steam é lida por um OwnedGames novo
+## ("owned"), porque uma releitura que falha guarda a conta de antes. O do hub
+## ("account") é o que o GameCategories, o GameInfo e a cidade usam.
 
 const FIXTURE := "res://tests/fixtures/steam_bateria"
 const CACHE := "user://cache/owned_games.json"
@@ -27,6 +29,7 @@ var failures := 0
 var generator: GDScript = load("res://tools/gerar_steam_bateria.gd")
 var client: GDScript = load("res://autoload/platform/steam_client.gd")
 var library: Node
+var account: Node
 var owned: Node
 var config: ConfigFile
 var counter := LogCounter.new()
@@ -53,22 +56,25 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	library = root.get_node("SteamLibrary")
-	owned = root.get_node("OwnedGames")
+	account = root.get_node("OwnedGames")
 	config = root.get_node("AppConfig")._config
 	var saved_backend = client._backend
 	var saved_cache := FileAccess.get_file_as_bytes(CACHE) if FileAccess.file_exists(CACHE) else PackedByteArray()
-	if not owned.is_loaded():
-		await owned.loaded
+	if not account.is_loaded():
+		await account.loaded
 	OS.add_logger(counter)
 
 	_check_reader()
 	await _check_account(ProjectSettings.globalize_path(FIXTURE))
 	await _check_bad_files()
 	await _check_cache()
+	await _check_reread()
 	await _check_closing()
+	await _check_city()
 
 	_check("nenhum erro no log %s" % str(counter.errors.slice(0, 3)), counter.errors.is_empty())
 	OS.remove_logger(counter)
+	owned.free()
 	_remove_folder(temp)
 	client._backend = saved_backend
 	library.reload()
@@ -141,6 +147,14 @@ func _check_reader() -> void:
 		var giant := chunk.duplicate()
 		giant.encode_u32(at, 0xFFFFFFFF)
 		_check("pedaço: número gigante no byte %d, não dá" % at, not readers["pedaço"].call(giant))
+	# A primeira linha do índice: app, começo, tamanho e o resto (64 bytes).
+	var size: int = chunk.decode_u32(44 + 8)
+	var short := chunk.duplicate()
+	short.encode_u32(44 + 8, VdfBinary.CHUNK_APP_HEADER_SIZE + 12)
+	_check("pedaço: um app não lê além do fim dele", not readers["pedaço"].call(short))
+	var overlapped := chunk.duplicate()
+	overlapped.encode_u32(44 + 8, size + 1)
+	_check("pedaço: um app em cima do outro, não dá", not readers["pedaço"].call(overlapped))
 	for value: int in [-1, 0, 0x7FFFFFFFFFFFFFFF]:
 		var lost := single.duplicate()
 		lost.encode_s64(8, value)
@@ -167,6 +181,8 @@ func _check_account(fixture: String) -> void:
 	_check("os arquivos da pasta são os que o gerador faz", fresh)
 
 	await _use_steam(fixture)
+	account.reload()
+	await account.loaded
 	var ids := _ids()
 	var installed: Array = library.get_installed_games()
 	_check("a conta foi lida", owned.is_loaded() and owned.has_account())
@@ -239,6 +255,10 @@ func _check_bad_files() -> void:
 	var missing := good.duplicate()
 	missing.erase("appinfo/appinfo_02.vdf")
 	cases["falta um pedaço"] = missing
+	# O que vem depois da marca do fim não é lido: sem o limite, este daria certo.
+	var huge: PackedByteArray = good["packageinfo.vdf"].duplicate()
+	huge.resize(64 * 1024 * 1024 + 1)
+	cases["packageinfo.vdf grande demais"] = _with(good, "packageinfo.vdf", huge)
 	cases["nenhum jogo na conta"] = _steam_files([{"id": 9500212, "name": "Editor de Mentira", "type": "tool"}] as Array[Dictionary], false)
 	for name in cases:
 		counter.warnings.clear()
@@ -248,9 +268,7 @@ func _check_bad_files() -> void:
 				and counter.warnings.size() == 1 and _is_clean(counter.warnings[0]) and not FileAccess.file_exists(CACHE))
 
 	counter.warnings.clear()
-	client._backend = SteamClientTestLibrary.new(temp + "/nao_existe", "teste")
-	library.reload()
-	await _reload()
+	await _use_steam(temp + "/nao_existe")
 	_check("sem Steam: lista vazia e nenhum aviso", _ids().is_empty() and not owned.has_account() and counter.warnings.is_empty())
 
 
@@ -294,7 +312,16 @@ func _check_cache() -> void:
 	apps.append({"id": 9500401, "name": "Comprado Agora", "type": "game", "tags": [122]})
 	_write_steam(_steam_files(apps, false))
 	await _reload()
-	_check("um jogo comprado aparece", owned.get_game(9500401) != null)
+	_check("um jogo novo na Steam aparece", owned.get_game(9500401) != null)
+	# A compra de um app que a Steam já conhecia só muda o packageinfo.
+	apps.append({"id": 9500402, "name": "Comprado Depois", "type": "game", "tags": [122], "owned": false})
+	_write_steam(_steam_files(apps, false))
+	await _reload()
+	var before: bool = owned.get_game(9500402) == null
+	apps[-1]["owned"] = true
+	_write(temp + "/appcache/packageinfo.vdf", generator.packageinfo_bytes(apps))
+	await _reload()
+	_check("uma compra que só muda o packageinfo aparece", before and owned.get_game(9500402) != null)
 
 	var right := FileAccess.get_file_as_string(CACHE)
 	var data: Dictionary = JSON.parse_string(right)
@@ -318,6 +345,48 @@ func _check_cache() -> void:
 	_check("sem nenhum aviso", counter.warnings.is_empty())
 
 
+# --- Ler de novo ---------------------------------------------------------------------------
+
+func _check_reread() -> void:
+	print("== ler de novo, com o hub aberto ==")
+	var apps: Array[Dictionary] = generator.account_apps()
+	var good := _steam_files(apps, false)
+	await _use_files(good)
+	_write_steam(_with(good, "packageinfo.vdf", PackedByteArray()))
+	counter.warnings.clear()
+	owned.reload()
+	_check("durante a releitura, valem as respostas de antes", owned._task != -1 and owned.is_loaded()
+			and owned.has_account() and _ids().size() == SMALL_TOTAL and owned.get_game(RPG) != null)
+	await owned.loaded
+	_check("uma releitura que falha não apaga a conta, e avisa", counter.warnings.size() == 1 and owned.is_loaded()
+			and owned.has_account() and _ids().size() == SMALL_TOTAL and owned.get_tags(RPG) == [122, 492])
+
+	for app in apps:
+		if app["id"] == RPG:
+			app["tags"] = [19]
+	apps.append({"id": 9500401, "name": "Comprado Agora", "type": "game", "tags": [122]})
+	_write_steam(_steam_files(apps, false))
+	await _reload()
+	_check("o jogo comprado entra, com as tags dele", owned.get_game(9500401) != null and owned.get_tags(9500401) == [122])
+	_check("as tags que já tinham sido dadas não mudam", owned.get_tags(RPG) == [122, 492])
+
+	print("== o hub dorme e acorda ==")
+	var window: Node = root.get_node("HubWindow")
+	account.reload()
+	await account.loaded
+	apps.append({"id": 9500403, "name": "Comprado Dormindo", "type": "game", "tags": [122]})
+	_write_steam(_steam_files(apps, false))
+	window.sleep(false)
+	for i in 5:
+		await process_frame
+	var slept: bool = account._task == -1 and account.get_game(9500403) == null
+	window.wake()
+	_check("dormindo não lê; ao acordar, lê de novo", slept and account._task != -1)
+	await _finish_reading(account)
+	_check("o que foi comprado enquanto ele dormia aparece", account.get_game(9500403) != null)
+	await _finish_reading(owned)
+
+
 # --- Fechar no meio ------------------------------------------------------------------------
 
 func _check_closing() -> void:
@@ -337,12 +406,113 @@ func _check_closing() -> void:
 	owned.loaded.connect(count_one)
 	owned.reload()
 	owned.reload()
-	_check("enquanto lê de novo, is_loaded é false", not owned.is_loaded())
 	await owned.loaded
 	for i in 5:
 		await process_frame
 	owned.loaded.disconnect(count_one)
 	_check("pedir duas vezes avisa uma vez só", count[0] == 1 and owned.has_account())
+
+
+# --- A cidade espera a conta ---------------------------------------------------------------
+
+func _check_city() -> void:
+	load("res://tests/quiet_friends.gd").install(root)
+	var categories: Node = root.get_node("GameCategories")
+	var store: Node = root.get_node("StoreInfo")
+	var window: Node = root.get_node("HubWindow")
+	var saved_store: Dictionary = store._cache
+
+	print("== a cidade espera a conta ==")
+	await _use_steam(ProjectSettings.globalize_path(FIXTURE))
+	# A loja respondeu "sem tags" para os RPGs do disco (jogos retirados da loja).
+	var untagged: Array[int] = []
+	store._cache = saved_store.duplicate(true)
+	for game: SteamGame in library.get_installed_games():
+		if categories.get_category_id(game.app_id) == "rpg":
+			untagged.append(game.app_id)
+			store._cache[str(game.app_id)]["tags"] = []
+	var city := await _open_city()
+	var home: Node = city.get_home()
+	_check("os %d RPGs sem tags na loja têm o prédio no RPG" % untagged.size(), untagged.size() == 5
+			and untagged.all(func(id: int) -> bool: return city.get_node("Building_%d" % id).category_id == "rpg"))
+	_check("o prédio e o GameCategories dizem o mesmo bairro, nos 33", _wrong_buildings(city, 33).is_empty())
+	var wall: Array = _in_home(home, "stats_wall").get_stats()["districts"]
+	_check("o quadro da casa também", wall.any(func(entry: Dictionary) -> bool: return entry["id"] == "rpg" and entry["games"] == 5))
+	var shelf := _in_home(home, "library_shelf")
+	var box: Node = shelf.get_box(untagged.filter(func(id: int) -> bool: return shelf.get_box(id) != null)[0])
+	_check("e a caixa da estante", box._front.material_override.albedo_color.is_equal_approx(categories.get_neon_color("rpg").darkened(0.6)))
+	window.sleep(false)
+	window.wake()
+	await _finish_reading(account)
+	_check("depois de dormir e acordar, igual", _wrong_buildings(city, 33).is_empty())
+	await _close_city(city)
+
+	print("== a cidade abre quando a leitura falha ==")
+	store._cache = {str(SKYRIM): {"tags": []}}
+	var good := _steam_files(generator.account_apps(), false)
+	await _use_files(_with(good, "packageinfo.vdf", PackedByteArray()))
+	city = await _open_city()
+	_check("com a leitura falhando, sem tela preta", _is_open(city) and not account.has_account())
+	_check("o Skyrim fica em outros", categories.get_category_id(SKYRIM) == "outros" and _wrong_buildings(city, 1).is_empty())
+	_write_steam(good)
+	window.sleep(false)
+	window.wake()
+	await _finish_reading(account)
+	_check("a leitura dá certo ao acordar, e o prédio não troca de bairro",
+			account.has_account() and _wrong_buildings(city, 1).is_empty())
+	await _close_city(city)
+	await _use_steam(temp + "/nao_existe")
+	city = await _open_city()
+	_check("sem Steam, sem tela preta", _is_open(city) and _wrong_buildings(city, 0).is_empty())
+	await _close_city(city)
+	store._cache = saved_store
+
+
+## Abre a cidade como o hub abre: no mesmo quadro em que a conta começa a ser lida.
+func _open_city() -> Node:
+	account._loaded = false
+	account._account = [] as Array[SteamGame]
+	account._account_by_id = {} as Dictionary[int, SteamGame]
+	account._tags = {} as Dictionary[int, Array]
+	account._merged_from = [] as Array[SteamGame]
+	account.reload()
+	var city: Node = load("res://worlds/city/city.tscn").instantiate()
+	city.play_intro = false
+	root.add_child(city)
+	var deadline := Time.get_ticks_msec() + 60_000
+	while not city.is_city_ready() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await create_timer(1.0).timeout  # a cortina clareia em 0,8 s
+	return city
+
+
+func _close_city(city: Node) -> void:
+	root.remove_child(city)
+	city.free()
+	await process_frame
+
+
+func _is_open(city: Node) -> bool:
+	return city.is_city_ready() and is_zero_approx(root.get_node("ScreenFade").get_amount())
+
+
+## Os prédios num bairro diferente do que o GameCategories diz. Se não houver
+## "count" prédios, devolve isso como erro.
+func _wrong_buildings(city: Node, count: int) -> Array[String]:
+	var wrong: Array[String] = []
+	var total := 0
+	for child in city.get_children():
+		if String(child.name).begins_with("Building_"):
+			total += 1
+			if child.category_id != root.get_node("GameCategories").get_category_id(child.game.app_id):
+				wrong.append(String(child.name))
+	if total != count:
+		wrong.append("são %d prédios" % total)
+	return wrong
+
+
+func _in_home(home: Node, group: String) -> Node:
+	return get_nodes_in_group(group).filter(func(node: Node) -> bool: return home.is_ancestor_of(node))[0]
 
 
 # --- Ajudas --------------------------------------------------------------------------------
@@ -352,12 +522,23 @@ func _reload() -> void:
 	await owned.loaded
 
 
-## Troca a Steam por esta pasta e lê a conta dela do zero.
+## Espera a leitura que está no meio (sem ela, segue: quem confere é o teste).
+func _finish_reading(node: Node) -> void:
+	if node._task != -1:
+		await node.loaded
+
+
+## Troca a Steam por esta pasta e lê a conta dela do zero, com um OwnedGames novo.
 func _use_steam(folder: String) -> void:
 	client._backend = SteamClientTestLibrary.new(folder, "teste")
 	library.reload()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CACHE))
-	await _reload()
+	if owned != null:
+		await process_frame  # não dá para apagar um nó de dentro do sinal dele
+		owned.free()
+	owned = load("res://autoload/owned_games.gd").new()
+	root.add_child(owned)
+	await owned.loaded
 
 
 ## Uma Steam pequena (só o Skyrim no disco) com estes arquivos no appcache.

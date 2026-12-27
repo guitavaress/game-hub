@@ -237,9 +237,11 @@ static func appinfo_chunk_bytes(apps: Array[Dictionary], index: int) -> PackedBy
 static func _app_data(app: Dictionary, keys: Array[String]) -> PackedByteArray:
 	var info := {"appid": int(app["id"])}
 	if app.has("type"):
+		# De trás para a frente: quem manda é o número do voto, e não a posição.
 		var tags := {}
-		for tag: int in app.get("tags", []):
-			tags[str(tags.size())] = tag
+		var votes: Array = app.get("tags", [])
+		for i in range(votes.size() - 1, -1, -1):
+			tags[str(i)] = int(votes[i])
 		var common := {"name": app["name"], "type": app["type"], "store_tags": tags, "review_score": 0.5}
 		info["common"] = common
 		info["extended"] = {"developer": "Estúdio de Mentira"}
