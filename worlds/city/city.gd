@@ -697,12 +697,14 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 		var place := _place_of(district["id"])
 		if place == null:
 			continue
-		for game: SteamGame in district["games"]:
-			await _wait_for_art(game.app_id)
 		var village := Village.new()
 		add_child(village)
-		village.setup(place, half, district["id"], district["games"], BiomeBuilder.biome_of(district["id"]),
-				AppConfig.get_quality())
+		village.setup(place, half, district["id"], BiomeBuilder.biome_of(district["id"]), AppConfig.get_quality())
+		village.homes_changed.connect(_update_plaza_friends)
+		# As casas têm também jogos da conta, fora do disco: a arte deles ainda não foi pedida.
+		GameArt.preload_world_art(village.get_game_ids())
+		for app_id: int in village.get_game_ids():
+			await _wait_for_art(app_id)
 		_report_progress("Construindo a vila…", 0.9)
 		while village.build_next():
 			await _keep_frame_light()
@@ -1727,8 +1729,8 @@ func _build_clock_tower() -> void:
 
 # --- Amigos na praça ---------------------------------------------------------
 
-## Amigos online que NÃO estão num portal da cidade (sem jogar, ou jogando
-## algo que não está na sua biblioteca) ficam em volta do chafariz.
+## Amigos online que NÃO estão num portal da cidade (sem jogar, ou jogando algo que não
+## tem porta aqui) ficam em volta do chafariz. A porta pode ser de um jogo para instalar.
 func _update_plaza_friends() -> void:
 	for npc in _plaza_friends:
 		npc.queue_free()
@@ -1736,7 +1738,7 @@ func _update_plaza_friends() -> void:
 
 	var plaza_friends: Array[SteamFriend] = []
 	for friend in FriendsService.get_online_friends():
-		var at_a_portal := friend.game_id > 0 and SteamLibrary.get_game(friend.game_id) != null
+		var at_a_portal := friend.game_id > 0 and GameLauncher.has_door(friend.game_id)
 		if not at_a_portal:
 			plaza_friends.append(friend)
 

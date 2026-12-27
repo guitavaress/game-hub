@@ -151,13 +151,14 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - **Correções da revisão (26.4.1, `8c5025c`):** um jogo que esperou na fila atrás da atualização de outro pulava para 99%. Um jogo instalado num disco novo já abre sem reabrir o hub (`SteamLibrary.reload_folders()`).
 
 **Parte 2: a vila aparece**
-- [ ] **26.5 A vila no lugar** (grande: geometria e integração · Opus, worker · high · trilha A · revisão de risco)
+- [x] **26.5 A vila no lugar** — `7560d85`, 2026-12-27 (grande: geometria e integração · Opus, worker · high · trilha A · revisão de risco)
   - Faz: o RPG sai da grade. Entram o largo, o portão na mureta, o caminho, os lampiões, as casas dos RPGs do disco com o portal, as casas de cenário e o castelo por fora, com a torre alta. A montanha, a trilha e a cabana recuam. Saem os arcos, o néon e os estandartes dos postes, que vão para o portão e o castelo.
   - Desempenho: lotes de uns 30 m e pinheiro que vira foto a 35 m, só na vila. Hoje a distância do `TreeModel` vale para a cidade toda, porque o material é um só; a vila precisa do seu. A foto da árvore passa a virar para o jogador (na sombra, continua como está).
   - Arquivos: `worlds/city/village/village.gd` e `worlds/city/village/village_castle.gd` (novos), `worlds/city/city.gd`, `worlds/city/tree_model.gd`, `worlds/city/tree_impostor.gdshader`, `profiles/districts/rpg.tres`, `profiles/biomes/montanha.tres`.
   - Teste: `tests/check_village.gd` (novo): 0, 1, 8 e 200 RPGs; o jogador anda da praça ao mirante sem parar em nada; a volta do jogo cai na mesma porta; trocar a qualidade refaz a montanha no lugar certo. Mais os testes da grade, do bioma, da montanha, da cabana e da escala, atualizados com o motivo escrito.
   - Manual: a volta da praça ao castelo, com fotos nas câmeras da rodada 2, e as árvores trocando na borda da tela, andando e girando a câmera.
   - Commit: `Fase 26.5: A vila entre a cidade e a montanha`
+  - **Medida ao terminar** (Alta, 2560 x 1440, 200 jogos falsos, uma rodada por hora): cidade 187 FPS às 13h e 189 às 22h; vila 190 e 156. A medida que vale é a da 26.15.
 - [x] **26.6 O portal com estado** — `f399e62`, 2026-12-27 (grande: contrato · Opus, worker · high · trilha B)
   - Faz: os três estados do `GamePortal`, segurar E na porta apagada e os textos do cartão ("Segure E para instalar", "Confirme na janela da Steam", "Baixando, cerca de 42%", "Download pausado").
   - Arquivos: `components/game_portal/game_portal.gd`, `components/game_portal/game_info.gd`, `components/portal_shell/portal_shell.gd`.
@@ -186,6 +187,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `components/library_shelf/` (a estante muda de pasta), `worlds/home/` (passa a lista do disco), `worlds/city/village/village_castle.gd`.
   - Teste: `tests/check_castle.gd` (novo): a estante tem quem não tem casa, e só eles; a volta do jogo cai na frente dela; ela se refaz quando um morador muda. A estante da casa continua igual.
   - Commit: `Fase 26.10: O castelo e a estante`
+  - **Em duas partes** (2026-12-27): a estante virou peça genérica, com a lista de fora e a capa apagada (`8fbac4d`), e já está na `fase-26`. Falta o salão do castelo, depois da 26.8. A regra de segurar E para instalar mora no `InstallHold`, usada pela porta e pela estante.
 
 **Parte 3: a equipe da luz**
 - [x] **26.11 O robô lampião** — `162efbc`, 2026-12-27 (grande: modelo 3D · Opus, worker · high · trilha B)
@@ -203,6 +205,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_light_crew.gd` (novo): cada estado dá a cena certa, também com a ordem trocada, com o hub dormindo no meio e com a qualidade mudada; nada sobra na cena depois.
   - Manual: um vídeo curto com o download simulado, do começo ao fim.
   - Commit: `Fase 26.12: A equipe da luz`
+  - **Em duas partes** (2026-12-27): a equipe sozinha (`6f81571`) e as correções da revisão (26.12.1, `f683016`: o trio podia travar no caminho) já estão na `fase-26`. Falta o encaixe na vila, depois da 26.8.
 - [ ] **26.13 A busca acha a conta** (pequena · Sonnet, worker · medium · trilha B)
   - Faz: a busca mostra todos os RPGs da conta, com os prontos primeiro e a marca "para instalar". O jogo do castelo leva ao castelo, e a estante abre na página dele.
   - Arquivos: `ui/game_search.gd`, `tests/check_search.gd`.
@@ -260,6 +263,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 
 - 2026-12-27: **o jogo que fica pronto não relê a lista de jogos inteira** (26.4.1). O vigia só relê as pastas da Steam. Reler tudo sumiria com o amigo que joga um jogo ainda sem prédio, e tiraria o nome da porta de um jogo desinstalado. A 26.8 acende a casa pelo vigia, e o `city.gd` passa a perguntar "existe um portal com este jogo?".
 - 2026-12-27: **o arco sai só do RPG.** O plano mandava apagar o `ArchShell` por ficar sem uso, mas a Aventura e a Sobrevivência também têm arcos, por escolha do dono de 2026-11-15. Ele fica até esses bairros ganharem a arquitetura própria.
+- 2026-12-27: **a trilha da montanha mudou de forma** (26.5). Recuada, ela deixava o mirante sem plataforma. O começo plano passou de 8 para 18 m, e o ângulo mínimo do mirante caiu de 18 para 12 graus.
+- 2026-12-27: **as peças miúdas da vila somem a mais de 120 m** (26.5): molduras, venezianas e caixotes pesavam vistos da cidade.
+- 2026-12-27: **os robôs e a estante foram adiantados,** nas partes que não dependem da vila, para a fase andar em paralelo.
 - 2026-12-27: **a primeira lista de moradores espera as horas lidas** (revisão da 26.7). Sem as horas, a ordem sairia errada e ficaria assim para sempre. É a 26.8 que cuida disso.
 
 ## Limites conhecidos
@@ -269,6 +275,8 @@ Achados nas revisões, provados, e aceitos por serem raros ou pequenos:
 - **Um jogo pronto num disco externo que foi desligado,** instalado de novo em outro disco com o hub aberto: continua "pronto" até reabrir o hub.
 - **Duas janelas normais do hub ao mesmo tempo:** vale a lista de moradores da última que gravar. Nenhum jogo se perde.
 - **Um programa que deixa abrir o `village.json`, mas tranca a leitura:** a vila faria uma lista nova. Não foi testado.
+- **Trocar a qualidade no menu** refaz a montanha na hora, mas a quantidade de árvores e de luzes da vila só muda ao reabrir o hub.
+- **O robô da escada,** com o jogador parado bem entre ele e o pé dela, às vezes sobe deslizando (3 de 150 lugares testados).
 - **Nada foi visto no Linux de verdade:** o download, a pausa e o registro da Steam foram testados só com pastas inventadas.
 
 ## Decisões que esperam você

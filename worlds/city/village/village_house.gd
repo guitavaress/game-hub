@@ -10,10 +10,15 @@ extends PortalShell
 ##   acesa    tabuleta colorida, janelas e lampiões com luz, fumaça na chaminé;
 ##   apagada  geada na tabuleta, janela em brasa, lampião frio, neve na porta.
 ##
-## O que nunca muda (paredes, telhado, madeira da tabuleta) vai para um
-## VillageKit.Batch. A vila dá o dela em "batch", ANTES de pôr a casa na cena, e
-## chama o build() depois da última casa. Sem isso, a casa desenha as suas peças.
-## Só o que muda é nó da casa.
+## Com "installable" ligado (a vila liga), quem manda é o portal: a casa acende e apaga
+## quando o estado dele muda (26.8). Ela não lê arquivo da Steam. Com o jogador por perto, o jogo
+## que fica pronto acende a casa aos poucos: a janela, os lampiões, a tabuleta, e a neve
+## da porta cai. O sinal light_came_on diz que a luz acendeu.
+##
+## O que nunca muda (paredes, telhado) vai para um VillageKit.Batch. A vila dá o dela em
+## "batch", ANTES de pôr a casa na cena, e chama o build() depois da última casa. Sem
+## isso, a casa desenha as suas peças. O que é do morador (porta do jogo, tabuleta,
+## lampiões) é nó da casa: set_resident() troca só isso, com a vila pronta.
 ##
 ## Como em toda PortalShell, a frente é o +Z e "size" é o espaço que ela ocupa:
 ## as paredes mais VillagePlan.EAVES de cada lado. Nada passa desse espaço, nem a
@@ -24,7 +29,31 @@ extends PortalShell
 ##   house.transform = lot.place
 ##   house.batch = village_batch
 ##   add_child(house)
-##   house.set_lit(false)
+##   house.set_lit(false)                    # só sem "installable"
+##   house.set_resident(other_game)          # null = casa de cenário
+
+## A luz da casa acabou de acender (o jogo ficou pronto). Na sequência, sai quando a última
+## luz acende. Uma casa que já nasce acesa não avisa.
+signal light_came_on
+
+## A sequência da luz: em que segundo cada parte começa, quanto leva para acender, e o fim.
+const WINDOWS_AT: float = 0.0
+const LAMPS_AT: float = 0.5
+const SIGN_AT: float = 1.0
+const SNOW_AT: float = 1.4
+const PART_SECONDS: float = 0.35
+const SNOW_SECONDS: float = 0.7
+const SEQUENCE_END: float = 2.6
+## Cada luz nasce mais forte e assenta neste tempo (s); de dia, é o que a faz aparecer.
+const FLASH_SECONDS: float = 0.9
+const FLASH_BOOST: float = 0.9
+## Até onde o jogador está "por perto" (m). E, logo depois de o hub acordar, o que ficou
+## pronto enquanto ele dormia não encena nada (o mesmo prazo da equipe da luz).
+const NEAR: float = 45.0
+const CATCH_UP_MS: int = 2000
+const WINDOW_SOUND: AudioStream = preload("res://assets/kenney/rpg-audio/metalClick.ogg")
+const LAMP_SOUND: AudioStream = preload("res://assets/kenney/music-jingles/jingles_PIZZI01.ogg")
+const SNOW_SOUND: AudioStream = preload("res://assets/kenney/impact-sounds/impactSoft_heavy_001.ogg")
 
 ## A força da luz das janelas à noite, acesa e em brasa: com todas iguais, não dá
 ## para ver de longe qual casa abre o jogo.
@@ -75,6 +104,10 @@ const SIGN_WOOD_TINT: Color = Color(0.62, 0.42, 0.28)
 ## A fumaça da chaminé: ela não recebe luz, então a cor segue a hora.
 const SMOKE_DAY: Color = Color(0.80, 0.82, 0.86)
 const SMOKE_NIGHT: Color = Color(0.20, 0.22, 0.28)
+const SMOKE_SECONDS: float = 7.0
+## O pó da neve que cai, pela mesma razão.
+const SNOW_PUFF_DAY: Color = Color(0.95, 0.97, 1.0)
+const SNOW_PUFF_NIGHT: Color = Color(0.92, 0.80, 0.68)
 
 ## As peças do kit saem da linha da parede até aqui (m).
 const WALL_FACE: float = 0.12
@@ -83,6 +116,8 @@ const WALL_FACE: float = 0.12
 const PORTAL_FROM_WALL: float = 0.7
 ## O batente do kit começa 0,55 m à esquerda do meio da porta.
 const DOOR_HINGE: float = -0.55
+## A argola, a partir do meio da porta e da linha da parede (m): é onde a mão alcança.
+const HANDLE: Vector3 = Vector3(0.25, 1.0, 0.09)
 ## As duas têm uma argola de ferro à altura da mão (a 1 m do chão).
 const DOORS: Array[StringName] = [&"Door_4_Round", &"Door_8_Round"]
 ## Meia largura, altura e meio fundo do monte de neve na porta (m).
@@ -107,16 +142,23 @@ var _lit: bool = true
 var _night: float = 0.0
 var _windows: float = 0.0
 var _charge: float = 0.0
+## Há quantos segundos a luz começou a acender (INF = já acabou).
+var _lit_for: float = INF
+## Os sons e o pó de neve da sequência (null fora dela).
+var _stage: Node3D = null
+var _woke_ms: int = -CATCH_UP_MS
 
 ## O meio da porta e da tabuleta, ao longo da frente (x).
 var _door_x: float = 0.0
 var _sign_x: float = 0.0
+## O gancho do lampião da porta.
+var _door_lamp: Vector3 = Vector3.ZERO
 var _tint: Color = Color.WHITE
 var _place: Transform3D = Transform3D.IDENTITY
-## Os vidros das janelas e os dos lampiões: cada grupo troca de cor junto.
+## Os vidros das janelas trocam de cor juntos.
 var _glass_batch: VillageKit.Batch = VillageKit.Batch.new()
-var _lamp_batch: VillageKit.Batch = VillageKit.Batch.new()
-var _snow_batch: VillageKit.Batch = VillageKit.Batch.new()
+## Tudo o que sai com o morador, menos o portal.
+var _resident_nodes: Array[Node] = []
 
 var _glass_material: StandardMaterial3D
 var _lamp_material: StandardMaterial3D
@@ -125,8 +167,8 @@ var _logo_material: StandardMaterial3D
 var _name_labels: Array[Label3D] = []
 var _cover: MeshInstance3D
 var _lights: Array[OmniLight3D] = []
-## O que só existe na casa apagada: a neve na porta e em cima da tabuleta.
-var _door_snow: Array[MultiMeshInstance3D] = []
+## O que só existe na casa apagada: a neve na porta e em cima da tabuleta, nesta ordem.
+var _door_snow: Array[MeshInstance3D] = []
 var _smoke: GPUParticles3D
 
 static var _shared_meshes: Dictionary[StringName, Mesh] = {}
@@ -157,6 +199,10 @@ func _ready() -> void:
 	# A tabuleta fica no meio da parede, do lado da porta em que há mais parede.
 	var sign_side: float = -1.0 if _door_x > 0.0 or rng.randf() < 0.5 else 1.0
 	_sign_x = _door_x + sign_side
+	_door_lamp = Vector3(_door_x - sign_side, 2.62, walls.y / 2.0 + 0.42)
+	# Na casa estreita, este lugar é a quina de pedra, que sai mais da parede.
+	if absf(_door_lamp.x) > walls.x / 2.0 - 0.5:
+		_door_lamp.z += 0.24
 	_make_materials()
 
 	var balcony_x: float = INF
@@ -168,27 +214,27 @@ func _ready() -> void:
 	size = Vector3(walls.x + VillagePlan.EAVES * 2.0, top, walls.y + VillagePlan.EAVES * 2.0)
 	_build_drifts(rng)
 	_build_collision()
-	if game != null:
-		_build_sign()
-		_build_plaque()
-		_build_lamps(-sign_side)
-		_build_door_snow()
-		build_portal()
 
 	for pane: MultiMeshInstance3D in _glass_batch.build(self, 0.0):
 		pane.material_override = _glass_material
 		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for pane: MultiMeshInstance3D in _lamp_batch.build(self, 0.0):
-		pane.material_override = _lamp_material
-		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_door_snow = _snow_batch.build(self, 0.0)
 	if own_batch:
 		batch.build(self, 0.0)
+	GameArt.art_ready.connect(_on_art_ready)
+	HubWindow.woke_up.connect(func() -> void: _woke_ms = Time.get_ticks_msec())
+	if game != null:
+		_build_resident()
 	_apply_look()
+	set_process(false)
 
 
-## Acende ou apaga a casa, na hora.
+func _process(delta: float) -> void:
+	_advance_light(delta)
+
+
+## Acende ou apaga a casa, na hora. Com "installable", quem manda é o portal.
 func set_lit(on: bool) -> void:
+	_end_sequence()
 	if on == _lit:
 		return
 	_lit = on
@@ -198,6 +244,35 @@ func set_lit(on: bool) -> void:
 
 func is_lit() -> bool:
 	return _lit
+
+
+## Troca o morador com a casa pronta (null = vira casa de cenário). Só mudam a tabuleta, a
+## placa, os lampiões e o portal, que nasce de novo: trocar o app_id de um portal montado não
+## avisa ninguém.
+func set_resident(new_game: SteamGame) -> void:
+	_end_sequence()
+	_clear_resident()
+	game = new_game
+	if game != null:
+		_build_resident()
+	_apply_look()
+
+
+# --- O que a equipe da luz precisa da casa (no espaço do portal, LightCrew.Site) ----------
+
+## O fundo do lampião da porta.
+func lamp_spot() -> Vector3:
+	return _door_lamp + Vector3.UP * VillageKit.lantern().get_aabb().position.y * LAMP_SCALE - portal_position()
+
+
+## A face da parede, onde a escada encosta (z).
+func wall_z() -> float:
+	return WALL_FACE - PORTAL_FROM_WALL
+
+
+## O lado livre da porta, para a caixa: -1 ou 1, o da tabuleta (o outro é o do lampião).
+func free_side() -> float:
+	return signf(_sign_x - _door_x)
 
 
 ## 0 = dia, 1 = noite.
@@ -227,34 +302,167 @@ func _on_portal_charge(ratio: float) -> void:
 	_apply_look()
 
 
+# --- A luz que acende --------------------------------------------------------
+
+func _on_portal_state(state: GamePortal.State) -> void:
+	var on: bool = state == GamePortal.State.READY
+	if on == _lit:
+		return
+	set_lit(on)
+	if not on:
+		return
+	if _is_watched():
+		_begin_sequence()
+	else:
+		light_came_on.emit()
+
+
+## Tem alguém por perto para ver a luz acender? Não com o hub dormindo nem logo que ele acorda.
+func _is_watched() -> bool:
+	if HubWindow.is_sleeping or Time.get_ticks_msec() - _woke_ms < CATCH_UP_MS:
+		return false
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	return player != null and player.global_position.distance_to(global_position) < NEAR
+
+
+func _begin_sequence() -> void:
+	_lit_for = 0.0
+	_stage = Node3D.new()
+	_stage.name = "Lighting"
+	_stage.position = Vector3(_door_x, 0.0, walls.y / 2.0)
+	add_child(_stage)
+	_play(WINDOW_SOUND, -4.0, 0.7)
+	_smoke.preprocess = 0.0  # a fumaça começa a subir agora
+	_smoke.restart()
+	_apply_look()
+	set_process(true)
+
+
+## Fim da sequência, no fim dela ou no meio: a casa fica como o estado manda.
+func _end_sequence() -> void:
+	if _stage == null:
+		return
+	_lit_for = INF
+	_stage.queue_free()
+	remove_child(_stage)
+	_stage = null
+	_smoke.preprocess = SMOKE_SECONDS
+	set_process(false)
+	_apply_look()
+
+
+func _advance_light(delta: float) -> void:
+	var before := _lit_for
+	_lit_for += delta
+	if before < LAMPS_AT and _lit_for >= LAMPS_AT:
+		_play(LAMP_SOUND, 0.0, 1.0)
+	if before < SNOW_AT and _lit_for >= SNOW_AT:
+		_play(SNOW_SOUND, -8.0, 1.3)
+		_stage.add_child(_snow_puff())
+		light_came_on.emit()
+	if _lit_for >= SEQUENCE_END:
+		_end_sequence()
+	else:
+		_apply_look()
+
+
+func _play(stream: AudioStream, volume: float, pitch: float) -> void:
+	var sound := AudioStreamPlayer3D.new()
+	sound.stream = stream
+	sound.bus = &"Efeitos"
+	sound.volume_db = volume
+	sound.pitch_scale = pitch
+	sound.max_distance = NEAR * 1.5
+	sound.position.y = 2.0
+	_stage.add_child(sound)
+	sound.play()
+
+
+## Quanto de uma parte já acendeu: 0 com a casa apagada, 1 fora da sequência.
+func _shown(from: float, seconds: float = PART_SECONDS) -> float:
+	return smoothstep(from, from + seconds, _lit_for) if _lit else 0.0
+
+
+## O clarão de quando a parte acende (1 no começo, 0 depois).
+func _flash(from: float) -> float:
+	return clampf(1.0 - (_lit_for - from) / FLASH_SECONDS, 0.0, 1.0) if _lit_for >= from else 0.0
+
+
+## O pó da neve que cai da porta e da tabuleta.
+func _snow_puff() -> CPUParticles3D:
+	var puff := CPUParticles3D.new()
+	puff.amount = 90
+	puff.lifetime = 1.1
+	puff.one_shot = true
+	puff.explosiveness = 0.8
+	puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	puff.emission_box_extents = Vector3(1.1, 0.35, 0.3)
+	puff.position = Vector3(0.0, 0.5, 0.6)
+	puff.direction = Vector3(0.0, 0.7, 1.0)
+	puff.spread = 60.0
+	puff.initial_velocity_min = 0.5
+	puff.initial_velocity_max = 1.8
+	puff.gravity = Vector3(0.0, -3.0, 0.0)
+	puff.scale_amount_min = 0.5
+	puff.scale_amount_max = 1.4
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.7))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	puff.color_ramp = fade
+	var flake := QuadMesh.new()
+	flake.size = Vector2.ONE * 0.34
+	var material := (_smoke.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	material.albedo_color = SNOW_PUFF_DAY.lerp(SNOW_PUFF_NIGHT, _night)
+	flake.material = material
+	puff.mesh = flake
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return puff
+
+
 # --- As duas aparências ------------------------------------------------------
 
-## Tudo o que muda na casa muda aqui: acesa ou apagada, a hora e a carga da porta.
+## Tudo o que muda na casa muda aqui: acesa ou apagada, a hora, a carga da porta e cada
+## instante da sequência da luz.
 func _apply_look() -> void:
 	var evening := maxf(_night, _windows * 0.8)
 	var boost := 1.0 + CHARGE_BOOST * _charge
-	_glass_material.emission = WINDOW_LIT_COLOR if _lit else WINDOW_EMBER_COLOR
-	_glass_material.emission_energy_multiplier = boost * (lerpf(WINDOW_DAY, WINDOW_LIT, evening) if _lit
-			else WINDOW_EMBER * evening)
+	var windows := _shown(WINDOWS_AT)
+	var flash := _flash(WINDOWS_AT)
+	_glass_material.emission = WINDOW_EMBER_COLOR.lerp(WINDOW_LIT_COLOR, windows)
+	_glass_material.emission_energy_multiplier = boost * (1.0 + FLASH_BOOST * flash) * lerpf(WINDOW_EMBER * evening,
+			lerpf(WINDOW_DAY, WINDOW_LIT, maxf(evening, flash)), windows)
 	_smoke.visible = _lit
 	_smoke.emitting = _lit
 	(_smoke.material_override as StandardMaterial3D).albedo_color = SMOKE_DAY.lerp(SMOKE_NIGHT, _night)
 	if game == null:
 		return
-	_lamp_material.albedo_color = LAMP_COLOR.darkened(0.6) if _lit else LAMP_COLD_COLOR
-	_lamp_material.emission_enabled = _lit
-	_lamp_material.emission_energy_multiplier = boost * lerpf(LAMP_GLOW_DAY, LAMP_GLOW_NIGHT, evening)
+	var lamps := _shown(LAMPS_AT)
+	flash = _flash(LAMPS_AT)
+	var lamp_boost := lamps * boost * (1.0 + FLASH_BOOST * flash)
+	_lamp_material.albedo_color = LAMP_COLD_COLOR.lerp(LAMP_COLOR.darkened(0.6), lamps)
+	_lamp_material.emission_enabled = lamps > 0.0
+	_lamp_material.emission_energy_multiplier = lamp_boost * lerpf(LAMP_GLOW_DAY, LAMP_GLOW_NIGHT, maxf(evening, flash))
 	for light: OmniLight3D in _lights:
-		light.light_energy = boost * LIGHT_ENERGY * evening
-		light.visible = _lit and evening > 0.01
-	var glow := lerpf(SIGN_GLOW_DAY, SIGN_GLOW_NIGHT, _night) if _lit else SIGN_GLOW_FROST
-	_cover_material.set_shader_parameter("frost", 0.0 if _lit else 1.0)
-	_cover_material.set_shader_parameter("glow", glow)
-	_logo_material.emission_energy_multiplier = glow if _lit else LOGO_GLOW_FROST
+		light.light_energy = lamp_boost * LIGHT_ENERGY * maxf(evening, flash)
+		light.visible = light.light_energy > 0.01
+	var sign_on := _shown(SIGN_AT)
+	var sign_boost := 1.0 + FLASH_BOOST * _flash(SIGN_AT)
+	var glow := lerpf(SIGN_GLOW_DAY, SIGN_GLOW_NIGHT, _night) * sign_boost
+	_cover_material.set_shader_parameter("frost", 1.0 - sign_on)
+	_cover_material.set_shader_parameter("glow", lerpf(SIGN_GLOW_FROST, glow, sign_on))
+	_logo_material.emission_energy_multiplier = lerpf(LOGO_GLOW_FROST, glow, sign_on)
 	for label: Label3D in _name_labels:
-		label.modulate = NAME_COLOR if _lit else NAME_COLOR_FROST
-	for snow: MultiMeshInstance3D in _door_snow:
-		snow.visible = not _lit
+		label.modulate = NAME_COLOR_FROST.lerp(NAME_COLOR, sign_on)
+	_apply_snow(_shown(SNOW_AT, SNOW_SECONDS))
+
+
+## "fallen": 0 = a neve está lá; 1 = caiu. O monte da porta afunda e se espalha para os lados
+## (para a frente, ele sairia do lugar da casa); o friso da tabuleta cai até o chão.
+func _apply_snow(fallen: float) -> void:
+	for snow: MeshInstance3D in _door_snow:
+		snow.visible = fallen < 1.0
+	_door_snow[0].scale = DOOR_SNOW * Vector3(1.0 + 0.3 * fallen, maxf(1.0 - fallen, 0.01), 1.0)
+	_door_snow[1].position.y = _sign_top() * (1.0 - fallen * fallen)
 
 
 func _make_materials() -> void:
@@ -388,34 +596,78 @@ func _build_collision() -> void:
 	add_child(body)
 
 
-# --- O que diz qual é o jogo -------------------------------------------------
+# --- O que é do morador ------------------------------------------------------
+
+func _build_resident() -> void:
+	_build_sign()
+	_build_plaque()
+	_build_lamps()
+	_build_door_snow()
+	build_portal()
+	if installable:
+		portal.hand_point.position = Vector3(HANDLE.x, HANDLE.y, HANDLE.z - PORTAL_FROM_WALL)
+		_lit = portal.get_state() == GamePortal.State.READY
+
+
+## O portal sai da cena na hora (e não no fim do quadro): a busca e os amigos perguntam ao
+## grupo dele, e o jogo novo não pode ter o vizinho antigo na mesma porta.
+func _clear_resident() -> void:
+	for node: Node in _resident_nodes + ([portal] if portal != null else []):
+		remove_child(node)
+		node.queue_free()
+	if portal != null:
+		portal.charge_changed.disconnect(_on_portal_charge)
+		portal.state_changed.disconnect(_on_portal_state)
+	portal = null
+	_cover = null
+	_charge = 0.0
+	_resident_nodes.clear()
+	_name_labels.clear()
+	_lights.clear()
+	_door_snow.clear()
+	if installable:
+		_lit = true  # a casa de cenário parece habitada
+
+
+func _own(node: Node3D) -> void:
+	add_child(node)
+	_resident_nodes.append(node)
+
+
+## Uma peça do morador. A miúda some de longe, como as do lote da vila.
+func _own_mesh(mesh: Mesh, place: Transform3D, material: Material = null) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.transform = place
+	node.material_override = material
+	var reach: Vector3 = mesh.get_aabb().size * place.basis.get_scale()
+	if reach[reach.max_axis_index()] < VillageKit.DETAIL_SIZE:
+		node.visibility_range_end = VillageKit.DETAIL_RANGE
+	_own(node)
+	return node
+
 
 func _build_sign() -> void:
 	var wall := Transform3D(Basis.IDENTITY, Vector3(_sign_x, 0.0, walls.y / 2.0))
-	batch.add_mesh(_sign_mesh(), _place * wall)
+	_own_mesh(_sign_mesh(), wall)
 	var middle := wall * Transform3D(Basis.IDENTITY, _sign_center())
-	_cover = MeshInstance3D.new()
-	_cover.name = "Cover"
-	_cover.mesh = _cover_mesh()
-	_cover.transform = middle
-	_cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_cover.visible = false
 	_cover_material = ShaderMaterial.new()
 	_cover_material.shader = SIGN_SHADER
-	_cover.material_override = _cover_material
-	add_child(_cover)
+	_cover = _own_mesh(_cover_mesh(), middle, _cover_material)
+	_cover.name = "Cover"
+	_cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cover.visible = false
 	# Sem a capa ainda (ou jogo sem capa): o nome, dos dois lados da madeira.
 	for turn: float in [-PI / 2.0, PI / 2.0]:
 		_add_name(middle * Transform3D(Basis(Vector3.UP, turn), Vector3(signf(turn) * 0.05, 0.0, 0.0)), COVER_SIZE * 0.9)
 
-	GameArt.art_ready.connect(_on_art_ready)
 	var art := GameArt.get_art(game.app_id)
 	if art != null:
 		_on_art_ready(game.app_id, art)
 
 
 func _on_art_ready(app_id: int, texture: Texture2D) -> void:
-	if app_id != game.app_id:
+	if game == null or app_id != game.app_id:
 		return
 	_cover_material.set_shader_parameter("art", texture)
 	_cover.visible = true
@@ -426,7 +678,7 @@ func _on_art_ready(app_id: int, texture: Texture2D) -> void:
 ## A placa em cima da porta: o logo do jogo ou, sem logo, o nome escrito.
 func _build_plaque() -> void:
 	var spot := Transform3D(Basis.IDENTITY, Vector3(_door_x, PLAQUE_Y, walls.y / 2.0))
-	batch.add_mesh(_plaque_mesh(), _place * spot)
+	_own_mesh(_plaque_mesh(), spot)
 	var front := spot * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.205))
 	_logo_material = StandardMaterial3D.new()
 	var logo := GameArt.get_logo(game.app_id)
@@ -443,13 +695,9 @@ func _build_plaque() -> void:
 	var quad := QuadMesh.new()
 	var logo_size := Vector2(logo.get_size())
 	quad.size = logo_size * minf(PLAQUE_TEXT_SIZE.x / logo_size.x, PLAQUE_TEXT_SIZE.y / logo_size.y)
-	var plate := MeshInstance3D.new()
+	var plate := _own_mesh(quad, front, _logo_material)
 	plate.name = "Logo"
-	plate.mesh = quad
-	plate.material_override = _logo_material
-	plate.transform = front
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(plate)
 
 
 ## O nome do jogo escrito, no maior tamanho que cabe em "space" (m).
@@ -474,26 +722,23 @@ func _add_name(place: Transform3D, space: Vector2) -> Label3D:
 		pixel *= 0.94
 	label.pixel_size = pixel
 	label.width = space.x / pixel
-	add_child(label)
+	_own(label)
 	_name_labels.append(label)
 	return label
 
 
-## Os dois lampiões: um ao lado da porta ("side" = de que lado) e um em cima da
-## tabuleta. Sem sombra: são muitos na rua, e a luz deles é curta.
-func _build_lamps(side: float) -> void:
+## Os dois lampiões: um ao lado da porta, do lado que não tem a tabuleta, e um em cima
+## dela. Sem sombra: são muitos na rua, e a luz deles é curta.
+func _build_lamps() -> void:
 	var wall := walls.y / 2.0
-	var door_lamp := Vector3(_door_x + side, 2.62, wall + 0.42)
-	# Na casa estreita, este lugar é a quina de pedra, que sai mais da parede.
-	if absf(door_lamp.x) > walls.x / 2.0 - 0.5:
-		door_lamp.z += 0.24
 	var sign_lamp := Vector3(_sign_x, _sign_center().y + COVER_SIZE.y / 2.0 + 0.85, wall + 0.55)
-	for hook: Vector3 in [door_lamp, sign_lamp]:
+	for hook: Vector3 in [_door_lamp, sign_lamp]:
 		var place := Transform3D(Basis.from_scale(Vector3.ONE * LAMP_SCALE), hook)
-		batch.add_mesh(VillageKit.lantern(), _place * place)
+		_own_mesh(VillageKit.lantern(), place)
 		var arm := hook.z - wall + 0.04
-		batch.add_mesh(_arm_mesh(), _place * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, arm)), Vector3(hook.x, hook.y, wall)))
-		_lamp_batch.add_mesh(TrailModels.mesh("lookout/lantern", "glass"), place)
+		_own_mesh(_arm_mesh(), Transform3D(Basis.from_scale(Vector3(1.0, 1.0, arm)), Vector3(hook.x, hook.y, wall)))
+		_own_mesh(TrailModels.mesh("lookout/lantern", "glass"), place, _lamp_material).cast_shadow = \
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var light := OmniLight3D.new()
 		light.light_color = LIGHT_COLOR
 		light.omni_range = LIGHT_RANGE
@@ -504,17 +749,16 @@ func _build_lamps(side: float) -> void:
 		light.distance_fade_length = LIGHT_FADE_LENGTH
 		# Um pouco para fora: colada na parede, ela queimaria a pedra num ponto só.
 		light.position = hook + Vector3(0.0, -0.38, 0.35)
-		add_child(light)
+		_own(light)
 		_lights.append(light)
 
 
 ## A neve que ninguém varreu: um monte na porta e um friso em cima da tabuleta.
 func _build_door_snow() -> void:
 	var wall := walls.y / 2.0
-	_snow_batch.add_mesh(VillageKit.mound(), Transform3D(Basis.from_scale(DOOR_SNOW), Vector3(_door_x, 0.0, wall + 0.3)))
-	var board := _sign_center()
-	_snow_batch.add_mesh(VillageKit.mound(), Transform3D(Basis.from_scale(Vector3(0.09, 0.09, COVER_SIZE.x / 2.0 + FRAME)),
-			Vector3(_sign_x, board.y + COVER_SIZE.y / 2.0 + FRAME - 0.01, wall + board.z)))
+	_door_snow = [_own_mesh(VillageKit.mound(), Transform3D(Basis.from_scale(DOOR_SNOW), Vector3(_door_x, 0.0, wall + 0.3))),
+			_own_mesh(VillageKit.mound(), Transform3D(Basis.from_scale(Vector3(0.09, 0.09, COVER_SIZE.x / 2.0 + FRAME)),
+			Vector3(_sign_x, _sign_top(), wall + _sign_center().z)))]
 
 
 # --- A fumaça ----------------------------------------------------------------
@@ -556,9 +800,9 @@ func _build_smoke(top: Vector3) -> void:
 	_smoke = GPUParticles3D.new()
 	_smoke.name = "Smoke"
 	_smoke.amount = 36
-	_smoke.lifetime = 7.0
-	# Ao acender a casa, a fumaça já aparece subindo.
-	_smoke.preprocess = 7.0
+	_smoke.lifetime = SMOKE_SECONDS
+	# A casa que aparece acesa já tem a fumaça inteira.
+	_smoke.preprocess = SMOKE_SECONDS
 	_smoke.process_material = motion
 	var quad := QuadMesh.new()
 	_smoke.draw_pass_1 = quad
@@ -574,6 +818,11 @@ func _build_smoke(top: Vector3) -> void:
 ## O meio da capa, a partir do pé da parede.
 static func _sign_center() -> Vector3:
 	return Vector3(0.0, SIGN_BOTTOM + FRAME + COVER_SIZE.y / 2.0, SIGN_FROM_WALL + FRAME + COVER_SIZE.x / 2.0)
+
+
+## O alto da tabuleta, onde a neve se junta.
+static func _sign_top() -> float:
+	return _sign_center().y + COVER_SIZE.y / 2.0 + FRAME - 0.01
 
 
 ## A madeira da tabuleta com a moldura e, em ferro, o braço que a segura.

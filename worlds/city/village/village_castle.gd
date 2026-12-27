@@ -45,7 +45,7 @@ var _games: Array[SteamGame] = []
 var _doors: Array[Transform3D] = []
 
 
-## "games" são os jogos que ficaram sem casa, do mais jogado para o menos.
+## "games" são os jogos do disco que ficaram sem casa, do mais jogado para o menos.
 func setup(village: Village, plan: VillagePlan, games: Array[SteamGame]) -> void:
 	name = "Castle"
 	_village = village
@@ -176,9 +176,19 @@ func _build_door(index: int) -> void:
 	door.name = "Building_%d" % _games[index].app_id
 	door.game = _games[index]
 	door.category_id = _village.category_id
+	door.installable = true  # desinstalado, ele não abre: a porta pede a instalação
 	door.batch = _village.batch()
 	door.transform = _doors[index]
 	add_child(door)
+
+
+## Tira as portas dos jogos que "has_house" diz que ganharam casa: um jogo tem uma porta só. O
+## vão na pedra fica, sem nome.
+func remove_doors(has_house: Callable) -> void:
+	for door: Node in get_children():
+		if door is WallDoor and has_house.call((door as WallDoor).game.app_id):
+			remove_child(door)
+			door.queue_free()
 
 
 ## Uma porta de jogo num pedaço de muro, com o nome em cima.

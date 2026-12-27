@@ -21,9 +21,14 @@ static func capture(city: Node) -> Dictionary:
 			"sign": _pose_of(city, "DistrictSign_" + id), "stations": stations}
 		index += 1
 	var games: Dictionary = {}
+	# 26.8: a porta apagada (jogo da conta para instalar) não é um jogo da biblioteca: conta à parte.
+	var to_install: Array[int] = []
 	for portal: Node in city.get_tree().get_nodes_in_group("game_portal"):
 		var child := portal.get_parent()
 		if not city.is_ancestor_of(child) or not String(child.name).begins_with("Building_"):
+			continue
+		if portal.get_state() != portal.State.READY:
+			to_install.append(portal.app_id)
 			continue
 		# Andares e parede só existem no prédio (o arco do bioma não tem).
 		var floors: Variant = null
@@ -35,7 +40,7 @@ static func capture(city: Node) -> Dictionary:
 		games[str(child.game.app_id)] = {"district": child.category_id,
 			"shell": child.get_script().resource_path, "floors": floors,
 			"wall": wall_path, "transform": pose(child)}
-	return {"half": (data["bounds"] as Rect2).size.x / 2.0, "districts": districts, "games": games}
+	return {"half": (data["bounds"] as Rect2).size.x / 2.0, "districts": districts, "games": games, "to_install": to_install}
 
 
 static func _pose_of(city: Node, path: String) -> Array:

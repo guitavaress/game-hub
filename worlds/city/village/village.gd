@@ -8,16 +8,20 @@ extends Node3D
 ## vila, chama setup() e depois build_next() até acabar, um pedaço por vez, como na
 ## montanha. A vila fica na origem do mundo: as posições da planta valem direto.
 ##
-## As casas da beira do caminho vão em ordem: a mais perto do portão é a do jogo com
-## mais horas. Sobrou casa, ela é de cenário; sobrou jogo, ele tem uma porta na
-## muralha do castelo.
+## Quem mora em cada casa é conta do VillageResidents (26.8): os RPGs da conta, com a porta
+## acesa se o jogo está no disco e apagada se é para instalar. Sobrou casa, ela é de
+## cenário. O jogo do disco que ficou sem casa tem uma porta na muralha do castelo. A vila
+## entrega aos moradores as listas e o estado de cada download, e troca só a casa que mudou.
 ##
 ## Uso:
 ##   var village := Village.new()
 ##   add_child(village)
-##   village.setup(profile.place, half, "rpg", games, biome, "alta")
+##   village.setup(profile.place, half, "rpg", biome, "alta")
 ##   while village.build_next():
 ##       await get_tree().process_frame
+
+## Alguém ganhou, perdeu ou trocou de casa: as portas de jogo do mundo mudaram.
+signal homes_changed
 
 ## Quem procura a vila (a medida de desempenho, os testes) acha por aqui.
 const GROUP: StringName = &"village"
@@ -77,6 +81,10 @@ const STONE_TINT: Color = Color(0.80, 0.72, 0.60)
 
 const PATH_SHADER: Shader = preload("res://worlds/city/village/village_path.gdshader")
 
+## O arquivo dos moradores. Só os testes e as fotos com jogos falsos trocam, para não escrever
+## no arquivo do dono.
+static var residents_path: String = VillageResidents.PATH
+
 var category_id: String = ""
 
 var _plan: VillagePlan
@@ -84,8 +92,9 @@ var _half: float = 0.0
 var _biome: BiomeSpec
 var _level: String = "alta"
 var _amount: float = 1.0
-## Os jogos, do mais jogado para o menos.
-var _games: Array[SteamGame] = []
+var _residents: VillageResidents
+## As casas da beira do caminho já construídas, na ordem da planta.
+var _houses: Array[VillageHouse] = []
 
 ## O que falta construir, na ordem. Um passo que devolve true roda de novo.
 var _steps: Array[Callable] = []
@@ -113,7 +122,7 @@ var _windows: float = 0.0
 
 
 ## Faz as contas e prepara a construção. "half" é a borda da cidade (m).
-func setup(place: PlaceSpec, half: float, id: String, games: Array, biome: BiomeSpec, level: String) -> void:
+func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: String) -> void:
 	category_id = id
 	name = "Village_%s" % id
 	add_to_group(GROUP)
@@ -125,15 +134,14 @@ func setup(place: PlaceSpec, half: float, id: String, games: Array, biome: Biome
 	_level = level
 	_amount = GraphicsQuality.scatter_amount(level)
 	_plan = VillagePlan.create(place, half)
-	_games.assign(games)
-	_games.sort_custom(_comes_first)
+	_start_residents()
 
 	_stone = BiomeBuilder.snow_cover_material(biome, biome.path_folder, STONE_TINT, BiomeBuilder.ARCH_METERS)
 	_window_glass = _glass_material(VillageHouse.GLASS_COLOR, VillageHouse.WINDOW_LIT_COLOR)
 	_lamp_glass = _glass_material(VillageHouse.LAMP_COLOR.darkened(0.6), VillageHouse.LAMP_COLOR)
 	_castle = VillageCastle.new()
 	add_child(_castle)
-	_castle.setup(self, _plan, _games.slice(_plan.houses.size()))
+	_castle.setup(self, _plan, _homeless())
 
 	for lot: VillagePlan.Lot in _plan.houses + _plan.back_houses + ([_plan.gate, _plan.tower] as Array[VillagePlan.Lot]):
 		reserve(lot.place, lot.size)
@@ -159,6 +167,7 @@ func build_next() -> bool:
 	if not _steps[0].call():
 		_steps.pop_front()
 	if _steps.is_empty():
+		_castle.remove_doors(_has_house)  # alguém ganhou casa durante a montagem
 		_apply_night()
 	return not _steps.is_empty()
 
@@ -212,11 +221,128 @@ func _apply_night() -> void:
 		_lights[i].visible = evening > 0.01
 
 
-static func _comes_first(a: SteamGame, b: SteamGame) -> bool:
-	# A Steam responde -1 quando não sabe as horas: vale como nunca jogado.
-	var minutes_a := maxi(SteamLibrary.get_playtime_minutes(a.app_id), 0)
-	var minutes_b := maxi(SteamLibrary.get_playtime_minutes(b.app_id), 0)
-	return minutes_a > minutes_b if minutes_a != minutes_b else a.app_id < b.app_id
+# --- Os moradores -------------------------------------------------------------
+
+## Os jogos com porta na vila agora, para a cidade esperar as capas deles.
+func get_game_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for house: int in _residents.house_count():
+		if _residents.resident_of(house) > 0:
+			ids.append(_residents.resident_of(house))
+	for game: SteamGame in _homeless():
+		ids.append(game.app_id)
+	return ids
+
+
+## A ordem importa (veja o VillageResidents): as horas, a lista, os downloads em andamento
+## e, só então, os avisos.
+func _start_residents() -> void:
+	# A primeira lista vale para sempre. Sem hora nenhuma lida, ela sairia fora de ordem: a
+	# vila é montada assim mesmo, mas nada vai para o arquivo nesta sessão.
+	var hours_known: bool = SteamLibrary.get_playtime_minutes(0) >= 0
+	_residents = VillageResidents.new(_plan.houses.size(), AppConfig.is_read_only() or not hours_known, residents_path)
+	_update_residents()
+	set_process(false)
+	_residents.changed.connect(_on_residents_changed)
+	InstallWatch.state_changed.connect(_mark)
+	OwnedGames.loaded.connect(_update_residents)
+
+
+## Entrega as listas de agora: na montagem e a cada releitura da conta (o hub acordou).
+func _update_residents() -> void:
+	var disk: Array[int] = []
+	var account: Array[int] = []
+	var minutes: Dictionary[int, int] = {}
+	for game: SteamGame in OwnedGames.get_games():
+		if GameCategories.get_category_id(game.app_id) != category_id:
+			continue
+		account.append(game.app_id)
+		minutes[game.app_id] = SteamLibrary.get_playtime_minutes(game.app_id)
+		# O disco é o de agora: a lista do SteamLibrary é a de quando o hub abriu.
+		if InstallWatch.state_of(game.app_id) == InstallWatch.State.READY:
+			disk.append(game.app_id)
+	_residents.update(disk, account, OwnedGames.has_account(), minutes)
+	for app_id: int in account:
+		var state := InstallWatch.state_of(app_id)
+		if state != InstallWatch.State.READY:
+			_mark(app_id, state)
+
+
+func _mark(app_id: int, state: InstallWatch.State) -> void:
+	match state:
+		InstallWatch.State.READY:
+			_residents.mark_ready(app_id)
+		InstallWatch.State.NONE, InstallWatch.State.REQUESTED:
+			_residents.mark_absent(app_id)
+		_:
+			_residents.mark_installing(app_id)
+
+
+## Com o mundo em pausa, a troca espera: a busca aberta tem os portais na mão, e o que saísse
+## agora viraria uma linha morta na lista dela.
+func _on_residents_changed() -> void:
+	if get_tree().paused:
+		set_process(true)
+	else:
+		_settle_homes()
+
+
+## Só roda depois de uma troca que esperou a pausa acabar.
+func _process(_delta: float) -> void:
+	set_process(false)
+	_settle_homes()
+
+
+## Troca só as casas que mudaram. Primeiro todas se esvaziam: um jogo que muda de casa nunca
+## tem duas portas, nem por um instante.
+func _settle_homes() -> void:
+	var stale: Array[int] = []
+	for i: int in _houses.size():
+		var now := _houses[i].game.app_id if _houses[i].game != null else 0
+		if now != _residents.resident_of(i):
+			stale.append(i)
+			_settle(i, null)
+	for i: int in stale:
+		_settle(i, _game_of(_residents.resident_of(i)))
+	_castle.remove_doors(_has_house)
+	homes_changed.emit()
+
+
+func _has_house(app_id: int) -> bool:
+	return _residents.house_of(app_id) >= 0
+
+
+func _settle(index: int, game: SteamGame) -> void:
+	_houses[index].set_resident(game)
+	_houses[index].name = _house_name(index, game)
+
+
+func _house_name(house_seed: int, game: SteamGame) -> String:
+	return "Building_%d" % game.app_id if game != null else "SceneryHouse_%d" % house_seed
+
+
+## A ficha do jogo (null = casa de cenário). Sem a conta lida, de um morador que não está no
+## disco só se sabe o número.
+func _game_of(app_id: int) -> SteamGame:
+	if app_id <= 0:
+		return null
+	var game := OwnedGames.get_game(app_id)
+	if game == null:
+		game = SteamGame.new()
+		game.app_id = app_id
+		game.name = SteamLibrary.get_game_name(app_id)
+		if game.name.is_empty():
+			game.name = "Jogo %d" % app_id
+	return game
+
+
+## Os jogos do disco sem casa: as portas provisórias do castelo, até a 26.10.
+func _homeless() -> Array[SteamGame]:
+	var games: Array[SteamGame] = []
+	for app_id: int in _residents.castle_games():
+		if InstallWatch.state_of(app_id) == InstallWatch.State.READY:
+			games.append(_game_of(app_id))
+	return games
 
 
 # --- O que o castelo também usa ----------------------------------------------
@@ -484,7 +610,7 @@ func _build_limit(middle: Vector3, size: Vector2) -> void:
 # --- As casas ----------------------------------------------------------------
 
 func _build_house(index: int) -> void:
-	_add_house(_plan.houses[index], index, _games[index] if index < _games.size() else null)
+	_houses.append(_add_house(_plan.houses[index], index, _game_of(_residents.resident_of(index))))
 
 
 func _build_back_house(index: int) -> void:
@@ -492,20 +618,22 @@ func _build_back_house(index: int) -> void:
 
 
 ## Os andares e o jeito da casa vêm do lugar, e não do jogo.
-func _add_house(lot: VillagePlan.Lot, house_seed: int, game: SteamGame) -> void:
+func _add_house(lot: VillagePlan.Lot, house_seed: int, game: SteamGame) -> VillageHouse:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([LAYOUT_SEED, house_seed])
 	var is_narrow: bool = lot.walls().x < 6.0
 	var floors := 2 if rng.randf() < 0.65 else (1 if is_narrow else 3)
 	var house := VillageHouse.create(lot.walls(), floors, house_seed, game)
-	house.name = "Building_%d" % game.app_id if game != null else "SceneryHouse_%d" % house_seed
+	house.name = _house_name(house_seed, game)
 	house.category_id = category_id
+	house.installable = true
 	house.transform = lot.place
 	house.batch = _batch
 	add_child(house)
 	house.set_night(_night)
 	for reach: float in [0.0, 3.0]:
 		_doors.append(house.transform * (house.portal_position() + Vector3(0.0, 0.0, reach)))
+	return house
 
 
 func _build_curve_tower() -> void:
