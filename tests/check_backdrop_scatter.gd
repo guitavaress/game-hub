@@ -81,7 +81,7 @@ func _run() -> void:
 
 	_check_places(terrain, scatter, field, trail, biome, families, built)
 	_check_seated(scatter, field, biome, families, built)
-	_check_same(terrain, city, families, built)
+	await _check_same(terrain, city, families, built)
 	await _check_quality(city, families)
 
 	print("\n== com as horas falsas, a mesma encosta ==")
@@ -297,7 +297,7 @@ func _check_same(terrain, city: Node, families: Array[int], built: Dictionary) -
 	_check("outra montanha igual dá a mesma encosta", equal)
 	_check("a cidade: as paradas e os estandartes onde a conta inteira os põe", _trail_in_place(terrain, city))
 	_check_steps(_new_mountain(terrain, city), built)
-	_check_closing(_new_mountain(terrain, city))
+	await _check_closing(_new_mountain(terrain, city))
 
 
 ## Uma montanha igual à da cidade, por montar. A clareira da cabana faz parte dela (23.8).
@@ -338,13 +338,17 @@ func _check_steps(twin, built: Dictionary) -> void:
 
 
 ## O hub fecha no meio da montagem: a conta da encosta ainda roda noutra thread, e usa a montanha.
+## A saída é a do hub, queue_free(). O free() num nó que outra thread está usando a Godot recusa.
 func _check_closing(terrain) -> void:
 	root.add_child(terrain)
 	while terrain._plan_task < 0 and terrain.build_next():
 		pass
 	var running: bool = terrain._plan_task >= 0 and not WorkerThreadPool.is_task_completed(terrain._plan_task)
-	terrain.free()
-	_check("a conta da encosta roda fora da thread principal, e a montanha pode sumir no meio dela", running)
+	terrain.queue_free()
+	await process_frame
+	await process_frame
+	_check("a conta da encosta roda fora da thread principal, e a montanha pode sumir no meio dela",
+			running and not is_instance_valid(terrain))
 
 
 ## O quanto cada parte da montanha já andou.
