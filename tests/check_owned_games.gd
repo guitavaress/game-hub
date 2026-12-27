@@ -434,7 +434,8 @@ func _check_city() -> void:
 	var city := await _open_city()
 	var home: Node = city.get_home()
 	_check("os %d RPGs sem tags na loja têm o prédio no RPG" % untagged.size(), untagged.size() == 5
-			and untagged.all(func(id: int) -> bool: return city.get_node("Building_%d" % id).category_id == "rpg"))
+			and untagged.all(func(id: int) -> bool: return _shells(city).any(
+				func(shell: Node) -> bool: return shell.game.app_id == id and shell.category_id == "rpg")))
 	_check("o prédio e o GameCategories dizem o mesmo bairro, nos 33", _wrong_buildings(city, 33).is_empty())
 	var wall: Array = _in_home(home, "stats_wall").get_stats()["districts"]
 	_check("o quadro da casa também", wall.any(func(entry: Dictionary) -> bool: return entry["id"] == "rpg" and entry["games"] == 5))
@@ -501,14 +502,19 @@ func _is_open(city: Node) -> bool:
 func _wrong_buildings(city: Node, count: int) -> Array[String]:
 	var wrong: Array[String] = []
 	var total := 0
-	for child in city.get_children():
-		if String(child.name).begins_with("Building_"):
-			total += 1
-			if child.category_id != root.get_node("GameCategories").get_category_id(child.game.app_id):
-				wrong.append(String(child.name))
+	for child in _shells(city):
+		total += 1
+		if child.category_id != root.get_node("GameCategories").get_category_id(child.game.app_id):
+			wrong.append(String(child.name))
 	if total != count:
 		wrong.append("são %d prédios" % total)
 	return wrong
+
+
+## A casca de cada jogo, na grade ou na vila do RPG (26.5): pelo grupo das portas.
+func _shells(city: Node) -> Array:
+	return get_nodes_in_group("game_portal").filter(func(p: Node) -> bool: return city.is_ancestor_of(p)) \
+			.map(func(p: Node) -> Node: return p.get_parent())
 
 
 func _in_home(home: Node, group: String) -> Node:

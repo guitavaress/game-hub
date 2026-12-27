@@ -455,6 +455,13 @@ func _windows_are(city: Node, want: float) -> bool:
 	for node: Node in get_nodes_in_group("city_windows"):
 		if not city.is_ancestor_of(node):
 			continue
+		# A vila e as casas dela (26.5) não têm a parede do prédio: guardam o valor em
+		# _windows (o brilho do vidro com ele: check_village_house).
+		if "_windows" in node:
+			if absf(float(node.get("_windows")) - want) > 0.006:
+				return false
+			count += 1
+			continue
 		# (sem citar a classe HomeTower: ela compilaria antes dos autoloads)
 		var material: ShaderMaterial = node.get("_core_material" if "_core_material" in node else "_walls_material")
 		if absf(float(material.get_shader_parameter("windows_on")) - want) > 0.006:

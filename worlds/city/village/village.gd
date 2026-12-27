@@ -1,0 +1,688 @@
+class_name Village
+extends Node3D
+## A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre a
+## mureta e a montanha. Um portão, um caminho em curva com lampiões, as casas dos
+## jogos, as de cenário, a mata e o castelo (VillageCastle).
+##
+## Onde cada coisa fica é conta do VillagePlan; aqui se constrói. A cidade cria a
+## vila, chama setup() e depois build_next() até acabar, um pedaço por vez, como na
+## montanha. A vila fica na origem do mundo: as posições da planta valem direto.
+##
+## As casas da beira do caminho vão em ordem: a mais perto do portão é a do jogo com
+## mais horas. Sobrou casa, ela é de cenário; sobrou jogo, ele tem uma porta na
+## muralha do castelo.
+##
+## Uso:
+##   var village := Village.new()
+##   add_child(village)
+##   village.setup(profile.place, half, "rpg", games, biome, "alta")
+##   while village.build_next():
+##       await get_tree().process_frame
+
+## Quem procura a vila (a medida de desempenho, os testes) acha por aqui.
+const GROUP: StringName = &"village"
+
+## O topo do chão da vila: o mesmo das ruas cobertas de neve (BiomeBuilder.COVER_TOP).
+const GROUND_TOP: float = 0.02
+## O caminho fica 1 cm acima dele: o bastante para um não brigar com o outro.
+const PATH_TOP: float = 0.03
+## O caminho, com as beiradas que somem na neve; no fim, ele afina até a trilha (m).
+const PATH_DRAWN: float = 7.8
+const PATH_END: float = 3.6
+const PATH_TAPER: float = 9.0
+## A neve do chão escurece até a cor do chão de fora nesta faixa (m).
+const SNOW_FADE: float = 24.0
+## O vão da mureta, entre as duas torres do portão (m).
+const GATE_OPENING: float = 8.4
+const GATE_TOWER_X: float = 6.4
+const GATE_BEAM_Y: float = 5.2
+
+## A mureta de pedra em volta da vila: o meio dela, de cada lado, e o tamanho (m).
+const LIMIT_X: float = 62.0
+const LIMIT_WALL: Vector2 = Vector2(0.7, 1.1)
+## A parede invisível em cima dela, alta demais para pular.
+const LIMIT_BARRIER: float = 4.0
+
+## Os lampiões da rua: um a cada tanto, alternando os lados (m).
+const LAMP_SPACING: float = 9.5
+const LAMP_FROM_PATH: float = 3.4
+## No largo eles ficam mais longe: da praça se vê o portão e o castelo entre eles.
+const LAMP_FROM_PATH_YARD: float = 7.5
+const LAMP_HEIGHT: float = 3.0
+## Nenhum poste na frente de uma porta de jogo, nem onde se reaparece (m).
+const LAMP_DOOR_GAP: float = 2.2
+const LAMP_ENERGY: float = 3.4
+const LAMP_RANGE: float = 11.0
+const WOOD_TINT: Color = Color(0.55, 0.38, 0.26)
+
+## A mata: uma árvore por quadrado deste lado (m), sorteada dentro dele.
+const FOREST_STEP: float = 5.0
+## Até onde ela vai, para fora da mureta de pedra, ficando mais rala (m do meio).
+const FOREST_REACH: float = 112.0
+## Quantos metros da mata entram por chamada: uma fileira de células do TreeModel.
+const FOREST_ROW: float = 32.0
+const TREE_PATH_GAP: float = 7.5
+## Os pinheiros do largo: poucos, no começo e nas beiradas, para não tampar o castelo
+## de quem olha da praça (m).
+const YARD_TREE_X: float = 12.8
+const YARD_TREE_STEP: float = 11.0
+const YARD_TREE_ROWS: int = 2
+const YARD_CLEAR: float = 22.0
+## Miudezas na beira do caminho, na Alta.
+const CRATES: int = 26
+const WAGONS: int = 2
+const LAYOUT_SEED: int = 2026
+## A pedra das caixas (ameias, mureta), perto do bege das paredes do kit.
+const STONE_TINT: Color = Color(0.80, 0.72, 0.60)
+
+const PATH_SHADER: Shader = preload("res://worlds/city/village/village_path.gdshader")
+
+var category_id: String = ""
+
+var _plan: VillagePlan
+var _half: float = 0.0
+var _biome: BiomeSpec
+var _level: String = "alta"
+var _amount: float = 1.0
+## Os jogos, do mais jogado para o menos.
+var _games: Array[SteamGame] = []
+
+## O que falta construir, na ordem. Um passo que devolve true roda de novo.
+var _steps: Array[Callable] = []
+var _batch: VillageKit.Batch = VillageKit.Batch.new()
+## Os vidros das janelas das torres e os dos lampiões, que acendem com a hora.
+var _window_batch: VillageKit.Batch = VillageKit.Batch.new()
+var _lamp_batch: VillageKit.Batch = VillageKit.Batch.new()
+var _window_glass: StandardMaterial3D
+var _lamp_glass: StandardMaterial3D
+var _stone: Material
+var _trees: TreeModel
+var _body: StaticBody3D
+var _castle: VillageCastle
+## Quem ocupa o chão: [o inverso do lugar, metade do tamanho]. A mata não entra.
+var _taken: Array[Array] = []
+var _lamp_spots: Array[Vector3] = []
+var _props: Array[Vector3] = []
+## As portas das casas e onde o jogador reaparece em cada uma.
+var _doors: Array[Vector3] = []
+var _lights: Array[OmniLight3D] = []
+## A energia de cada luz à noite, na ordem de _lights.
+var _energies: PackedFloat32Array = PackedFloat32Array()
+var _night: float = 0.0
+var _windows: float = 0.0
+
+
+## Faz as contas e prepara a construção. "half" é a borda da cidade (m).
+func setup(place: PlaceSpec, half: float, id: String, games: Array, biome: BiomeSpec, level: String) -> void:
+	category_id = id
+	name = "Village_%s" % id
+	add_to_group(GROUP)
+	add_to_group("city_night")
+	add_to_group("city_windows")
+	add_to_group(DistrictLandmark.KEEP_OUT_GROUP)
+	_half = half
+	_biome = biome
+	_level = level
+	_amount = GraphicsQuality.scatter_amount(level)
+	_plan = VillagePlan.create(place, half)
+	_games.assign(games)
+	_games.sort_custom(_comes_first)
+
+	_stone = BiomeBuilder.snow_cover_material(biome, biome.path_folder, STONE_TINT, BiomeBuilder.ARCH_METERS)
+	_window_glass = _glass_material(VillageHouse.GLASS_COLOR, VillageHouse.WINDOW_LIT_COLOR)
+	_lamp_glass = _glass_material(VillageHouse.LAMP_COLOR.darkened(0.6), VillageHouse.LAMP_COLOR)
+	_castle = VillageCastle.new()
+	add_child(_castle)
+	_castle.setup(self, _plan, _games.slice(_plan.houses.size()))
+
+	for lot: VillagePlan.Lot in _plan.houses + _plan.back_houses + ([_plan.gate, _plan.tower] as Array[VillagePlan.Lot]):
+		reserve(lot.place, lot.size)
+
+	_steps = [_build_ground, _build_path, _build_gate, _build_limits]
+	for i: int in _plan.houses.size():
+		_steps.append(_build_house.bind(i))
+	for i: int in _plan.back_houses.size():
+		_steps.append(_build_back_house.bind(i))
+	_steps.append(_build_curve_tower)
+	_steps.append_array(_castle.steps())
+	_steps.append_array([_build_lamps, _build_props, _build_batches] as Array[Callable])
+	var row := -_half + YARD_CLEAR
+	while row > _plan.trail_start.z:
+		_steps.append(_build_forest.bind(row))
+		row -= FOREST_ROW
+
+
+## Constrói o próximo pedaço. Falso quando acabou.
+func build_next() -> bool:
+	if _steps.is_empty():
+		return false
+	if not _steps[0].call():
+		_steps.pop_front()
+	if _steps.is_empty():
+		_apply_night()
+	return not _steps.is_empty()
+
+
+func get_plan() -> VillagePlan:
+	return _plan
+
+
+## Onde a mureta da cidade se abre: um retângulo no chão, no meio do portão.
+func get_openings() -> Array[Rect2]:
+	return [Rect2(-GATE_OPENING / 2.0, -_half - 1.0, GATE_OPENING, 2.0)]
+
+
+## O meio do largo fica livre das árvores que a cidade espalha (o grupo
+## scatter_keep_out): por ali passa o caminho e, da praça, se vê o castelo.
+func footprint() -> Rect2:
+	return Rect2(-YARD_TREE_X, -_half, YARD_TREE_X * 2.0, _half + VillagePlan.PATH_START_Z)
+
+
+## Os pés dos lampiões da rua.
+func get_lamp_spots() -> Array[Vector3]:
+	return _lamp_spots
+
+
+func get_trees() -> TreeModel:
+	return _trees
+
+
+func get_castle() -> VillageCastle:
+	return _castle
+
+
+## 0 = dia, 1 = noite.
+func set_night(night: float) -> void:
+	_night = clampf(night, 0.0, 1.0)
+	_apply_night()
+
+
+## Quanto das janelas da cidade está aceso: começa antes da noite.
+func set_windows(amount: float) -> void:
+	_windows = clampf(amount, 0.0, 1.0)
+	_apply_night()
+
+
+func _apply_night() -> void:
+	var evening := maxf(_night, _windows * 0.8)
+	_window_glass.emission_energy_multiplier = lerpf(VillageHouse.WINDOW_DAY, VillageHouse.WINDOW_LIT, evening)
+	_lamp_glass.emission_energy_multiplier = lerpf(VillageHouse.LAMP_GLOW_DAY, VillageHouse.LAMP_GLOW_NIGHT, evening)
+	for i: int in _lights.size():
+		_lights[i].light_energy = _energies[i] * evening
+		_lights[i].visible = evening > 0.01
+
+
+static func _comes_first(a: SteamGame, b: SteamGame) -> bool:
+	# A Steam responde -1 quando não sabe as horas: vale como nunca jogado.
+	var minutes_a := maxi(SteamLibrary.get_playtime_minutes(a.app_id), 0)
+	var minutes_b := maxi(SteamLibrary.get_playtime_minutes(b.app_id), 0)
+	return minutes_a > minutes_b if minutes_a != minutes_b else a.app_id < b.app_id
+
+
+# --- O que o castelo também usa ----------------------------------------------
+
+func batch() -> VillageKit.Batch:
+	return _batch
+
+
+## A pedra com neve por cima, para as caixas (ameias, vigas, a mureta).
+func stone() -> Material:
+	return _stone
+
+
+## Uma torre quadrada de dois módulos de lado, com janelas estreitas nos andares
+## ímpares e o telhado em ponta. "scale" aumenta a pedra junto.
+func add_tower(place: Transform3D, floors: int, tower_scale: float = 1.0) -> void:
+	var scaled := place * Transform3D(Basis.from_scale(Vector3.ONE * tower_scale), Vector3.ZERO)
+	for level: int in floors:
+		for side: int in 4:
+			var wall := scaled * Transform3D(Basis(Vector3.UP, side * PI / 2.0), Vector3(0.0, level * VillageKit.FLOOR_HEIGHT, 0.0))
+			for x: float in [-1.0, 1.0]:
+				var module := wall * Transform3D(Basis.IDENTITY, Vector3(x, 0.0, VillageKit.MODULE))
+				if level % 2 == 1 and x > 0.0:
+					add_window(module)
+				else:
+					_batch.add(&"Wall_UnevenBrick_Straight", module)
+		for corner: int in 4:
+			var spot := Vector2(1.0, 1.0).rotated(-corner * PI / 2.0) * VillageKit.MODULE
+			_batch.add(&"Corner_ExteriorWide_Brick", scaled * Transform3D(Basis(Vector3.UP, (corner - 1) * PI / 2.0),
+					Vector3(spot.x, level * VillageKit.FLOOR_HEIGHT, spot.y)))
+	var height := floors * VillageKit.FLOOR_HEIGHT
+	_batch.add(&"Roof_Tower_RoundTiles", scaled * Transform3D(Basis.IDENTITY, Vector3(0.0, height, 0.0)))
+	var side_length := (VillageKit.MODULE * 2.0 + 0.3) * tower_scale
+	add_solid(place * Transform3D(Basis.IDENTITY, Vector3(0.0, height * tower_scale / 2.0, 0.0)),
+			Vector3(side_length, height * tower_scale, side_length))
+
+
+## Um módulo de parede com a janela estreita, que acende à noite.
+func add_window(module: Transform3D) -> void:
+	_batch.add(&"Wall_UnevenBrick_Window_Thin_Round", module)
+	_batch.add(&"Window_Thin_Round1", module)
+	_window_batch.add_mesh(VillageKit.glass(&"Window_Thin_Round1"), module)
+
+
+## Uma caixa de pedra (ou de outro material), com o meio em "place".
+func add_block(place: Transform3D, size: Vector3, material: Material = null) -> void:
+	_batch.add_mesh(cube(material if material != null else _stone), place * Transform3D(Basis.from_scale(size), Vector3.ZERO))
+
+
+## Um corpo que ninguém atravessa, com o meio em "place".
+func add_solid(place: Transform3D, size: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.transform = place
+	_solids().add_child(shape)
+
+
+## Um lampião pendurado em "hook", com a luz dele. Sem sombra e de alcance curto.
+func add_lantern(hook: Transform3D, energy: float, reach: float, lantern_scale: float = VillageHouse.LAMP_SCALE) -> void:
+	var place := hook * Transform3D(Basis.from_scale(Vector3.ONE * lantern_scale), Vector3.ZERO)
+	_batch.add_mesh(VillageKit.lantern(), place)
+	_lamp_batch.add_mesh(TrailModels.mesh("lookout/lantern", "glass"), place)
+	var light := OmniLight3D.new()
+	light.light_color = VillageHouse.LIGHT_COLOR
+	light.omni_range = reach
+	light.omni_attenuation = 1.3
+	light.shadow_enabled = false
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = VillageHouse.LIGHT_FADE_BEGIN
+	light.distance_fade_length = VillageHouse.LIGHT_FADE_LENGTH
+	light.position = hook * Vector3(0.0, -0.35 * lantern_scale, 0.05)
+	add_child(light)
+	_lights.append(light)
+	_energies.append(energy)
+
+
+func wood() -> Material:
+	return CityDecor.pbr_material("Wood049", 0.9, WOOD_TINT)
+
+
+## Marca um pedaço de chão como ocupado ("size" = x e z): a mata não entra nele.
+func reserve(place: Transform3D, size: Vector2) -> void:
+	_taken.append([place.affine_inverse(), size / 2.0])
+
+
+func _solids() -> StaticBody3D:
+	if _body == null:
+		_body = StaticBody3D.new()
+		_body.name = "Solids"
+		add_child(_body)
+	return _body
+
+
+## Um cubo de 1 m do material: as caixas são cópias dele, esticadas.
+static func cube(material: Material) -> Mesh:
+	if not _cubes.has(material):
+		_cubes[material] = VillageKit.boxes([[material, [VillageKit.box(Vector3.ZERO, Vector3.ONE)]]])
+	return _cubes[material]
+
+
+static var _cubes: Dictionary[Material, Mesh] = {}
+
+
+static func _glass_material(albedo: Color, glow: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = albedo
+	material.roughness = 0.1
+	material.emission_enabled = true
+	material.emission = glow
+	return material
+
+
+# --- O chão ------------------------------------------------------------------
+
+## A neve da mureta até a montanha, abrindo para os lados como ela, com colisão e a
+## marca dos passos. Nas pontas, a cor chega à do chão de fora: sem corte reto.
+func _build_ground() -> void:
+	var near_z := -_half
+	var far_z := _plan.trail_start.z
+	var near_x := maxf(_half, FOREST_REACH)
+	var far_x := -far_z
+	var dark := CitySkyline.OUTSKIRTS_COLOR
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Cada coluna: o x perto da cidade, o x lá no fundo, a cor na linha da mureta (só
+	# a frente da cidade é branca nela) e a cor no resto.
+	var columns: Array[Array] = [
+		[-near_x - SNOW_FADE, -far_x - SNOW_FADE, dark, dark], [-near_x, -far_x, dark, Color.WHITE],
+		[-_half - 1.0, -_half - 1.0, Color.WHITE, Color.WHITE], [_half + 1.0, _half + 1.0, Color.WHITE, Color.WHITE],
+		[near_x, far_x, dark, Color.WHITE], [near_x + SNOW_FADE, far_x + SNOW_FADE, dark, dark]]
+	var rows: Array[float] = [0.0, SNOW_FADE / (near_z - far_z), 1.0]
+	for column: Array in columns:
+		for row: float in rows:
+			tool.set_normal(Vector3.UP)
+			tool.set_color(column[2] if row == 0.0 else column[3])
+			tool.add_vertex(Vector3(lerpf(column[0], column[1], row), GROUND_TOP, lerpf(near_z, far_z, row)))
+	for i: int in columns.size() - 1:
+		for j: int in rows.size() - 1:
+			for index: int in [0, 1, 3, 3, 1, 4]:
+				tool.add_index(i * 3 + j + index)
+	var snow := BiomeBuilder.ground_material(_biome).duplicate() as StandardMaterial3D
+	snow.vertex_color_use_as_albedo = true
+	var ground := MeshInstance3D.new()
+	ground.name = "Snow"
+	ground.mesh = tool.commit()
+	ground.material_override = snow
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
+
+	var body := StaticBody3D.new()
+	body.name = "Ground"
+	if not _biome.footstep.is_empty():
+		body.set_meta("footstep", _biome.footstep)
+	var box := BoxShape3D.new()
+	box.size = Vector3(_plan.area.size.x, 1.0, _plan.area.size.y)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = Vector3(0.0, GROUND_TOP - 0.5, _plan.area.get_center().y)
+	body.add_child(shape)
+	add_child(body)
+
+
+## Uma fita de pedra que segue a curva, do largo até a trilha.
+func _build_path() -> void:
+	var length := _plan.path.get_baked_length()
+	var rows := ceili(length)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in rows + 1:
+		var along := length * i / rows
+		var at := _plan.path.sample_baked(along)
+		var out := _heading(along).cross(Vector3.UP)
+		var width := lerpf(PATH_END, PATH_DRAWN, smoothstep(0.0, PATH_TAPER, length - along))
+		for side: int in 2:
+			tool.set_normal(Vector3.UP)
+			tool.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
+			tool.set_uv(Vector2(side, along))
+			tool.add_vertex(at + out * width * (0.5 - side) + Vector3.UP * PATH_TOP)
+	for i: int in rows:
+		for index: int in [0, 1, 2, 1, 3, 2]:
+			tool.add_index(i * 2 + index)
+	var stones := CityDecor.pbr_textures(_biome.path_folder)
+	var material := ShaderMaterial.new()
+	material.shader = PATH_SHADER
+	material.set_shader_parameter("stone_albedo", stones["albedo"])
+	material.set_shader_parameter("stone_normal", stones["normal"])
+	material.set_shader_parameter("stone_tint", _biome.path_tint)
+	material.set_shader_parameter("snow_albedo", CityDecor.pbr_textures(_biome.ground_folder)["albedo"])
+	material.set_shader_parameter("snow_tint", BiomeBuilder.snow_tint(_biome.ground_tint))
+	material.set_shader_parameter("snow_meters", _biome.ground_meters)
+	var path := MeshInstance3D.new()
+	path.name = "Path"
+	path.mesh = tool.commit()
+	path.material_override = material
+	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(path)
+
+
+## Para onde o caminho vai, a "along" metros do começo.
+func _heading(along: float) -> Vector3:
+	var length := _plan.path.get_baked_length()
+	return (_plan.path.sample_baked(minf(along + 0.5, length)) - _plan.path.sample_baked(maxf(along - 0.5, 0.0))).normalized()
+
+
+## Um lugar ao lado do caminho, com a frente (+Z) virada para ele. "side" 1 = leste.
+func _beside(along: float, side: float, distance: float) -> Transform3D:
+	var away := _heading(along).cross(Vector3.UP) * side
+	return Transform3D(Basis(Vector3.UP, atan2(-away.x, -away.z)), _plan.path.sample_baked(along) + away * distance)
+
+
+# --- O portão e os limites ---------------------------------------------------
+
+func _build_gate() -> void:
+	var gate := _plan.gate.place
+	var banners: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0]:
+		var foot := gate * Transform3D(Basis.IDENTITY, Vector3(side * GATE_TOWER_X, 0.0, 0.0))
+		add_tower(foot, 2)
+		add_lantern(gate * Transform3D(Basis.IDENTITY, Vector3(side * 3.6, GATE_BEAM_Y - 0.3, 0.0)), LAMP_ENERGY, 12.0)
+		# Um estandarte para quem chega e outro para quem sai.
+		for front: float in [0.0, PI]:
+			banners.append(foot * Transform3D(Basis(Vector3.UP, front), Vector3.ZERO)
+					* Transform3D(Basis.IDENTITY, Vector3(0.0, 4.9, VillageKit.MODULE + 0.1)))
+	add_block(gate * Transform3D(Basis.IDENTITY, Vector3(0.0, GATE_BEAM_Y, 0.0)), Vector3(9.4, 0.45, 0.5), wood())
+	add_block(gate * Transform3D(Basis.IDENTITY, Vector3(0.0, GATE_BEAM_Y + 0.3, 0.0)), Vector3(9.6, 0.16, 0.8), VillageKit.snow_material())
+	add_banners(banners, "GateBanners")
+
+
+func add_banners(spots: Array[Transform3D], node_name: String) -> void:
+	var banners := RpgBanners.new()
+	banners.name = node_name
+	banners.category_id = category_id
+	banners.spots = spots
+	add_child(banners)
+
+
+## A mureta de pedra dos dois lados e no fundo, com o vão da trilha: o limite da
+## vila se vê. Em cima dela, uma parede invisível, como na mureta da cidade.
+func _build_limits() -> void:
+	var far_z := _plan.trail_start.z
+	var middle := (-_half + far_z) / 2.0
+	var length := -_half - far_z
+	for side: float in [-1.0, 1.0]:
+		_build_limit(Vector3(side * LIMIT_X, 0.0, middle), Vector2(LIMIT_WALL.x, length))
+		var from := TrailDressing.WALL_OFFSET
+		var width := LIMIT_X + LIMIT_WALL.x / 2.0 - from
+		_build_limit(Vector3(side * (from + width / 2.0), 0.0, far_z + LIMIT_WALL.x / 2.0), Vector2(width, LIMIT_WALL.x))
+
+
+func _build_limit(middle: Vector3, size: Vector2) -> void:
+	# Em pedaços: uma caixa só, de 180 m, nunca sairia da tela.
+	var along := Vector3(0.0, 0.0, 1.0) if size.y > size.x else Vector3(1.0, 0.0, 0.0)
+	var length := maxf(size.x, size.y)
+	var pieces := ceili(length / VillageKit.CELL)
+	for i: int in pieces:
+		var piece := Vector3(size.x, LIMIT_WALL.y, size.y)
+		piece[along.max_axis_index()] = length / pieces
+		var at := middle + along * ((i + 0.5) / pieces - 0.5) * length
+		add_block(Transform3D(Basis.IDENTITY, at + Vector3.UP * LIMIT_WALL.y / 2.0), piece)
+	add_solid(Transform3D(Basis.IDENTITY, middle + Vector3.UP * LIMIT_BARRIER / 2.0), Vector3(size.x, LIMIT_BARRIER, size.y))
+
+
+# --- As casas ----------------------------------------------------------------
+
+func _build_house(index: int) -> void:
+	_add_house(_plan.houses[index], index, _games[index] if index < _games.size() else null)
+
+
+func _build_back_house(index: int) -> void:
+	_add_house(_plan.back_houses[index], 100 + index, null)
+
+
+## Os andares e o jeito da casa vêm do lugar, e não do jogo.
+func _add_house(lot: VillagePlan.Lot, house_seed: int, game: SteamGame) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([LAYOUT_SEED, house_seed])
+	var is_narrow: bool = lot.walls().x < 6.0
+	var floors := 2 if rng.randf() < 0.65 else (1 if is_narrow else 3)
+	var house := VillageHouse.create(lot.walls(), floors, house_seed, game)
+	house.name = "Building_%d" % game.app_id if game != null else "SceneryHouse_%d" % house_seed
+	house.category_id = category_id
+	house.transform = lot.place
+	house.batch = _batch
+	add_child(house)
+	house.set_night(_night)
+	for reach: float in [0.0, 3.0]:
+		_doors.append(house.transform * (house.portal_position() + Vector3(0.0, 0.0, reach)))
+
+
+func _build_curve_tower() -> void:
+	add_tower(_plan.tower.place, 6)
+
+
+# --- A rua -------------------------------------------------------------------
+
+func _build_lamps() -> void:
+	var along := LAMP_SPACING / 2.0
+	var side := 1.0
+	# Na Leve, metade dos postes dá luz; os outros só brilham.
+	var lit_step := 2 if _level == "leve" else 1
+	var index := 0
+	while along < _plan.castle.offset - VillagePlan.CASTLE_SIZE.y / 2.0 - 2.0:
+		var foot := _beside(along, side, LAMP_FROM_PATH_YARD if along < _plan.gate.offset - 8.0 else LAMP_FROM_PATH)
+		if absf(along - _plan.gate.offset) < VillagePlan.GATE_SIZE.y or _near_any(foot.origin, _doors, LAMP_DOOR_GAP):
+			along += 1.0
+			continue
+		_lamp_spots.append(foot.origin)
+		add_block(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT / 2.0, 0.0)), Vector3(0.15, LAMP_HEIGHT, 0.15), wood())
+		add_block(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.12, 0.3)), Vector3(0.10, 0.10, 0.75), wood())
+		add_lantern(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.17, 0.55)),
+				LAMP_ENERGY if index % lit_step == 0 else 0.0, LAMP_RANGE)
+		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT / 2.0, 0.0)), Vector3(0.2, LAMP_HEIGHT, 0.2))
+		along += LAMP_SPACING
+		side = -side
+		index += 1
+
+
+static func _near_any(point: Vector3, others: Array[Vector3], distance: float) -> bool:
+	return others.any(func(other: Vector3) -> bool: return point.distance_to(other) < distance)
+
+
+## Caixotes encostados na frente das casas, longe da porta, e uma carroça ou outra na
+## beira do caminho. Menos na Média e na Leve.
+func _build_props() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = LAYOUT_SEED
+	for i: int in roundi(CRATES * _amount):
+		var lot := _plan.houses[rng.randi_range(0, _plan.houses.size() - 1)]
+		var walls := lot.walls()
+		var size := rng.randf_range(0.6, 0.85)
+		var foot := lot.place * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)),
+				Vector3((1.0 if i % 2 == 0 else -1.0) * (walls.x / 2.0 - 0.5), 0.0, walls.y / 2.0 + 0.75))
+		if _is_busy(foot.origin, 1.6):
+			continue
+		_props.append(foot.origin)
+		_batch.add(&"Prop_Crate", foot * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
+		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, size * 0.53, 0.0)), Vector3.ONE * size * 1.08)
+	var wagons := 0
+	var along := _plan.gate.offset + 12.0
+	while wagons < WAGONS and along < _plan.castle.offset - 14.0:
+		var foot := _beside(along, 1.0 if wagons % 2 == 0 else -1.0, VillagePlan.PATH_WIDTH / 2.0 + 1.3)
+		along += 1.5
+		if _is_busy(foot * Vector3(1.1, 0.0, 0.0), 3.9) or _is_taken(Vector2(foot.origin.x, foot.origin.z), 1.8):
+			continue
+		_props.append(foot.origin)
+		foot.basis = foot.basis * Basis(Vector3.UP, PI / 2.0)
+		_batch.add(&"Prop_Wagon", foot)
+		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, -1.1)), Vector3(1.9, 1.0, 4.0))
+		wagons += 1
+		along += 30.0
+
+
+## Tem porta, lampião ou enfeite a menos de "distance" m?
+func _is_busy(point: Vector3, distance: float) -> bool:
+	return _near_any(point, _doors, distance) or _near_any(point, _lamp_spots, distance) or _near_any(point, _props, distance)
+
+
+## Vira nós o que as casas, o castelo e a rua juntaram, uma malha por chamada.
+func _build_batches() -> bool:
+	if not _batch.build_mesh(self).is_empty():
+		return true
+	for glass: Array in [[_window_batch, _window_glass], [_lamp_batch, _lamp_glass]]:
+		for pane: MultiMeshInstance3D in (glass[0] as VillageKit.Batch).build(self):
+			pane.material_override = glass[1]
+			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return false
+
+
+# --- A mata ------------------------------------------------------------------
+
+## Os pinheiros de uma faixa de FOREST_ROW m, de "from_z" para o norte. São os do
+## bioma do bairro, na quantidade da qualidade gráfica.
+func _build_forest(from_z: float) -> void:
+	var pine := _pine()
+	if pine == null:
+		return
+	if _trees == null:
+		_trees = TreeModel.new()
+		_trees.name = "Forest"
+		_trees.dense = true
+		add_child(_trees)
+		if not _trees.setup(pine.source, _yard_trees(pine), pine.tint):
+			return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([LAYOUT_SEED, roundi(from_z + _half)])
+	var trees: Array[Transform3D] = []
+	var trunks: Array[Transform3D] = []
+	var to_z := maxf(from_z - FOREST_ROW, _plan.trail_start.z)
+	var z := from_z
+	while z > to_z:
+		var x := -FOREST_REACH
+		while x < FOREST_REACH:
+			var spot := Vector2(x + rng.randf() * FOREST_STEP, z - rng.randf() * FOREST_STEP)
+			var tree := _make_tree(rng, spot, pine)
+			var keep := rng.randf() < _amount * lerpf(1.0, 0.3, smoothstep(LIMIT_X, FOREST_REACH, absf(spot.x)))
+			x += FOREST_STEP
+			if keep and _is_free(spot, to_z, tree.basis.x.length() * _trees.crown_radius()):
+				trees.append(tree)
+				if absf(spot.x) < LIMIT_X:
+					trunks.append(tree)
+		z -= FOREST_STEP
+	_trees.add(trees)
+	_add_trunks(trunks, pine)
+
+
+func _pine() -> ScatterSpec:
+	for spec: ScatterSpec in _biome.scatter:
+		if spec.kind == "tree":
+			return spec
+	return null
+
+
+func _make_tree(rng: RandomNumberGenerator, spot: Vector2, pine: ScatterSpec) -> Transform3D:
+	var height := rng.randf_range(pine.height_range.x, pine.height_range.y)
+	var turn := Basis(Vector3.UP, rng.randf() * TAU)
+	return Transform3D(turn * Basis.from_scale(Vector3.ONE * height / _trees.model_height()), Vector3(spot.x, 0.0, spot.y))
+
+
+## As duas fileiras do largo. A estação do metrô fica no começo dele, sem árvore.
+func _yard_trees(pine: ScatterSpec) -> Array[Transform3D]:
+	var trees: Array[Transform3D] = []
+	# A altura do modelo só se sabe depois de lido: esta leitura é a mesma do setup().
+	var model_height: float = TreeModel.species(pine.source, pine.tint).get("height", 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = LAYOUT_SEED
+	for i: int in YARD_TREE_ROWS:
+		var z := VillagePlan.PATH_START_Z - YARD_CLEAR - i * YARD_TREE_STEP
+		for side: float in [-1.0, 1.0]:
+			var height := rng.randf_range(pine.height_range.x, lerpf(pine.height_range.x, pine.height_range.y, 0.4))
+			trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * height / model_height),
+					Vector3(side * YARD_TREE_X, 0.0, z)))
+	_add_trunks(trees, pine)
+	return trees
+
+
+## Cabe um pinheiro aqui? Fora do caminho e da mureta de pedra, e com a copa fora das
+## casas, do castelo e da frente das portas.
+func _is_free(spot: Vector2, far_z: float, crown: float) -> bool:
+	if spot.y < far_z + 1.0 or spot.y > -_half - 4.0 or absf(absf(spot.x) - LIMIT_X) < 1.5:
+		return false
+	return not _is_taken(spot, crown) and _plan.distance_to_path(spot) > TREE_PATH_GAP
+
+
+func _is_taken(spot: Vector2, margin: float) -> bool:
+	for lot: Array in _taken:
+		var local: Vector3 = lot[0] * Vector3(spot.x, 0.0, spot.y)
+		var half_size: Vector2 = lot[1]
+		if absf(local.x) < half_size.x + margin and absf(local.z) < half_size.y + margin:
+			return true
+	return false
+
+
+## Os troncos seguram quem anda, como no resto do bioma. A copa, não.
+func _add_trunks(trees: Array[Transform3D], pine: ScatterSpec) -> void:
+	if trees.is_empty() or pine.collision_radius <= 0.0:
+		return
+	var body := StaticBody3D.new()
+	body.name = "Trunks"
+	var trunk := CylinderShape3D.new()
+	trunk.radius = pine.collision_radius
+	trunk.height = BiomeScatter.COLLISION_HEIGHT_MAX
+	for tree: Transform3D in trees:
+		var shape := CollisionShape3D.new()
+		shape.shape = trunk
+		shape.position = tree.origin + Vector3.UP * trunk.height / 2.0
+		body.add_child(shape)
+	add_child(body, true)

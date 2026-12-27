@@ -159,7 +159,7 @@ func _door_problems(house: Node3D, pieces: Array[Dictionary]) -> Array[String]:
 	# O que pende na frente fica acima da cabeça.
 	for piece: Dictionary in pieces + _own_meshes(house):
 		var hanging: AABB = piece["place"] * (piece["mesh"] as Mesh).get_aabb()
-		var is_sign: bool = piece["mesh"] in [_house_script._sign_mesh(), _house_script._lantern_mesh(), _house_script._plaque_mesh()]
+		var is_sign: bool = piece["mesh"] in [_house_script._sign_mesh(), VillageKit.lantern(), _house_script._plaque_mesh()]
 		if is_sign and hanging.position.y < HEAD_HEIGHT:
 			problems.append("algo pende a %.2f m do chão" % hanging.position.y)
 	return problems

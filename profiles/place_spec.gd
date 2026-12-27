@@ -18,3 +18,10 @@ extends Resource
 @export var house_count: int = 24
 ## A luz que fica na porta das casas. Por enquanto só existe "lampiao".
 @export var lantern: String = "lampiao"
+
+@export_group("A montanha atrás do lugar")
+## Do fim do lugar até onde a montanha acaba (m). Ela recua junto quando a cidade
+## cresce, em vez de sumir: o raio do TerrainSpec vale para quem mora na grade.
+@export var mountain_room: float = 215.0
+## Quanto a montanha se abre para cada lado do norte (graus).
+@export_range(20.0, 80.0) var mountain_spread_degrees: float = 54.5

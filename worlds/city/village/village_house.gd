@@ -371,7 +371,7 @@ func _build_drifts(rng: RandomNumberGenerator) -> void:
 			var x := rng.randf_range(-1.0, 1.0) * (length / 2.0 - half.x)
 			if side == 0 and absf(x - _door_x) < half.x + 1.1:
 				continue
-			batch.add_mesh(_mound_mesh(), _place * Transform3D(Basis(Vector3.UP, side * PI / 2.0), Vector3.ZERO)
+			batch.add_mesh(VillageKit.mound(), _place * Transform3D(Basis(Vector3.UP, side * PI / 2.0), Vector3.ZERO)
 					* Transform3D(Basis.from_scale(half), Vector3(x, 0.0, out + 0.1)))
 
 
@@ -490,7 +490,7 @@ func _build_lamps(side: float) -> void:
 	var sign_lamp := Vector3(_sign_x, _sign_center().y + COVER_SIZE.y / 2.0 + 0.85, wall + 0.55)
 	for hook: Vector3 in [door_lamp, sign_lamp]:
 		var place := Transform3D(Basis.from_scale(Vector3.ONE * LAMP_SCALE), hook)
-		batch.add_mesh(_lantern_mesh(), _place * place)
+		batch.add_mesh(VillageKit.lantern(), _place * place)
 		var arm := hook.z - wall + 0.04
 		batch.add_mesh(_arm_mesh(), _place * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, arm)), Vector3(hook.x, hook.y, wall)))
 		_lamp_batch.add_mesh(TrailModels.mesh("lookout/lantern", "glass"), place)
@@ -511,9 +511,9 @@ func _build_lamps(side: float) -> void:
 ## A neve que ninguém varreu: um monte na porta e um friso em cima da tabuleta.
 func _build_door_snow() -> void:
 	var wall := walls.y / 2.0
-	_snow_batch.add_mesh(_mound_mesh(), Transform3D(Basis.from_scale(DOOR_SNOW), Vector3(_door_x, 0.0, wall + 0.3)))
+	_snow_batch.add_mesh(VillageKit.mound(), Transform3D(Basis.from_scale(DOOR_SNOW), Vector3(_door_x, 0.0, wall + 0.3)))
 	var board := _sign_center()
-	_snow_batch.add_mesh(_mound_mesh(), Transform3D(Basis.from_scale(Vector3(0.09, 0.09, COVER_SIZE.x / 2.0 + FRAME)),
+	_snow_batch.add_mesh(VillageKit.mound(), Transform3D(Basis.from_scale(Vector3(0.09, 0.09, COVER_SIZE.x / 2.0 + FRAME)),
 			Vector3(_sign_x, board.y + COVER_SIZE.y / 2.0 + FRAME - 0.01, wall + board.z)))
 
 
@@ -581,42 +581,33 @@ static func _sign_mesh() -> Mesh:
 	if not _shared_meshes.has(&"sign"):
 		var center := _sign_center()
 		var board := Vector3(0.07, COVER_SIZE.y + FRAME * 2.0, COVER_SIZE.x + FRAME * 2.0)
-		var wood: Array[AABB] = [_box(center, board)]
+		var wood: Array[AABB] = [VillageKit.box(center, board)]
 		for side: float in [-1.0, 1.0]:
-			wood.append(_box(center + Vector3(0.0, side * (COVER_SIZE.y + FRAME) / 2.0, 0.0), Vector3(0.12, FRAME, board.z)))
-			wood.append(_box(center + Vector3(0.0, 0.0, side * (COVER_SIZE.x + FRAME) / 2.0), Vector3(0.12, COVER_SIZE.y, FRAME)))
+			wood.append(VillageKit.box(center + Vector3(0.0, side * (COVER_SIZE.y + FRAME) / 2.0, 0.0), Vector3(0.12, FRAME, board.z)))
+			wood.append(VillageKit.box(center + Vector3(0.0, 0.0, side * (COVER_SIZE.x + FRAME) / 2.0), Vector3(0.12, COVER_SIZE.y, FRAME)))
 		var top := center.y + board.y / 2.0
-		var iron: Array[AABB] = [_box(Vector3(0.0, top + 0.10, center.z / 2.0 + 0.2), Vector3(0.045, 0.045, center.z + 0.4))]
+		var iron: Array[AABB] = [VillageKit.box(Vector3(0.0, top + 0.10, center.z / 2.0 + 0.2), Vector3(0.045, 0.045, center.z + 0.4))]
 		for side: float in [-1.0, 1.0]:
-			iron.append(_box(Vector3(0.0, top + 0.05, center.z + side * 0.28), Vector3(0.02, 0.1, 0.02)))
-		_shared_meshes[&"sign"] = _boxes_mesh([[_sign_wood(), wood], [VillageKit.iron_material(), iron]])
+			iron.append(VillageKit.box(Vector3(0.0, top + 0.05, center.z + side * 0.28), Vector3(0.02, 0.1, 0.02)))
+		_shared_meshes[&"sign"] = VillageKit.boxes([[_sign_wood(), wood], [VillageKit.iron_material(), iron]])
 	return _shared_meshes[&"sign"]
 
 
 static func _plaque_mesh() -> Mesh:
 	if not _shared_meshes.has(&"plaque"):
-		var wood: Array[AABB] = [_box(Vector3(0.0, 0.0, 0.16), Vector3(PLAQUE_SIZE.x, PLAQUE_SIZE.y, 0.08))]
+		var wood: Array[AABB] = [VillageKit.box(Vector3(0.0, 0.0, 0.16), Vector3(PLAQUE_SIZE.x, PLAQUE_SIZE.y, 0.08))]
 		for side: float in [-1.0, 1.0]:
-			wood.append(_box(Vector3(0.0, side * (PLAQUE_SIZE.y - 0.05) / 2.0, 0.17), Vector3(PLAQUE_SIZE.x, 0.05, 0.10)))
-			wood.append(_box(Vector3(side * (PLAQUE_SIZE.x - 0.05) / 2.0, 0.0, 0.17), Vector3(0.05, PLAQUE_SIZE.y - 0.1, 0.10)))
-		_shared_meshes[&"plaque"] = _boxes_mesh([[_sign_wood(), wood]])
+			wood.append(VillageKit.box(Vector3(0.0, side * (PLAQUE_SIZE.y - 0.05) / 2.0, 0.17), Vector3(PLAQUE_SIZE.x, 0.05, 0.10)))
+			wood.append(VillageKit.box(Vector3(side * (PLAQUE_SIZE.x - 0.05) / 2.0, 0.0, 0.17), Vector3(0.05, PLAQUE_SIZE.y - 0.1, 0.10)))
+		_shared_meshes[&"plaque"] = VillageKit.boxes([[_sign_wood(), wood]])
 	return _shared_meshes[&"plaque"]
 
 
 ## Um braço de ferro de 1 m para a frente (quem usa encurta).
 static func _arm_mesh() -> Mesh:
 	if not _shared_meshes.has(&"arm"):
-		_shared_meshes[&"arm"] = _boxes_mesh([[VillageKit.iron_material(), [_box(Vector3(0.0, 0.0, 0.5), Vector3(0.045, 0.045, 1.0))]]])
+		_shared_meshes[&"arm"] = VillageKit.boxes([[VillageKit.iron_material(), [VillageKit.box(Vector3(0.0, 0.0, 0.5), Vector3(0.045, 0.045, 1.0))]]])
 	return _shared_meshes[&"arm"]
-
-
-## O ferro do lampião (o mesmo modelo do mirante).
-static func _lantern_mesh() -> Mesh:
-	if not _shared_meshes.has(&"lantern"):
-		var iron := TrailModels.mesh("lookout/lantern", "iron").duplicate() as Mesh
-		iron.surface_set_material(0, VillageKit.iron_material())
-		_shared_meshes[&"lantern"] = iron
-	return _shared_meshes[&"lantern"]
 
 
 ## A capa nos dois lados da tabuleta, numa malha só.
@@ -632,60 +623,5 @@ static func _cover_mesh() -> Mesh:
 	return _shared_meshes[&"cover"]
 
 
-## Um monte de neve de raio 1 e altura perto de 1, com ondas largas para não
-## parecer uma bola. A borda encosta no chão sem quina.
-static func _mound_mesh() -> Mesh:
-	if not _shared_meshes.has(&"mound"):
-		const RINGS: int = 8
-		const SLICES: int = 24
-		const STEP: float = 0.01
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tool.set_material(VillageKit.snow_material())
-		for ring: int in RINGS + 1:
-			for slice: int in SLICES + 1:
-				var at := Vector2.from_angle(TAU * slice / SLICES) * (float(ring) / RINGS)
-				var height := _mound_height(at)
-				# A normal sai da inclinação medida um passinho para cada lado.
-				var slope := Vector2(_mound_height(at + Vector2(STEP, 0.0)) - height,
-						_mound_height(at + Vector2(0.0, STEP)) - height) / STEP
-				tool.set_normal(Vector3(-slope.x, 1.0, -slope.y).normalized())
-				tool.set_uv(at)
-				tool.add_vertex(Vector3(at.x, height, at.y))
-		for ring: int in RINGS:
-			for slice: int in SLICES:
-				var a := ring * (SLICES + 1) + slice
-				var b := a + SLICES + 1
-				for index: int in [a, b, a + 1, a + 1, b, b + 1]:
-					tool.add_index(index)
-		tool.generate_tangents()
-		_shared_meshes[&"mound"] = tool.commit()
-	return _shared_meshes[&"mound"]
-
-
-static func _mound_height(at: Vector2) -> float:
-	var dome := pow(maxf(1.0 - at.length_squared(), 0.0), 2.0)
-	return dome * (0.86 + 0.24 * sin(at.x * 6.0 + 0.6) * cos(at.y * 3.0) + 0.10 * sin(at.x * 11.0 + at.y * 5.0))
-
-
 static func _sign_wood() -> Material:
 	return CityDecor.pbr_material("Wood049", 0.9, SIGN_WOOD_TINT)
-
-
-static func _box(center: Vector3, box_size: Vector3) -> AABB:
-	return AABB(center - box_size / 2.0, box_size)
-
-
-## Uma malha feita de caixas: "surfaces" é uma lista de [material, caixas].
-static func _boxes_mesh(surfaces: Array) -> Mesh:
-	var mesh := ArrayMesh.new()
-	for surface: Array in surfaces:
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tool.set_material(surface[0])
-		for box: AABB in surface[1]:
-			var cube := BoxMesh.new()
-			cube.size = box.size
-			tool.append_from(cube, 0, Transform3D(Basis.IDENTITY, box.get_center()))
-		mesh = tool.commit(mesh)
-	return mesh

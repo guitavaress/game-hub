@@ -1,12 +1,13 @@
 extends SceneTree
-## Teste da cidade grande demais para a montanha (Fase 15.9.3). Com 1000 jogos
-## falsos, a borda da cidade fica a ~328 m do centro, e a montanha (raio de
-## fora de 370 m) não cabe. A cidade monta inteira, sem erro e sem montanha:
-##   - nenhum terreno nem trilha (grupo "mountain_trail");
-##   - a mureta sem vão (4 trechos de barreira, um por lado);
-##   - nenhuma zona do RPG fora da mureta e nenhum marco da trilha no mapa;
-##   - o clima do RPG continua valendo nos quarteirões dele.
-## (Com 600 falsos a montanha ainda cabe: a borda fica a 252 m.)
+## Teste da montanha numa cidade enorme (Fase 15.9.3; virado na 26.5). Com 1000
+## jogos falsos, a borda da cidade fica longe do centro. Até a 26.5, a montanha tinha
+## o raio de fora fixo (370 m), não cabia, e a cidade abria sem ela. Agora o RPG mora
+## numa vila atrás da mureta, e a montanha recua junto: ela existe SEMPRE que há RPG.
+##   - o terreno e a trilha existem, com o espaço combinado (PlaceSpec.mountain_room);
+##   - a mureta tem um vão só, o do portão da vila (5 trechos de barreira);
+##   - as zonas do RPG fora da mureta e o marco da trilha estão no mapa;
+##   - todo jogo do RPG (são uns 300) tem porta, e o clima dele continua valendo;
+##   - e a conta antiga continua: SEM lugar próprio, a montanha não cabe e não nasce.
 var failures: int = 0
 
 
@@ -28,25 +29,39 @@ func _run() -> void:
 	var half := bounds.size.x / 2.0
 	print("cidade montada em %d ms; borda a %.0f m" % [Time.get_ticks_msec() - started, half])
 
-	print("\n== sem montanha ==")
-	var spec: TerrainSpec = Profiles.district("rpg").biome.backdrop
-	_check("a cidade é grande demais para a montanha", spec.outer_radius - half < Heightfield.MIN_ROOM)
-	_check("nenhuma trilha", get_nodes_in_group("mountain_trail").is_empty())
-	_check("nenhum terreno", city.get_node_or_null("BackdropTerrain_rpg") == null)
+	print("\n== a montanha recua junto ==")
+	var profile := Profiles.district("rpg")
+	var spec: TerrainSpec = profile.biome.backdrop
+	_check("uma trilha", get_nodes_in_group("mountain_trail").size() == 1)
+	var terrain: Node3D = city.get_node_or_null("BackdropTerrain_rpg")
+	_check("a montanha existe", terrain != null)
+	if terrain != null:
+		_check("com o espaço combinado atrás da vila", is_equal_approx(
+				terrain.field.outer_radius, half + profile.place.depth + profile.place.mountain_room))
 	var barriers := 0
 	for child: Node in city.get_children():
 		if String(child.name).begins_with("Barrier"):
 			barriers += 1
-	_check("a mureta fica inteira (4 barreiras)", barriers == 4)
+	_check("a mureta tem um vão só, o do portão (%d trechos)" % barriers, barriers == 5)
 	var outside := 0
 	for zone: Rect2 in city._map.zone_rects("rpg"):
 		if not bounds.encloses(zone):
 			outside += 1
-	_check("o RPG não tem zona fora da mureta", not city._map.zone_rects("rpg").is_empty() and outside == 0)
+	_check("o RPG tem a vila e a montanha como zonas fora da mureta (%d)" % outside, outside >= 2)
 	var trails: Array = city._map.get_map_data()["landmarks"].filter(
 			func(l: Dictionary) -> bool: return l["kind"] == "trilha")
-	_check("o mapa não tem marco da trilha", trails.is_empty())
+	_check("o mapa tem o marco da trilha", trails.size() == 1)
 	_check("o clima do RPG continua na cidade", city.get_node_or_null("DistrictWeather_rpg") != null)
+	var doors := get_nodes_in_group("game_portal").filter(
+			func(p: Node) -> bool: return p.get_parent().get("category_id") == "rpg").size()
+	_check("todo jogo do RPG tem porta (%d de %d)" % [doors, city._map.area_games("rpg")],
+			doors == city._map.area_games("rpg") and doors > 200)
+
+	print("\n== sem lugar próprio, a conta de antes ==")
+	var alone: Node3D = load("res://worlds/city/biome/backdrop_terrain.gd").new()
+	# A borda que os 1000 jogos davam quando o RPG ainda morava na grade.
+	_check("a montanha não cabe numa cidade com a borda a 328 m", not alone.setup(spec, city._sectors["rpg"], 328.0))
+	alone.free()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)

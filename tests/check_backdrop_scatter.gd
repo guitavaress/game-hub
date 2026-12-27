@@ -68,7 +68,9 @@ func _run() -> void:
 	var town_on_slope := 0
 	for index in families:
 		town_on_slope += town.get_transforms(index).size() if town != null else 0
-	_check("a cidade não ganha as famílias da encosta", town != null and town_on_slope == 0)
+	# 26.5: na cidade, o RPG é só o largo do portão, que fica livre para o caminho; sem
+	# espaço para enfeite, o nó pode nem existir.
+	_check("a cidade não ganha as famílias da encosta", town_on_slope == 0)
 	var built := {}
 	for index in families:
 		built[index] = scatter.get_transforms(index)
@@ -287,7 +289,7 @@ func _check_same(terrain, city: Node, families: Array[int], built: Dictionary) -
 	var twin = load("res://worlds/city/biome/backdrop_terrain.gd").new()
 	twin.biome = terrain.biome
 	twin.scatter_amount = terrain.scatter_amount
-	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], terrain.field.half)
+	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], city._backdrop_half, Profiles.district("rpg").place)
 	# Como a cidade faz (23.8): a clareira da cabana faz parte da montanha.
 	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
 	var twin_plan: Dictionary = twin.scatter_plan(terrain.scatter_amount) if ok else {}

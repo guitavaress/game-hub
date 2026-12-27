@@ -118,6 +118,12 @@ func _run() -> void:
 		var props_ok: bool = made != null and made.get_script().resource_path == expected["script"] \
 				and String(made.name) == expected["nome_do_no"] and ("cell" in made) == expected["tem_cell"] \
 				and ("category_id" not in made or made.category_id == old["id"])
+		if Profiles.district(old["id"]).place != null:
+			# 26.5: o RPG saiu da grade; os estandartes dele foram para o portão da vila e
+			# para o castelo, e nenhum quarteirão os pede mais.
+			_check("%-14s sem enfeite de quarteirão" % old["id"], made == null)
+			parent.free()
+			continue
 		_check("%-14s enfeite %s" % [old["id"], str(expected["script"]).get_file()], props_ok)
 		parent.free()
 	var nobody := Node3D.new()
@@ -294,13 +300,14 @@ func _check_biomes() -> void:
 	var offenders: Array[String] = []
 	_scan_ids("res://worlds", ids, offenders)
 	_check("mundos não fixam ids de bioma", offenders.is_empty())
-	# Desde a 15.6, o RPG tem bioma (a montanha, com neve, arcos e passos na neve);
+	# Desde a 15.6, o RPG tem bioma (a montanha, com neve e passos na neve); desde a
+	# 26.5 ele mora na vila, com casas, e os arcos saíram;
 	# desde a 19.7, a Aventura (a floresta, com grama, passos na grama e folhas na chuva);
 	# desde a 19.8, a Sobrevivência (o deserto, com areia, passos da neve e poeira).
 	for district in Profiles.districts():
 		if district.id == "rpg":
 			_check("o RPG usa a montanha", district.biome != null and district.biome.id == "montanha"
-					and district.effective_shell() == "arch" and district.footstep() == "snow"
+					and district.place != null and district.effective_shell() != "arch" and district.footstep() == "snow"
 					and district.effective_weather() != null and district.effective_weather().kind == "neve")
 		elif district.id == "aventura":
 			_check("a Aventura usa a floresta", district.biome != null and district.biome.id == "floresta"

@@ -61,11 +61,16 @@ const OPENING_DEPTH: float = 2.0
 ## Rede de segurança: as paredes da trilha seguram o jogador, mas, se algo
 ## escapar, ele para aqui, abaixo do chão, em vez de cair para sempre.
 const SAFETY_FLOOR_Y: float = -1.0
+## O mínimo que a rocha da encosta aparece acima da neve (m).
+const ROCK_MIN_SHOWN: float = 0.35
 ## Da praça, o mirante (e a torre) fica pelo menos este ângulo fora da
 ## bissetriz da cunha, para o obelisco do relógio não tapar a torre.
-const LOOKOUT_MIN_ANGLE: float = deg_to_rad(18.0)
+## (Eram 18°; na 26.5 a montanha recuou, e com 12° a linha ainda passa longe dele.)
+const LOOKOUT_MIN_ANGLE: float = deg_to_rad(12.0)
 ## Os desvios tentados para a linha da subida, do menor ao maior.
-const AIM_SHIFTS: Array[float] = [deg_to_rad(12.0), deg_to_rad(18.0), deg_to_rad(24.0), deg_to_rad(30.0)]
+## 9° é o que serve em toda cidade: mais que isso, o primeiro trecho é comprido, o
+## morro sobe depressa ao lado da clareira e o barranco dela vira rocha.
+const AIM_SHIFTS: Array[float] = [deg_to_rad(9.0), deg_to_rad(12.0), deg_to_rad(18.0), deg_to_rad(24.0), deg_to_rad(30.0)]
 ## A torre fica atrás do meio do mirante, do lado longe da praça (a frente
 ## fica livre para a plataforma e a vista).
 const TOWER_BACK_SHARE: float = 0.5
@@ -178,12 +183,22 @@ var _trailhead_area: Rect2 = Rect2()
 ## Calcula a montanha e a trilha para a cunha do bairro. Falso quando não
 ## cabe (a cidade grande demais para o raio de fora, ou a trilha não coube):
 ## aí não há montanha e o nó deve ser descartado.
-func setup(spec: TerrainSpec, sector: DistrictSector, half: float) -> bool:
+## Com "place" (26.5: o bairro que mora fora da grade), a montanha fica atrás do
+## lugar dele, no norte: a borda dela é a da cidade mais a profundidade do lugar,
+## e o raio de fora vai junto, para ela nunca encolher nem sumir.
+func setup(spec: TerrainSpec, sector: DistrictSector, half: float, place: PlaceSpec = null) -> bool:
 	field = Heightfield.new()
 	field.apply_spec(spec)
 	_snow_slope = spec.snow_slope
-	field.configure(half, sector.wedge.x, sector.wedge.y)
+	var wedge := sector.wedge
 	var border := sector.border_cells()
+	if place != null:
+		half += place.depth
+		field.outer_radius = half + place.mountain_room
+		var spread := deg_to_rad(place.mountain_spread_degrees)
+		wedge = Vector2(TAU - spread, TAU + spread)
+		border = [Vector2i(0, -1)] as Array[Vector2i]  # a trilha sai da coluna do norte
+	field.configure(half, wedge.x, wedge.y)
 	if not field.fits() or border.is_empty():
 		return false
 	trail = _plan_off_axis(border)
@@ -616,6 +631,10 @@ func slope_accepts(spot: Vector2, footprint: float, crown: float, height: float,
 	var up := BiomeScatter.ground_normal(field.surface_at, spot, maxf(footprint, 1.0)).y
 	if up < (ROCK_MIN_UP if rock else _snow_slope) or (rock and up > ROCK_MAX_UP):
 		return false
+	# A rocha grande mede a inclinação longe: numa cova, o meio era plano e a pedra
+	# sumia embaixo da neve (26.5). O chão debaixo do meio dela também conta.
+	if rock and BiomeScatter.ground_normal(field.surface_at, spot, 1.0).y > ROCK_MAX_UP + 0.05:
+		return false
 	# Longe de onde se anda: a folga da família além das paredes, e a copa
 	# (com a CROWN_GAP) sem passar por cima delas.
 	var reach := maxf(maxf(spec.walkable_clearance, TRAIL_GAP) + footprint, crown)
@@ -675,7 +694,7 @@ func _scatter_next() -> bool:
 		return true
 	if not _scatter_source.is_empty():
 		if spec.kind == "mesh":
-			_vary_rocks(index, _scatter_items)
+			_vary_rocks(index, spec, _scatter_items)
 		node.add_on_ground(index, spec, _scatter_source, _scatter_items, field.surface_at)
 	_scatter_items = []
 	_scatter_source = {}
@@ -687,8 +706,9 @@ func _scatter_next() -> bool:
 ## Cada rocha da encosta com a cara dela (tamanho, achatamento e inclinação),
 ## sorteada pela posição. Só diminui a rocha: o lugar que o plan() reservou
 ## continua cobrindo a pedra inteira. A inclinação vai em "tilt" (direção e
-## ângulo), que o BiomeScatter._seat soma à inclinação do chão.
-func _vary_rocks(index: int, items: Array[Dictionary]) -> void:
+## ângulo), que o BiomeScatter._seat soma à inclinação do chão. A pedra que, numa
+## dobra do morro, sumiria embaixo da neve volta à altura inteira (26.5).
+func _vary_rocks(index: int, spec: ScatterSpec, items: Array[Dictionary]) -> void:
 	for item in items:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([scatter_seed(index), item["position"]])
@@ -700,12 +720,23 @@ func _vary_rocks(index: int, items: Array[Dictionary]) -> void:
 		var shrink := minf(maxf(size * flat, ROCK_MIN_HEIGHT / height), 1.0)
 		size = minf(maxf(size, shrink / flat), 1.0)
 		flat = shrink / size
-		var item_scale: Vector3 = item["scale"] * size
-		item_scale.y *= flat
-		item["scale"] = item_scale
-		item["height"] = height * size * flat
-		item["radius"] = float(item["radius"]) * size
-		item["tilt"] = Vector2(rng.randf() * TAU, rng.randf() * ROCK_TILT)
+		var full_scale: Vector3 = item["scale"]
+		var radius := float(item["radius"])
+		var tilt := Vector2(rng.randf() * TAU, rng.randf() * ROCK_TILT)
+		for look: Vector3 in [Vector3(size, flat, tilt.y), Vector3(size, 1.0, 0.0), Vector3(1.0, 1.0, 0.0)]:
+			item["scale"] = full_scale * look.x * Vector3(1.0, look.y, 1.0)
+			item["height"] = height * look.x * look.y
+			item["radius"] = radius * look.x
+			item["tilt"] = Vector2(tilt.x, look.z)
+			if _rock_shows(spec, item):
+				break
+
+
+## O topo da rocha assentada fica para fora da neve?
+func _rock_shows(spec: ScatterSpec, item: Dictionary) -> bool:
+	var top_y := float(_scatter_source["bottom"]) + float(_scatter_source["height"])
+	var top := BiomeScatter._seat(spec, _scatter_source, item, field.surface_at) * Vector3(0.0, top_y, 0.0)
+	return top.y > field.surface_at(Vector2(top.x, top.z)) + ROCK_MIN_SHOWN
 
 
 ## O sorteio de uma família nas células [from, to). Cada célula cresce a folga

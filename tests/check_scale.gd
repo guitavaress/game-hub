@@ -35,11 +35,14 @@ func _run() -> void:
 	for i in 5:
 		await process_frame
 
-	var missing := 0
-	for game in games:
-		if city.get_node_or_null("Building_%d/GamePortal" % game.app_id) == null:
-			missing += 1
-	_check("todo jogo tem prédio e GamePortal (faltando: %d)" % missing, missing == 0)
+	# Desde a 26.5 as portas do RPG ficam na vila (e não direto na cidade): conta
+	# pelo grupo, que é como os sistemas acham as portas. Uma por jogo, nem mais.
+	var doors: Dictionary = {}
+	for portal: Node in get_nodes_in_group("game_portal"):
+		if city.is_ancestor_of(portal) and String(portal.get_parent().name) == "Building_%d" % portal.app_id:
+			doors[portal.app_id] = int(doors.get(portal.app_id, 0)) + 1
+	var missing := games.filter(func(game: SteamGame) -> bool: return doors.get(game.app_id, 0) != 1).size()
+	_check("todo jogo tem casca e um GamePortal só (errados: %d)" % missing, missing == 0 and doors.size() == games.size())
 	_check("sem requisição à rede (StoreInfo e GameArt)", not root.get_node("StoreInfo").is_fetching() and not root.get_node("GameArt")._active.size() > 0)
 	_check("user://cache intacto", _cache_snapshot() == cache_before)
 	print("== capas no mundo: comprimidas; na tela inteira: originais ==")

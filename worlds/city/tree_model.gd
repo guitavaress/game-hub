@@ -25,6 +25,11 @@ extends Node3D
 ## célula, com uma forma por árvore (a mesma forma da espécie, na escala da
 ## cópia).
 ##
+## O BOSQUE DENSO (26.5): com "dense" ligado antes do setup(), as árvores viram foto
+## mais perto (DENSE_SWAP). É para onde há centenas delas juntas (a vila): lá, a
+## distância normal custaria metade do quadro. A distância mora no material, então
+## o bosque denso tem os dele, e o resto do hub não muda.
+##
 ## O atlas de um modelo é sempre impostor_path(modelo):
 ## assets/models/trees/pine.glb -> assets/generated/pine_impostor.png.
 ##
@@ -42,6 +47,8 @@ const CELL_METERS: float = 32.0
 const SWAP_BAND: float = 2.5
 ## Quanto a distância da troca de cada árvore varia (fração, para cada lado).
 const SWAP_JITTER: float = 0.15
+## A troca no bosque denso (m), por qualidade gráfica.
+const DENSE_SWAP: Dictionary[String, float] = {"leve": 25.0, "media": 30.0, "alta": 35.0}
 ## Quanto a ponta anda com o vento (m, na altura do modelo): o mesmo do pinheiro de hoje.
 const SWAY: float = 0.18
 ## A copa (para o volume da câmera) começa onde o modelo passa deste raio (m,
@@ -56,10 +63,13 @@ const CROWN_RING: int = 8
 const SHADER: Shader = preload("res://worlds/city/tree_model.gdshader")
 const GENERATED: String = "res://assets/generated/"
 
-## As espécies já lidas: [modelo, tinta] -> {bark_mesh, leaves_mesh,
+## As espécies já lidas: [modelo, tinta, denso] -> {bark_mesh, leaves_mesh,
 ## bark_material, leaves_material, impostor_mesh, impostor_material, height, radius,
 ## crown_shape}.
 static var _species: Dictionary = {}
+
+## Um bosque denso (veja no alto)? Ponha antes do setup().
+var dense: bool = false
 
 var _transforms: Array[Transform3D] = []
 var _species_key: Array = []
@@ -70,7 +80,9 @@ var _cells: Dictionary = {}
 
 
 ## A distância (m) em que o modelo vira a foto, por qualidade gráfica.
-static func swap_distance(level: String) -> float:
+static func swap_distance(level: String, in_dense: bool = false) -> float:
+	if in_dense:
+		return DENSE_SWAP.get(level, DENSE_SWAP["alta"])
 	match level:
 		"leve":
 			return 30.0
@@ -85,11 +97,19 @@ static func impostor_path(model_path: String) -> String:
 
 
 ## Lê (uma vez) o modelo e o atlas de uma espécie. {} se algo não carregar.
-static func species(model_path: String, tint: Color = Color.WHITE) -> Dictionary:
-	var key := [model_path, tint]
+static func species(model_path: String, tint: Color = Color.WHITE, in_dense: bool = false) -> Dictionary:
+	var key := [model_path, tint, in_dense]
 	if _species.has(key):
 		return _species[key]
-	var result := _load_species(model_path, impostor_path(model_path), tint)
+	var result: Dictionary
+	if in_dense:
+		# As mesmas malhas e a mesma copa; só os materiais são outros.
+		result = species(model_path, tint).duplicate()
+		for part: String in ["bark_material", "leaves_material", "impostor_material"]:
+			if result.has(part):
+				result[part] = (result[part] as Material).duplicate()
+	else:
+		result = _load_species(model_path, impostor_path(model_path), tint)
 	_species[key] = result
 	return result
 
@@ -194,11 +214,11 @@ static func _make_material(mesh: Mesh, foliage: bool, height: float, radius: flo
 
 ## Monta as árvores (troca todas as que havia). Devolve false se a espécie não carregou.
 func setup(model_path: String, transforms: Array[Transform3D], tint: Color = Color.WHITE) -> bool:
-	var data := species(model_path, tint)
+	var data := species(model_path, tint, dense)
 	if data.is_empty():
 		push_warning("A árvore %s não carregou." % model_path)
 		return false
-	_species_key = [model_path, tint]
+	_species_key = [model_path, tint, dense]
 	_transforms.clear()
 	_by_cell.clear()
 	for key: Vector2i in _cells:
@@ -257,6 +277,11 @@ func get_cell_count() -> int:
 func model_height() -> float:
 	var data: Dictionary = _species.get(_species_key, {})
 	return float(data.get("height", 0.0))
+
+
+## O raio da copa do modelo (m), sem escala.
+func crown_radius() -> float:
+	return float(_species.get(_species_key, {}).get("radius", 0.0))
 
 
 ## Cria a célula (na primeira vez) e põe nas três MultiMesh dela todas as cópias.
@@ -330,7 +355,7 @@ func get_camera_block_count() -> int:
 ## e nas células (a Godot nem manda à placa o que está fora da faixa).
 func _apply_distance(data: Dictionary) -> void:
 	var config := _config()
-	var distance := swap_distance(String(config.call("get_quality")) if config != null else "alta")
+	var distance := swap_distance(String(config.call("get_quality")) if config != null else "alta", dense)
 	(data["bark_material"] as ShaderMaterial).set_shader_parameter("swap_distance", distance)
 	(data["leaves_material"] as ShaderMaterial).set_shader_parameter("swap_distance", distance)
 	var impostor: ShaderMaterial = data["impostor_material"]

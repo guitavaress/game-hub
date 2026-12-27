@@ -22,6 +22,11 @@ const MODULE: float = 2.0
 const FLOOR_HEIGHT: float = 3.0
 ## O lado de cada área que vira um lote de desenho (m).
 const CELL: float = 30.0
+## O lote só de peças menores que DETAIL_SIZE (moldura, veneziana, caixote, placa) não
+## se desenha além de DETAIL_RANGE (m): da cidade elas são um risco, e eram um terço
+## dos desenhos da vila (26.5).
+const DETAIL_SIZE: float = 2.7
+const DETAIL_RANGE: float = 120.0
 
 ## A mesma neve do chão do bairro (profiles/biomes/montanha.tres).
 const SNOW_FOLDER: String = "Snow010A"
@@ -53,6 +58,7 @@ const IRON_MATERIAL: String = "MI_MetalOrnaments"
 
 static var _meshes: Dictionary[StringName, Mesh] = {}
 static var _materials: Dictionary[String, Material] = {}
+static var _shared: Dictionary[StringName, Mesh] = {}
 
 
 ## A malha de uma peça (o nome é o do kit), já com os materiais. Uma superfície
@@ -134,6 +140,72 @@ static func _snow_material(spec: Dictionary) -> ShaderMaterial:
 	return result
 
 
+# --- As malhas feitas em código, uma vez para a vila toda ---------------------
+
+## O ferro do lampião (o mesmo modelo do mirante).
+static func lantern() -> Mesh:
+	if not _shared.has(&"lantern"):
+		var iron := TrailModels.mesh("lookout/lantern", "iron").duplicate() as Mesh
+		iron.surface_set_material(0, iron_material())
+		_shared[&"lantern"] = iron
+	return _shared[&"lantern"]
+
+
+## Um monte de neve de raio 1 e altura perto de 1, com ondas largas para não
+## parecer uma bola. A borda encosta no chão sem quina.
+static func mound() -> Mesh:
+	if not _shared.has(&"mound"):
+		const RINGS: int = 8
+		const SLICES: int = 24
+		const STEP: float = 0.01
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_material(snow_material())
+		for ring: int in RINGS + 1:
+			for slice: int in SLICES + 1:
+				var at := Vector2.from_angle(TAU * slice / SLICES) * (float(ring) / RINGS)
+				var height := _mound_height(at)
+				# A normal sai da inclinação medida um passinho para cada lado.
+				var slope := Vector2(_mound_height(at + Vector2(STEP, 0.0)) - height,
+						_mound_height(at + Vector2(0.0, STEP)) - height) / STEP
+				tool.set_normal(Vector3(-slope.x, 1.0, -slope.y).normalized())
+				tool.set_uv(at)
+				tool.add_vertex(Vector3(at.x, height, at.y))
+		for ring: int in RINGS:
+			for slice: int in SLICES:
+				var a := ring * (SLICES + 1) + slice
+				var b := a + SLICES + 1
+				for index: int in [a, b, a + 1, a + 1, b, b + 1]:
+					tool.add_index(index)
+		tool.generate_tangents()
+		_shared[&"mound"] = tool.commit()
+	return _shared[&"mound"]
+
+
+static func _mound_height(at: Vector2) -> float:
+	var dome := pow(maxf(1.0 - at.length_squared(), 0.0), 2.0)
+	return dome * (0.86 + 0.24 * sin(at.x * 6.0 + 0.6) * cos(at.y * 3.0) + 0.10 * sin(at.x * 11.0 + at.y * 5.0))
+
+
+static func box(center: Vector3, box_size: Vector3) -> AABB:
+	return AABB(center - box_size / 2.0, box_size)
+
+
+## Uma malha feita de caixas: "surfaces" é uma lista de [material, caixas].
+static func boxes(surfaces: Array) -> Mesh:
+	var mesh := ArrayMesh.new()
+	for surface: Array in surfaces:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_material(surface[0])
+		for box: AABB in surface[1]:
+			var cube := BoxMesh.new()
+			cube.size = box.size
+			tool.append_from(cube, 0, Transform3D(Basis.IDENTITY, box.get_center()))
+		mesh = tool.commit(mesh)
+	return mesh
+
+
 ## Junta peças de muitas casas e desenha tudo com poucos nós: um MultiMesh por
 ## malha e por área.
 class Batch extends RefCounted:
@@ -156,21 +228,31 @@ class Batch extends RefCounted:
 	## Com "cell" = 0 não há áreas: um nó por malha, na origem (uma casa sozinha).
 	func build(parent: Node3D, cell: float = CELL) -> Array[MultiMeshInstance3D]:
 		var nodes: Array[MultiMeshInstance3D] = []
-		for mesh: Mesh in _copies:
-			var by_cell: Dictionary[Vector2i, Array] = {}
-			for copy: Array in _copies[mesh]:
-				var key := Vector2i.ZERO
-				if cell > 0.0:
-					var at: Vector3 = (copy[0] as Transform3D).origin / cell
-					key = Vector2i(floori(at.x), floori(at.z))
-				if not by_cell.has(key):
-					by_cell[key] = []
-				by_cell[key].append(copy)
-			for key: Vector2i in by_cell:
-				var node := _build_cell(mesh, by_cell[key], Vector3(key.x + 0.5, 0.0, key.y + 0.5) * cell)
-				parent.add_child(node)
-				nodes.append(node)
-		_copies.clear()
+		while not _copies.is_empty():
+			nodes.append_array(build_mesh(parent, cell))
+		return nodes
+
+	## O mesmo, uma malha por chamada, para não travar o quadro (a vila inteira tem
+	## milhares de peças). Vazio = acabou.
+	func build_mesh(parent: Node3D, cell: float = CELL) -> Array[MultiMeshInstance3D]:
+		var nodes: Array[MultiMeshInstance3D] = []
+		if _copies.is_empty():
+			return nodes
+		var mesh: Mesh = _copies.keys()[0]
+		var by_cell: Dictionary[Vector2i, Array] = {}
+		for copy: Array in _copies[mesh]:
+			var key := Vector2i.ZERO
+			if cell > 0.0:
+				var at: Vector3 = (copy[0] as Transform3D).origin / cell
+				key = Vector2i(floori(at.x), floori(at.z))
+			if not by_cell.has(key):
+				by_cell[key] = []
+			by_cell[key].append(copy)
+		for key: Vector2i in by_cell:
+			var node := _build_cell(mesh, by_cell[key], Vector3(key.x + 0.5, 0.0, key.y + 0.5) * cell)
+			parent.add_child(node)
+			nodes.append(node)
+		_copies.erase(mesh)
 		return nodes
 
 	func _build_cell(mesh: Mesh, copies: Array, center: Vector3) -> MultiMeshInstance3D:
@@ -179,10 +261,16 @@ class Batch extends RefCounted:
 		lot.use_custom_data = true
 		lot.mesh = mesh
 		lot.instance_count = copies.size()
+		var size := mesh.get_aabb().size
+		var longest := 0.0
 		for i: int in copies.size():
+			var reach: Vector3 = size * (copies[i][0] as Transform3D).basis.get_scale()
+			longest = maxf(longest, reach[reach.max_axis_index()])
 			lot.set_instance_transform(i, (copies[i][0] as Transform3D).translated(-center))
 			lot.set_instance_custom_data(i, copies[i][1])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = lot
 		node.position = center
+		if longest < DETAIL_SIZE:
+			node.visibility_range_end = DETAIL_RANGE
 		return node

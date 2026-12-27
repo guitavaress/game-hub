@@ -220,6 +220,9 @@ func _check_panels(city: Node, player, app) -> void:
 	_check("X vai até a porta (a busca fechou e o jogador está viajando)", not search.is_open() and player.is_traveling())
 	await create_timer(1.3).timeout
 	print("   viajou até: ", chosen_name)
+	# Longe da porta antes de pedir a rota: a busca volta ao mesmo jogo, e na frente
+	# da porta dele (na vila da 26.5, a 3 m) a faixa some na hora, porque já chegou.
+	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 19.0)))
 	await _pad(JOY_BUTTON_Y)
 	_check("Y abre de novo", search.is_open())
 	await _pad(JOY_BUTTON_Y)

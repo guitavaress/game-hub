@@ -27,8 +27,9 @@ extends RefCounted
 
 ## Comprimento da reta do começo.
 const STRAIGHT_METERS: float = 24.0
-## Os primeiros metros (o vão da mureta e a faixa plana) ficam em y = 0.
-const FLAT_METERS: float = 8.0
+## Os primeiros metros (o vão da mureta e a faixa plana) ficam em y = 0. São os da
+## clareira ao lado: com menos, a trilha subia rente à cerca do quintal (26.5).
+const FLAT_METERS: float = 18.0
 ## Metade do comprimento de um trecho do zigue-zague (no máximo).
 const LEG_HALF_MAX: float = 45.0
 ## Quanto a trilha avança montanha acima a cada trecho: no mínimo a trilha,
@@ -222,10 +223,11 @@ func bounds() -> Rect2:
 func _finish(field: Heightfield, keys: PackedVector2Array, grade: float) -> bool:
 	if keys.size() < 4:
 		return false
-	# O mirante: na frente da ponta da trilha (montanha acima) ou, se não
-	# couber, seguindo o último trecho.
+	# O mirante: seguindo o último trecho ou, se não couber, na frente da ponta da
+	# trilha (montanha acima). Na frente, o trecho passava onde a plataforma sai, e em
+	# quase toda cidade o mirante ficava sem ela (26.5).
 	var finish := keys[keys.size() - 1]
-	var candidates: Array[Vector2] = [outward, (finish - keys[keys.size() - 2]).normalized()]
+	var candidates: Array[Vector2] = [(finish - keys[keys.size() - 2]).normalized(), outward]
 	var found := false
 	for direction in candidates:
 		var center := finish + direction * field.lookout_radius

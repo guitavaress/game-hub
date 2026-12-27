@@ -9,19 +9,21 @@ static func capture(city: Node) -> Dictionary:
 	for area: Dictionary in data["areas"]:
 		var id: String = area["id"]
 		var cells: Array = []
-		for cell: Vector2i in city._district_cells[id]:
+		# 26.5: o bairro que mora fora da grade não tem quarteirão, pórtico nem letreiro.
+		for cell: Vector2i in city._district_cells.get(id, []):
 			cells.append([cell.x, cell.y])
 		var stations: Array = []
 		for stop: Node in city.get_tree().get_nodes_in_group("transit_stop"):
 			if city.is_ancestor_of(stop) and stop.order >= (index + 1) * 10 and stop.order < (index + 2) * 10:
 				stations.append({"name": stop.stop_name, "transform": pose(stop)})
 		districts[id] = {"blocks": cells, "games": area["games"],
-			"gate": pose(city.get_node("DistrictGate_" + id)),
-			"sign": pose(city.get_node("DistrictSign_" + id)), "stations": stations}
+			"gate": _pose_of(city, "DistrictGate_" + id),
+			"sign": _pose_of(city, "DistrictSign_" + id), "stations": stations}
 		index += 1
 	var games: Dictionary = {}
-	for child: Node in city.get_children():
-		if not String(child.name).begins_with("Building_"):
+	for portal: Node in city.get_tree().get_nodes_in_group("game_portal"):
+		var child := portal.get_parent()
+		if not city.is_ancestor_of(child) or not String(child.name).begins_with("Building_"):
 			continue
 		# Andares e parede só existem no prédio (o arco do bioma não tem).
 		var floors: Variant = null
@@ -34,6 +36,10 @@ static func capture(city: Node) -> Dictionary:
 			"shell": child.get_script().resource_path, "floors": floors,
 			"wall": wall_path, "transform": pose(child)}
 	return {"half": (data["bounds"] as Rect2).size.x / 2.0, "districts": districts, "games": games}
+
+
+static func _pose_of(city: Node, path: String) -> Array:
+	return pose(city.get_node(path)) if city.has_node(path) else []
 
 
 static func pose(node: Node3D) -> Array:
