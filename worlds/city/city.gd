@@ -214,6 +214,13 @@ func _ready() -> void:
 
 	_report_progress("Lendo a biblioteca…", 0.05)
 	var games := SteamLibrary.get_installed_games()
+	# A conta diz o bairro de quem a loja não conhece: sem esperar por ela, o prédio
+	# ficaria num bairro e a busca diria outro. O loaded sai mesmo sem Steam ou se a
+	# leitura falhar. A casa nasceu antes dele: a estante e o quadro se refazem.
+	if not OwnedGames.is_loaded():
+		await OwnedGames.loaded
+		get_tree().call_group(&"library_shelf", &"refresh")
+		get_tree().call_group(&"stats_wall", &"refresh")
 	ScreenFade.splash.complete_stage("biblioteca")
 	_report_progress("Buscando capas e categorias…", 0.12)
 	await _update_store_info(games)
@@ -1735,13 +1742,15 @@ func _show_startup_messages(player: Player, games: Array[SteamGame]) -> void:
 				Toast.Kind.ERROR if no_steam else Toast.Kind.INFO, 10.0)
 		return
 
-	var without_info := 0
+	# Só os que ficaram mesmo em "Outros": para muitos, a conta já diz o bairro.
+	var without_district := 0
 	for game in games:
-		if not StoreInfo.has_info(game.app_id):
-			without_info += 1
-	if without_info > 0:
+		if not StoreInfo.has_info(game.app_id) \
+				and GameCategories.get_category_id(game.app_id) == GameCategories.OTHER_ID:
+			without_district += 1
+	if without_district > 0:
 		hud.show_message("A loja da Steam não respondeu",
-				"%d jogo(s) ficaram no bairro \"Outros\". Na próxima vez, tento de novo." % without_info,
+				"%d jogo(s) ficaram no bairro \"Outros\". Na próxima vez, tento de novo." % without_district,
 				Toast.Kind.INFO, 10.0)
 
 

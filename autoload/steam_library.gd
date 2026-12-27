@@ -70,12 +70,23 @@ func get_steam_path() -> String:
 
 ## Todas as pastas de biblioteca da Steam (pode haver uma por disco).
 func get_library_folders() -> PackedStringArray:
-	if not _library_folders.is_empty():
-		return _library_folders
+	if _library_folders.is_empty():
+		reload_folders()
+	return _library_folders
 
+
+## Relê a lista de pastas: a pessoa pode criar uma biblioteca em outro disco com o
+## hub aberto. A lista só cresce, então um arquivo lido pela metade não tira um
+## disco que já estava nela. Depois disto, is_installed e get_game_name já acham o
+## jogo novo.
+## NÃO relê os jogos, de propósito: get_game e get_installed_games continuam como
+## na abertura do hub. A cidade usa get_game para saber quem tem porta (um jogo novo,
+## ainda sem prédio, faria sumir o amigo que está jogando ele), e um jogo desinstalado
+## perderia o nome na porta que continua lá.
+func reload_folders() -> void:
 	var steam := get_steam_path()
 	if steam.is_empty():
-		return _library_folders
+		return
 
 	# A pasta da própria Steam sempre é uma biblioteca.
 	_add_library_folder(steam)
@@ -92,7 +103,6 @@ func get_library_folders() -> PackedStringArray:
 				_add_library_folder(entry["path"])     # formato atual
 			elif entry is String and key.is_valid_int():
 				_add_library_folder(entry)             # formato antigo: "1" "D:\\Jogos"
-	return _library_folders
 
 
 ## Jogos instalados (sem ferramentas nem apps escondidos), em ordem alfabética.

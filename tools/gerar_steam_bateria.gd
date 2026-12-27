@@ -10,7 +10,11 @@ extends SceneTree
 ##     que a Steam ainda não deu a ninguém);
 ##   userdata/<conta>/config/localconfig.vdf: as horas jogadas de cada jogo;
 ##   appcache/librarycache/<id>/: capa (600x900), hero e logo, de cor lisa;
-##   loja.json: as tags de cada jogo, no formato do cache do StoreInfo.
+##   loja.json: as tags de cada jogo, no formato do cache do StoreInfo;
+##   appcache/packageinfo.vdf e appinfo: a CONTA de mentira (Fase 26.2), com os
+##     jogos de cima e os inventados de account_apps(). O appinfo sai nos dois
+##     formatos da Steam: a pasta appinfo/ (a nova, que o hub prefere) e o
+##     appinfo.vdf (a antiga). O check_owned_games usa as mesmas funções.
 ##
 ## Só nomes e App IDs públicos de jogos. Nada vem do PC de quem roda: nenhum
 ## arquivo da Steam de verdade é lido. O LEIA.md da pasta é escrito à mão.
@@ -23,6 +27,19 @@ const ACCOUNT_ID: int = 4000000000
 const STORE_FETCHED: int = 4102444800
 ## Base da "última vez jogado" (2026-11-01); cada jogo soma alguns dias.
 const LAST_PLAYED_BASE: int = 1793491200
+
+## Os apps inventados da conta começam aqui. Longe dos 9000000 da FakeLibrary
+## (tests/fake_library.gd), para os dois não se misturarem.
+const INVENTED_ID: int = 9500001
+## RPGs inventados. Com os 5 do disco, passam das 24 casas da vila (Fase 26).
+const INVENTED_RPGS: int = 26
+## Pedaços do appinfo novo. A Steam faz 256; aqui bastam 5, e o último fica vazio.
+const CHUNKS: int = 5
+## Apps com um papel especial no teste.
+const HIDDEN_CANDIDATE_ID: int = 9500201
+const UNTAGGED_ID: int = 9500202
+const NOT_IN_ACCOUNT_ID: int = 9500301
+const UNKNOWN_TO_STEAM_ID: int = 9500302
 
 ## Os apps da Steam de teste. "district" é só para escolher a cor das imagens
 ## (o bairro de verdade sai das tags, pelo GameCategories). "state" 4 =
@@ -98,8 +115,177 @@ func _initialize() -> void:
 			store[str(game["id"])] = {"fetched": STORE_FETCHED, "tags": game["tags"],
 					"capsule": "", "capsule_2x": "", "hero": "", "header": ""}
 	_write(out.path_join("loja.json"), JSON.stringify(store, "\t", false) + "\n")
+	var apps := account_apps()
+	_write_bytes(out.path_join("appcache/packageinfo.vdf"), packageinfo_bytes(apps))
+	_write_bytes(out.path_join("appcache/appinfo.vdf"), appinfo_file_bytes(apps))
+	DirAccess.make_dir_recursive_absolute(out.path_join("appcache/appinfo"))
+	for i in CHUNKS:
+		_write_bytes(out.path_join("appcache/appinfo/appinfo_%02x.vdf" % i), appinfo_chunk_bytes(apps, i))
 	print("Steam de teste gerada em ", out)
 	quit()
+
+
+## Tudo o que a Steam de teste conhece. "type" é o da Steam; "owned" = false: a
+## Steam conhece o app, mas ele não é da conta; "info" = false: o contrário.
+static func account_apps() -> Array[Dictionary]:
+	var apps: Array[Dictionary] = []
+	for game in GAMES:
+		var type := "game"
+		if game["id"] == 228980:
+			type = "config"
+		elif game["id"] == 431730:
+			type = "application"  # o Aseprite é um programa: só aparece por estar no disco
+		apps.append({"id": game["id"], "name": game["name"], "type": type, "tags": game.get("tags", [])})
+	for i in INVENTED_RPGS:
+		apps.append({"id": INVENTED_ID + i, "name": "Crônica Inventada %02d" % (i + 1), "type": "game", "tags": [122, 492]})
+	apps.append_array([
+		{"id": 9500101, "name": "Ação de Mentira", "type": "Game", "tags": [19, 122]},
+		{"id": 9500102, "name": "日本のゲーム", "type": "game", "tags": [9]},
+		{"id": HIDDEN_CANDIDATE_ID, "name": "Jogo para Esconder", "type": "game", "tags": [122]},
+		{"id": UNTAGGED_ID, "name": "Jogo sem Tag", "type": "game"},
+		# Daqui para baixo, nada pode aparecer na lista de jogos.
+		{"id": 9500211, "name": "Crônica Inventada 01: Expansão", "type": "dlc", "tags": [122]},
+		{"id": 9500212, "name": "Editor de Mentira", "type": "tool"},
+		{"id": 9500213, "name": "Demonstração de Mentira", "type": "demo", "tags": [122]},
+		{"id": 9500214, "name": "Trilha de Mentira", "type": "music"},
+		{"id": 9500215, "name": "Crônica Inventada Dedicated Server", "type": "game"},
+		{"id": 9500216, "name": "Crônica Inventada Soundtrack", "type": "game"},
+		{"id": 9500217, "name": "Proton Inventado", "type": "game"},
+		{"id": 9500218, "name": "", "type": "game", "tags": [122]},
+		{"id": 9500219},
+		{"id": NOT_IN_ACCOUNT_ID, "name": "Jogo de Outra Conta", "type": "game", "tags": [122], "owned": false},
+		{"id": UNKNOWN_TO_STEAM_ID, "info": false},
+	] as Array[Dictionary])
+	return apps
+
+
+## O packageinfo.vdf: um pacote a cada 7 apps, com o primeiro app repetido no
+## pacote seguinte (na Steam, um jogo pode vir em vários pacotes).
+static func packageinfo_bytes(apps: Array[Dictionary]) -> PackedByteArray:
+	var file := StreamPeerBuffer.new()
+	file.put_u32(VdfBinary.PACKAGEINFO_MAGIC)
+	file.put_u32(1)
+	var owned: Array = apps.filter(func(app: Dictionary) -> bool: return app.get("owned", true))
+	for from in range(0, owned.size(), 7):
+		var id := from / 7
+		var app_ids := {}
+		for app: Dictionary in owned.slice(maxi(from - 1, 0), from + 7):
+			app_ids[str(app_ids.size())] = int(app["id"])
+		file.put_u32(id)
+		_put_zeros(file, VdfBinary.PACKAGE_HEADER_SIZE)
+		_put_block(file, {str(id): {"packageid": id, "billingtype": 10, "appids": app_ids, "extended": {"note": "teste"}}}, null)
+	file.put_u32(VdfBinary.PACKAGES_END)
+	return file.data_array
+
+
+## O appinfo.vdf antigo: os apps e, no fim, a tabela de textos.
+static func appinfo_file_bytes(apps: Array[Dictionary]) -> PackedByteArray:
+	var file := StreamPeerBuffer.new()
+	var keys: Array[String] = []
+	file.put_u32(VdfBinary.APPINFO_FILE_MAGIC)
+	file.put_u32(1)
+	file.put_64(0)  # onde a tabela começa: só se sabe no fim
+	for app in apps:
+		if not app.get("info", true):
+			continue
+		var data := _app_data(app, keys)
+		file.put_u32(app["id"])
+		file.put_u32(VdfBinary.FILE_APP_HEADER_SIZE + data.size())
+		_put_zeros(file, VdfBinary.FILE_APP_HEADER_SIZE)
+		file.put_data(data)
+	file.put_u32(0)
+	var table := file.get_position()
+	file.put_u32(keys.size())
+	file.put_data(_table(keys))
+	file.seek(8)
+	file.put_64(table)
+	return file.data_array
+
+
+## Um pedaço do appinfo novo: cabeçalho, índice, tabela de textos e apps. O
+## último dos CHUNKS fica vazio, como acontece na Steam.
+static func appinfo_chunk_bytes(apps: Array[Dictionary], index: int) -> PackedByteArray:
+	var keys: Array[String] = []
+	var table_of_apps := StreamPeerBuffer.new()
+	var all_data := StreamPeerBuffer.new()
+	var count := 0
+	for app in apps:
+		if not app.get("info", true) or int(app["id"]) % (CHUNKS - 1) != index:
+			continue
+		var data := _app_data(app, keys)
+		# O resto da linha varia de tamanho (64, 66 ou 68 bytes na Steam).
+		var extra := 64 + 2 * (count % 3)
+		table_of_apps.put_u32(app["id"])
+		table_of_apps.put_u32(all_data.get_position())
+		table_of_apps.put_u32(VdfBinary.CHUNK_APP_HEADER_SIZE + data.size())
+		table_of_apps.put_u32(extra)
+		_put_zeros(table_of_apps, extra)
+		_put_zeros(all_data, VdfBinary.CHUNK_APP_HEADER_SIZE)
+		all_data.put_data(data)
+		count += 1
+	var file := StreamPeerBuffer.new()
+	var table := _table(keys)
+	for number: int in [VdfBinary.APPINFO_CHUNK_MAGIC, 1, index, CHUNKS, count, table_of_apps.get_size(),
+			keys.size(), table.size(), all_data.get_size(), 0, 0]:
+		file.put_u32(number)
+	file.put_data(table_of_apps.data_array)
+	file.put_data(table)
+	file.put_data(all_data.data_array)
+	return file.data_array
+
+
+static func _app_data(app: Dictionary, keys: Array[String]) -> PackedByteArray:
+	var info := {"appid": int(app["id"])}
+	if app.has("type"):
+		# De trás para a frente: quem manda é o número do voto, e não a posição.
+		var tags := {}
+		var votes: Array = app.get("tags", [])
+		for i in range(votes.size() - 1, -1, -1):
+			tags[str(i)] = int(votes[i])
+		var common := {"name": app["name"], "type": app["type"], "store_tags": tags, "review_score": 0.5}
+		info["common"] = common
+		info["extended"] = {"developer": "Estúdio de Mentira"}
+	var data := StreamPeerBuffer.new()
+	_put_block(data, {"appinfo": info}, keys)
+	return data.data_array
+
+
+## Escreve um bloco no formato binário da Valve. "keys" é a tabela de textos (o
+## nome vira um número dela); null = o nome vai escrito.
+static func _put_block(file: StreamPeerBuffer, block: Dictionary, keys: Variant) -> void:
+	for key: String in block:
+		var value: Variant = block[key]
+		file.put_u8({TYPE_DICTIONARY: VdfBinary.TYPE_BLOCK, TYPE_STRING: VdfBinary.TYPE_TEXT,
+				TYPE_INT: VdfBinary.TYPE_INT32, TYPE_FLOAT: VdfBinary.TYPE_FLOAT}[typeof(value)])
+		if keys == null:
+			_put_text(file, key)
+		else:
+			if not keys.has(key):
+				keys.append(key)
+			file.put_u32(keys.find(key))
+		match typeof(value):
+			TYPE_DICTIONARY: _put_block(file, value, keys)
+			TYPE_STRING: _put_text(file, value)
+			TYPE_INT: file.put_32(value)
+			TYPE_FLOAT: file.put_float(value)
+	file.put_u8(VdfBinary.TYPE_END)
+
+
+static func _table(keys: Array[String]) -> PackedByteArray:
+	var table := StreamPeerBuffer.new()
+	for key in keys:
+		_put_text(table, key)
+	return table.data_array
+
+
+static func _put_text(file: StreamPeerBuffer, text: String) -> void:
+	file.put_data(text.to_utf8_buffer())
+	file.put_u8(0)
+
+
+static func _put_zeros(file: StreamPeerBuffer, count: int) -> void:
+	for i in count:
+		file.put_u8(0)
 
 
 func _library_folders() -> String:
@@ -165,9 +351,13 @@ func _flat(width: int, height: int, color: Color, transparent: bool) -> Image:
 
 
 func _write(path: String, text: String) -> void:
+	_write_bytes(path, text.to_utf8_buffer())
+
+
+func _write_bytes(path: String, bytes: PackedByteArray) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_error("não consegui escrever %s" % path)
 		return
-	file.store_string(text)
+	file.store_buffer(bytes)
 	file.close()
