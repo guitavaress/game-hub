@@ -436,7 +436,9 @@ func _check_city() -> void:
 	_check("os %d RPGs sem tags na loja têm o prédio no RPG" % untagged.size(), untagged.size() == 5
 			and untagged.all(func(id: int) -> bool: return _shells(city).any(
 				func(shell: Node) -> bool: return shell.game.app_id == id and shell.category_id == "rpg")))
-	_check("o prédio e o GameCategories dizem o mesmo bairro, nos 33", _wrong_buildings(city, 33).is_empty())
+	# 26.8: a vila tem 24 casas. As 5 dos RPGs do disco e, nas outras, 19 RPGs da conta para instalar.
+	_check("o prédio e o GameCategories dizem o mesmo bairro, nos 33 do disco e nas 19 portas apagadas %s"
+			% [_wrong_buildings(city, 33, 19)], _wrong_buildings(city, 33, 19).is_empty())
 	var wall: Array = _in_home(home, "stats_wall").get_stats()["districts"]
 	_check("o quadro da casa também", wall.any(func(entry: Dictionary) -> bool: return entry["id"] == "rpg" and entry["games"] == 5))
 	var shelf := _in_home(home, "library_shelf")
@@ -445,7 +447,7 @@ func _check_city() -> void:
 	window.sleep(false)
 	window.wake()
 	await _finish_reading(account)
-	_check("depois de dormir e acordar, igual", _wrong_buildings(city, 33).is_empty())
+	_check("depois de dormir e acordar, igual", _wrong_buildings(city, 33, 19).is_empty())
 	await _close_city(city)
 
 	print("== a cidade abre quando a leitura falha ==")
@@ -497,17 +499,21 @@ func _is_open(city: Node) -> bool:
 	return city.is_city_ready() and is_zero_approx(root.get_node("ScreenFade").get_amount())
 
 
-## Os prédios num bairro diferente do que o GameCategories diz. Se não houver
-## "count" prédios, devolve isso como erro.
-func _wrong_buildings(city: Node, count: int) -> Array[String]:
+## Os prédios num bairro diferente do que o GameCategories diz. Se não houver "count"
+## portas de jogo pronto e "dark" portas para instalar (só na vila), devolve isso como erro.
+func _wrong_buildings(city: Node, count: int, dark: int = 0) -> Array[String]:
 	var wrong: Array[String] = []
 	var total := 0
+	var to_install := 0
 	for child in _shells(city):
-		total += 1
+		if child.portal.get_state() == child.portal.State.READY:
+			total += 1
+		else:
+			to_install += 1
 		if child.category_id != root.get_node("GameCategories").get_category_id(child.game.app_id):
 			wrong.append(String(child.name))
-	if total != count:
-		wrong.append("são %d prédios" % total)
+	if total != count or to_install != dark:
+		wrong.append("são %d prédios e %d portas apagadas" % [total, to_install])
 	return wrong
 
 

@@ -67,6 +67,13 @@ func _compare_games(count: int, city: Node, actual: Dictionary, expected: Dictio
 	for portal: Node in get_nodes_in_group("game_portal"):
 		if city.is_ancestor_of(portal):
 			shells[str(portal.app_id)] = portal.get_parent()
+	# 26.8: as casas da vila que sobram são de jogos da conta, com a porta apagada.
+	var village := get_first_node_in_group(&"village")
+	var houses: int = village.get_plan().houses.size() if village != null else 0
+	var at_home: int = mini(actual["districts"].get("rpg", {}).get("games", 0), houses)
+	_check("%d jogos: %d casas da vila acesas e %d apagadas" % [count, at_home, actual["to_install"].size()],
+			actual["to_install"].size() == houses - at_home
+			and actual["to_install"].all(func(id: int) -> bool: return village.is_ancestor_of(shells[str(id)])))
 	for app_id: String in actual["games"]:
 		var mine: Dictionary = actual["games"][app_id]
 		var before: Dictionary = expected["games"].get(app_id, {})

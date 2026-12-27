@@ -1,10 +1,16 @@
 extends SceneTree
-## Teste da vila entre a cidade e a montanha (Fase 26.5).
+## Teste da vila entre a cidade e a montanha (Fase 26.5), com as casas acesas e apagadas
+## (Fase 26.8).
 ##
 ## Cobre:
 ##   - 1, 8, 24 e 200 jogos no bairro: todo jogo tem UMA porta, os 24 mais jogados
 ##     moram nas casas da beira do caminho (o primeiro, a mais perto do portão), o
 ##     resto ganha a porta provisória do castelo, e dá para chegar a pé em todas;
+##   - os jogos da conta moram nas casas: aceso é o que está no disco, e o estado do
+##     portal muda a casa na hora, nos dois sentidos, sem criar nem deixar nó;
+##   - trocar o morador troca só a casa dele, e nenhum jogo fica com duas portas;
+##   - a luz acende em sequência com o jogador por perto, e direto quando não há quem veja;
+##   - o amigo aparece uma vez só, na porta (acesa ou apagada) ou na praça;
 ##   - a mata não entra em casa nenhuma nem no caminho, e a Leve tem menos árvores e
 ##     menos luzes; nenhuma luz da vila faz sombra;
 ##   - a montanha atrás da vila existe da menor à maior cidade, com trilha;
@@ -21,8 +27,11 @@ const GRID: float = 0.5
 const BODY_RADIUS: float = 0.4
 ## O tempo da caminhada corre mais depressa, com o mesmo passo de física.
 const WALK_SPEEDUP: int = 6
+const FIRST_ID: int = 9500000
+const RESIDENTS_FILE: String = "user://village_falsa.json"
 
 var failures: int = 0
+var fake: GDScript
 
 
 func _initialize() -> void:
@@ -32,11 +41,16 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	load("res://tests/quiet_friends.gd").install(root)
+	fake = load("res://tests/fake_library.gd")
 	var place := Profiles.district(PLACE_ID).place
 	_check("o bairro mora num lugar próprio (o dado, no perfil)", place != null)
 	if place != null:
 		for count: int in [1, 8, 24, 200]:
 			await _check_count(place, count)
+		await _check_lit_and_dark(place)
+		await _check_moves(place)
+		await _check_light_sequence(place)
+		await _check_hours(place)
 		await _check_levels(place)
 		_check_mountain(place)
 		await _check_city()
@@ -47,26 +61,42 @@ func _run() -> void:
 
 # --- Só a vila ---------------------------------------------------------------
 
-## "count" jogos de mentira; as horas são 100 x a ordem, embaralhadas, e os dois
-## últimos empatam em -1 (a Steam não sabe).
-func _games(count: int) -> Array[SteamGame]:
+## "count" RPGs de mentira na conta, os "on_disk" primeiros no disco (-1 = todos). As horas são
+## 100 x a ordem, embaralhadas, e os dois últimos ficam com zero.
+func _games(count: int, on_disk: int = -1) -> Array[SteamGame]:
 	var games: Array[SteamGame] = []
 	var minutes := {}
+	var store := root.get_node("StoreInfo")
 	for i: int in count:
 		var game := SteamGame.new()
-		game.app_id = 9500000 + i
+		game.app_id = FIRST_ID + i
 		game.name = "Jogo Falso %03d" % (i + 1)
 		games.append(game)
+		store._cache[str(game.app_id)] = {"fetched": int(Time.get_unix_time_from_system()), "hero": "", "header": "",
+				"tags": [Profiles.district(PLACE_ID).tags[0]], "capsule": "", "capsule_2x": ""}
 		if i < count - 2:
 			minutes[game.app_id] = 100 * ((i * 7) % count + 1)
-	load("res://tests/fake_library.gd").set_playtimes(root, minutes)
+		else:
+			minutes[game.app_id] = 0
+	var disk: Array[SteamGame] = games.slice(0, count if on_disk < 0 else on_disk)
+	var library := root.get_node("SteamLibrary")
+	library._games = disk
+	library._games_by_id.clear()
+	for game: SteamGame in disk:
+		library._games_by_id[game.app_id] = game
+	library._games_loaded = true
+	root.get_node("GameArt").allow_downloads = false
+	fake.set_account(root, games)
+	fake.set_on_disk(root, disk.map(func(game: SteamGame) -> int: return game.app_id))
+	fake.set_playtimes(root, minutes)
+	fake.forget_residents()
 	return games
 
 
-func _build(place: PlaceSpec, half: float, games: Array[SteamGame], level: String) -> Node3D:
+func _build(place: PlaceSpec, half: float, level: String) -> Node3D:
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
-	village.setup(place, half, PLACE_ID, games, Profiles.district(PLACE_ID).biome, level)
+	village.setup(place, half, PLACE_ID, Profiles.district(PLACE_ID).biome, level)
 	while village.build_next():
 		pass
 	return village
@@ -74,9 +104,9 @@ func _build(place: PlaceSpec, half: float, games: Array[SteamGame], level: Strin
 
 func _check_count(place: PlaceSpec, count: int) -> void:
 	print("\n== %d jogo(s) ==" % count)
-	var games := _games(count)
+	_games(count)
 	var library := root.get_node("SteamLibrary")
-	var village := _build(place, HALVES[0], games, "alta")
+	var village := _build(place, HALVES[0], "alta")
 	var plan: VillagePlan = village.get_plan()
 
 	var by_house: Array[Node] = []
@@ -122,13 +152,293 @@ func _check_count(place: PlaceSpec, count: int) -> void:
 	await process_frame
 
 
+# --- Acesa e apagada (26.8) --------------------------------------------------
+
+func _set_state(app_id: int, state: String) -> void:
+	fake.set_state(root, app_id, root.get_node("InstallWatch").State[state])
+
+
+## A casa (ou null) onde o jogo aparece, pelo portal.
+func _home_of(app_id: int) -> Node3D:
+	var doors := get_nodes_in_group("game_portal").filter(func(p: Node) -> bool: return p.app_id == app_id)
+	return doors[0].get_parent() if doors.size() == 1 else null
+
+
+## O que se vê de fora: [janela forte, fumaça, lampiões com luz, geada, neve na porta], à noite.
+func _look(house: Node3D) -> Array:
+	return [house._glass_material.emission_energy_multiplier > 1.0, house._smoke.visible and house._smoke.emitting,
+			house._lights.filter(func(l: Light3D) -> bool: return l.visible and l.light_energy > 1.0).size(),
+			house._cover_material.get_shader_parameter("frost"),
+			house._door_snow.any(func(snow: Node3D) -> bool: return snow.visible)]
+
+const LIT: Array = [true, true, 2, 0.0, false]
+const DARK: Array = [false, false, 0, 1.0, true]
+
+
+## As casas em que o portal e o que se vê não combinam.
+func _wrong_looks(village: Node) -> Array[String]:
+	var wrong: Array[String] = []
+	for house: Node3D in village._houses:
+		if house.game == null:
+			continue
+		var is_ready: bool = root.get_node("InstallWatch").state_of(house.game.app_id) == root.get_node("InstallWatch").State.READY
+		if house.portal.app_id != house.game.app_id or _look(house) != (LIT if is_ready else DARK):
+			wrong.append("%s %s" % [house.name, _look(house)])
+	return wrong
+
+
+func _count_nodes(node: Node) -> int:
+	return node.find_children("*", "", true, false).size()
+
+
+func _check_lit_and_dark(place: PlaceSpec) -> void:
+	print("\n== 30 RPGs na conta, 5 no disco ==")
+	_games(30, 5)
+	var village := _build(place, HALVES[0], "alta")
+	village.set_night(1.0)
+	call_group("city_night", "set_night", 1.0)
+	call_group("city_windows", "set_windows", 1.0)
+	var lit: Array = village._houses.filter(func(h: Node3D) -> bool: return h.is_lit())
+	_check("24 casas com morador, 5 delas acesas", village._houses.all(func(h: Node3D) -> bool: return h.game != null) and lit.size() == 5)
+	_check("as acesas são as dos jogos do disco, as mais perto do portão", lit == village._houses.slice(0, 5)
+			and lit.all(func(h: Node3D) -> bool: return h.game.app_id < FIRST_ID + 5))
+	_check("cada casa se vê como o jogo está %s" % [_wrong_looks(village)], _wrong_looks(village).is_empty())
+	_check("quem sobrou na conta não tem porta", get_nodes_in_group("game_portal").size() == 24)
+	var bad_hands: Array[String] = []
+	for house: Node3D in village._houses:
+		var hand: Vector3 = house.portal.position + house.portal.hand_point.position
+		var wall: float = house.walls.y / 2.0
+		if absf(hand.x - house._door_x) > 0.4 or hand.y < 0.9 or hand.y > 1.15 or hand.z < wall or hand.z > wall + 0.2:
+			bad_hands.append(house.name)
+	_check("a mão alcança a argola de cada porta %s" % [bad_hands], bad_hands.is_empty())
+	var bad_sides: Array[String] = []
+	for house: Node3D in village._houses:
+		var lamp: Vector3 = house.lamp_spot()
+		if signf(lamp.x) == house.free_side() or absf(house.free_side()) != 1.0 or lamp.y < 1.95 or lamp.y > 2.2 \
+				or lamp.z < house.wall_z() or not is_equal_approx(house.wall_z() + house.portal.position.z, house.walls.y / 2.0 + house.WALL_FACE):
+			bad_sides.append(house.name)
+	_check("a equipe acha o lampião, a parede e o lado livre %s" % [bad_sides], bad_sides.is_empty())
+
+	# Os estados pelos quais uma porta passa, em ordem, e o que a casa mostra em cada um.
+	var house: Node3D = village._houses[10]
+	var app_id: int = house.game.app_id
+	var portal: Node = house.portal
+	var lights := [0]
+	house.light_came_on.connect(func() -> void: lights[0] += 1)
+	var before := _count_nodes(root)
+	var wrong: Array[String] = []
+	for step: Array in [["REQUESTED", DARK], ["QUEUED", DARK], ["DOWNLOADING", DARK], ["PAUSED", DARK], ["READY", LIT], ["NONE", DARK]]:
+		_set_state(app_id, step[0])
+		if _look(house) != step[1]:
+			wrong.append("%s: %s" % [step[0], _look(house)])
+	_check("só o jogo pronto acende, e desinstalar apaga, na hora %s" % [wrong], wrong.is_empty())
+	_check("acender avisa uma vez", lights[0] == 1)
+	for i: int in 10:
+		_set_state(app_id, "READY" if i % 2 == 0 else "NONE")
+		if house.is_lit() != (i % 2 == 0):
+			wrong.append("troca %d" % i)
+	await process_frame
+	_check("dez trocas: a casa acompanha todas, com o mesmo portal", wrong.is_empty() and house.portal == portal and lights[0] == 6)
+	_check("e nada sobra na cena (%d nós antes, %d depois)" % [before, _count_nodes(root)], _count_nodes(root) == before)
+	_check("as outras casas não mudaram %s" % [_wrong_looks(village)], _wrong_looks(village).is_empty())
+	village.free()
+	await process_frame
+
+
+## O jogo do castelo que se instala: ganha a casa do apagado menos jogado, e devolve se a pessoa
+## cancelar.
+func _check_moves(place: PlaceSpec) -> void:
+	print("\n== a troca de morador ==")
+	_games(30, 5)
+	var village := _build(place, HALVES[0], "alta")
+	call_group("city_night", "set_night", 1.0)
+	call_group("city_windows", "set_windows", 1.0)
+	var changes := [0]
+	village.homes_changed.connect(func() -> void: changes[0] += 1)
+	var before: Array = village._houses.map(func(h: Node3D) -> int: return h.game.app_id)
+	var portals: Array = village._houses.map(func(h: Node3D) -> Node: return h.portal)
+	var newcomer: int = range(FIRST_ID, FIRST_ID + 30).filter(func(id: int) -> bool: return not id in before)[0]
+	var nodes := _count_nodes(root)
+	_check("o do castelo não tem porta", _home_of(newcomer) == null)
+	_set_state(newcomer, "DOWNLOADING")
+	var house := _home_of(newcomer)
+	_check("começou a baixar: ganha uma casa, apagada", house != null and _look(house) == DARK and changes[0] == 1)
+	if house == null:
+		village.free()
+		return
+	var index: int = village._houses.find(house)
+	var owner_id: int = before[index]
+	_check("a tabuleta, a placa e o nome são dele", house.name == "Building_%d" % newcomer
+			and house.find_children("*", "Label3D", true, false).all(func(l: Label3D) -> bool: return l.text == house.game.name)
+			and house.portal.get_game_name() == house.game.name)
+	_check("só essa casa mudou", range(24).all(func(i: int) -> bool: return i == index or village._houses[i].portal == portals[i]))
+	_check("quem saiu não tem mais porta, e nenhum jogo tem duas", _home_of(owner_id) == null
+			and get_nodes_in_group("game_portal").size() == 24)
+	# O dono instala o jogo dele no meio do download do outro: a casa é do dono.
+	_set_state(owner_id, "READY")
+	_check("o dono ficou pronto: a casa volta para ele, acesa, e o outro vai para uma apagada", _home_of(owner_id) == house
+			and _look(house) == LIT and _home_of(newcomer) != null and _look(_home_of(newcomer)) == DARK
+			and get_nodes_in_group("game_portal").size() == 24)
+	_set_state(owner_id, "NONE")
+	_set_state(newcomer, "NONE")
+	_check("cancelou: o dono volta", _home_of(newcomer) == null and village._houses[index].game.app_id == owner_id)
+	for i: int in 10:
+		_set_state(newcomer, "DOWNLOADING" if i % 2 == 0 else "NONE")
+	await process_frame
+	_check("dez trocas e nada sobra na cena (%d nós antes, %d depois)" % [nodes, _count_nodes(root)], _count_nodes(root) == nodes)
+	paused = true
+	_set_state(newcomer, "DOWNLOADING")
+	await process_frame
+	_check("com o mundo em pausa (a busca aberta), nenhum portal some", _home_of(newcomer) == null and _home_of(owner_id) != null)
+	paused = false
+	await process_frame
+	await process_frame
+	_check("e a troca acontece quando a pausa acaba", _home_of(newcomer) != null)
+	_set_state(newcomer, "READY")
+	house = _home_of(newcomer)
+	_check("ficou pronto: a casa é dele, acesa", house != null and _look(house) == LIT)
+	village.free()
+	await process_frame
+
+	# Uma casa de cenário que ganha morador, e volta a ser de cenário.
+	_games(3, 1)
+	village = _build(place, HALVES[0], "alta")
+	nodes = _count_nodes(root)
+	var guest := _new_account_game()
+	_check("três moradores e 21 casas de cenário", village._houses.filter(func(h: Node3D) -> bool: return h.game == null).size() == 21)
+	root.get_node("OwnedGames").loaded.emit()
+	house = _home_of(guest)
+	_check("um RPG novo na conta ocupa uma casa de cenário, apagada, com tabuleta e lampiões", house != null
+			and not house.is_lit() and house._cover != null and house._lights.size() == 2)
+	fake.set_account(root, root.get_node("OwnedGames")._account.filter(func(g: SteamGame) -> bool: return g.app_id != guest) as Array[SteamGame])
+	root.get_node("OwnedGames").loaded.emit()
+	await process_frame
+	_check("saiu da conta: a casa volta a ser de cenário, acesa e sem porta", _home_of(guest) == null
+			and village._houses[3].game == null and village._houses[3].is_lit() and village._houses[3].name == "SceneryHouse_3")
+	_check("sem sobrar nada (%d nós antes, %d depois)" % [nodes, _count_nodes(root)], _count_nodes(root) == nodes)
+	village.free()
+	await process_frame
+
+	# 25 no disco: um tem a porta do castelo. Se ele ganha casa, a porta de lá sai.
+	_games(25)
+	village = _build(place, HALVES[0], "alta")
+	var castle: Node = village.get_castle()
+	var at_castle: Array = get_nodes_in_group("game_portal").filter(func(p: Node) -> bool: return castle.is_ancestor_of(p))
+	_check("com 25 no disco, um fica no castelo", at_castle.size() == 1)
+	var last: int = at_castle[0].app_id
+	_set_state(last, "NONE")
+	_check("desinstalado, a porta do castelo não abre mais", at_castle[0].get_state() == at_castle[0].State.NOT_INSTALLED)
+	_set_state(village._houses[4].game.app_id, "NONE")
+	_set_state(last, "DOWNLOADING")
+	_check("ganhou a casa que se apagou, e tem uma porta só", _home_of(last) == village._houses[4]
+			and get_nodes_in_group("game_portal").size() == 24)
+	village.free()
+	await process_frame
+
+
+## Põe mais um RPG na conta, fora do disco.
+func _new_account_game() -> int:
+	var game := SteamGame.new()
+	game.app_id = FIRST_ID + 900
+	game.name = "Jogo Que Chegou"
+	var store := root.get_node("StoreInfo")
+	store._cache[str(game.app_id)] = store._cache[str(FIRST_ID)].duplicate()
+	var account: Array[SteamGame] = root.get_node("OwnedGames")._account.duplicate()
+	account.append(game)
+	fake.set_account(root, account)
+	return game.app_id
+
+
+func _check_light_sequence(place: PlaceSpec) -> void:
+	print("\n== a luz que acende ==")
+	_games(8, 1)
+	var village := _build(place, HALVES[0], "alta")
+	call_group("city_night", "set_night", 1.0)
+	call_group("city_windows", "set_windows", 1.0)
+	var house: Node3D = village._houses[3]
+	var app_id: int = house.game.app_id
+	house.set_process(false)
+	var lights := [0]
+	house.light_came_on.connect(func() -> void: lights[0] += 1)
+	var nodes := _count_nodes(root)
+	var player := Node3D.new()
+	player.add_to_group("player")
+	root.add_child(player)
+	player.global_position = house.global_position + Vector3(0.0, 0.0, 10.0)
+
+	_set_state(app_id, "READY")
+	house.set_process(false)
+	_check("com o jogador por perto, a luz não acende de uma vez", house.is_lit() and _look(house) != LIT and lights[0] == 0)
+	# Em passos curtos: a janela vem antes dos lampiões, e eles antes da tabuleta e da neve.
+	var order: Array[String] = []
+	var time := 0.0
+	while house._stage != null and time < 10.0:
+		house._advance_light(0.05)
+		time += 0.05
+		var now := _look(house)
+		for part: Array in [["janela", now[0]], ["lampiões", now[2] == 2], ["tabuleta", now[3] < 0.1], ["sinal", lights[0] == 1], ["neve", not now[4]]]:
+			if part[1] and not part[0] in order:
+				order.append(part[0])
+	_check("a ordem: janela, lampiões, tabuleta, o aviso, a neve (veio %s)" % [order],
+			order == (["janela", "lampiões", "tabuleta", "sinal", "neve"] as Array[String]))
+	_check("em menos de 4 s (%.1f), com um aviso só" % time, time < 4.0 and lights[0] == 1)
+	_check("e termina igual a uma casa acesa", _look(house) == LIT)
+	await process_frame
+	_check("sem deixar som nem neve na cena", _count_nodes(root) == nodes + 1)
+
+	_set_state(app_id, "NONE")
+	_set_state(app_id, "READY")
+	house._advance_light(0.8)
+	_set_state(app_id, "NONE")
+	await process_frame
+	_check("apagou no meio: fica apagada, sem nada na cena nem aviso", _look(house) == DARK
+			and _count_nodes(root) == nodes + 1 and lights[0] == 1)
+
+	var hub := root.get_node("HubWindow")
+	hub.woke_up.emit()
+	_set_state(app_id, "READY")
+	_check("logo que o hub acorda, a casa só fica acesa", house._stage == null and _look(house) == LIT and lights[0] == 2)
+	house._woke_ms = -100000
+	_set_state(app_id, "NONE")
+	hub.is_sleeping = true
+	_set_state(app_id, "READY")
+	hub.is_sleeping = false
+	_check("com o hub dormindo também", house._stage == null and _look(house) == LIT)
+	_set_state(app_id, "NONE")
+	player.global_position += Vector3(0.0, 0.0, 200.0)
+	_set_state(app_id, "READY")
+	_check("e com o jogador longe", house._stage == null and _look(house) == LIT and lights[0] == 4)
+	player.free()
+	village.free()
+	await process_frame
+
+
+## A primeira lista vale para sempre: sem as horas lidas, ela não pode ir para o arquivo.
+func _check_hours(place: PlaceSpec) -> void:
+	print("\n== as horas ==")
+	_games(8, 1)
+	fake.set_playtimes(root, {})
+	_build(place, HALVES[0], "leve").free()
+	_check("sem as horas, a vila aparece e nada é gravado", not FileAccess.file_exists(RESIDENTS_FILE))
+	_games(8, 1)
+	_build(place, HALVES[0], "leve").free()
+	_check("com elas, a lista vai para o arquivo", FileAccess.file_exists(RESIDENTS_FILE))
+	fake.set_playtimes(root, {FIRST_ID + 7: 999999})
+	var village := _build(place, HALVES[0], "leve")
+	_check("e jogar mais não muda ninguém de casa", village._houses[0].game.app_id != FIRST_ID + 7
+			and village._houses[0].game.app_id == FIRST_ID)
+	village.free()
+	await process_frame
+
+
 ## A mata e as luzes, por qualidade gráfica.
 func _check_levels(place: PlaceSpec) -> void:
 	print("\n== a mata e as luzes ==")
 	var trees: Array[int] = []
 	var lit: Array[int] = []
 	for level: String in ["leve", "media", "alta"]:
-		var village := _build(place, HALVES[0], _games(8), level)
+		_games(8)
+		var village := _build(place, HALVES[0], level)
 		var plan: VillagePlan = village.get_plan()
 		var forest: Node3D = village.get_trees()
 		var spots: Array = forest.get_transforms()
@@ -166,7 +476,8 @@ func _check_levels(place: PlaceSpec) -> void:
 
 ## De longe, a vila larga só a peça miúda: parede, canto e telhado se desenham sempre.
 func _check_details(place: PlaceSpec) -> void:
-	var village := _build(place, 100.0, _games(24), "alta")
+	_games(24)
+	var village := _build(place, 100.0, "alta")
 	var big: Array[Mesh] = []
 	for piece: StringName in VillageKit.piece_names():
 		if String(piece).begins_with("Wall_") or String(piece).begins_with("Roof_") or String(piece).begins_with("Corner_"):
@@ -304,12 +615,52 @@ func _check_city() -> void:
 	_check("nenhum prédio do bairro na grade", not city._district_cells.has(PLACE_ID)
 			and city.get_node_or_null("DistrictGate_%s" % PLACE_ID) == null)
 
+	_check_friends(city, village)
 	await _check_return(city, village)
 	await _check_quality(city, plan)
 	await _check_walk(city, plan)
 	city.queue_free()
 	await process_frame
 	await process_frame
+
+
+## O amigo aparece uma vez só: na porta do jogo, acesa ou apagada, ou na praça.
+func _check_friends(city: Node, village: Node3D) -> void:
+	var service := root.get_node("FriendsService")
+	var dark: Node3D = village._houses.filter(func(h: Node3D) -> bool: return not h.is_lit())[0]
+	var known: Array = get_nodes_in_group("game_portal").map(func(p: Node) -> int: return p.app_id)
+	var homeless: Array = root.get_node("OwnedGames").get_games().filter(func(g: SteamGame) -> bool:
+			return root.get_node("GameCategories").get_category_id(g.app_id) == PLACE_ID and not g.app_id in known)
+	_check("há porta apagada e jogo sem porta para o teste", dark != null and not homeless.is_empty())
+	if homeless.is_empty():
+		return
+	var saved: Array[SteamFriend] = service._friends
+	var friends: Array[SteamFriend] = []
+	for game_id: int in [dark.game.app_id, homeless[0].app_id]:
+		var friend := SteamFriend.new()
+		friend.steam_id = "amigo-%d" % game_id
+		friend.name = "Amigo Inventado"
+		friend.status = SteamFriend.Status.ONLINE
+		friend.game_id = game_id
+		friends.append(friend)
+	service._set_friends(friends)
+	var spots := func() -> Array:
+		var plaza: Array = city._plaza_friends.map(func(npc: Node) -> int: return npc.friend.game_id)
+		var doors: Array = []
+		for portal: Node in get_nodes_in_group("game_portal"):
+			doors.append_array(portal._friend_npcs.map(func(npc: Node) -> int: return npc.friend.game_id))
+		return [plaza, doors]
+	_check("o que joga o da porta apagada está nela; o do castelo, na praça (%s)" % [spots.call()],
+			spots.call() == [[homeless[0].app_id], [dark.game.app_id]])
+	_set_state(homeless[0].app_id, "DOWNLOADING")
+	_check("o jogo ganhou casa: o amigo sai da praça e vai para a porta (%s)" % [spots.call()],
+			spots.call()[0].is_empty() and spots.call()[1].count(homeless[0].app_id) == 1)
+	_set_state(homeless[0].app_id, "NONE")
+	_check("e volta, se o download for cancelado", spots.call()[0].has(homeless[0].app_id) and not spots.call()[1].has(homeless[0].app_id))
+	var launcher := root.get_node("GameLauncher")
+	_check("um jogo com porta aberto por fora faz o hub dormir; um sem porta nem disco, não",
+			launcher._is_city_game(dark.game.app_id) and not launcher._is_city_game(homeless[0].app_id))
+	service._set_friends(saved)
 
 
 func _check_return(city: Node, village: Node3D) -> void:

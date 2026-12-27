@@ -119,9 +119,7 @@ func _check_house(wall_size: Vector2, floors: int, seed_value: int) -> void:
 	var lot: AABB = AABB(Vector3(-house.size.x / 2.0, -0.05, -house.size.z / 2.0), house.size + Vector3.UP * 0.05).grow(SLACK)
 	if not Vector2(house.size.x, house.size.z).is_equal_approx(wall_size + Vector2.ONE * VillagePlan.EAVES * 2.0):
 		problems.append("o tamanho não é o do lugar da planta")
-	# A neve da porta já virou um MultiMesh: pede-se outra vez, só para medir.
-	house._build_door_snow()
-	for piece: Dictionary in pieces + _own_meshes(house) + _pieces(house._snow_batch):
+	for piece: Dictionary in pieces + _own_meshes(house):
 		var bounds: AABB = piece["place"] * (piece["mesh"] as Mesh).get_aabb()
 		if not lot.encloses(bounds):
 			problems.append("%s passa do lugar: %s" % [piece["name"], bounds])
@@ -312,7 +310,7 @@ func _pieces(batch: VillageKit.Batch) -> Array[Dictionary]:
 	return result
 
 
-## O que é nó da casa: a capa, o vidro, a neve da porta.
+## O que é nó da casa, o do morador: a tabuleta, a placa, os lampiões, a neve da porta.
 func _own_meshes(house: Node3D) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for node: Node in house.get_children():
