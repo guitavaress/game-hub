@@ -6,7 +6,7 @@ extends SceneTree
 ##   - o terreno e a trilha existem, com o espaço combinado (PlaceSpec.mountain_room);
 ##   - a mureta tem um vão só, o do portão da vila (5 trechos de barreira);
 ##   - as zonas do RPG fora da mureta e o marco da trilha estão no mapa;
-##   - todo jogo do RPG (são uns 300) tem porta, e o clima dele continua valendo;
+##   - todo jogo do RPG (são uns 300) tem casa ou está na estante do castelo, e o clima dele continua valendo;
 ##   - e a conta antiga continua: SEM lugar próprio, a montanha não cabe e não nasce.
 var failures: int = 0
 
@@ -54,8 +54,10 @@ func _run() -> void:
 	_check("o clima do RPG continua na cidade", city.get_node_or_null("DistrictWeather_rpg") != null)
 	var doors := get_nodes_in_group("game_portal").filter(
 			func(p: Node) -> bool: return p.get_parent().get("category_id") == "rpg").size()
-	_check("todo jogo do RPG tem porta (%d de %d)" % [doors, city._map.area_games("rpg")],
-			doors == city._map.area_games("rpg") and doors > 200)
+	var on_shelf: int = get_first_node_in_group(&"village").get_castle().get_hall().get_games().filter(
+			func(game: SteamGame) -> bool: return root.get_node("SteamLibrary").get_game(game.app_id) != null).size()
+	_check("todo jogo do RPG tem casa ou está na estante (%d + %d de %d)" % [doors, on_shelf, city._map.area_games("rpg")],
+			doors == 24 and doors + on_shelf == city._map.area_games("rpg") and on_shelf > 200)
 
 	print("\n== sem lugar próprio, a conta de antes ==")
 	var alone: Node3D = load("res://worlds/city/biome/backdrop_terrain.gd").new()

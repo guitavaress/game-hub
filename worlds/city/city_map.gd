@@ -100,8 +100,8 @@ func set_place(id: String, plan: VillagePlan) -> void:
 
 
 ## As casas com jogo, lidas AGORA das portas que existem: quem mora em cada casa e se
-## ela está acesa pode mudar com a cidade aberta. Porta que não fica numa casa (a do
-## castelo) não entra, e casa de cenário não tem porta.
+## ela está acesa pode mudar com a cidade aberta. Casa de cenário não tem porta, e os jogos
+## da estante do castelo ficam todos no símbolo dele.
 func _house_marks(plan: VillagePlan) -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
 	for node: Node in get_tree().get_nodes_in_group("game_portal"):

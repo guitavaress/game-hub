@@ -36,13 +36,18 @@ func _run() -> void:
 		await process_frame
 
 	# Desde a 26.5 as portas do RPG ficam na vila (e não direto na cidade): conta
-	# pelo grupo, que é como os sistemas acham as portas. Uma por jogo, nem mais.
+	# pelo grupo, que é como os sistemas acham as portas. Uma por jogo, nem mais; e
+	# nenhuma para quem está na estante do castelo (26.10).
 	var doors: Dictionary = {}
 	for portal: Node in get_nodes_in_group("game_portal"):
 		if city.is_ancestor_of(portal) and String(portal.get_parent().name) == "Building_%d" % portal.app_id:
 			doors[portal.app_id] = int(doors.get(portal.app_id, 0)) + 1
-	var missing := games.filter(func(game: SteamGame) -> bool: return doors.get(game.app_id, 0) != 1).size()
-	_check("todo jogo tem casca e um GamePortal só (errados: %d)" % missing, missing == 0 and doors.size() == games.size())
+	var hall: Node = get_first_node_in_group(&"village").get_castle().get_hall()
+	var on_shelf := games.filter(func(game: SteamGame) -> bool: return hall.has_game(game.app_id)).size()
+	var missing := games.filter(func(game: SteamGame) -> bool:
+			return doors.get(game.app_id, 0) != (0 if hall.has_game(game.app_id) else 1)).size()
+	_check("todo jogo tem casca e um GamePortal só, ou está na estante do castelo (%d lá; errados: %d)" % [on_shelf, missing],
+			missing == 0 and on_shelf > 0 and doors.size() + on_shelf == games.size())
 	_check("sem requisição à rede (StoreInfo e GameArt)", not root.get_node("StoreInfo").is_fetching() and not root.get_node("GameArt")._active.size() > 0)
 	_check("user://cache intacto", _cache_snapshot() == cache_before)
 	print("== capas no mundo: comprimidas; na tela inteira: originais ==")

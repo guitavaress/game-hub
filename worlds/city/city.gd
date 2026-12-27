@@ -234,7 +234,7 @@ func _ready() -> void:
 	var half := CityLayout.half_extent(cells)
 	_map.set_bounds(half)
 	var village := await _build_village(districts, half)
-	await _build_metro(districts)
+	await _build_metro(districts, village)
 	# A porta da casa vira um marco nos mapas (depois das estações: fica por
 	# cima). Ele anda com a casa (_publish_home_place).
 	_publish_home_place()
@@ -830,7 +830,7 @@ func _add_weather(node_name: String, spec: WeatherSpec, areas: Array[Rect2], exc
 ## Se alguma porta do bairro ficar a mais de METRO_MAX_WALK metros (pelas
 ## ruas) da estação mais perto, o bairro ganha outra estação, no quarteirão
 ## dessa porta, até todas ficarem perto.
-func _build_metro(districts: Array[Dictionary]) -> void:
+func _build_metro(districts: Array[Dictionary], village: Village) -> void:
 	var central := _add_metro_stop("Central", Color("F2F4F7"), 0, "Praça", METRO_CENTRAL_SPOT, Vector3(0.0, 0.0, 1.0))
 	# Quem chega pelo metrô sai da boca e aparece na saída: nenhum amigo da
 	# praça fica nesse caminho.
@@ -876,7 +876,14 @@ func _build_metro(districts: Array[Dictionary]) -> void:
 			stops.append(_add_metro_stop(stop_name, neon,
 					(i + 1) * 10 + stops.size(), "", spot[0], spot[1]))
 		_sort_metro_stops(stops, (i + 1) * 10)
-		_describe_metro_stops(stops, portals)
+		if in_yard and village != null:
+			# As casas acendem e apagam com a cidade aberta: a conta desta se refaz.
+			_describe_yard_stop(stops[0], village)
+			village.homes_changed.connect(_describe_yard_stop.bind(stops[0], village))
+			InstallWatch.state_changed.connect(
+					func(_app_id: int, _state: InstallWatch.State) -> void: _describe_yard_stop(stops[0], village))
+		else:
+			_describe_metro_stops(stops, portals)
 		await _keep_frame_light()  # com 200 jogos, as contas do metrô pesam: um bairro por vez
 
 
@@ -899,7 +906,17 @@ static func _metro_plaza_distance(stop: TransitStop) -> float:
 	return Vector2(stop.position.x - METRO_CENTRAL_SPOT.x, stop.position.z - METRO_CENTRAL_SPOT.z).length()
 
 
-## Escreve o "detail" de cada estação do bairro: onde ela fica e quantas portas
+## A estação do largo da vila: os jogos prontos, nas casas e na estante do castelo. A porta
+## apagada não conta: "perto" é o que dá para jogar.
+func _describe_yard_stop(stop: TransitStop, village: Village) -> void:
+	stop.detail = "perto da praça · " + _games_near(village.ready_count())
+
+
+static func _games_near(count: int) -> String:
+	return "%d %s perto" % [count, "jogo" if count == 1 else "jogos"]
+
+
+## Escreve o "detail" de cada estação do bairro: onde ela fica e quantas portas prontas
 ## ela atende (as que têm esta estação como a mais perto, andando pelas ruas).
 ## Cada porta é medida uma vez só, depois que todas as estações existem.
 ## Como o nome é o mesmo em todas, é o detail que diferencia uma da outra.
@@ -910,6 +927,8 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 	served.resize(stops.size())
 	served.fill(0)
 	for portal: GamePortal in portals:
+		if portal.get_state() != GamePortal.State.READY:
+			continue
 		var best := INF
 		var best_index := 0
 		for k in stops.size():
@@ -919,7 +938,7 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 				best_index = k
 		served[best_index] += 1
 	for k in stops.size():
-		var near := "%d %s perto" % [served[k], "jogo" if served[k] == 1 else "jogos"]
+		var near := _games_near(served[k])
 		if k == 0:
 			stops[k].detail = "perto da praça · " + near
 		else:
@@ -1729,8 +1748,9 @@ func _build_clock_tower() -> void:
 
 # --- Amigos na praça ---------------------------------------------------------
 
-## Amigos online que NÃO estão num portal da cidade (sem jogar, ou jogando algo que não
-## tem porta aqui) ficam em volta do chafariz. A porta pode ser de um jogo para instalar.
+## Amigos online que NÃO têm outro lugar na cidade (sem jogar, ou jogando algo que não está
+## aqui) ficam em volta do chafariz. Quem joga aparece na porta do jogo, mesmo apagada, ou ao
+## lado da estante do castelo.
 func _update_plaza_friends() -> void:
 	for npc in _plaza_friends:
 		npc.queue_free()

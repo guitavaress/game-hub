@@ -2,13 +2,10 @@ class_name VillageCastle
 extends Node3D
 ## O CASTELO DA VILA por fora (Fase 26.5): quatro torres em volta da passagem por onde
 ## o caminho segue até a montanha, e a muralha que fecha a vila de lado a lado. A
-## torre do fundo é a alta: ela se vê da praça.
+## torre do fundo é a alta: ela se vê da praça. A passagem é o salão (VillageHall, 26.10),
+## onde fica a estante com os jogos sem casa.
 ##
 ## Quem constrói é a Village: o castelo só diz os passos (steps) e usa as peças dela.
-##
-## PROVISÓRIO, até o salão da 26.10: quem ficou sem casa tem uma porta aqui. As
-## primeiras ficam encostadas na muralha, na frente e atrás; se ainda faltar, em
-## fileiras na frente dela.
 
 ## As pedras do castelo são maiores que as das casas.
 const STONE_SCALE: float = 1.7
@@ -31,39 +28,30 @@ const BANNER_SCALE: float = 2.6
 const FIRE_ENERGY: float = 6.0
 const FIRE_RANGE: float = 20.0
 
-## As portas provisórias: a distância entre duas, entre duas fileiras, e de cinco em
-## cinco um vão para passar (m).
-const DOOR_STEP: float = 2.6
-const DOOR_ROW: float = 8.0
-const DOOR_BLOCK: int = 5
-const DOOR_FROM: float = 15.5
-const DOOR_TO: float = 57.0
-
 var _village: Village
 var _plan: VillagePlan
-var _games: Array[SteamGame] = []
-var _doors: Array[Transform3D] = []
+var _hall: VillageHall
 
 
-## "games" são os jogos do disco que ficaram sem casa, do mais jogado para o menos.
-func setup(village: Village, plan: VillagePlan, games: Array[SteamGame]) -> void:
+func setup(village: Village, plan: VillagePlan, level: String) -> void:
 	name = "Castle"
 	_village = village
 	_plan = plan
-	_games = games
+	_hall = VillageHall.new()
+	_hall.setup(village, plan.castle.place, level)
+	add_child(_hall)
 	village.reserve(plan.castle.place, VillagePlan.CASTLE_SIZE)
 	village.reserve(plan.castle.place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, TOWERS[0].y)),
 			Vector2(Village.LIMIT_X * 2.0, WALL_DEPTH * 2.0 + 2.0))
-	_doors = _door_spots(games.size())
-	for door: Transform3D in _doors:
-		village.reserve(door * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 3.0)), Vector2(DOOR_STEP, 8.0))
 
 
 func steps() -> Array[Callable]:
 	var result: Array[Callable] = [_build_towers, _build_arches, _build_wall.bind(-1.0), _build_wall.bind(1.0)]
-	for i: int in _doors.size():
-		result.append(_build_door.bind(i))
-	return result
+	return result + _hall.steps()
+
+
+func get_hall() -> VillageHall:
+	return _hall
 
 
 func _at(x: float, y: float, z: float, turn: float = 0.0) -> Transform3D:
@@ -131,99 +119,3 @@ func _battlements(middle: Transform3D, length: float, depth: float) -> void:
 		for i: int in count:
 			_village.add_block(middle * Transform3D(Basis.IDENTITY,
 					Vector3(((i + 0.5) / count - 0.5) * length, 0.6, front * depth)), Vector3(1.1, 1.2, 0.45))
-
-
-# --- As portas provisórias ---------------------------------------------------
-
-## Onde ficam as portas, da mais perto do caminho para a mais longe, um lado por vez.
-func _door_spots(count: int) -> Array[Transform3D]:
-	var spots: Array[Transform3D] = []
-	var houses: Array[PackedVector2Array] = []
-	for lot: VillagePlan.Lot in _plan.houses + _plan.back_houses:
-		houses.append(lot.corners(1.0))
-	var face := WALL_DEPTH + 0.2
-	var rows: Array[Vector2] = [Vector2(TOWERS[0].y + face, 0.0), Vector2(TOWERS[0].y - face, PI)]
-	var z: float = TOWERS[0].y + face + DOOR_ROW
-	while z < _plan.area.size.y - VillagePlan.CASTLE_SIZE.y:
-		rows.append(Vector2(z, 0.0))
-		z += DOOR_ROW
-	for row: Vector2 in rows:
-		var index := 0
-		var x := DOOR_FROM
-		while x < DOOR_TO and spots.size() < count:
-			for side: float in [1.0, -1.0]:
-				var door := _at(side * x, 0.0, row.x, row.y)
-				if spots.size() < count and _is_open(door, houses):
-					spots.append(door)
-			index += 1
-			x += DOOR_STEP * (1.6 if index % DOOR_BLOCK == 0 else 1.0)
-	if spots.size() < count:
-		push_warning("VillageCastle: só couberam %d de %d portas" % [spots.size(), count])
-	return spots
-
-
-## A porta e a frente dela ficam livres das casas.
-func _is_open(door: Transform3D, houses: Array[PackedVector2Array]) -> bool:
-	var ground := PackedVector2Array()
-	for corner: Vector2 in [Vector2(-1.3, -0.5), Vector2(1.3, -0.5), Vector2(1.3, 5.0), Vector2(-1.3, 5.0)]:
-		var world := door * Vector3(corner.x, 0.0, corner.y)
-		ground.append(Vector2(world.x, world.z))
-	return houses.all(func(house: PackedVector2Array) -> bool: return Geometry2D.intersect_polygons(ground, house).is_empty())
-
-
-func _build_door(index: int) -> void:
-	var door := WallDoor.new()
-	door.name = "Building_%d" % _games[index].app_id
-	door.game = _games[index]
-	door.category_id = _village.category_id
-	door.installable = true  # desinstalado, ele não abre: a porta pede a instalação
-	door.batch = _village.batch()
-	door.transform = _doors[index]
-	add_child(door)
-
-
-## Tira as portas dos jogos que "has_house" diz que ganharam casa: um jogo tem uma porta só. O
-## vão na pedra fica, sem nome.
-func remove_doors(has_house: Callable) -> void:
-	for door: Node in get_children():
-		if door is WallDoor and has_house.call((door as WallDoor).game.app_id):
-			remove_child(door)
-			door.queue_free()
-
-
-## Uma porta de jogo num pedaço de muro, com o nome em cima.
-class WallDoor extends PortalShell:
-	const PLATE: Vector3 = Vector3(1.8, 0.5, 0.08)
-	var batch: VillageKit.Batch
-
-	func _ready() -> void:
-		size = Vector3(VillageKit.MODULE, VillageKit.FLOOR_HEIGHT, 1.0)
-		for piece: StringName in [&"Wall_UnevenBrick_Door_Round", &"DoorFrame_Round_Brick"]:
-			batch.add(piece, transform)
-		batch.add(&"Door_4_Round", transform * Transform3D(Basis.IDENTITY, Vector3(VillageHouse.DOOR_HINGE, 0.0, 0.0)))
-		var plate := Transform3D(Basis.IDENTITY, Vector3(0.0, 2.85, 0.2))
-		batch.add_mesh(Village.cube(CityDecor.pbr_material("Wood049", 0.9, VillageHouse.SIGN_WOOD_TINT)),
-				transform * plate * Transform3D(Basis.from_scale(PLATE), Vector3.ZERO))
-		var label := Label3D.new()
-		label.text = game.name
-		label.font = HubFonts.SIGN
-		label.font_size = 48
-		label.outline_size = 0
-		label.double_sided = false
-		label.modulate = VillageHouse.NAME_COLOR
-		label.pixel_size = minf(0.005, (PLATE.x - 0.1) / maxf(HubFonts.SIGN.get_string_size(game.name,
-				HORIZONTAL_ALIGNMENT_CENTER, -1, 48).x, 1.0))
-		label.transform = plate * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, PLATE.z / 2.0 + 0.01))
-		add_child(label)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(VillageKit.MODULE, VillageKit.FLOOR_HEIGHT, 0.4)
-		shape.shape = box
-		shape.position.y = VillageKit.FLOOR_HEIGHT / 2.0
-		var body := StaticBody3D.new()
-		body.add_child(shape)
-		add_child(body)
-		build_portal()
-
-	func portal_position() -> Vector3:
-		return Vector3(0.0, 0.0, VillageHouse.PORTAL_FROM_WALL)

@@ -54,9 +54,12 @@ func _run() -> void:
 		# do bairro (prédios).
 		if is_arch != (Profiles.district(child.category_id).effective_shell() == "arch"):
 			wrong_shell += 1
-	print("   portas do RPG: ", rpg_doors)
+	# Desde a 26.10, quem não tem casa está na estante do castelo.
+	var on_shelf: int = get_first_node_in_group(&"village").get_castle().get_hall().get_games().filter(
+			func(game: SteamGame) -> bool: return root.get_node("SteamLibrary").get_game(game.app_id) != null).size()
+	print("   portas do RPG: ", rpg_doors, "; na estante: ", on_shelf)
 	_check("o RPG mora fora da grade, sem arcos, e cada bairro tem a casca do perfil",
-			rpg_doors == int(city.get_node("CityMap").area_games("rpg")) and rpg_doors > 0 and wrong_shell == 0)
+			rpg_doors + on_shelf == int(city.get_node("CityMap").area_games("rpg")) and rpg_doors > 0 and wrong_shell == 0)
 
 	print("\n== a fatia no norte ==")
 	var cells: Array = city._sectors["rpg"].territory  # 26.5: o largo do portão

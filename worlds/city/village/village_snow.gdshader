@@ -32,6 +32,8 @@ const float SHADE_MIDDLE = 0.36;
 varying vec3 world_position;
 varying vec3 world_normal;
 varying flat vec3 instance_tint;
+// 0 = esta cópia está debaixo de um teto (VillageKit.Batch: o alfa do tom).
+varying flat float open_sky;
 
 float hash(vec3 p) {
 	p = fract(p * 0.1031);
@@ -56,6 +58,7 @@ void vertex() {
 	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	// O tom da casa vem na cópia da MultiMesh (VillageKit.Batch).
 	instance_tint = mix(vec3(1.0), INSTANCE_CUSTOM.rgb, house_tint);
+	open_sky = INSTANCE_CUSTOM.a;
 }
 
 void fragment() {
@@ -70,7 +73,7 @@ void fragment() {
 	// A normal suavizada mente nas quinas: embaixo do beiral, a ponta da telha
 	// parecia virada para cima. Quem decide é a face de verdade.
 	vec3 face = normalize(cross(dFdy(world_position), dFdx(world_position)));
-	cover *= step(STEEPEST, min(face.y, normal.y)) * step(0.001, snow) * COLOR.r;
+	cover *= step(STEEPEST, min(face.y, normal.y)) * step(0.001, snow) * COLOR.r * open_sky;
 
 	// A neve olhada pelos três lados, para não esticar no telhado inclinado.
 	vec3 side = pow(abs(normal), vec3(4.0));
