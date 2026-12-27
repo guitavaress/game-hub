@@ -36,11 +36,12 @@ export function aoClicarLink(e, origem, abrir) {
   const destino = resolverLink(a.getAttribute('href'), origem);
   e.preventDefault();
   e.stopPropagation();
-  if (destino) abrir(destino.arquivo, destino.ancora);
+  abrir(destino?.arquivo || '', destino?.ancora || '');
 }
 
-export default function Md({ texto, origem, abrir, inline = false, className = '' }) {
-  const html = useMemo(() => mdParaHtml(texto, inline), [texto, inline]);
+// semLinks: dentro de um botão, um link não pode existir; fica só o texto dele.
+export default function Md({ texto, origem, abrir, inline = false, semLinks = false, className = '' }) {
+  const html = useMemo(() => mdParaHtml(semLinks ? (texto || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') : texto, inline), [texto, inline, semLinks]);
   const Tag = inline ? 'span' : 'div';
   return (
     <Tag

@@ -19,7 +19,7 @@ export default function Rumo({ roadmap, atual, abrir }) {
       <div className="secao-cabeca">
         <div>
           <h2 id="titulo-rumo">O rumo</h2>
-          <p>As próximas fases na ordem do ROADMAP. Nenhuma anda sem virar plano antes.</p>
+          <p>O que está em andamento e o que vem depois, na ordem do ROADMAP. Nada começa sem um plano aprovado.</p>
         </div>
         <button className="botao" onClick={() => abrir('ROADMAP.md')}>
           <Icone nome="docs" /> Abrir o ROADMAP
@@ -29,9 +29,7 @@ export default function Rumo({ roadmap, atual, abrir }) {
       <ol className="proximas">
         {proximas.map((p, i) => (
           <li key={p.titulo} className="proxima-fase" data-agora={i === agoraIdx}>
-            <span className="pf-num num" aria-hidden="true">
-              {p.n}
-            </span>
+            <span className="pf-fase">{p.fase ? `Fase ${p.fase}` : 'Sem plano'}</span>
             <div className="pf-principal">
               <h3>
                 <button onClick={() => abrir('ROADMAP.md', p.cabecalho)}>{p.titulo}</button>
@@ -49,13 +47,19 @@ export default function Rumo({ roadmap, atual, abrir }) {
               )}
             </div>
             {p.itens.length > 0 && (
-              <ul className="pf-itens">
-                {p.itens.map((item, k) => (
-                  <li key={k}>
-                    <Md texto={maiuscula(item.replace(/;$/, ''))} origem="ROADMAP.md" abrir={abrir} inline />
-                  </li>
-                ))}
-              </ul>
+              <details className="pf-itens">
+                <summary>
+                  O que entra <span className="num">({p.itens.length})</span>
+                  <Icone nome="seta" tamanho={16} />
+                </summary>
+                <ul>
+                  {p.itens.map((item, k) => (
+                    <li key={k}>
+                      <Md texto={maiuscula(item.replace(/;$/, ''))} origem="ROADMAP.md" abrir={abrir} inline />
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </li>
         ))}

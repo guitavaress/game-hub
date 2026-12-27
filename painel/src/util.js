@@ -67,13 +67,6 @@ export function salvarPreferencia(chave, valor) {
 // Os itens do ROADMAP ainda em aberto, na "ordem de agora" (sem ordem, vão para o fim).
 export const emAberto = (proximas) => proximas.filter((p) => !p.feita).sort((a, b) => a.ordem - b.ordem);
 
-// Brilho que segue o mouse: guarda a posição em --mx/--my no elemento.
-export function seguirMouse(e) {
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
-  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
-}
-
 // Os nomes das pastas do cofre, para as pessoas.
 export const NOMES_PASTAS = {
   '': 'Raiz',

@@ -1,5 +1,6 @@
-// A abertura: a visão do produto (a frase do ROADMAP e as 3 etapas), o quadro das
-// versões V1–V6 com uma ilustração cada, a fase em andamento, as próximas fases e o ritmo.
+// A abertura. Primeiro, quanto o projeto andou: a fase em andamento (com o "Agora" e o
+// "Espera você" do Início) e a régua com todas as fases. Depois a visão (V1–V6), as
+// próximas fases, o caminho do produto e o ritmo de commits.
 
 import { useMemo } from 'react';
 import Contador from '../pecas/Contador.jsx';
@@ -28,7 +29,7 @@ function resumoDasVersoes(versoes) {
   const proxima = versoes.find((v) => v.situacao === 'proxima');
   const frases = [];
   if (feitas.length) frases.push(`${juntar(feitas)} ${feitas.length > 1 ? 'estão feitas' : 'está feita'}`);
-  if (parte.length) frases.push(`${juntar(parte)} já começou`);
+  if (parte.length) frases.push(`${juntar(parte)} ${parte.length > 1 ? 'começaram' : 'começou'}`);
   let texto = frases.join(', e ');
   if (proxima) texto += `${texto ? '. ' : ''}A próxima é ${proxima.id}, ${proxima.nome.toLowerCase()}`;
   return texto ? `${texto}.` : '';
@@ -49,6 +50,14 @@ const primeiraFrase = (md) =>
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .split(/\.\s/)[0]
     .replace(/\.$/, '');
+
+// O nome curto de uma barra da linha do tempo, para a régua: "26", "1–6", "Linux", "v2".
+function rotuloDaFase(g) {
+  if (g.fase) return g.fase;
+  const varias = g.nome.match(/^Fases\s+(\d+)\s+a\s+(\d+)/i);
+  return varias ? `${varias[1]}–${varias[2]}` : g.nome.split(' ').at(-1);
+}
+const ESTADO_FASE = { feita: 'feita', andamento: 'em andamento', futura: 'sem data' };
 
 const DIA = 864e5;
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -90,6 +99,20 @@ export default function Agora({ dados, atual, abrir, mudou }) {
   const totalTodas = comPlano.reduce((s, f) => s + f.total, 0);
   const semPlano = seguintes.filter((p) => !p.plano).length;
 
+  // O que o Início diz da fase em andamento, e as notas que não são de fases já feitas.
+  const doInicio = atual && dados.inicio.agora.find((i) => i.plano === atual.arquivo);
+  const nota = (rotulo) => doInicio?.subitens.find((s) => s.rotulo.toLowerCase() === rotulo)?.texto;
+  const notas = [
+    ['Agora', nota('agora')],
+    ['Espera você', nota('espera você')],
+  ].filter(([, texto]) => texto);
+  const feitas = new Set(fases.filter((f) => f.situacao === 'feita').map((f) => f.arquivo));
+  const outrasNotas = dados.inicio.agora.filter((i) => i !== doInicio && !feitas.has(i.plano) && !/:(\*\*)?$/.test(i.texto));
+
+  const { gantt } = dados.inicio;
+  const emCurso = gantt.filter((g) => g.estado === 'andamento').map(rotuloDaFase);
+  const planoDe = (g) => g.fase && fases.find((f) => f.numero === g.fase);
+
   return (
     <section id="agora" className="agora" aria-labelledby="titulo-agora">
       <div className="abre">
@@ -101,24 +124,93 @@ export default function Agora({ dados, atual, abrir, mudou }) {
           <h1 id="titulo-agora">Game Hub</h1>
           {visao?.frase && (
             <p className="lema">
-              <Md texto={visao.frase.replace(/^O Game Hub é um/, 'Um')} origem="ROADMAP.md" abrir={abrir} inline />
+              <Md texto={visao.frase.replace(/^O Game Hub é (\*\*)?um/, '$1Um')} origem="ROADMAP.md" abrir={abrir} inline />
             </p>
           )}
-          {resumo && <p className="resumo-visao">{resumo}</p>}
-          {produto.length > 0 && (
-            <ol className="etapas" aria-label="O caminho do produto">
-              {produto.map((e, i) => (
-                <li key={e.etapa} className="etapa" data-estado={i === agoraEtapa ? 'agora' : i < agoraEtapa ? 'feita' : 'depois'}>
-                  <b>
-                    <span className="num">{e.etapa}</span> {e.paraQuem}
-                    {i === agoraEtapa && <span className="aqui">agora</span>}
-                  </b>
-                  <span>{primeiraFrase(e.chegaQuando)}</span>
-                </li>
-              ))}
-            </ol>
+
+          {atual ? (
+            <div className={`em-andamento ${mudou(atual.arquivo) ? 'mudou' : ''}`}>
+              <h2 className="ea-nome">
+                <button onClick={() => abrir(atual.arquivo)}>
+                  <span className="ea-num num">
+                    <span className="sr">Fase </span>
+                    {atual.numero}
+                  </span>
+                  <span>
+                    {atual.nome}
+                    <small>
+                      Fase em andamento: <b className="num">{atual.feitas} de {atual.total}</b> subetapas prontas
+                    </small>
+                  </span>
+                </button>
+              </h2>
+              <div className="regua" role="img" aria-label={`${atual.feitas} de ${atual.total} subetapas prontas`}>
+                {validas.map((s, k) => (
+                  <i key={s.id + k} data-feita={s.feita} title={`${s.id} ${s.nome}: ${s.feita ? 'pronta' : 'em aberto'}`} />
+                ))}
+              </div>
+              {notas.length > 0 && (
+                <dl className="ea-notas">
+                  {notas.map(([rotulo, texto]) => (
+                    <div key={rotulo}>
+                      <dt>{rotulo}</dt>
+                      <dd>
+                        <Md texto={texto.charAt(0).toUpperCase() + texto.slice(1)} origem="Início.md" abrir={abrir} inline />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {proxima && (
+                <button className="botao-claro" onClick={() => abrir(atual.arquivo, `${proxima.id} ${proxima.nome}`)}>
+                  <span>
+                    <small>Primeira em aberto na ordem do plano</small>
+                    <b>
+                      <span className="num">{proxima.id}</span> {proxima.nome}
+                    </b>
+                  </span>
+                  <Icone nome="proxima" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="resumo-visao">Nenhuma fase em andamento nos planos.</p>
           )}
         </div>
+      </div>
+
+      {gantt.length > 0 && (
+        <div className="caminho">
+          <div className="caminho-cabeca">
+            <h2>Todas as fases</h2>
+            <p>
+              <span className="num">{feitasTodas}</span> de <span className="num">{totalTodas}</span> subetapas prontas nas fases com plano
+              {semPlano > 0 && <>; {semPlano === 1 ? 'uma fase do ROADMAP ainda não tem plano' : `${semPlano} fases do ROADMAP ainda não têm plano`}</>}.
+              {emCurso.length > 0 && ` No traço mais forte, em andamento: ${juntar(emCurso)}.`}
+            </p>
+          </div>
+          <ol style={{ '--n': gantt.length }}>
+            {gantt.map((g) => {
+              const plano = planoDe(g);
+              const descricao = `${g.nome}: ${ESTADO_FASE[g.estado]}`;
+              return (
+                <li key={g.id || g.nome} data-e={g.estado} data-atual={!!atual && plano === atual}>
+                  <button title={descricao} aria-label={descricao} onClick={() => (plano ? abrir(plano.arquivo) : abrir('Início.md', 'Linha do tempo'))}>
+                    <i aria-hidden="true" />
+                    <span className="num" aria-hidden="true">
+                      {g.estado === 'futura' ? 'depois' : rotuloDaFase(g)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+
+      <div className="visao-cabeca">
+        <h2>A visão, da V1 à V6</h2>
+        {resumo && <p>{resumo}</p>}
       </div>
 
       <ol className="quadro-visao" aria-label="As versões da visão">
@@ -145,7 +237,7 @@ export default function Agora({ dados, atual, abrir, mudou }) {
                 <p>{v.oQue}.</p>
                 {v.texto && (
                   <p className="versao-fases">
-                    <Md texto={v.texto.charAt(0).toUpperCase() + v.texto.slice(1)} origem="ROADMAP.md" abrir={abrir} inline />
+                    <Md texto={v.texto.replace(/\p{L}/u, (l) => l.toUpperCase())} origem="ROADMAP.md" abrir={abrir} inline />
                   </p>
                 )}
               </div>
@@ -156,55 +248,14 @@ export default function Agora({ dados, atual, abrir, mudou }) {
 
       <div className="faixa">
         <div className="faixa-bloco">
-          <h2>Em andamento</h2>
-          {atual ? (
-            <div className={`em-andamento ${mudou(atual.arquivo) ? 'mudou' : ''}`}>
-              <button className="ea-nome" onClick={() => abrir(atual.arquivo)}>
-                <span className="ea-num num">{atual.numero}</span>
-                <span>
-                  <b>{atual.nome}</b>
-                  <small>
-                    <span className="num">{atual.feitas}</span> de <span className="num">{atual.total}</span> subetapas
-                    {atual.branch && (
-                      <>
-                        {' · '}branch <code>{atual.branch}</code>
-                      </>
-                    )}
-                  </small>
-                </span>
-              </button>
-              <div className="regua" role="img" aria-label={`${atual.feitas} de ${atual.total} subetapas feitas`}>
-                {validas.map((s, k) => (
-                  <i key={s.id + k} data-e={s.feita ? 'feita' : k === iProxima ? 'proxima' : 'aberta'} title={`${s.id} ${s.nome}`} />
-                ))}
-              </div>
-              {proxima && (
-                <button className="botao-claro" onClick={() => abrir(atual.arquivo, `${proxima.id} ${proxima.nome}`)}>
-                  <span>
-                    <small>Próxima subetapa{proxima.tamanho ? ` · ${proxima.tamanho}` : ''}</small>
-                    <b>
-                      <span className="num">{proxima.id}</span> {proxima.nome}
-                    </b>
-                  </span>
-                  <Icone nome="proxima" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <p className="vazio">Nenhuma fase em andamento nos planos.</p>
-          )}
-        </div>
-
-        <div className="faixa-bloco">
           <h2>Depois desta</h2>
           {seguintes.length ? (
             <ol className="seguintes">
               {seguintes.map((p) => (
                 <li key={p.titulo}>
                   <button onClick={() => abrir('ROADMAP.md', p.cabecalho)}>
-                    <span className="num">{p.n}</span>
                     <b>{p.titulo}</b>
-                    <small>{p.plano ? 'com plano' : 'sem plano ainda'}</small>
+                    <small>{p.plano ? `Fase ${p.fase}, já tem plano` : 'sem plano ainda'}</small>
                   </button>
                 </li>
               ))}
@@ -212,11 +263,24 @@ export default function Agora({ dados, atual, abrir, mudou }) {
           ) : (
             <p className="vazio">O ROADMAP não lista próximas fases.</p>
           )}
-          <p className="nota-faixa">
-            <span className="num">{feitasTodas}</span> de <span className="num">{totalTodas}</span> subetapas feitas nas fases com plano
-            {semPlano > 0 && <>; {semPlano === 1 ? 'a fase seguinte ainda não tem plano' : `as ${semPlano} seguintes ainda não têm plano`}</>}.
-          </p>
         </div>
+
+        {produto.length > 0 && (
+          <div className="faixa-bloco">
+            <h2>Para quem é</h2>
+            <ol className="etapas" aria-label="O caminho do produto">
+              {produto.map((e, i) => (
+                <li key={e.etapa} className="etapa" data-estado={i === agoraEtapa ? 'agora' : i < agoraEtapa ? 'feita' : 'depois'}>
+                  <b>
+                    {e.paraQuem}
+                    {i === agoraEtapa && <span className="aqui">agora</span>}
+                  </b>
+                  <span>{primeiraFrase(e.chegaQuando).replace(/^./, (l) => l.toUpperCase())}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
 
         <div className="faixa-bloco">
           <h2>
@@ -235,18 +299,22 @@ export default function Agora({ dados, atual, abrir, mudou }) {
         </div>
       </div>
 
-      {dados.inicio.agora.length > 0 && (
+      {outrasNotas.length > 0 && (
         <div className="do-inicio">
-          <h2>
-            Do <button onClick={() => abrir('Início.md', 'Agora')}>Início</button>
-          </h2>
+          <div>
+            <h2>Outras notas do Início</h2>
+            <p>As fases já feitas estão na linha do tempo.</p>
+          </div>
           <ul>
-            {dados.inicio.agora.map((item, i) => (
-              <li key={i}>
-                <Md texto={item} origem="Início.md" abrir={abrir} inline />
+            {outrasNotas.map((item) => (
+              <li key={item.texto}>
+                <Md texto={item.texto} origem="Início.md" abrir={abrir} inline />
               </li>
             ))}
           </ul>
+          <button className="botao" onClick={() => abrir('Início.md', 'Agora')}>
+            <Icone nome="docs" /> Abrir o Início
+          </button>
         </div>
       )}
     </section>

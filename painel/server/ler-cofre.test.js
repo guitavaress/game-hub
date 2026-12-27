@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lerCofre, lerGantt, lerPlano, lerRoadmap, textoPuro } from './ler-cofre.js';
+import { lerCofre, lerGantt, lerInicio, lerPlano, lerRoadmap, textoPuro } from './ler-cofre.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const DOCS = resolve(process.env.DOCS || join(aqui, '..', '..', 'docs'));
@@ -79,6 +79,21 @@ test('a linha do tempo do Início vira barras com datas', () => {
   assert.ok(g.some((t) => t.estado === 'andamento'));
   assert.ok(g.some((t) => t.semData));
   assert.ok(cofre.inicio.agora.length > 0);
+});
+
+test('Início: o "Agora" traz o plano e os subitens, sem colar listas mais fundas', () => {
+  const { agora } = lerInicio(
+    '## Agora\n- **Em andamento:** [Fase 9](plans/fase-9.md), com\n  a continuação.\n  - **Agora:** a 9.2 e\n    a 9.3.\n    1. passo fundo\n       que continua\n  - **Espera você:** nada.\n- **Feita:** [Fase 8](plans/fase-8.md#x)\n  1. não cola\n\n## Outra\n- fora\n',
+  );
+  assert.equal(agora.length, 2);
+  assert.equal(agora[0].texto, '**Em andamento:** [Fase 9](plans/fase-9.md), com a continuação.');
+  assert.equal(agora[0].plano, 'plans/fase-9.md');
+  assert.deepEqual(agora[0].subitens, [
+    { rotulo: 'Agora', texto: 'a 9.2 e a 9.3.' },
+    { rotulo: 'Espera você', texto: 'nada.' },
+  ]);
+  assert.equal(agora[1].texto, '**Feita:** [Fase 8](plans/fase-8.md#x)');
+  assert.equal(agora[1].plano, 'plans/fase-8.md');
 });
 
 test('gantt: "after" e duração em dias', () => {

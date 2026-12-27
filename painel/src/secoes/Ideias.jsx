@@ -72,7 +72,7 @@ export default function Ideias({ ideias, abrir, mudou }) {
                       <h3>{i.titulo}</h3>
                       {i.resumo && (
                         <p>
-                          <Md texto={i.resumo} origem={i.arquivo} abrir={abrir} inline />
+                          <Md texto={i.resumo} origem={i.arquivo} abrir={abrir} inline semLinks />
                         </p>
                       )}
                       <span className="chips">

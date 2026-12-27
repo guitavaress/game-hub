@@ -39,7 +39,7 @@ colors:
 typography:
   display:
     fontFamily: "Sora, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(2.8rem, 4.8vw, 4.8rem)"
+    fontSize: "clamp(2.4rem, 3.4vw, 3.4rem)"
     fontWeight: 600
     lineHeight: 1.1
     letterSpacing: "-0.04em"
@@ -168,12 +168,12 @@ Perigo indica falha de conexão. Seleção de texto usa destaque translúcido no
 
 Sora dá contorno preciso aos títulos; Manrope mantém a interface compacta e legível. Literata muda o ritmo na gaveta de leitura. A hierarquia é responsiva, sem uma razão modular única.
 
-- **Display:** título de abertura fluido; no celular fixa-se em 2.8rem.
+- **Display:** título de abertura fluido; no celular fixa-se em 2.2rem. O número da fase em andamento é o maior elemento da página (`clamp(4rem, 5.6vw, 5.4rem)`, em destaque): ele responde "quanto andou?".
 - **Headline:** títulos de seção fluidos.
 - **Title:** títulos das próximas fases; as versões usam títulos menores (15px, linha 1.4; 14px no celular).
 - **Body:** interface geral; em até 600px passa a 14px.
 - **Reading:** documento até 72ch; parágrafos e itens usam mistura de texto e suave, com títulos ainda em Sora.
-- **Label:** chips e metadados compactos; selos usam 11px e linha 1.5.
+- **Label:** chips, selos e metadados compactos. **12px é o piso:** nenhum texto fica menor que isso.
 - **Números:** variantes tabulares em contagens e eixos. Os identificadores de versão têm tamanho fluido e entreletra negativa.
 - **Código:** tamanho relativo de 0.86em, com fundo e borda próprios no Markdown.
 
@@ -183,7 +183,9 @@ Sora dá contorno preciso aos títulos; Manrope mantém a interface compacta e l
 
 A página é um fluxo vertical com navegação superior fixa durante a rolagem. O conteúdo mede até 1600px, centralizado, com margem interna horizontal de 40px e intervalo de seção de 96px. O cabeçalho mede até 1760px e tem altura mínima de 76px. As seções têm intervalo interno de 28px e margem de rolagem de 100px.
 
-O quadro de versões usa seis colunas iguais e intervalo de 16px. Em até 1250px passa a três colunas; em até 600px, duas. As imagens mudam de 16:10 para 16:8 e depois 4:3. A faixa de andamento passa de três regiões para duas e depois uma. A fase atual divide a largura em 1.25fr/1fr; pares de blocos usam duas colunas. Ideias usam quatro, duas e uma coluna conforme o espaço.
+A ordem da abertura é fixa: a fase em andamento (número, nome, régua de subetapas, Agora, Espera você e a primeira em aberto), a régua com todas as fases, o quadro V1–V6 e só então o resto. O texto ocupa até 52% da largura, e a ilustração começa em 48%.
+
+O quadro de versões usa seis colunas iguais e intervalo de 16px. Em até 1250px passa a três colunas; em até 600px, duas. As imagens mudam de 16:10 para 16:8 e depois 4:3. A faixa de apoio (depois desta, para quem é, commits) passa de três regiões para duas e depois uma. A régua das fases quebra em 13 colunas até 900px e em 9 até 600px. A fase atual divide a largura em 1.25fr/1fr; pares de blocos usam duas colunas. Ideias usam quatro, duas e uma coluna conforme o espaço.
 
 - **Até 1550px:** cabeçalho mais compacto; rótulos de busca e detalhes auxiliares somem.
 - **Até 1250px:** a navegação horizontal dá lugar ao menu; versões em três colunas e atividade em uma.
@@ -206,7 +208,7 @@ A separação normal é tonal, com bordas de 1px. O acabamento final remove a so
 
 **The Superfície Calma Rule.** Superfícies comuns ficam planas; sombra estrutural identifica conteúdo sobreposto.
 
-O código ainda contém halos na trilha, no progresso, na linha do tempo e no realce de mudança. São efeitos locais preexistentes, não uma autorização para espalhar neon ou uma regra de superfície.
+O único halo que resta é o realce de mudança ao vivo, que dura 2,6 s. A trilha, o progresso e a linha do tempo não têm brilho.
 
 ## Shapes
 
@@ -220,7 +222,7 @@ Linhas separadoras organizam blocos abertos e versões. O futuro e estados parad
 
 Contidos e claros. O secundário tem fundo transparente, borda forte e texto; o primário usa azul de ação. Ambos têm preenchimento de 8px 14px e altura mínima de 38px. Hover muda fundo e borda; active desce 1px e reduz para 0.98. Pressionado recebe painel secundário, borda de segundo destaque e texto de destaque. Desabilitado reduz opacidade a 0.5.
 
-O botão da próxima subetapa inverte texto e fundo do tema, usa raio de 6px e preenchimento de 12px 14px. Seu hover sobe 2px. O contrato chama essa ação de papel; o código usa o token de texto do tema, registrado aqui como evidência.
+O botão "Primeira em aberto na ordem do plano" inverte texto e fundo do tema, usa raio de 6px e preenchimento de 9px 14px. O rótulo não diz "próxima": o plano só registra feito ou em aberto, e quem diz o que está sendo feito é o Início. Seu hover sobe 2px. O contrato chama essa ação de papel; o código usa o token de texto do tema, registrado aqui como evidência.
 
 ### Chips e selos
 
@@ -238,6 +240,14 @@ Campo de busca com altura de 42px, raio de 12px, fundo de painel e borda forte. 
 
 Links discretos de 12px, texto suave em repouso e texto principal em hover ou ativo. A seção visível recebe sublinhado de destaque de 2px. O menu compacto reaproveita os mesmos links e permite quebra de linha.
 
+### Réguas e trilha
+
+A régua de subetapas tem um traço por subetapa, aceso quando ela está pronta. A régua das fases tem um botão por barra da linha do tempo: tom médio para feita, destaque para em andamento, contorno tracejado para sem data. Na trilha da fase, cada passo acende sozinho, porque as subetapas ficam prontas fora de ordem.
+
+### Linha do tempo
+
+Três grupos, nesta ordem: em andamento, depois (sem data) e feitas, da mais nova para a mais antiga. Tracejado quer dizer que ainda não aconteceu, inclusive o resto da barra da fase em andamento. O selo "hoje" fica no eixo, no alto.
+
 ### Leitor e paleta
 
 Diálogos com fundo de painel e borda forte. Leitor abre pela direita, com cabeçalho persistente e corpo rolável; paleta entra perto do topo com campo e resultados. Busca por Ctrl+K ou /; setas escolhem resultado e Enter abre. Tab permanece no diálogo da frente, Esc o fecha, foco retorna à origem; o conteúdo de fundo fica inerte.
@@ -254,6 +264,7 @@ Transições de estado usam 150ms ou 220ms com `cubic-bezier(0.16, 1, 0.3, 1)`. 
 
 - **Do** preservar nome, símbolo e paleta do Game Hub.
 - **Do** usar tokens semânticos para manter claro e escuro coerentes.
+- **Do** identificar fase como "Fase N"; o número do item do ROADMAP não aparece sozinho.
 - **Do** escrever o estado junto da cor e conservar números tabulares.
 - **Do** reservar Literata e largura confortável para documentos.
 - **Do** manter foco visível, fundo inerte em diálogos e redução de movimento pelos dois controles.
@@ -264,5 +275,7 @@ Transições de estado usam 150ms ou 220ms com `cubic-bezier(0.16, 1, 0.3, 1)`. 
 - **Don't** transformar texto longo em resumo espremido num cartão.
 - **Don't** usar prédios como centro da linguagem visual do painel.
 - **Don't** espalhar neon ou sombras de elevação em superfícies comuns.
+- **Don't** voltar com caixas de números soltos: a contagem entra numa frase.
+- **Don't** pôr link dentro de botão nem prender a página quando um link não abre.
 - **Don't** inventar dados, datas ou progresso para preencher a composição.
 - **Don't** retirar os estados de teclado ao reproduzir um componente.

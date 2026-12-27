@@ -103,10 +103,30 @@ function tabela(trecho) {
 
 // Itens de lista do primeiro nível ("- texto"), juntando as linhas de continuação.
 function itensDeLista(trecho) {
+  return itensComSubitens(trecho).map((i) => i.texto);
+}
+
+// O mesmo, com os subitens ("  - texto") de cada item. O que está mais fundo que
+// isso (listas numeradas, subitens de subitens) só aparece no documento inteiro.
+function itensComSubitens(trecho) {
   const itens = [];
+  let recuo = 0; // o recuo do último marcador lido
+  let fundo = false; // dentro de algo mais fundo que um subitem
   for (const linha of trecho.split('\n')) {
-    if (/^- /.test(linha)) itens.push(linha.slice(2).trim());
-    else if (/^\s{2,}\S/.test(linha) && itens.length && !/^\s*- /.test(linha)) itens[itens.length - 1] += ' ' + linha.trim();
+    const m = linha.match(/^(\s*)(?:-|\d+\.)\s+(.*)$/);
+    const item = itens.at(-1);
+    if (/^- /.test(linha)) {
+      itens.push({ texto: linha.slice(2).trim(), subitens: [] });
+      recuo = 0;
+      fundo = false;
+    } else if (m && m[1].length >= 2 && item) {
+      fundo = m[1].length > 3 || !/^\s*-/.test(linha);
+      recuo = m[1].length;
+      if (!fundo) item.subitens.push(m[2].trim());
+    } else if (/^\s{2,}\S/.test(linha) && item && !fundo) {
+      if (recuo && item.subitens.length) item.subitens[item.subitens.length - 1] += ' ' + linha.trim();
+      else item.texto += ' ' + linha.trim();
+    }
   }
   return itens;
 }
@@ -392,8 +412,18 @@ export function lerGantt(texto) {
   return tarefas.map(({ fimMs, ...t }) => t);
 }
 
+// Cada item do "Agora": o texto, o plano que ele cita primeiro e os subitens com
+// rótulo ("**Agora:** ...", "**Espera você:** ..."), como estão escritos.
 export function lerInicio(texto) {
-  return { agora: itensDeLista(secao(texto, 'Agora')), gantt: lerGantt(texto) };
+  const agora = itensComSubitens(secao(texto, 'Agora')).map(({ texto: item, subitens }) => ({
+    texto: item,
+    plano: (item.match(/\]\((plans\/[^)#]+\.md)/) || [, ''])[1],
+    subitens: subitens.map((s) => {
+      const m = s.match(/^\*\*([^*]+?):?\*\*:?\s*(.*)$/);
+      return m ? { rotulo: m[1].replace(/:$/, ''), texto: m[2] } : { rotulo: '', texto: s };
+    }),
+  }));
+  return { agora, gantt: lerGantt(texto) };
 }
 
 // ---------- ideias ----------

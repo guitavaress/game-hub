@@ -1,15 +1,17 @@
 // Atividade: os commits por dia (as últimas 17 semanas) e os últimos commits.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import Icone from '../pecas/Icone.jsx';
 import { tempoRelativo } from '../util.js';
 
 const SEMANAS = 17;
+const POUCOS = 8; // commits mostrados antes do "mostrar mais"
 const nivel = (n) => (n === 0 ? 0 : n <= 2 ? 1 : n <= 5 ? 2 : n <= 9 ? 3 : 4);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function Atividade({ git, novos }) {
+  const [todos, setTodos] = useState(false);
   const { semanas, total, dias, melhor, sequencia } = useMemo(() => {
     const porDia = git?.porDia || {};
     const hoje = new Date();
@@ -58,12 +60,24 @@ export default function Atividade({ git, novos }) {
           <h2 id="titulo-atividade">Atividade</h2>
           <p>
             Na branch <code>{git.branch || '—'}</code>: <b className="num">{total}</b> commits em <b className="num">{dias}</b> dias nas últimas {SEMANAS} semanas
-            {git.total ? (
+            {git.total > total ? (
               <>
                 , <span className="num">{git.total}</span> no total
               </>
             ) : null}
             .
+            {melhor.n > 0 && (
+              <>
+                {' '}
+                O dia mais cheio foi {new Date(melhor.chave + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, com <b className="num">{melhor.n}</b>.
+              </>
+            )}
+            {sequencia > 1 && (
+              <>
+                {' '}
+                São <b className="num">{sequencia}</b> dias seguidos com commit.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -91,41 +105,20 @@ export default function Atividade({ git, novos }) {
             )}
           </div>
           <div className="calor-legenda">
-            <span>17 semanas, uma coluna por semana</span>
+            <span>Uma coluna por semana</span>
             <span className="escala" aria-hidden="true">
               menos
               {[0, 1, 2, 3, 4].map((n) => (
-                <i key={n} className="calor-grade-i" data-n={n} style={{ display: 'inline-block' }} />
+                <i key={n} data-n={n} />
               ))}
               mais
             </span>
           </div>
         </div>
 
-        <div className="resumo-commits superficie">
-          <div>
-            <strong className="num">{total}</strong>
-            <span>commits em {SEMANAS} semanas</span>
-          </div>
-          <div>
-            <strong className="num">{dias ? (total / dias).toFixed(1).replace('.', ',') : '0'}</strong>
-            <span>commits por dia de trabalho</span>
-          </div>
-          <div>
-            <strong className="num">{melhor.n}</strong>
-            <span>no dia mais cheio{melhor.chave ? `, ${new Date(melhor.chave + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}` : ''}</span>
-          </div>
-          <div>
-            <strong className="num">
-              {sequencia} {sequencia === 1 ? 'dia' : 'dias'}
-            </strong>
-            <span>seguidos com commit, até hoje</span>
-          </div>
-        </div>
-
         <div className="superficie commits-caixa">
           <ul className="commits">
-            {git.commits.map((c, i) => (
+            {(todos ? git.commits : git.commits.slice(0, POUCOS)).map((c, i) => (
               <motion.li
                 key={c.hash}
                 className={novos.has(c.hash) ? 'mudou' : ''}
@@ -143,6 +136,13 @@ export default function Atividade({ git, novos }) {
               </motion.li>
             ))}
           </ul>
+          {git.commits.length > POUCOS && (
+            <div className="mais-docs">
+              <button className="botao" onClick={() => setTodos((t) => !t)} aria-expanded={todos}>
+                {todos ? 'Mostrar menos' : `Mostrar os ${git.commits.length} últimos`}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

@@ -109,11 +109,22 @@ export default function App() {
 
   const mudou = useCallback((arquivo) => recentes.has(arquivo), [recentes]);
 
-  const abrir = useCallback((arquivo, ancora = '') => {
-    setPaleta(false);
-    setMenu(false);
-    setLeitor({ arquivo, ancora });
-  }, []);
+  // Só abre o que o painel leu; o resto vira um aviso (a página nunca fica travada).
+  const docs = dados?.docs;
+  const abrir = useCallback(
+    (arquivo, ancora = '') => {
+      if (!docs?.some((d) => d.arquivo === arquivo)) {
+        const id = `fora-${Date.now()}`;
+        setAvisos((a) => [...a, { id, titulo: 'Este link não abre no painel', arquivos: [arquivo ? `${arquivo} não está entre os documentos lidos.` : 'Ele aponta para fora de docs/.'] }].slice(-4));
+        setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), 6500);
+        return;
+      }
+      setPaleta(false);
+      setMenu(false);
+      setLeitor({ arquivo, ancora });
+    },
+    [docs],
+  );
   const fecharLeitor = useCallback(() => setLeitor(null), []);
   const fecharPaleta = useCallback(() => setPaleta(false), []);
 
@@ -137,12 +148,13 @@ export default function App() {
 
   const atual = useMemo(() => dados?.fases.find((f) => f.arquivo === dados.faseAtual) || null, [dados]);
   const docAberto = leitor && dados ? dados.docs.find((d) => d.arquivo === leitor.arquivo) : null;
+  const dialogoAberto = !!(docAberto || paleta);
 
   if (!dados) {
     return (
       <div className="carregando" role="status">
         <img src="/logo.png" alt="" />
-        <p>{erro ? `Não consegui ler o cofre (${erro}). O servidor do painel está rodando?` : 'Abrindo o cofre…'}</p>
+        <p>{erro ? `Não consegui ler o cofre (${erro}). Confira se o Docker está aberto; o painel tenta de novo sozinho.` : 'Abrindo o cofre…'}</p>
       </div>
     );
   }
@@ -179,10 +191,10 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={movimento === 'off' ? 'always' : 'user'}>
-      <a className="pular" href="#conteudo" inert={!!(leitor || paleta)}>
+      <a className="pular" href="#conteudo" inert={dialogoAberto}>
         Pular para o conteúdo
       </a>
-      <header className="topo" inert={!!(leitor || paleta)}>
+      <header className="topo" inert={dialogoAberto}>
         <div className="topo-dentro">
           <a className="marca" href="#agora" onClick={() => setMenu(false)}>
             <img src="/simbolo.svg" alt="" width="28" height="28" />
@@ -218,7 +230,7 @@ export default function App() {
             >
               <Icone nome={movimento === 'on' ? 'movimento' : 'parado'} />
             </button>
-            <div className="ao-vivo" role="status">
+            <div className="ao-vivo" role="status" data-estado={conexao}>
               <span className="pulso" data-estado={conexao} aria-hidden="true" />
               <span>{textoConexao}</span>
             </div>
@@ -244,12 +256,12 @@ export default function App() {
         </AnimatePresence>
       </header>
 
-      <main className="conteudo" id="conteudo" inert={!!(leitor || paleta)}>
+      <main className="conteudo" id="conteudo" inert={dialogoAberto}>
         <Agora dados={dados} atual={atual} abrir={abrir} mudou={mudou} />
         <FaseAtual atual={atual} abrir={abrir} mudou={mudou} />
         <Rumo roadmap={dados.roadmap} atual={atual} abrir={abrir} />
         <LinhaDoTempo gantt={dados.inicio.gantt} fases={dados.fases} abrir={abrir} />
-        <OQueFalta tarefas={dados.tarefas} docs={dados.docs} abrir={abrir} mudou={mudou} />
+        <OQueFalta tarefas={dados.tarefas} docs={dados.docs} atual={atual} abrir={abrir} mudou={mudou} />
         <Ideias ideias={dados.ideias} abrir={abrir} mudou={mudou} />
         <Atividade git={dados.git} novos={novosCommits} />
         <Documentos docs={dados.docs} abrir={abrir} mudou={mudou} />

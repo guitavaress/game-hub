@@ -10,7 +10,14 @@ const FILTROS = [
   { id: 'conferencia', nome: 'No dia de conferência' },
 ];
 
-export default function OQueFalta({ tarefas, docs, abrir, mudou }) {
+// "**26.5 A vila no lugar** (grande: geometria · Opus, worker · ...) — texto": para
+// quem lê aqui, bastam o nome e o tamanho; a parte dos agentes fica no plano.
+function resumir(t) {
+  const m = t.arquivo.startsWith('plans/fase-') && t.texto.match(/^(\*\*[^*]+\*\*)\s*\((grande|pequena|só de docs|só docs)?/i);
+  return m ? { texto: m[1], tamanho: (m[2] || '').toLowerCase() } : { texto: t.texto, tamanho: '' };
+}
+
+export default function OQueFalta({ tarefas, docs, atual, abrir, mudou }) {
   const [filtro, setFiltro] = useState('tudo');
   const titulos = useMemo(() => new Map(docs.map((d) => [d.arquivo, d.titulo])), [docs]);
 
@@ -23,8 +30,10 @@ export default function OQueFalta({ tarefas, docs, abrir, mudou }) {
       if (!mapa.has(t.arquivo)) mapa.set(t.arquivo, []);
       mapa.get(t.arquivo).push(t);
     }
-    return [...mapa.entries()];
-  }, [tarefas, filtro]);
+    // a fase em andamento vem primeiro
+    const agora = atual?.arquivo;
+    return [...mapa.entries()].sort(([a], [b]) => (b === agora) - (a === agora));
+  }, [tarefas, filtro, atual]);
 
   return (
     <section id="falta" className="secao" aria-labelledby="titulo-falta">
@@ -66,15 +75,19 @@ export default function OQueFalta({ tarefas, docs, abrir, mudou }) {
                 <button onClick={() => abrir(arquivo)}>{titulos.get(arquivo) || arquivo}</button>
                 <span className="chip num">{itens.length}</span>
               </div>
-              {itens.map((t) => (
-                <button key={t.linha} className="tarefa" onClick={() => abrir(arquivo, textoInicial(t.texto))}>
-                  <span className="caixa" aria-hidden="true" />
-                  <span>
-                    {t.secao && <small>{t.secao}</small>}
-                    <Md texto={t.texto} origem={arquivo} abrir={abrir} inline />
-                  </span>
-                </button>
-              ))}
+              {itens.map((t) => {
+                const { texto, tamanho } = resumir(t);
+                return (
+                  <button key={t.linha} className="tarefa" onClick={() => abrir(arquivo, textoInicial(t.texto))}>
+                    <span className="caixa" aria-hidden="true" />
+                    <span>
+                      {t.secao && t.secao !== 'Subetapas' && <small>{t.secao}</small>}
+                      <Md texto={texto} origem={arquivo} abrir={abrir} inline semLinks />
+                      {tamanho && <small className="tarefa-tamanho">{tamanho}</small>}
+                    </span>
+                  </button>
+                );
+              })}
             </motion.div>
           ))}
         </AnimatePresence>

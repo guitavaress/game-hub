@@ -1,3 +1,23 @@
+# Rodada de design de 2026-12-27
+
+Na branch `fase-26`, com a Impeccable 4.13.21. O conceito não mudou: mesmos nome, logo, paleta, ilustrações e tema escuro como padrão. Mudaram a ordem, a hierarquia e os textos. A revisão foi feita num contexto só, sem revisores independentes.
+
+| Ponto | Antes | Depois |
+|---|---|---|
+| Fase em andamento (1400 × 900) | começava em 1027 px, fora da tela | começa em 251 px e termina em 545 px |
+| Fase em andamento (390 × 844) | 1961 px | 305 px a 721 px |
+| Altura da página (1400 px) | 13.374 px | cerca de 10.400 px |
+| "Próxima subetapa" | mostrava a 26.5, já em execução | "Primeira em aberto na ordem do plano", com o "Agora" do Início ao lado |
+| Rumo | número do item do ROADMAP | "Fase 26", "Fase 18" ou "Sem plano" |
+| Do Início | 14 itens, quase todos de fases feitas | só o que não é de fase já feita |
+| Linha do tempo | da mais antiga para a mais nova | em andamento, depois, e feitas da mais nova para a mais antiga |
+
+Três defeitos corrigidos no caminho: um link para uma nota não lida travava a página; o painel aberto antes do servidor não se recuperava; e o leitor colava listas numeradas de subitens no texto do item.
+
+**Conferido** no Chrome sem janela, contra o Docker: 1400, 1920 e 390 px nos dois temas; 320, 768, 1024, 1250 e 1551 px sem transbordar; 45 paradas de Tab com foco visível; Ctrl+K, setas, Enter e Esc; foco preso nos diálogos e devolvido ao fechar; animações reduzidas pelo sistema e pelo botão; servidor fora e de volta; console sem erros; `npm test` com 12 testes. O detector foi de 34 para 5 avisos em 1400 px e de 15 para 6 em 390 px; os que restam são palavra sozinha na última linha, largura de linha e a cor da marca.
+
+**Não conferido:** Firefox, Safari, leitor de tela, celular de verdade e um evento ao vivo provocado de propósito.
+
 # Fechamento do redesenho V1–V6
 
 Revisão em 2026-11-07, na branch `fase-17`. Escopo: concluir a implementação existente do painel, preservar a direção aprovada e todas as alterações anteriores. Nenhuma alteração no mundo da Godot ou nos documentos do cofre.

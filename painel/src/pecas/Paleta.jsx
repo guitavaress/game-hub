@@ -108,14 +108,15 @@ export default function Paleta({ docs, abrir, fechar }) {
             role="combobox"
             aria-expanded="true"
             aria-controls="paleta-lista"
+            aria-activedescendant={resultados[sel] ? `resultado-${sel}` : undefined}
           />
           <kbd>Esc</kbd>
         </label>
         <ul id="paleta-lista" role="listbox" ref={lista}>
           {resultados.length === 0 && <li className="vazio">Nada com “{termo}”. Tente outra palavra.</li>}
           {resultados.map((r, i) => (
-            <li key={r.doc.arquivo + r.ancora}>
-              <button role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => abrir(r.doc.arquivo, r.ancora)}>
+            <li key={r.doc.arquivo + r.ancora} role="presentation">
+              <button id={`resultado-${i}`} role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => abrir(r.doc.arquivo, r.ancora)}>
                 <b>{destacar(r.doc.titulo, termo.trim())}</b>
                 <span>{r.doc.arquivo}</span>
                 {r.onde && <em>{destacar(r.onde, termo.trim())}</em>}

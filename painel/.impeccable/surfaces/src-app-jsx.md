@@ -13,7 +13,7 @@ Público e tarefa: o dono, no desktop, abre para saber "quanto o projeto andou?"
 
 Recusado pelo dono: prédios e trilha/montanha no centro (o mundo já implementado), cara de painel genérico, neon e brilho demais, texto espremido em cartão. Fica do painel atual: o nível de acabamento e de animação, e o escuro como padrão.
 
-Momento memorável: o quadro V1–V6 com uma ilustração por versão, as feitas acesas e as futuras ainda apagadas, abaixo da abertura com os mundos futuros no horizonte.
+Momento memorável: o quadro V1–V6 com uma ilustração por versão, as feitas acesas e as futuras ainda apagadas, abaixo da abertura com a fase em andamento e os mundos futuros no horizonte.
 
 Em aberto: nada.
 
@@ -25,7 +25,7 @@ OWN-WORLD: Chão void #07121E, placas navy #0D1C2E e surface #132D49, ação em 
 
 STORY: O dono vê em segundos que V1 e V2 estão feitas, V3 em parte e V4 é a próxima, que está na etapa 1 de 3 e na Fase 17 (13 de 15); abre a próxima subetapa, desce para ler o rumo, os planos e as ideias, e decide.
 
-FIRST VIEWPORT: Barra de cima com logo, as oito seções, busca (Ctrl K), tema, animações e "ao vivo". Abertura: à esquerda "Game Hub", a frase da visão do ROADMAP e as 3 etapas; à direita a ilustração do horizonte com máscara. Abaixo, o quadro de 6 versões (imagem, V grande, selo de status, nome, o que é, as fases). Embaixo, a fase em andamento com a régua de subetapas e o botão da próxima, as próximas fases e o ritmo de commits.
+FIRST VIEWPORT: Barra de cima com logo, as oito seções, busca (Ctrl K), tema, animações e "ao vivo". Abertura (revista em 2026-12-27, para responder "quanto andou?" sem rolar): à esquerda "Game Hub", a frase da visão e a fase em andamento, com o número grande, a régua de subetapas, o "Agora" e o "Espera você" do Início e o botão da primeira em aberto; à direita a ilustração do horizonte com máscara. Abaixo, a régua com todas as fases e o quadro de 6 versões (imagem, V grande, selo de status, nome, o que é, as fases). Embaixo, as próximas fases, as 3 etapas do produto e o ritmo de commits.
 
 FORM: Quadro da visão, direção fixada pelo dono a partir do esboço dele (fora da lista sorteada; vence o sorteio); seed:2ddeb34075b37b7f. Interação-assinatura: o quadro se revela na abertura da esquerda para a direita (a imagem abre de baixo para cima, as futuras assentam apagadas); quando um [x] é marcado ao vivo, a régua da fase acende a subetapa.
 

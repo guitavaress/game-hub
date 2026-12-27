@@ -598,10 +598,10 @@
       "css": ".ds-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 14px;border:1px solid var(--borda-forte,#2b4660);border-radius:10px;background:transparent;font-family:var(--font-body,Manrope,'Segoe UI',sans-serif);color:var(--texto,#eaf6ff);font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;transition:background 150ms cubic-bezier(.16,1,.3,1),border-color 150ms cubic-bezier(.16,1,.3,1),transform 150ms cubic-bezier(.16,1,.3,1);}.ds-secondary:hover,.ds-secondary[aria-pressed=true]{background:var(--painel-2,#102640);border-color:var(--destaque-2,#24baf5)}.ds-secondary[aria-pressed=true]{color:var(--destaque,#67e8f9)}.ds-secondary:focus-visible{outline:2px solid var(--destaque,#67e8f9);outline-offset:2px;border-radius:6px}.ds-secondary:active{transform:translateY(1px) scale(.98)}.ds-secondary:disabled{opacity:.5;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-secondary{transition-duration:.01ms!important;animation-duration:.01ms!important}}"
     },
     {
-      "name": "Próxima subetapa",
+      "name": "Primeira subetapa em aberto",
       "kind": "button",
       "refersTo": "button-clear-dark",
-      "description": "Ação de maior contraste na faixa de andamento.",
+      "description": "Ação de maior contraste na abertura, no bloco da fase em andamento.",
       "html": "<button class=\"ds-next\"><span><small>Próxima subetapa</small><b>Abrir o plano</b></span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><path d=\"m9 5 7 7-7 7\"/></svg></button>",
       "css": ".ds-next{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;border:1px solid var(--texto,#eaf6ff);border-radius:6px;background:var(--texto,#eaf6ff);color:var(--fundo,#07121e);padding:12px 14px;text-align:left;font-family:var(--font-body,Manrope,sans-serif);cursor:pointer;transition:transform 220ms cubic-bezier(.16,1,.3,1)}.ds-next small{display:block;font-size:10px;margin-bottom:3px}.ds-next b{display:block;font-size:12px;line-height:1.5}.ds-next:hover{transform:translateY(-2px)}.ds-next:focus-visible{outline:2px solid var(--destaque,#67e8f9);outline-offset:2px;border-radius:6px}@media(prefers-reduced-motion:reduce){.ds-next{transition-duration:.01ms!important;animation-duration:.01ms!important}}"
     },
