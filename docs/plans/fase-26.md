@@ -63,6 +63,12 @@
 - **O pinheiro a 35 m só presta com uma correção na foto da árvore.** Hoje ela vira para o plano da câmera, e nas bordas da tela fica bem mais magra que o modelo. O defeito já existe na cidade, a 70 m. Virada para o jogador, ela volta à largura certa, com o mesmo ganho (5,76 a 6,00 ms). Provado numa foto parada, às 13h; falta ver andando.
 - **Lotes por área de 30 m** rendem 9% de GPU (de 165 para 181 FPS andando às 22h, em 1920 x 1080). A tabela acima já foi medida com eles. Um lote só para a vila inteira é desenhado inteiro, mesmo com um pedaço à vista.
 - **O protótipo já não tinha sombra nos lampiões.** Cortar essa sombra não devolve FPS nenhum.
+- **A medida de antes** (26.1, em 2026-12-26: Alta, 200 jogos falsos, tela de 1920 x 1080 com o 3D em 2560 x 1440, sem vsync, média de três rodadas):
+
+| Caminhada pela cidade | FPS médio | De quanto a quanto |
+|---|---|---|
+| 13h | 178,7 | 175,5 a 181,8 |
+| 22h | 163,5 | 160,8 a 165,6 |
 
 ### O download de verdade
 Um jogo de 9,3 GB, 3 min 18 s, observado do pedido ao fim.
@@ -112,7 +118,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - **As esperas:** a 26.5 espera a 26.3; a 26.7 espera a 26.2 e a 26.1; a 26.8 espera a 26.5, a 26.6 e a 26.7; a 26.10 espera a 26.7; a 26.12 espera a 26.4, a 26.8 e a 26.11; a 26.13 espera a 26.9 e a 26.10.
 
 **Parte 1: por dentro (nada muda na tela)**
-- [ ] **26.1 A medida de antes e a planta da vila** (grande: planta · Opus, worker · high · trilha A)
+- [x] **26.1 A medida de antes e a planta da vila** — `8ce43c5`, 2026-12-27 (grande: planta · Opus, worker · high · trilha A)
   - Faz: mede a cidade de hoje no desktop (a base do "Pronto quando"). Cria o `PlaceSpec` e o `VillagePlan`. O `SectorLayout` aprende a reservar a coluna do norte. O perfil do RPG ainda não usa nada disso.
   - Arquivos: `profiles/place_spec.gd` e `worlds/city/village/village_plan.gd` (novos), `profiles/district_profile.gd`, `worlds/city/sector_layout.gd`, `tools/medir_desempenho.gd` (o trecho `MEDIDA_VILA`, que diz "sem vila" enquanto ela não existe).
   - Teste: `tests/check_village_plan.gd` (novo):
@@ -245,6 +251,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - o número exato da interface da Steam ([Millennium/Decky](https://app.unpkg.com/@steambrew/client@5.5.0/files/build/globals/steam-client/Downloads.d.ts)): exige modificar a Steam do dono;
   - a [API oficial](https://partner.steamgames.com/doc/api/ISteamApps): só informa o andamento de DLC.
 - 2026-12-26: **o dono aprovou o plano e a nova ordem dos cortes,** que mudou depois da medida. A sombra dos lampiões saiu da lista, porque o protótipo já não a tinha, e os pinheiros vieram para a frente.
+- 2026-12-27: **a montanha recua junto com a vila** (achado da 26.1). O raio de fora do terreno é fixo, de 370 m, e a montanha sumiria a partir do anel 3. Ele passa a ser a borda mais a profundidade da vila mais 215 m, como no protótipo. Entra na 26.5.
+- 2026-12-27: **as tags da conta valem também para os jogos do disco,** quando a loja não respondeu (26.2). Sem isso, um RPG recém-instalado cairia em "Outros" até a resposta chegar, e perderia a casa na hora de acender.
+- 2026-12-27: **duas contas da Steam no mesmo PC** ficam como limite conhecido: o arquivo dos pacotes é da máquina, e não se sabe se ele mistura as contas.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub e saia na praça. Ao norte, você vê o largo, o portão e a torre do castelo.

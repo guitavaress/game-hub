@@ -192,6 +192,7 @@
 - `worlds/city/street_sign.gd` — Placa de rua presa num poste de esquina: nome curto do bairro em branco
 - `worlds/city/tree_impostor.gd` — As árvores "impostoras": só um retângulo com a foto da árvore
 - `worlds/city/tree_model.gd` — Árvores de VERDADE de perto e a foto delas de longe (Fase 19.2; em uso desde a 19.3).
+- `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
 - `worlds/city/weather_director.gd` — O TEMPO da cidade (Fase 19.6): um só para o mundo todo. Ele decide se está
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,
@@ -232,6 +233,7 @@
 - `profiles/home_layout.gd` — Uma DISPOSIÇÃO pronta dos móveis da casa (Fase 13): em qual lugar fixo da
 - `profiles/home_profile.gd` — O PERFIL de um tema da casa (Fase 13): tudo o que muda de um tema para outro
 - `profiles/home_surface.gd` — Uma SUPERFÍCIE da casa (Fase 13): de que é feito o chão, a parede, o teto...
+- `profiles/place_spec.gd` — O LUGAR PRÓPRIO de um bairro que mora fora da grade de ruas (Fase 26), como
 - `profiles/profiles.gd` — Profiles: a porta de entrada para os perfis (Fase 7). NÃO é um autoload:
 - `profiles/scatter_spec.gd` — Uma família de elementos espalhados. Alturas e folgas em metros.
 - `profiles/terrain_spec.gd` — Dimensões em metros e materiais do terreno. Não conhece o gerador do mundo.
