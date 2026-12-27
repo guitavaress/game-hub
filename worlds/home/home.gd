@@ -1624,7 +1624,7 @@ const ANCHORS: Dictionary[String, Array] = {
 ## HomeLayout.placements) → [script, nome do nó]. Um móvel que a disposição cita
 ## e que ainda não está aqui é ignorado.
 const MOVABLE: Dictionary[String, Array] = {
-	"estante": [preload("res://worlds/home/library_shelf.gd"), "LibraryShelf"],
+	"estante": [preload("res://components/library_shelf/library_shelf.gd"), "LibraryShelf"],
 	"mural": [preload("res://worlds/home/friends_wall.gd"), "FriendsWall"],
 	"estatisticas": [preload("res://worlds/home/stats_wall.gd"), "StatsWall"],
 	"espelho": [preload("res://worlds/home/home_mirror.gd"), "HomeMirror"],
@@ -1651,6 +1651,8 @@ func _build_furniture() -> void:
 		node.name = MOVABLE[id][1]
 		if "fallback_door" in node:
 			node.set("fallback_door", _front_door)  # amigo que não joga nada da biblioteca leva à porta da rua
+		if node is LibraryShelf:
+			_stock_shelf(node as LibraryShelf)
 		add_child(node)
 		_furniture[id] = node
 	var desk := ComputerDesk.new()
@@ -1666,6 +1668,14 @@ func _build_furniture() -> void:
 	add_child(_system_panel)
 	_system_panel.set_accent(_neon_color())
 	_place_furniture()
+
+
+## A estante da casa: os jogos do disco, na madeira dos outros móveis.
+func _stock_shelf(shelf: LibraryShelf) -> void:
+	shelf.game_source = SteamLibrary.get_installed_games
+	shelf.frame_material = HomeMaterials.wood(LibraryShelf.FRAME_WOOD, false, 0.45)
+	shelf.panel_material = HomeMaterials.wood(LibraryShelf.PANEL_COLOR, false, 0.7)
+	shelf.render_layers = INTERIOR_LAYER_MASK
 
 
 ## A cama (Fase 23.12), solta no meio da sala e fixa em todas as disposições. Nasce
