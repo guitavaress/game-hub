@@ -318,13 +318,19 @@ func _build_page() -> void:
 
 
 ## Carrega as capas que faltam até gastar o tempo deste quadro (uma, pelo menos). O
-## resto fica para os próximos; até lá, a caixa mostra o nome.
+## resto fica para os próximos; até lá, a caixa mostra o nome. O limite é só para as que
+## vêm do disco.
 func _load_art() -> void:
 	var started := Time.get_ticks_usec()
-	while not _art_queue.is_empty():
-		(_art_queue.pop_front() as ShelfBox).show_art()
-		if Time.get_ticks_usec() - started > ART_BUDGET_USEC:
-			break
+	var spent := false
+	var later: Array[ShelfBox] = []
+	for box in _art_queue:
+		if spent and not GameArt.is_art_loaded(box.app_id):
+			later.append(box)
+			continue
+		box.show_art()
+		spent = Time.get_ticks_usec() - started > ART_BUDGET_USEC
+	_art_queue = later
 	set_process(not _art_queue.is_empty())
 
 
