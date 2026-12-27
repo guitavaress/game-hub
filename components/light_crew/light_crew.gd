@@ -10,8 +10,9 @@ extends Node3D
 ##   pronto      a luz acende, eles comemoram, guardam tudo e vão embora;
 ##   cancelado   guardam tudo e saem.
 ##
-## Ela serve a qualquer GamePortal e não sabe o que é casa, vila ou castelo. Quem monta
-## o mundo diz, para cada porta, só o que ela não tem como saber (veja Site):
+## Ela serve a qualquer GamePortal e não sabe o que é casa, vila ou castelo. Serve também a
+## um lugar sem porta de jogo (um Node3D qualquer): aí quem monta diz o jogo em site.next_id.
+## Quem monta o mundo diz, para cada porta, só o que ela não tem como saber (veja Site):
 ##
 ##   var crew := LightCrew.new()
 ##   add_child(crew)
@@ -22,6 +23,7 @@ extends Node3D
 ##   site.house_leads = true                          # a festa espera o celebrate()
 ##   ...
 ##   crew.celebrate(house.portal)                     # a luz da casa acendeu: festa!
+##   site.portal = house.portal                       # a porta foi refeita no mesmo lugar
 ##
 ## A CENA SAI DO ESTADO, e não da ordem dos avisos. Quatro vezes por segundo ela
 ## pergunta como está cada porta (GamePortal.get_state e InstallWatch) e corrige o que
@@ -116,7 +118,15 @@ const STEP_REACH: float = 12.0
 ## UMA PORTA QUE A EQUIPE ATENDE. As medidas são no espaço do portal: a origem no chão,
 ## no meio da passagem, e o +Z para fora.
 class Site extends RefCounted:
-	var portal: GamePortal
+	## A porta. Se ela for refeita no mesmo lugar (outro jogo, por exemplo), basta pôr a nova
+	## aqui: quem estava trabalhando segue dali, conforme o estado dela.
+	var portal: Node3D
+	## O jogo que o lugar deve atender, só quando "portal" não é um GamePortal (0 = nenhum). A
+	## equipe passa para ele na próxima olhada ou, se o de antes acabou de ficar pronto, depois
+	## da festa.
+	var next_id: int = 0
+	## O jogo que ela atende ali agora. Só ela escreve.
+	var app_id: int = 0
 	## Por onde eles vêm e vão (global): do ponto de chegada até a frente da porta.
 	var path: Curve3D = Curve3D.new()
 	## O fundo do lampião em que trabalham. A escada fica embaixo dele.
@@ -135,6 +145,9 @@ class Site extends RefCounted:
 	var watched: bool = false
 	var light_on: bool = false
 	var kit: Kit = null
+
+	func game() -> int:
+		return (portal as GamePortal).app_id if portal is GamePortal else app_id
 
 	func frame() -> Transform3D:
 		return portal.global_transform.orthonormalized()
@@ -351,7 +364,7 @@ func _process(delta: float) -> void:
 ## A equipe passa a atender esta porta. "points" é o caminho no mundo, do ponto de
 ## chegada até a frente da porta: eles andam só por ali. Uma Curve3D serve com
 ## curve.get_baked_points(). Ajuste o resto no Site que volta.
-func add_site(portal: GamePortal, points: PackedVector3Array) -> Site:
+func add_site(portal: Node3D, points: PackedVector3Array) -> Site:
 	remove_site(portal)
 	var site := Site.new()
 	site.portal = portal
@@ -361,7 +374,7 @@ func add_site(portal: GamePortal, points: PackedVector3Array) -> Site:
 	return site
 
 
-func remove_site(portal: GamePortal) -> void:
+func remove_site(portal: Node3D) -> void:
 	for site: Site in _sites.duplicate():
 		if site.portal == portal:
 			_forget(site)
@@ -369,7 +382,7 @@ func remove_site(portal: GamePortal) -> void:
 
 ## A luz desta porta acendeu: se a equipe está nela, a festa começa. Pode chegar antes
 ## ou depois de ela notar que o jogo ficou pronto.
-func celebrate(portal: GamePortal) -> void:
+func celebrate(portal: Node3D) -> void:
 	for site: Site in _sites:
 		if site.portal == portal:
 			site.light_on = true
@@ -386,7 +399,7 @@ func get_mode() -> Mode:
 
 
 ## A porta em que o trio está (null = nenhuma).
-func get_portal() -> GamePortal:
+func get_portal() -> Node3D:
 	return _site.portal if _site != null else null
 
 
@@ -410,6 +423,8 @@ func advance(delta: float) -> void:
 func _look() -> void:
 	var viewer := _viewer()
 	for site: Site in _sites:
+		if site != _site or not _party_due or InstallWatch.state_of(site.app_id) != InstallWatch.State.READY:
+			site.app_id = site.next_id
 		var state := _state_of(site)
 		if _catch_up > 0.0 and state != site.state:
 			_unwatch(site)  # mudou enquanto o hub dormia
@@ -437,9 +452,9 @@ func _look() -> void:
 ## Como está o jogo desta porta. O portal responde se dá para jogar; o InstallWatch, o
 ## resto (na fila, baixando e pausado são um estado só para o portal).
 static func _state_of(site: Site) -> InstallWatch.State:
-	if site.portal.get_state() == GamePortal.State.READY:
+	if site.portal is GamePortal and (site.portal as GamePortal).get_state() == GamePortal.State.READY:
 		return InstallWatch.State.READY
-	return InstallWatch.state_of(site.portal.app_id)
+	return InstallWatch.state_of(site.game())
 
 
 ## Que porta precisa do trio: a que está baixando; senão a pausada; senão a da fila,
@@ -501,6 +516,7 @@ func _decide() -> void:
 			_start_party()
 		elif _mode == Mode.PARTY and _mode_time >= PARTY_SECONDS:
 			_party_over = true
+			_party_due = false
 			_enter(Mode.PACKING)
 		return
 	var stays := busy and _next_site() == _site
@@ -751,7 +767,7 @@ func _progress() -> float:
 		return 1.0
 	if _site.state == InstallWatch.State.QUEUED:
 		return 0.0
-	var progress := InstallWatch.progress_of(_site.portal.app_id)
+	var progress := InstallWatch.progress_of(_site.game())
 	return progress if progress >= 0.0 else 0.07 + 0.03 * sin(_clock * 2.0)
 
 

@@ -13,11 +13,15 @@ extends SceneTree
 ##   - o amigo aparece uma vez só, na porta (acesa ou apagada) ou na praça;
 ##   - a mata não entra em casa nenhuma nem no caminho, e a Leve tem menos árvores e
 ##     menos luzes; nenhuma luz da vila faz sombra;
+##   - a equipe da luz (26.12) chega às 24 portas e ao castelo por um caminho livre, da menor à
+##     maior cidade, e na cidade de verdade trocar a qualidade não refaz as casas;
 ##   - a montanha atrás da vila existe da menor à maior cidade, com trilha;
 ##   - na cidade de verdade: o jogador anda da praça ao mirante sem parar em nada, a
 ##     volta do jogo cai na mesma porta, e trocar a qualidade refaz a montanha no
 ##     mesmo lugar;
 ##   - sem nenhum jogo do bairro, não há vila nem montanha, e a mureta fica inteira.
+##
+## Um caso só (ou alguns): ... -s res://tests/check_village.gd -- caminhos cidade
 
 const PLACE_ID: String = "rpg"
 ## A meia-borda da cidade com 1 a 5 anéis de quarteirões (CityLayout.half_extent).
@@ -45,16 +49,21 @@ func _run() -> void:
 	var place := Profiles.district(PLACE_ID).place
 	_check("o bairro mora num lugar próprio (o dado, no perfil)", place != null)
 	if place != null:
-		for count: int in [1, 8, 24, 200]:
-			await _check_count(place, count)
-		await _check_lit_and_dark(place)
-		await _check_moves(place)
-		await _check_light_sequence(place)
-		await _check_hours(place)
-		await _check_levels(place)
-		_check_mountain(place)
-		await _check_city()
-		await _check_empty()
+		var only := OS.get_cmdline_user_args()
+		for part: Array in [
+				["jogos", _check_counts.bind(place)],
+				["luzes", _check_lit_and_dark.bind(place)],
+				["trocas", _check_moves.bind(place)],
+				["sequencia", _check_light_sequence.bind(place)],
+				["horas", _check_hours.bind(place)],
+				["mata", _check_levels.bind(place)],
+				["caminhos", _check_crew_ways.bind(place)],
+				["montanha", _check_mountain.bind(place)],
+				["cidade", _check_city],
+				["vazia", _check_empty],
+		]:
+			if only.is_empty() or part[0] in only:
+				await (part[1] as Callable).call()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
 
@@ -100,6 +109,11 @@ func _build(place: PlaceSpec, half: float, level: String) -> Node3D:
 	while village.build_next():
 		pass
 	return village
+
+
+func _check_counts(place: PlaceSpec) -> void:
+	for count: int in [1, 8, 24, 200]:
+		await _check_count(place, count)
 
 
 func _check_count(place: PlaceSpec, count: int) -> void:
@@ -493,6 +507,137 @@ func _check_details(place: PlaceSpec) -> void:
 	village.free()
 
 
+# --- Por onde a equipe da luz anda (26.12) -----------------------------------
+
+## Conferido contra os corpos do mundo, e não contra a conta que a vila faz.
+func _check_crew_ways(place: PlaceSpec) -> void:
+	print("\n== o caminho da equipe da luz ==")
+	for case: Array in [[HALVES[0], "alta"], [HALVES[1], "alta"], [HALVES[2], "alta"], [HALVES[3], "alta"], [HALVES[4], "alta"],
+			[HALVES[1], "leve"], [HALVES[1], "media"]]:
+		_games(30, 5)
+		var village := _build(place, case[0], case[1])
+		await physics_frame
+		await physics_frame
+		var plan: VillagePlan = village.get_plan()
+		var crew: Node3D = village._crew
+		var wrong: Array[String] = []
+		var lengths: Array[float] = []
+		for site: RefCounted in crew._sites:
+			var label: String = "castelo" if site.portal is Marker3D else str(site.portal.get_parent().name)
+			var points: PackedVector3Array = site.path.get_baked_points()
+			var length: float = site.path.get_baked_length()
+			lengths.append(length)
+			if length < 6.0 or length > 20.0:
+				wrong.append("%s: caminho de %.1f m" % [label, length])
+			wrong.append_array(_bad_steps(points, label))
+			wrong.append_array(_bad_ends(site, plan, label))
+			wrong.append_array(_bad_posts(site, label))
+			if label == "castelo":
+				var stop := points[points.size() - 1]
+				_check("nenhuma árvore pode nascer onde ela para no castelo", village._is_taken(Vector2(stop.x, stop.z), 0.0))
+		print("   borda a %.0f m, %s: caminhos de %.1f a %.1f m" % [case[0], case[1], lengths.min(), lengths.max()])
+		_check("borda a %.0f m, %s: 24 portas e o castelo, tudo livre e plano %s" % [case[0], case[1], wrong.slice(0, 4)],
+				wrong.is_empty() and lengths.size() == 25)
+		village.free()
+		await process_frame
+
+
+## Cada pedaço do caminho: nada sólido onde um robô passa, no chão de verdade e sem subida.
+func _bad_steps(points: PackedVector3Array, label: String) -> Array[String]:
+	var wrong: Array[String] = []
+	var space := root.world_3d.direct_space_state
+	for i: int in points.size():
+		var hit := _solid_at(points[i], 0.45)
+		if not hit.is_empty():
+			wrong.append("%s: %s no caminho" % [label, hit])
+		var ray := PhysicsRayQueryParameters3D.create(points[i] + Vector3.UP * 2.0, points[i] + Vector3.DOWN * 2.0)
+		var ground := space.intersect_ray(ray)
+		if ground.is_empty() or absf(ground["position"].y - points[i].y) > 0.05:
+			wrong.append("%s: fora do chão" % label)
+		if i > 0:
+			var step := points[i] - points[i - 1]
+			if absf(step.y) > tan(deg_to_rad(40.0)) * Vector2(step.x, step.z).length():
+				wrong.append("%s: sobe demais" % label)
+	return wrong
+
+
+## Eles brotam na neve, fora da rua e da frente de toda porta, e param ao lado do meio da porta.
+func _bad_ends(site: RefCounted, plan: VillagePlan, label: String) -> Array[String]:
+	var wrong: Array[String] = []
+	var start: Vector3 = site.path.get_point_position(0)
+	if plan.distance_to_path(Vector2(start.x, start.z)) < 3.9:
+		wrong.append("%s: brotam na rua" % label)
+	for portal: Node3D in get_nodes_in_group("game_portal"):
+		var local := portal.global_transform.affine_inverse() * start
+		if absf(local.x) < 1.2 and local.z > -1.0 and local.z < 5.0:
+			wrong.append("%s: brotam na frente de %s" % [label, portal.get_parent().name])
+	var stop: Vector3 = site.frame().affine_inverse() * site.path.get_point_position(site.path.point_count - 1)
+	if absf(stop.x) < 0.6 or absf(stop.x) > 1.2 or stop.z < 1.5 or stop.z > 2.5:
+		wrong.append("%s: param em %v" % [label, stop])
+	return wrong
+
+
+## Os lugares em que trabalham, cochilam e comemoram.
+func _bad_posts(site: RefCounted, label: String) -> Array[String]:
+	var wrong: Array[String] = []
+	var posts: Array[Vector3] = [site.at(site.lamp.x, site.foot_z() + 0.26), site.at(site.bulb_x(0.6), site.foot_z() + 0.22),
+			site.at(site.bulb_x(0.75), 1.1), site.box_post(), site.box_place().origin, site.seat(0), site.seat(1), site.seat(2)]
+	for x: float in [-0.85, 0.0, 0.85]:
+		posts.append(site.at(x, 1.35))
+	for i: int in posts.size():
+		var hit := _solid_at(posts[i], 0.25)
+		if not hit.is_empty():
+			wrong.append("%s: %s no lugar %d" % [label, hit, i])
+	return wrong
+
+
+## O que é sólido em volta deste ponto ("" = nada), da canela ao alto de um robô.
+func _solid_at(point: Vector3, radius: float) -> String:
+	var body := CylinderShape3D.new()
+	body.radius = radius
+	body.height = 0.7
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform.origin = Vector3(point.x, 0.45, point.z)
+	var hits := root.world_3d.direct_space_state.intersect_shape(query, 1)
+	return "" if hits.is_empty() else "%s/%s" % [hits[0]["collider"].get_parent().name, hits[0]["collider"].name]
+
+
+## Com a cidade inteira: a equipe trabalha na porta certa, já na hora certa do dia. Trocar a
+## qualidade no meio refaz a montanha, mas não as casas: a porta é a mesma, e ela segue ali.
+func _check_crew_in_city(city: Node, village: Node3D) -> void:
+	var crew: Node3D = village._crew
+	var player = city.get_node("Player")
+	var house: Node3D = village._houses.filter(func(h: Node3D) -> bool: return not h.is_lit())[0]
+	var app_id: int = house.game.app_id
+	var doors: Array = village._houses.map(func(h: Node3D) -> Node: return h.portal)
+	_check("a equipe sabe a hora da cidade", is_equal_approx(crew._night, city._day_night.get_night()))
+	_set_state(app_id, "DOWNLOADING")
+	player.teleport_to(house.portal.get_return_transform())
+	await create_timer(0.8).timeout
+	var works := func() -> bool: return crew.get_portal() == house.portal and crew._robots.size() == 3 \
+			and crew._robots.all(func(r: Node3D) -> bool: return r.is_visible_in_tree() \
+					and r.global_position.distance_to(house.portal.global_position) < 3.0)
+	_check("chegou perto de uma porta que baixa: os três estão nela", works.call())
+	var config := root.get_node("AppConfig")
+	var original: String = config.get_quality()
+	config.set_quality("leve" if original != "leve" else "alta")
+	while city._backdrop_rebuilding:
+		await process_frame
+	await create_timer(0.6).timeout
+	_check("trocar a qualidade não refaz as casas (as portas são as mesmas), e a equipe segue na dela",
+			village._houses.map(func(h: Node3D) -> Node: return h.portal) == doors and works.call())
+	config.set_quality(original)
+	while city._backdrop_rebuilding:
+		await process_frame
+	_check("nem voltar", works.call())
+	_set_state(app_id, "NONE")
+	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.2, 0.0)))
+	await create_timer(0.8).timeout
+	_check("cancelado e com o jogador longe: não sobra ninguém", crew.get_mode() == crew.Mode.AWAY
+			and crew._sites.all(func(site: RefCounted) -> bool: return site.kit == null))
+
+
 func _cell(point: Vector2) -> Vector2i:
 	return Vector2i((point / GRID).round())
 
@@ -618,6 +763,7 @@ func _check_city() -> void:
 	_check_friends(city, village)
 	await _check_return(city, village)
 	await _check_quality(city, plan)
+	await _check_crew_in_city(city, village)
 	await _check_walk(city, plan)
 	city.queue_free()
 	await process_frame

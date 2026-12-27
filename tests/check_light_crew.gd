@@ -8,6 +8,9 @@ extends SceneTree
 ## A cena é lida pelo que o jogador vê (quem está à vista, onde pisa, a escada, a
 ## caixa, a barriga), e não pelo que a equipe diz que está fazendo.
 ##
+## Os casos "vila_" repetem o download na vila de verdade: as 24 casas, os moradores que mudam
+## e o castelo. (O caminho até cada porta, contra as paredes, é do check_village.)
+##
 ## Um caso só: ... -s res://tests/check_light_crew.gd -- pares
 
 const CONFIG := "user://config.cfg"
@@ -27,6 +30,9 @@ const STATES: Array[String] = ["nada", "fila", "baixando", "pausado", "pronto"]
 const SCENE_OF := {"nada": "vazia", "fila": "fila", "baixando": "trabalho", "pausado": "cochilo", "pronto": "vazia"}
 ## O robô inteiro tem uns 50 cm de largura: o meio dele não chega mais perto que isto da parede.
 const WALL_ROOM := 0.29
+## Os RPGs inventados da conta. Cada um tem menos horas que o anterior: o 0 mora na casa 0, o
+## 23 na última, e do 24 em diante ficam no castelo. O apagado menos jogado é o da casa 23.
+const VILLAGE_FIRST := 991000
 
 var failures := 0
 var folder: String
@@ -40,6 +46,7 @@ var crew: Node3D
 var player: Node3D
 var portal_a: Node3D
 var portal_b: Node3D
+var village: Node3D
 var site_a: RefCounted
 var site_b: RefCounted
 var parties := 0               # quantas festas começaram
@@ -86,10 +93,20 @@ func _run() -> void:
 			["preso", _test_stuck],
 			["perto_da_porta", _test_player_by_the_door],
 			["detalhes", _test_details],
+			["vila_casa", _test_village_house],
+			["vila_todas", _test_every_house],
+			["vila_troca", _test_village_moves],
+			["vila_longe", _test_village_unseen],
+			["vila_vazia", _test_village_emptied],
+			["vila_castelo", _test_village_castle],
+			["vila_fila", _test_castle_queue],
+			["vila_muda", _test_castle_to_house],
 	]:
 		if only.is_empty() or part[0] in only:
 			await (part[1] as Callable).call()
-	if crew != null:
+	if village != null:
+		village.free()
+	elif crew != null:
 		crew.free()
 		await create_timer(0.2).timeout  # o som que tocava solta o arquivo
 
@@ -685,6 +702,294 @@ func _test_leftovers() -> void:
 	_check("e a cena vazia", _scene(site_a) == "vazia" and pops == 0)
 
 
+# --- Na vila de verdade --------------------------------------------------------
+
+func _test_village_house() -> void:
+	print("== na vila: do pedido ao fim ==")
+	await _new_village(26, 5)
+	_check("um lugar por casa com morador, e um no castelo", crew._sites.size() == 25)
+	_check("criada de noite, a equipe já sabe que é noite", crew._night == 1.0)
+	var house := _visit(9)
+	var app_id: int = house.game.app_id
+	site_a = village._crew_sites[9]
+	_advance(1.0)
+	_set_village(app_id, "baixando", 0.1)
+	_advance(2.0)
+	_check("começou: eles vêm pela rua, com a escada", _seen_count() >= 1 and _on_path_count() == 3 and site_a.kit.ladder_held
+			and crew._robots[0].global_position.distance_to(house.portal.global_position) > 4.0)
+	_advance(26.0)
+	_check("trabalham na porta certa (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and crew.get_portal() == house.portal)
+	var lamp: Vector3 = house.portal.global_transform * house.lamp_spot()
+	var hands: Vector3 = crew._robots[0]._model.global_position
+	_check("embaixo do lampião da casa, sem bater a cabeça", _flat(hands, lamp) < 0.45 and _head_top(crew._robots[0]) < lamp.y)
+	_check("e só nela há escada", crew._sites.filter(func(site: RefCounted) -> bool: return site.kit != null).size() == 1)
+	app.set_quality("leve")
+	_advance(1.0)
+	_check("a troca de qualidade no meio não a tira de lá", _scene(site_a) == "trabalho" and crew.get_portal() == house.portal)
+	app.set_quality("alta")
+	_advance(1.0)
+	_check("nem a volta", _scene(site_a) == "trabalho")
+	_set_village(app_id, "pronto")
+	_advance(1.3)  # mais que a espera de quem festeja sozinho, menos que a luz da casa
+	_check("pronto: a casa começa a acender, e eles esperam a luz dela", house._stage != null and parties == 0 and _seen_count() == 3)
+	_advance(1.0)
+	_check("a luz acendeu: festa", house.is_lit() and parties == 1)
+	_advance(LONG)
+	_check("e vão embora, sem sobrar nada", _scene(site_a) == "vazia" and pops == 0 and parties == 1)
+	_check_strays()
+
+	# De novo, em outras portas, e desinstalando: os mesmos nós na vila inteira.
+	await _frames(2)
+	var nodes := village.find_children("*", "", true, false).size()
+	for index: int in [9, 12, 20, 9]:
+		house = _visit(index)
+		_set_village(house.game.app_id, "nada")
+		_advance(1.0)
+		_set_village(house.game.app_id, "baixando", 0.5)
+		_advance(12.0 + index)
+		_set_village(house.game.app_id, "pronto" if index != 12 else "nada")
+		_advance(LONG)
+	await _frames(2)
+	var after := village.find_children("*", "", true, false).size()
+	_check("quatro downloads depois, os mesmos %d nós (são %d)" % [nodes, after], after == nodes and crew.get_mode() == crew_script.Mode.AWAY)
+
+
+## Cada casa tem a porta num lugar, e a estreita tem o lampião na quina: em todas o trio vem,
+## trabalha, cochila e vai embora.
+func _test_every_house() -> void:
+	print("== na vila: as 24 portas ==")
+	await _new_village(24, 0)
+	var wrong: Array[String] = []
+	for index: int in 24:
+		var house := _visit(index)
+		site_a = village._crew_sites[index]
+		if site_a.ladder_place().origin.distance_to(site_a.box_place().origin) < 2.0:
+			wrong.append("casa %d: a caixa e a escada do mesmo lado" % index)
+		_advance(0.5)
+		for step: Array in [["baixando", 32.0, "trabalho"], ["pausado", 10.0, "cochilo"], ["nada", LONG, "vazia"]]:
+			_set_village(house.game.app_id, step[0], 0.5)
+			_advance(step[1])
+			if _scene(site_a) != step[2]:
+				wrong.append("casa %d, %s: %s" % [index, step[0], _scene(site_a)])
+	_check("trabalham, cochilam e saem %s" % [wrong], wrong.is_empty() and pops == 0)
+	_check_strays()
+
+
+## O jogo do castelo que baixa pega emprestada a casa do apagado menos jogado, e a porta dela
+## nasce de novo com o trio à vista.
+func _test_village_moves() -> void:
+	print("== na vila: o morador muda ==")
+	await _new_village(26, 5)
+	var house := _visit(23)
+	var resident: int = house.game.app_id
+	var newcomer := VILLAGE_FIRST + 24
+	site_a = village._crew_sites[23]
+	_advance(1.0)
+	_set_village(newcomer, "baixando", 0.2)
+	_check("a casa é emprestada, com uma porta nova", house.game.app_id == newcomer)
+	_advance(1.6)
+	_check("e a equipe chega andando, sem brotar na porta", _seen_count() >= 1 and _on_path_count() == 3 and pops == 0)
+	_advance(28.0)
+	_check("trabalha na porta nova (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and crew.get_portal() == house.portal)
+	_set_village(newcomer, "nada")
+	_advance(1.0)
+	_check("cancelou: o morador volta, e eles guardam tudo à vista", house.game.app_id == resident and _seen_count() == 3 and pops == 0)
+	_advance(LONG)
+	_check("e saem", _scene(site_a) == "vazia" and pops == 0 and parties == 0)
+
+	_set_village(newcomer, "baixando", 0.2)
+	_advance(30.0)
+	_set_village(resident, "fila")
+	var other: Node3D = village._houses[22]
+	_check("o dono da casa entra na fila: o outro se muda para a do lado", house.game.app_id == resident and other.game.app_id == newcomer)
+	_advance(LONG)
+	_check("o trio vai atrás dele, e na casa do dono ficam a escada e a caixa (%s, %s)" % [_scene(village._crew_sites[22]), _scene(site_a)],
+			crew.get_portal() == other.portal and _scene(village._crew_sites[22]) == "trabalho" and _scene(site_a) == "fila")
+	_set_village(newcomer, "pronto")
+	_advance(3.0)
+	_check("ficou pronto: a festa é na casa que agora é dele", parties == 1 and other.is_lit() and crew.get_portal() == other.portal)
+	_set_village(resident, "nada")
+	_advance(LONG * 1.5)
+	_check("e nada sobra em nenhuma das duas", _scene(site_a) == "vazia" and _scene(village._crew_sites[22]) == "vazia"
+			and pops == 0 and crew._sites.size() == 25)
+	_check_strays()
+
+	# O dono fica pronto de uma vez, sem o vigia ter visto baixar: a porta nova já nasce acesa.
+	await _new_village(26, 5)
+	house = _visit(23)
+	_advance(1.0)
+	_set_village(newcomer, "baixando", 0.2)
+	_advance(30.0)
+	_check("o trio na casa emprestada", crew.get_portal() == house.portal and _seen_count() == 3)
+	_set_village(resident, "pronto")
+	_advance(1.0)
+	_check("o dono apareceu pronto: a festa não espera uma luz que já acendeu", house.game.app_id == resident
+			and house.is_lit() and parties == 1 and crew.get_portal() == house.portal)
+	_advance(LONG)
+	_check("e depois vão atrás de quem se mudou", crew.get_portal() == village._houses[22].portal
+			and _scene(village._crew_sites[22]) == "trabalho" and _scene(village._crew_sites[23]) == "vazia")
+
+
+## A casa que perde o morador fica sem porta. Quando ganha outro, a equipe volta a atendê-la.
+func _test_village_emptied() -> void:
+	print("== na vila: a casa que se esvazia ==")
+	await _new_village(26, 5)
+	var house := _visit(12)
+	var gone: int = house.game.app_id
+	_advance(1.0)
+	_set_account(_account().filter(func(game: SteamGame) -> bool: return game.app_id != gone))
+	_advance(1.0)
+	_check("o jogo saiu da conta: a casa não tem porta, e a equipe a esquece", house.portal == null and crew._sites.size() == 24)
+	var newcomer := VILLAGE_FIRST + 24
+	_set_village(newcomer, "baixando", 0.4)
+	_advance(LONG)
+	_check("um do castelo baixa nela, e o trio vem", house.game != null and house.game.app_id == newcomer
+			and crew._sites.size() == 25 and crew.get_portal() == house.portal and _scene(village._crew_sites[12]) == "trabalho")
+
+
+func _test_village_unseen() -> void:
+	print("== na vila: sem ninguém olhando ==")
+	await _new_village(26, 5)
+	var house := _visit(7)
+	var app_id: int = house.game.app_id
+	site_a = village._crew_sites[7]
+	_advance(1.0)
+	_set_village(app_id, "baixando", 0.5)
+	_advance(30.0)
+	var near := player.position
+	player.position = Vector3(0.0, 0.0, 200.0)
+	_advance(1.0)
+	_set_village(app_id, "pronto")
+	_advance(1.0)
+	_check("longe: a casa já está acesa, e ninguém festeja", house.is_lit() and house._stage == null and parties == 0)
+	player.position = near
+	_advance(10.0)
+	_check("de volta: porta acesa, nada na frente dela, nenhuma festa atrasada", house.is_lit() and _scene(site_a) == "vazia" and parties == 0)
+
+	house = _visit(8)
+	app_id = house.game.app_id
+	site_a = village._crew_sites[8]
+	_set_village(app_id, "baixando", 0.5)
+	_advance(30.0)
+	hub.sleep(false)
+	_write_state(app_id, "pronto", 1.0)
+	await create_timer(0.1).timeout
+	hub.wake()
+	await _wait_watch()
+	_advance(10.0)
+	_check("dormindo: acorda com a porta acesa e sem festa (veio \"%s\")" % _scene(site_a),
+			house.is_lit() and _scene(site_a) == "vazia" and parties == 0)
+
+
+## Com as 24 casas acesas, quem baixa não tem casa: a equipe trabalha na torre do castelo.
+func _test_village_castle() -> void:
+	print("== na vila: o jogo do castelo ==")
+	await _new_village(26, 24)
+	site_a = village._castle_site
+	var castle: Transform3D = village.get_plan().castle.place
+	player.position = site_a.at(0.0, 8.0)
+	_advance(1.0)
+	var first := VILLAGE_FIRST + 24
+	var second := VILLAGE_FIRST + 25
+	_set_village(first, "baixando", 0.3)
+	_advance(2.0)
+	_check("começou: eles vêm andando", _seen_count() >= 1 and _on_path_count() == 3 and pops == 0)
+	_advance(30.0)
+	_check("trabalham no lampião da torre (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho"
+			and absf(_belly(crew._robots[1]) - 0.3) < 0.02)
+	var closest := INF
+	for robot: Node3D in crew._robots:
+		closest = minf(closest, absf((castle.affine_inverse() * robot.global_position).x))
+	_check("fora da passagem (%.1f m do meio)" % closest, closest > 5.0)
+	var under := _lantern_bottom(site_a) - _head_top(crew._robots[0])
+	_check("a cabeça logo abaixo do lampião de verdade (%.2f m)" % under, under > 0.0 and under < 0.35)
+	_set_village(first, "pausado", 0.4)
+	_advance(8.0)
+	_check("pausou: cochilam", _scene(site_a) == "cochilo")
+	_set_village(second, "baixando", 0.7)
+	_advance(8.0)
+	_check("outro do castelo começa: acordam para ele", _scene(site_a) == "trabalho" and site_a.app_id == second)
+	_set_village(first, "nada")
+	_set_village(second, "pronto")
+	_advance(4.0)
+	_check("ficou pronto: festa, sem casa nenhuma para esperar", parties == 1)
+	_advance(LONG)
+	_check("e nada sobra", _scene(site_a) == "vazia" and pops == 0 and parties == 1)
+	_check_strays()
+
+	# O download já andava quando a conta ainda não tinha o jogo: só a releitura o mostra.
+	var late := VILLAGE_FIRST + 26
+	_write_tags(late)
+	_set_village(late, "baixando", 0.5)
+	_advance(2.0)
+	_check("um jogo de fora da conta não chama ninguém", _scene(site_a) == "vazia")
+	var games := _account()
+	games.append(_new_game(late))
+	_set_account(games)
+	_advance(LONG)
+	_check("a conta foi relida com ele: a equipe vem (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and site_a.app_id == late)
+
+
+## Vários pedidos seguidos no castelo: cada um que termina tem a sua festa, e só depois dela a
+## equipe passa para o próximo.
+func _test_castle_queue() -> void:
+	print("== na vila: a fila do castelo ==")
+	await _new_village(27, 24)
+	site_a = village._castle_site
+	player.position = site_a.at(0.0, 8.0)
+	_advance(1.0)
+	var first := VILLAGE_FIRST + 24
+	var second := VILLAGE_FIRST + 25
+	var third := VILLAGE_FIRST + 26
+	_set_village(first, "baixando", 0.3)
+	_set_village(second, "fila")
+	_set_village(third, "fila")
+	_advance(30.0)
+	_set_village(first, "pronto")
+	_set_village(second, "baixando", 0.1)
+	_advance(3.0)
+	_check("o primeiro ficou pronto com outros na fila: festa", parties == 1 and crew.get_mode() == crew_script.Mode.PARTY)
+	_advance(15.0)
+	_check("depois dela, ao trabalho no segundo (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and site_a.app_id == second)
+	_set_village(second, "pronto")
+	_advance(3.0)
+	_check("o segundo também tem a sua, com o terceiro na fila", parties == 2 and crew.get_mode() == crew_script.Mode.PARTY)
+	_set_village(third, "baixando", 0.1)
+	_advance(1.0)
+	_check("o terceiro começa no meio dela: ela continua", crew.get_mode() == crew_script.Mode.PARTY)
+	_advance(LONG)
+	_check("e a equipe segue para ele (veio \"%s\")" % _scene(site_a), _scene(site_a) == "trabalho" and site_a.app_id == third)
+	_set_village(third, "nada")
+	_advance(LONG)
+	_check("cancelado: saem sem festa, e nada sobra", _scene(site_a) == "vazia" and parties == 2 and pops == 0)
+	_check_strays()
+
+
+## O jogo que a equipe atendeu no castelo baixa de novo, agora com casa: o castelo o solta.
+func _test_castle_to_house() -> void:
+	print("== na vila: do castelo para uma casa ==")
+	await _new_village(26, 24)
+	site_a = village._castle_site
+	player.position = site_a.at(0.0, 8.0)
+	_advance(1.0)
+	var app_id := VILLAGE_FIRST + 24
+	_set_village(app_id, "baixando", 0.3)
+	_advance(30.0)
+	_set_village(app_id, "nada")
+	_advance(LONG)
+	_set_village(VILLAGE_FIRST + 20, "nada")
+	_set_village(app_id, "baixando", 0.3)
+	_advance(LONG)
+	_check("uma casa apagou, e ele baixa nela: nada na torre (veio \"%s\")" % _scene(site_a),
+			village._houses[20].game.app_id == app_id and _scene(site_a) == "vazia")
+	_visit(20)
+	_advance(LONG)
+	_check("o trio trabalha na casa (veio \"%s\")" % _scene(village._crew_sites[20]), _scene(village._crew_sites[20]) == "trabalho")
+	_set_village(app_id, "pronto")
+	_advance(LONG)
+	_check("uma festa só, e nada sobra", parties == 1 and _scene(village._crew_sites[20]) == "vazia" and _scene(site_a) == "vazia")
+
+
 # --- O que o jogador vê --------------------------------------------------------
 
 ## A cena desta porta: vazia, fila, trabalho ou cochilo. Qualquer outra coisa vem escrita.
@@ -731,6 +1036,16 @@ func _head_top(robot: Node3D) -> float:
 	return (robot._parts["head"].global_transform * Vector3(0.0, 0.278, 0.0)).y
 
 
+## A altura do fundo do lampião aceso em cima do lugar em que a equipe trabalha (INF = não há).
+## Vem da luz pendurada nele: sem janela, a Godot não guarda onde estão as cópias das malhas.
+func _lantern_bottom(site: RefCounted) -> float:
+	var lamp_scale: float = village._houses[0].LAMP_SCALE
+	for light: OmniLight3D in village._lights:
+		if _flat(light.global_position, site.frame() * site.lamp) < 0.1:
+			return light.global_position.y + (0.35 + VillageKit.lantern().get_aabb().position.y) * lamp_scale
+	return INF
+
+
 func _seen_count() -> int:
 	return crew._robots.filter(_is_seen).size()
 
@@ -768,9 +1083,7 @@ func _expected_pair(a: String, b: String) -> Array:
 
 ## Duas portas, um caminho curvo para cada uma, e o jogador na frente da primeira.
 func _new_street(state: String = "nada", progress: float = 0.5) -> void:
-	for node: Node in [crew, portal_a, portal_b]:
-		if node != null and is_instance_valid(node):
-			node.free()
+	_clear_street()
 	_set_state(GAME, state, progress)
 	_set_state(OTHER, "nada")
 	player.position = Vector3(0.0, 0.0, 8.0)
@@ -781,12 +1094,102 @@ func _new_street(state: String = "nada", progress: float = 0.5) -> void:
 	crew.set_process(false)
 	site_a = crew.add_site(portal_a, _curve(DOOR_A))
 	site_b = crew.add_site(portal_b, _curve(DOOR_B))
+	_start_counting()
+	await process_frame
+
+
+func _clear_street() -> void:
+	for node: Variant in [village, crew, portal_a, portal_b]:  # a equipe da vila sai com ela
+		if node != null and is_instance_valid(node):
+			node.free()
+	village = null
+	crew = null
+	portal_a = null
+	portal_b = null
+
+
+func _start_counting() -> void:
 	parties = 0
 	pops = 0
 	tightest = INF
 	_was_party = false
 	_was_seen = [false, false, false]
+
+
+## A vila inteira, com "count" RPGs na conta e os "on_disk" primeiros prontos. A noite chega
+## no meio da montagem.
+func _new_village(count: int, on_disk: int) -> void:
+	_clear_street()
+	_set_state(GAME, "nada")
+	_set_state(OTHER, "nada")
+	var fake: GDScript = load("res://tests/fake_library.gd")
+	var games: Array[SteamGame] = []
+	var minutes := {}
+	for i: int in count:
+		var game := _new_game(VILLAGE_FIRST + i)
+		games.append(game)
+		minutes[game.app_id] = 6000 - 100 * i
+		_write_tags(game.app_id)
+		_write_state(game.app_id, "pronto" if i < on_disk else "nada", 1.0)
+	root.get_node("GameArt").allow_downloads = false
+	fake.set_account(root, games)
+	fake.set_playtimes(root, minutes)
+	fake.forget_residents()
+	watch._installs.clear()
+	watch._files.read()
+	watch._update_installs(false)
+	player.position = Vector3(0.0, 0.0, 200.0)
+	village = load("res://worlds/city/village/village.gd").new()
+	root.add_child(village)
+	var rpg := Profiles.district("rpg")
+	village.setup(rpg.place, 62.0, "rpg", rpg.biome, "alta")
+	call_group("city_night", "set_night", 1.0)
+	while village.build_next():
+		pass
+	crew = village._crew
+	crew.set_process(false)
+	_start_counting()
 	await process_frame
+
+
+func _new_game(app_id: int) -> SteamGame:
+	var game := SteamGame.new()
+	game.app_id = app_id
+	game.name = "Aventura Inventada %d" % (app_id - VILLAGE_FIRST)
+	return game
+
+
+## A loja inventada diz que o jogo é um RPG.
+func _write_tags(app_id: int) -> void:
+	root.get_node("StoreInfo")._cache[str(app_id)] = {"fetched": int(Time.get_unix_time_from_system()), "hero": "",
+			"header": "", "tags": [Profiles.district("rpg").tags[0]], "capsule": "", "capsule_2x": ""}
+
+
+func _account() -> Array[SteamGame]:
+	return root.get_node("OwnedGames")._account.duplicate()
+
+
+## A conta passa a ser esta, e a vila a relê, como quando o hub acorda.
+func _set_account(games: Array[SteamGame]) -> void:
+	load("res://tests/fake_library.gd").set_account(root, games)
+	root.get_node("OwnedGames").loaded.emit()
+
+
+## Leva o jogador para a frente da casa.
+func _visit(index: int) -> Node3D:
+	var house: Node3D = village._houses[index]
+	player.position = house.portal.global_transform * Vector3(0.0, 0.0, 6.0)
+	return house
+
+
+## Como o _set_state, sem fazer o vigia esquecer o jogo: na vila, a casa e os moradores
+## precisam ouvir também o cancelamento.
+func _set_village(app_id: int, state: String, progress: float = 0.5) -> void:
+	_write_state(app_id, state, progress)
+	watch._files.read()
+	watch._update_installs(true)
+	if state in ["baixando", "pausado"]:
+		watch._installs[app_id].progress = progress
 
 
 func _new_portal(app_id: int, at: Vector3) -> Node3D:
@@ -811,6 +1214,11 @@ func _curve(door: Vector3) -> PackedVector3Array:
 func _advance(seconds: float) -> void:
 	for i: int in maxi(roundi(seconds / STEP), 1):
 		crew.advance(STEP)
+		if village != null:
+			for house: Node3D in village._houses:
+				house.set_process(false)
+				if house._stage != null:
+					house._advance_light(STEP)
 		var is_party: bool = crew.get_mode() == crew_script.Mode.PARTY
 		if is_party and not _was_party:
 			parties += 1
