@@ -67,6 +67,11 @@ extends Resource
 ## Vazio mantém a cidade atual. O RPG usa a montanha desde a Fase 15.6.
 @export var biome: BiomeSpec
 
+@export_group("Lugar")
+## O lugar próprio do bairro, fora da grade de ruas (Fase 26). Vazio = o bairro
+## mora na grade, numa fatia da cidade.
+@export var place: PlaceSpec
+
 
 func effective_shell() -> String:
 	return biome.shell if biome != null and not biome.shell.is_empty() else shell
