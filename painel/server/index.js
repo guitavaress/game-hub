@@ -10,11 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { lerCofre } from './ler-cofre.js';
 import { lerGit } from './git.js';
 import { vigiar } from './vigia.js';
+import { acharFoto, lerFotos } from './fotos.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(process.env.REPO || join(aqui, '..', '..'));
 const DOCS = resolve(process.env.DOCS || join(REPO, 'docs'));
 const SITE = resolve(process.env.SITE || join(aqui, '..', 'dist'));
+// A pasta das fotos dos workers. Vazio (o padrão) = sem fotos.
+const FOTOS = process.env.FOTOS ? resolve(process.env.FOTOS) : '';
 const PORTA = Number(process.env.PORT || 4170);
 
 const TIPOS = {
@@ -23,6 +26,9 @@ const TIPOS = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
@@ -37,7 +43,7 @@ async function montar(mudou = []) {
   const cofre = lerCofre(DOCS);
   const git = await lerGit(REPO);
   versao += 1;
-  dados = { versao, geradoEm: new Date().toISOString(), mudou, ...cofre, git };
+  dados = { versao, geradoEm: new Date().toISOString(), mudou, ...cofre, git, fotos: lerFotos(FOTOS, cofre.fases.find((f) => f.arquivo === cofre.faseAtual)) };
   console.log(`[painel] cofre lido em ${Date.now() - inicio} ms (${cofre.docs.length} documentos)`);
 }
 
@@ -79,6 +85,14 @@ const servidor = createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname.startsWith('/fotos/')) {
+      const foto = acharFoto(FOTOS, decodeURIComponent(url.pathname.slice(7)));
+      if (foto) return await servirArquivo(res, foto);
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Foto não encontrada.');
+      return;
+    }
+
     // Arquivos do site. normalize + o teste de prefixo impedem sair da pasta (../).
     const pedido = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
     const caminho = resolve(SITE, pedido);
@@ -103,7 +117,7 @@ const servidor = createServer(async (req, res) => {
 
 await montar();
 
-vigiar(DOCS, REPO, async (mudou) => {
+vigiar(DOCS, REPO, FOTOS, async (mudou) => {
   await montar(mudou);
   console.log('[painel] mudou:', mudou.join(', '));
   avisar({ versao, mudou });

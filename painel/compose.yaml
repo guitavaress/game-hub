@@ -11,4 +11,9 @@ services:
     # O repositório entra SOMENTE LEITURA: o painel nunca escreve nos docs.
     volumes:
       - ..:/repo:ro
+      # As fotos dos workers (podem mostrar capas de jogos): desligado até o dono aprovar.
+      # Para ligar, tire o # das três linhas. Também entra somente leitura.
+      # - ../../game-hub-referencias:/fotos:ro
+    # environment:
+    #   FOTOS: /fotos
     restart: unless-stopped

@@ -17,12 +17,13 @@ Depois abra **http://localhost:4170**. O painel volta sozinho quando o Docker ab
 
 ## O que ele faz
 - **Ao vivo:** a cada 2 s o servidor confere os `.md` e o git. Quando algo muda (um `[x]` marcado, uma ideia nova, um commit), aparece um aviso e o que mudou acende.
-- **Quanto o projeto andou:** a abertura mostra a fase em andamento, as subetapas prontas e o que o `Início.md` diz em **Agora** e **Espera você**. Logo abaixo, uma régua com todas as fases.
+- **Agora:** a estante mostra cada fase como uma lombada, com a atual puxada para fora. Abaixo, o que cada worker está fazendo (as subetapas citadas no **Agora** do `Início.md`), o último commit de cada uma, o que **Espera você** e as últimas entregues.
+- **Cinco telas:** Agora, Rumo, Ideias, Leitura e Histórico, cada uma com o seu endereço (`#rumo`, por exemplo).
 - **Leitor com endereço próprio:** o documento aberto fica no endereço da página, tem um índice e um botão para voltar ao anterior.
-- **A visão V1–V6:** seis versões do produto com ilustrações e os estados do ROADMAP. As futuras ficam dessaturadas. Depois dela vêm as próximas fases, para quem é cada etapa do produto e o ritmo de commits.
+- **A visão V1–V6:** seis versões do produto com ilustrações e os estados do ROADMAP. As futuras ficam dessaturadas. Fica na tela Rumo, junto das próximas fases.
 - **Leitor:** clique em qualquer fase, tarefa, ideia ou documento. Os links entre notas abrem dentro do painel, e "Abrir no Obsidian" abre a nota no cofre.
 - **Busca:** `Ctrl+K` ou `/`.
-- **Tema claro/escuro e animações:** os botões na barra superior. O painel também respeita o "reduzir movimento" do sistema, inclusive nos contadores. Em telas menores, o botão “Seções” abre a navegação.
+- **Tema claro/escuro e animações:** os botões na barra superior. O painel também respeita o "reduzir movimento" do sistema. Em telas menores, o botão do menu abre a navegação.
 - **Teclado nos diálogos:** Tab e Shift+Tab ficam na busca ou no leitor; Esc fecha e devolve o foco ao controle anterior.
 
 ## Como funciona
@@ -30,9 +31,13 @@ Depois abra **http://localhost:4170**. O painel volta sozinho quando o Docker ab
 |---|---|
 | Leitor do cofre (fases, ROADMAP, Início, ideias, tarefas, documentos) | `server/ler-cofre.js` |
 | Git (branch, commits e commits por dia; nunca o e-mail) | `server/git.js` |
+| Fotos dos workers (desligado por padrão) | `server/fotos.js` |
 | Vigia (confere os arquivos a cada 2 s) | `server/vigia.js` |
 | Servidor (site, `/api/painel`, `/api/eventos`) | `server/index.js` |
 | Interface (React + Motion) | `src/` (uma seção por arquivo em `src/secoes/`) |
+
+### Ligar as fotos dos workers
+Desligado por padrão, porque as fotos podem mostrar capas de jogos. Para ligar, tire o `#` das três linhas marcadas no `compose.yaml` e rode o `up -d --build`. O painel lê a pasta `game-hub-referencias/fase-N`, ao lado do repositório, só para leitura e só na sua máquina; nada é copiado para o git.
 
 O servidor não tem dependências. O `marked`, o React e o Motion só entram na compilação do site, dentro do Docker; a imagem final tem o Node, o git e o site pronto.
 
@@ -52,7 +57,7 @@ Versões fixadas no `package.json` (e no `package-lock.json`):
 
 Entre os pacotes indiretos da compilação, o `caniuse-lite` é CC-BY-4.0. Ele não vai para o site.
 
-As fontes Sora (títulos), Manrope (interface) e Literata (leitura) vêm do Google Fonts; sem internet, o painel usa Segoe UI/system-ui e Georgia no leitor.
+As fontes Archivo (títulos e interface) e Literata (leitura) vêm do Google Fonts; sem internet, o painel usa Segoe UI/system-ui e Georgia no leitor.
 
 ## Créditos
 - **Identidade visual:** o `game-hub-brand-kit/` (cores e logo). `public/logo.png` é o logo original reduzido a 512 px; `public/simbolo.svg` é o símbolo flat. A tipografia do painel foi escolhida no redesenho.
@@ -65,4 +70,4 @@ As fontes Sora (títulos), Manrope (interface) e Literata (leitura) vêm do Goog
 - O motor (`impeccable.exe` 0.1.56, ~29 MB, do GitHub do projeto) é baixado sozinho na primeira vez, com o checksum conferido, e fica em `%USERPROFILE%\.impeccable\`, fora do repositório. A telemetria dele está desligada (`impeccable telemetry off`).
 - Os arquivos que a skill cria em `.impeccable/` (surfaces, design.json, config) vão para o git; as pastas de trabalho dela (`questions/`, `mocks/`, `review/`) se ignoram sozinhas.
 
-O fechamento do redesenho V1–V6, as verificações no navegador e o teste manual estão em [REVISAO-VISUAL.md](REVISAO-VISUAL.md).
+O fechamento de cada rodada de design, as verificações no navegador e o teste manual estão em [REVISAO-VISUAL.md](REVISAO-VISUAL.md).

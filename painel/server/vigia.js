@@ -2,7 +2,7 @@
 // É por "polling" (conferir de tempo em tempo) porque, no Docker do Windows,
 // o aviso de "arquivo mudou" do sistema não atravessa para dentro do contêiner.
 
-import { statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { listarMarkdown } from './ler-cofre.js';
 
@@ -15,20 +15,38 @@ function assinatura(caminho) {
   }
 }
 
+// Os arquivos (ou só as pastas) de dentro de uma pasta, em qualquer nível.
+function arquivosDe(pasta, tipo = 'arquivos') {
+  let itens = [];
+  try {
+    itens = readdirSync(pasta, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return itens.flatMap((e) => {
+    const p = join(pasta, e.name);
+    if (e.isDirectory()) return tipo === 'dirs' ? [p, ...arquivosDe(p, tipo)] : arquivosDe(p, tipo);
+    return tipo === 'dirs' ? [] : [p];
+  });
+}
+
 // Fotografa o estado atual: { 'plans/fase-17.md': '1730...:2048', ... }
-function fotografar(docs, repo) {
+function fotografar(docs, repo, fotos) {
   const foto = new Map();
   for (const p of listarMarkdown(docs)) foto.set(relative(docs, p).split(sep).join('/'), assinatura(p));
   // logs/HEAD muda a cada commit, checkout e merge.
-  foto.set('(git)', assinatura(join(repo, '.git', 'logs', 'HEAD')) + assinatura(join(repo, '.git', 'HEAD')));
+  // Em logs/refs/heads/ há um arquivo por branch: é onde aparecem os commits dos workers.
+  const ramos = arquivosDe(join(repo, '.git', 'logs', 'refs', 'heads'));
+  foto.set('(git)', [join(repo, '.git', 'logs', 'HEAD'), join(repo, '.git', 'HEAD'), ...ramos].map(assinatura).join('|'));
+  if (fotos) foto.set('(fotos)', arquivosDe(fotos, 'dirs').map(assinatura).join('|'));
   return foto;
 }
 
 // Chama aoMudar(listaDeArquivos) quando algo muda. Devolve uma função para parar.
-export function vigiar(docs, repo, aoMudar, intervalo = 2000) {
-  let antes = fotografar(docs, repo);
+export function vigiar(docs, repo, fotos, aoMudar, intervalo = 2000) {
+  let antes = fotografar(docs, repo, fotos);
   const timer = setInterval(() => {
-    const agora = fotografar(docs, repo);
+    const agora = fotografar(docs, repo, fotos);
     const mudou = [];
     for (const [arq, sig] of agora) if (antes.get(arq) !== sig) mudou.push(arq);
     for (const arq of antes.keys()) if (!agora.has(arq)) mudou.push(arq);

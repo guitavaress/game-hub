@@ -2,7 +2,6 @@
 // antigo: o que está em andamento, o que vem depois e o que já foi feito.
 
 import { useEffect, useMemo, useRef } from 'react';
-import { motion } from 'motion/react';
 import { dataCurta, rotuloNoInicio } from '../util.js';
 
 const DIA = 864e5;
@@ -44,7 +43,6 @@ export default function LinhaDoTempo({ inicio, fases, atual, abrir }) {
   const parte = (t) => (t - ini) / (fim - ini);
   const pct = (t) => `${parte(t) * 100}%`;
   const porNumero = new Map(fases.map((f) => [f.numero, f]));
-  let ordem = 0;
 
   return (
     <section id="tempo" className="secao" aria-labelledby="titulo-tempo">
@@ -77,7 +75,6 @@ export default function LinhaDoTempo({ inicio, fases, atual, abrir }) {
               </h3>
               {grupo.barras.map((g) => {
                 const plano = g.fase ? porNumero.get(g.fase) : null;
-                const n = ordem++;
                 const larg = Math.max(parte(ms(g.fim)) - parte(ms(g.inicio)), 0.006);
                 // quanto da barra já passou (o resto da fase em andamento fica tracejado)
                 const passou = g.estado === 'andamento' ? Math.min(1, Math.max(0, (hoje - ms(g.inicio)) / (ms(g.fim) - ms(g.inicio)))) : 1;
@@ -91,15 +88,11 @@ export default function LinhaDoTempo({ inicio, fases, atual, abrir }) {
                       <span className="sr">, {datas}</span>
                     </div>
                     <div className="tempo-faixa">
-                      <motion.div
+                      <div
                         className="barra"
                         data-e={g.estado}
                         title={`${g.nome}: ${datas}`}
                         style={{ left: pct(ms(g.inicio)), width: `${larg * 100}%`, '--passou': `${passou * 100}%` }}
-                        initial={{ scaleX: 0, opacity: 0 }}
-                        whileInView={{ scaleX: 1, opacity: 1 }}
-                        viewport={{ once: true, margin: '-30px' }}
-                        transition={{ duration: 0.7, delay: Math.min(n * 0.045, 0.8), ease: [0.16, 1, 0.3, 1] }}
                       />
                       {espera && (
                         <span className="barra-nota" style={{ left: pct(ms(g.fim)) }}>

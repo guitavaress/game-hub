@@ -1,3 +1,9 @@
+# A Estante (redesign de 2026-12-27)
+
+O dono escolheu a "Estante" na página de decisão. A página única virou cinco telas, e a primeira passou a mostrar os workers da fase. A revisão foi feita num contexto só, sem revisores independentes.
+
+**Conferido** no Chrome sem janela: as cinco telas, voltar do navegador, endereços antigos, lombadas, leitor, Esc, Ctrl K, "Pular para o conteúdo", menu do celular, troca de foto, contraste de todo texto nos dois temas (mínimo de 4,5) e rolagem lateral em 390, 900, 1440 e 1920 px. As fotos foram testadas com cópias, num servidor à parte: no painel do dono elas estão desligadas.
+
 # Os 10 achados do critique de 2026-12-27
 
 O critique (28/40, num contexto só) apontou 10 pontos, e os 10 foram corrigidos: o "Agora" velho do plano, o leitor sem voltar nem índice, o documento fora do endereço, a Fase 18 com dois estados, as próximas fases repetidas, as colunas vazias em Ideias, os nomes cortados e as linhas baixas na linha do tempo, os termos sem explicação e os ícones sem nome. A nota não foi refeita.

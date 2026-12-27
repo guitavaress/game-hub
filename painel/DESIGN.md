@@ -1,6 +1,6 @@
 ---
 name: Game Hub — painel do cofre
-description: Quadro da visão do produto, calmo e vivo, com leitura editorial.
+description: A estante das fases e os workers ao vivo, com leitura editorial.
 colors:
   gh-void: "#07121e"
   gh-navy: "#0d1c2e"
@@ -29,7 +29,7 @@ colors:
   borda-forte-light: "#c4d5e5"
   texto-light: "#132d49"
   suave-light: "#4a647d"
-  fraco-light: "#5d7690"
+  fraco-light: "#587189"
   destaque-light: "#0b5fa7"
   destaque-2-light: "#168eea"
   perigo-light: "#c23b3b"
@@ -38,25 +38,25 @@ colors:
   acao-hover: "#1576cb"
 typography:
   display:
-    fontFamily: "Sora, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(2.4rem, 3.4vw, 3.4rem)"
-    fontWeight: 600
-    lineHeight: 1.1
+    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
+    fontSize: "72px"
+    fontWeight: 800
+    lineHeight: 0.86
     letterSpacing: "-0.04em"
   headline:
-    fontFamily: "Sora, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
     fontSize: "clamp(1.6rem, 2.4vw, 2.15rem)"
     fontWeight: 600
     lineHeight: 1.12
     letterSpacing: "-0.03em"
   title:
-    fontFamily: "Sora, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
     fontSize: "19px"
     fontWeight: 600
     lineHeight: 1.4
     letterSpacing: "-0.03em"
   body:
-    fontFamily: "Manrope, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
     fontSize: "15.5px"
     fontWeight: 400
     lineHeight: 1.6
@@ -66,18 +66,17 @@ typography:
     fontWeight: 400
     lineHeight: 1.8
   label:
-    fontFamily: "Manrope, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Archivo, Segoe UI, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 500
     lineHeight: 1.6
 rounded:
-  sm: "8px"
-  md: "14px"
-  lg: "22px"
-  xl: "30px"
+  spine: "3px"
+  image: "4px"
+  md: "6px"
+  lg: "8px"
   button: "10px"
   field: "12px"
-  image: "4px"
   pill: "99px"
 spacing:
   compact: "8px"
@@ -87,24 +86,13 @@ spacing:
   group: "24px"
   section-inner: "28px"
   block: "32px"
-  page: "40px"
-  section: "96px"
+  page: "36px"
+  section: "88px"
 components:
-  button-primary:
-    backgroundColor: "{colors.acao}"
-    textColor: "{colors.acao-texto}"
-    rounded: "{rounded.button}"
-    padding: "8px 14px"
-  button-primary-hover:
-    backgroundColor: "{colors.acao-hover}"
   button-secondary:
     textColor: "{colors.texto-dark}"
     rounded: "{rounded.button}"
     padding: "8px 14px"
-  button-clear-dark:
-    backgroundColor: "{colors.texto-dark}"
-    textColor: "{colors.fundo-dark}"
-    padding: "12px 14px"
   field-dark:
     backgroundColor: "{colors.painel-dark}"
     textColor: "{colors.texto-dark}"
@@ -115,29 +103,32 @@ components:
     textColor: "{colors.suave-dark}"
     rounded: "{rounded.pill}"
     padding: "2px 9px"
-  idea-dark:
-    backgroundColor: "{colors.painel-dark}"
-    rounded: "{rounded.md}"
-    padding: "16px"
+  spine-current:
+    backgroundColor: "{colors.gh-glow}"
+    textColor: "{colors.gh-void}"
+    rounded: "{rounded.image}"
+    padding: "14px 18px"
+    width: "250px"
+    height: "202px"
 ---
 
 # Design System: Game Hub — painel do cofre
 
 ## Overview
 
-**Creative North Star: "Quadro da visão do produto"**
+**Creative North Star: "A estante das fases"**
 
-Um cofre para ler com calma e decidir. O chão azul-noite, as divisões finas e a tipografia editorial dão continuidade entre a visão do produto e os documentos. O nome, o símbolo e a paleta do Game Hub são compromissos de marca; o escuro é o tema padrão.
+Cada fase do projeto é uma lombada numa prateleira. A fase em andamento está puxada para fora, em ciano, e logo abaixo aparecem os workers de agora, lado a lado. O nome, o símbolo e a paleta do Game Hub são compromissos de marca; o escuro é o tema padrão.
 
-O mundo visual é calmo, mas vivo: ilustrações cinematográficas azul-noite com luz âmbar ficam em pranchas, com máscaras suaves quando se integram ao fundo. O futuro perde saturação. Estados, dados e mudanças reais recebem ciano; a leitura recebe espaço. A composição evita a fileira genérica de cartões numéricos, prédios como tema central e texto longo espremido em cartão.
+O conteúdo se divide em cinco telas curtas (Agora, Rumo, Ideias, Leitura e Histórico), cada uma com o seu endereço. O azul em massa mora só na estante; o resto fica plano e quieto. As ilustrações da visão ficam no Rumo, e o futuro perde saturação.
 
 **Key Characteristics:**
 
-- Azul-noite e papel, com acento ciano funcional.
-- Sora nos títulos, Manrope na interface e Literata na leitura longa.
-- Linhas finas e degraus de tom organizam o conteúdo.
-- Ilustração como prancha; estados também são escritos.
-- Movimento de entrada e atualização com redução pelo sistema e pelo botão do painel.
+- Azul-noite e papel, com a estante como única massa de cor.
+- Archivo em títulos e interface, estreitada nas lombadas; Literata na leitura longa.
+- Linhas finas e listas abertas organizam o conteúdo; caixa só quando separa algo de verdade.
+- Estados também são escritos.
+- Movimento só quando algo muda; nada do conteúdo depende de animação para aparecer.
 
 Fonte normativa: implementação em `src/tema.css`, `src/App.jsx` e componentes; linguagem confirmada em `PRODUCT.md` e no contrato de direção. Os valores do frontmatter registram o código, inclusive quando a implementação se afasta do contrato.
 
@@ -147,7 +138,7 @@ A paleta combina profundidade azul-noite, texto frio e ciano luminoso; no claro,
 
 ### Primary
 
-O azul de ação preenche os botões primários, com texto branco e variação própria no hover. O destaque é glow no escuro e azul legível no claro; os links acompanham esse destaque. O segundo destaque colore bordas de interação e dados.
+As lombadas usam quatro azuis fixos (`#1269b7`, `#0e4f8a`, `#168eea`, `#1c6e9e`), iguais nos dois temas; a cor delas não significa nada, só separa uma da outra. A atual é glow com texto void. O destaque é glow no escuro e azul legível no claro; os links acompanham esse destaque. O segundo destaque colore bordas de interação e dados.
 
 **The Estado e Dado Rule.** Use ciano para estado, progresso, foco e mudança; mantenha as superfícies de leitura calmas.
 
@@ -161,19 +152,18 @@ Perigo indica falha de conexão. Seleção de texto usa destaque translúcido no
 
 ## Typography
 
-**Display Font:** Sora, com Segoe UI e sans-serif do sistema como fallback.
-**Body Font:** Manrope, com os mesmos fallbacks.
+**Display e Body Font:** Archivo (largura de 75 a 100), com Segoe UI e sans-serif do sistema como fallback.
 **Reading Font:** Literata, com Georgia e serif como fallback.
 **Code Font:** ui-monospace, Cascadia Code, JetBrains Mono, Consolas e monospace.
 
-Sora dá contorno preciso aos títulos; Manrope mantém a interface compacta e legível. Literata muda o ritmo na gaveta de leitura. A hierarquia é responsiva, sem uma razão modular única.
+Uma família só, com peso e largura fazendo a hierarquia: 85% de largura nas lombadas, normal no resto. Literata muda o ritmo na gaveta de leitura.
 
-- **Display:** título de abertura fluido; no celular fixa-se em 2.2rem. O número da fase em andamento é o maior elemento da página (`clamp(4rem, 5.6vw, 5.4rem)`, em destaque): ele responde "quanto andou?".
+- **Display:** o número da fase em andamento, 72px. É o maior elemento da página.
 - **Headline:** títulos de seção fluidos.
 - **Title:** títulos das próximas fases; as versões usam títulos menores (15px, linha 1.4; 14px no celular).
 - **Body:** interface geral; em até 600px passa a 14px.
-- **Reading:** documento até 72ch; parágrafos e itens usam mistura de texto e suave, com títulos ainda em Sora.
-- **Label:** chips, selos e metadados compactos. **12px é o piso:** nenhum texto fica menor que isso.
+- **Reading:** documento até 72ch; parágrafos e itens usam mistura de texto e suave, com títulos ainda em Archivo.
+- **Label:** chips, selos e metadados compactos. **12px é o piso.** A lombada "Linux" cabe estreitada a 75%.
 - **Números:** variantes tabulares em contagens e eixos. Os identificadores de versão têm tamanho fluido e entreletra negativa.
 - **Código:** tamanho relativo de 0.86em, com fundo e borda próprios no Markdown.
 
@@ -181,22 +171,23 @@ Sora dá contorno preciso aos títulos; Manrope mantém a interface compacta e l
 
 ## Layout
 
-A página é um fluxo vertical com navegação superior fixa durante a rolagem. O conteúdo mede até 1600px, centralizado, com margem interna horizontal de 40px e intervalo de seção de 96px. O cabeçalho mede até 1760px e tem altura mínima de 76px. As seções têm intervalo interno de 28px e margem de rolagem de 100px.
+Cinco telas, trocadas pela barra de cima e pelo endereço (`#agora`, `#rumo`, `#ideias`, `#leitura`, `#historico`). Os endereços antigos (`#fase`, `#docs`, `#falta`, `#tempo`, `#atividade`) levam à tela certa. O conteúdo e o cabeçalho medem até 1600px, com margem de 36px; o cabeçalho tem 60px, e o intervalo entre seções é de 88px.
 
-A ordem da abertura é fixa: a fase em andamento (número, nome, régua de subetapas, Agora, Espera você e a primeira em aberto), a régua com todas as fases, o quadro V1–V6 e só então o resto. O texto ocupa até 52% da largura, e a ilustração começa em 48%.
+A estante vai de borda a borda da janela, com as lombadas alinhadas ao conteúdo. A largura da lombada segue o número de subetapas. No celular a estante rola de lado e abre na fase atual. Abaixo dela ficam os workers (`auto-fit`, mínimo de 300px) e uma coluna de 280px com "Espera você" e "Últimas entregues". Um worker sozinho mede até 860px.
 
-O quadro de versões usa seis colunas iguais e intervalo de 16px. Em até 1250px passa a três colunas; em até 600px, duas. As imagens mudam de 16:10 para 16:8 e depois 4:3. A faixa de apoio (depois desta, para quem é, commits) passa de três regiões para duas e depois uma. A régua das fases quebra em 13 colunas até 900px e em 9 até 600px. A fase atual divide a largura em 1.25fr/1fr; pares de blocos usam duas colunas. Ideias usam quatro, duas e uma coluna conforme o espaço.
+O quadro de versões usa seis colunas; em até 1250px, três; em até 600px, duas.
 
 - **Até 1550px:** cabeçalho mais compacto; rótulos de busca e detalhes auxiliares somem.
+- **Até 1100px:** a coluna lateral de Agora desce.
 - **Até 1250px:** a navegação horizontal dá lugar ao menu; versões em três colunas e atividade em uma.
-- **Até 900px:** margem interna de 24px e intervalo entre seções de 64px; fase atual e pares ficam em uma coluna.
-- **Até 600px:** margem interna de 20px e intervalo de 56px; cabeçalho de 64px; abertura coloca a imagem acima do texto; leitor ocupa a tela inteira.
+- **Até 900px:** margem interna de 24px; fase atual e pares ficam em uma coluna.
+- **Até 600px:** margem interna de 20px; no Rumo, a imagem fica acima do texto; o leitor ocupa a tela inteira.
 
 A gaveta de documentos tem até 880px, afastada 12px das bordas. A busca tem até 680px e margens laterais mínimas de 16px. Tabelas e linhas do tempo preservam rolagem horizontal quando necessário; não comprima os dados até perder sua leitura.
 
 ## Elevation & Depth
 
-A separação normal é tonal, com bordas de 1px. O acabamento final remove a sombra de superfícies comuns e cartões de ideias. Sombras estruturais ficam nas sobreposições e avisos, acompanhadas de véu: a gaveta usa desfoque de fundo de 3px e a busca, 4px. A busca fica acima do leitor; avisos ficam acima de ambos.
+A separação normal é tonal, com bordas de 1px. Superfícies comuns não têm sombra. Sombras estruturais ficam nas sobreposições e avisos, acompanhadas de véu: a gaveta usa desfoque de fundo de 3px e a busca, 4px. A busca fica acima do leitor; avisos ficam acima de ambos.
 
 ### Shadow Vocabulary
 
@@ -212,7 +203,7 @@ O único halo que resta é o realce de mudança ao vivo, que dura 2,6 s. A trilh
 
 ## Shapes
 
-Controles e recipientes têm cantos suaves, sem uma única curvatura aplicada a tudo. Botões usam 10px; campos e grupos de abas usam 12px; cartões de ideia, 14px; grandes superfícies e sobreposições, 22px. Imagens de versão e selos usam cantos discretos de 4px. Chips são pílulas; nós da trilha são circulares. O raio de 30px permanece declarado na base, sem servir de padrão para os componentes amostrados.
+Controles e recipientes têm cantos suaves, sem uma única curvatura aplicada a tudo. Superfícies usam 6 ou 8px; botões, 10px; campos e grupos de abas, 12px; imagens e selos, 4px. A lombada só arredonda em cima (3px). Chips são pílulas; nós da trilha são circulares.
 
 Linhas separadoras organizam blocos abertos e versões. O futuro e estados parados usam também borda tracejada em elementos próprios. Não transforme cada região textual em cartão.
 
@@ -220,17 +211,23 @@ Linhas separadoras organizam blocos abertos e versões. O futuro e estados parad
 
 ### Buttons
 
-Contidos e claros. O secundário tem fundo transparente, borda forte e texto; o primário usa azul de ação. Ambos têm preenchimento de 8px 14px e altura mínima de 38px. Hover muda fundo e borda; active desce 1px e reduz para 0.98. Pressionado recebe painel secundário, borda de segundo destaque e texto de destaque. Desabilitado reduz opacidade a 0.5.
-
-O botão "Primeira em aberto na ordem do plano" inverte texto e fundo do tema, usa raio de 6px e preenchimento de 9px 14px. O rótulo não diz "próxima": o plano só registra feito ou em aberto, e quem diz o que está sendo feito é o Início. Seu hover sobe 2px. O contrato chama essa ação de papel; o código usa o token de texto do tema, registrado aqui como evidência.
+Contidos e claros. Fundo transparente, borda forte e texto, com preenchimento de 8px 14px e altura mínima de 38px. Hover muda fundo e borda; active desce 1px e reduz para 0.98. Pressionado recebe painel secundário, borda de segundo destaque e texto de destaque. Desabilitado reduz opacidade a 0.5.
 
 ### Chips e selos
 
 Chips usam contorno forte e texto suave, com preenchimento compacto; o destaque acrescenta tintura de 9% e borda de 45% do destaque. São rótulos, sem hover inventado. Selos de estado são mais retos e usam texto explícito; estados feitos ou atuais recebem tintura de destaque, parados ou horizonte recebem contorno tracejado.
 
-### Cards / Containers
+### Estante
 
-Cartões de ideia têm fundo de painel, borda fina, raio de 14px, preenchimento de 16px e nenhuma sombra no acabamento final. Hover reforça a borda. Os títulos são Sora e resumos são Manrope. Versões são pranchas abertas com linha inferior, imagem e conteúdo em coluna, sem uma caixa externa.
+Uma lombada por barra da linha do tempo do Início, na ordem de início. Mostra o número em pé e o nome deitado; clicar abre o plano. A fase atual tem 250px, o nome, a contagem e uma marca por subetapa, acesa quando fica pronta. Fase sem data é tracejada; fase esperando leva o ícone de pausa. No hover a lombada sobe 10px.
+
+### Worker (bloco de obra)
+
+Um bloco por subetapa citada no "Agora" do Início e ainda aberta no plano. Na ordem: foto e miniaturas (se a leitura de fotos estiver ligada), número e nome, o "Faz" do plano, a trilha com a idade da última foto, e o último commit. Sem caixa em volta. Sem foto ou sem commit, o bloco diz isso ou encolhe; nada é inventado.
+
+### Listas abertas
+
+Ideias agrupa por estágio, com o nome do estágio à esquerda e as notas à direita, separadas por linha. "Para começar", em Leitura, tem quatro links com linha de cima. Versões são pranchas abertas com imagem e linha inferior.
 
 ### Inputs / Fields
 
@@ -238,11 +235,11 @@ Campo de busca com altura de 42px, raio de 12px, fundo de painel e borda forte. 
 
 ### Navigation
 
-Links discretos de 12px, texto suave em repouso e texto principal em hover ou ativo. A seção visível recebe sublinhado de destaque de 2px. O menu compacto reaproveita os mesmos links e permite quebra de linha.
+Links de 15px, texto suave em repouso e texto principal em hover ou ativo. A tela atual recebe uma barra de destaque de 3px na base do cabeçalho.
 
-### Réguas e trilha
+### Trilha
 
-A régua de subetapas tem um traço por subetapa, aceso quando ela está pronta. A régua das fases tem um botão por barra da linha do tempo: tom médio para feita, destaque para em andamento, contorno tracejado para sem data. Na trilha da fase, cada passo acende sozinho, porque as subetapas ficam prontas fora de ordem.
+Na trilha da fase, cada passo acende sozinho, porque as subetapas ficam prontas fora de ordem.
 
 ### Linha do tempo
 
@@ -264,7 +261,7 @@ Diálogos com fundo de painel e borda forte. Leitor abre pela direita, com cabe�
 
 O foco global usa contorno de 2px em destaque, afastado 2px, com cantos de 6px. Componentes que limpam estilos precisam manter o foco visível. O link de pular conteúdo aparece ao receber foco.
 
-Transições de estado usam 150ms ou 220ms com `cubic-bezier(0.16, 1, 0.3, 1)`. Imagens revelam-se em 1s, escalonadas em 85ms; o leitor entra em 420ms. Indicadores de dados e contadores animam mudanças reais. A preferência do sistema e o botão manual reduzem animações e transições CSS; Motion recebe a mesma preferência. O contador imperativo também respeita ambas.
+Transições de estado usam 150ms ou 220ms com `cubic-bezier(0.16, 1, 0.3, 1)`. A lombada atual sai da prateleira em 700ms ao abrir, e a marca de uma subetapa acende em 600ms quando o `[x]` chega; o leitor entra em 420ms. A preferência do sistema e o botão manual reduzem animações e transições CSS; Motion recebe a mesma preferência.
 
 ## Do's and Don'ts
 
@@ -284,7 +281,8 @@ Transições de estado usam 150ms ou 220ms com `cubic-bezier(0.16, 1, 0.3, 1)`. 
 - **Don't** usar prédios como centro da linguagem visual do painel.
 - **Don't** espalhar neon ou sombras de elevação em superfícies comuns.
 - **Do** usar o texto do Início quando ele e o plano falam da mesma coisa ("Agora", "Espera você", o estado de uma fase que não é a atual).
-- **Don't** repetir as próximas fases: o detalhe fica no Rumo, e a abertura só cita a primeira.
+- **Don't** repetir as próximas fases: o detalhe fica no Rumo, e a estante só mostra a lombada tracejada.
+- **Don't** esconder conteúdo até ele entrar na tela.
 - **Don't** voltar com caixas de números soltos: a contagem entra numa frase.
 - **Don't** pôr link dentro de botão nem prender a página quando um link não abre.
 - **Don't** inventar dados, datas ou progresso para preencher a composição.

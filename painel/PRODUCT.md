@@ -10,7 +10,7 @@ web
 Um usuário só: o dono do Game Hub. Ele tem conhecimento básico de programação, lê em português e acompanha um projeto tocado por agentes de IA (Claude Code e Codex, pelo Orca). Abre o painel no navegador do desktop para **ler com calma e decidir**: entender onde o projeto está, ler planos, ideias e o ROADMAP, e escolher o próximo passo ou o que aprovar.
 
 ## Product Purpose
-Mostrar o cofre `docs/` (o Obsidian do projeto) e o git como um painel visual. A pergunta que ele tem que responder em 3 segundos é **"quanto o projeto andou?"**: fases feitas, a fase atual, a linha do tempo e o ritmo de commits. Depois disso, ele serve para ler os documentos e decidir. Dá certo quando o dono abre, entende o progresso sem procurar e encontra o texto que precisa para a próxima decisão.
+Mostrar o cofre `docs/` (o Obsidian do projeto) e o git como um painel visual. O centro dele é **acompanhar a fase ao vivo** (dono, 2026-12-27): o que cada worker está fazendo e quanto falta. A primeira tela também responde em 3 segundos "quanto o projeto andou?". Depois disso, ele serve para ler os documentos e decidir. Dá certo quando o dono abre, entende o progresso sem procurar e encontra o texto que precisa para a próxima decisão.
 
 ## Positioning
 Não é um gerenciador de tarefas genérico: é o próprio cofre de um projeto real, lido ao vivo dos arquivos `.md` e do git, sem cadastro e sem banco. O progresso vem do que os agentes marcam (`[x]` nos planos, commits). O projeto é um launcher em forma de cidade 3D, mas a cidade **não** é a forma do painel (dono, 2026-11-07): prédios e janelas acesas ficam, no máximo, como detalhe, e o progresso se mostra pelos próprios dados (fases, subetapas, linha do tempo, ritmo).
@@ -22,9 +22,9 @@ Não é um gerenciador de tarefas genérico: é o próprio cofre de um projeto r
 - Roda no Docker Desktop do Windows, em http://localhost:4170.
 
 ## Capabilities and Constraints
-- Seções atuais: Agora, Fase atual, Rumo, Linha do tempo, O que falta, Ideias, Atividade (git) e Documentos. Leitor de documentos com links entre notas, busca (`Ctrl+K` ou `/`), avisos ao vivo, tema claro e escuro, botão para desligar as animações.
+- Telas: Agora (a estante das fases, os workers, o passo a passo), Rumo (a visão V1–V6 e as próximas fases), Ideias, Leitura (documentos e o que falta) e Histórico (linha do tempo e atividade). Leitor de documentos com links entre notas, busca (`Ctrl+K` ou `/`), avisos ao vivo, tema claro e escuro, botão para desligar as animações.
 - **Só lê.** O repositório entra no contêiner como somente leitura, e o painel nunca escreve no cofre.
-- O e-mail do git nunca aparece. Capas de jogos nunca entram (o repositório é público).
+- O e-mail do git nunca aparece. Capas de jogos nunca entram (o repositório é público). A leitura das fotos dos workers, que podem mostrar capas, existe no código e fica desligada até o dono decidir.
 - Stack: React 19, Motion 12 e marked, compilados com o Vite. O servidor é Node sem dependências. Tudo fica em `painel/` e nada disso entra no hub (a Godot).
 - Interface em português do Brasil, com texto simples.
 - Em aberto: o uso no celular ou no notebook. Hoje o uso é no desktop, e o layout para telas pequenas existe, mas é secundário.

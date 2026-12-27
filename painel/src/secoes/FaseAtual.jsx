@@ -1,12 +1,9 @@
 // A fase atual: as subetapas na ordem do plano, cada uma acesa quando fica pronta
 // (elas podem ficar prontas fora de ordem), e o bloco "Para o dono" do plano.
 
-import { motion } from 'motion/react';
 import Md from '../pecas/Md.jsx';
 import Icone from '../pecas/Icone.jsx';
 import { notaNoInicio } from '../util.js';
-
-const facil = [0.16, 1, 0.3, 1];
 
 export default function FaseAtual({ atual, inicio, abrir, mudou }) {
   if (!atual) return null;
@@ -38,15 +35,7 @@ export default function FaseAtual({ atual, inicio, abrir, mudou }) {
             const estado = s.feita ? 'feita' : i === idxAberta ? 'primeira' : 'aberta';
             const dizer = { feita: 'pronta', primeira: 'primeira em aberto', aberta: 'em aberto' }[estado];
             return (
-              <motion.li
-                key={s.id + s.nome}
-                className="passo"
-                data-estado={estado}
-                initial={{ opacity: 0, x: -10 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ duration: 0.45, delay: Math.min(i * 0.05, 0.6), ease: facil }}
-              >
+              <li key={s.id + s.nome} className="passo" data-estado={estado}>
                 <span className="no" aria-hidden="true" />
                 <button onClick={() => abrir(atual.arquivo, `${s.id} ${s.nome}`)} aria-label={`${s.id} ${s.nome}, ${dizer}`}>
                   <span className="passo-id">{s.id}</span>
@@ -56,7 +45,7 @@ export default function FaseAtual({ atual, inicio, abrir, mudou }) {
                     {s.hashes[0] ? <code title="O commit desta subetapa">{s.hashes[0]}</code> : s.tamanho}
                   </span>
                 </button>
-              </motion.li>
+              </li>
             );
           })}
         </ol>

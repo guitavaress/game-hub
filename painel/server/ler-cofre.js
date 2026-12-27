@@ -195,7 +195,7 @@ function lerSubetapa(linha, numeroLinha) {
   }
   const hashes = [...resto.matchAll(/`([0-9a-f]{7,10})`/g)].map((h) => h[1]);
   const riscado = /~~/.test(titulo);
-  return { id, nome: nome.replace(/~~/g, ''), feita: m[1].toLowerCase() === 'x', tamanho, hashes, riscada: riscado, linha: numeroLinha };
+  return { id, nome: nome.replace(/~~/g, ''), feita: m[1].toLowerCase() === 'x', tamanho, trilha: (resto.match(/trilha ([A-Z])\b/) || [, ''])[1], faz: '', hashes, riscada: riscado, linha: numeroLinha };
 }
 
 export function lerPlano(raiz, caminho) {
@@ -218,7 +218,10 @@ export function lerPlano(raiz, caminho) {
   linhasComCodigo(texto).forEach(({ linha, codigo }, i) => {
     if (codigo) return;
     const s = lerSubetapa(linha, i + 1);
-    if (s) subetapas.push(s);
+    if (s) return subetapas.push(s);
+    // "  - Faz: ...", logo abaixo da subetapa: o que ela entrega, em texto
+    const faz = linha.match(/^\s+- Faz:\s*(.+)$/);
+    if (faz && subetapas.length && !subetapas.at(-1).faz) subetapas.at(-1).faz = faz[1].trim();
   });
   const validas = subetapas.filter((s) => !s.riscada);
   const paraODono = itensDeLista(secao(texto, 'Para o dono'));
