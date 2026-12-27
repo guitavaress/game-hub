@@ -205,6 +205,7 @@
 - `worlds/city/village/village_kit.gd` — AS PEÇAS DA VILA (Fase 26.3): paredes, telhados, portas e janelas do Medieval
 - `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
 - `worlds/city/village/village_residents.gd` — OS MORADORES da vila (Fase 26.7): que jogo mora em cada casa, e quem fica na estante do
+- `worlds/city/village/village_route.gd` — POR ONDE SE ANDA NA VILA (Fase 26.9): só contas, nenhum nó. O fio da rota é uma
 - `worlds/city/weather_director.gd` — O TEMPO da cidade (Fase 19.6): um só para o mundo todo. Ele decide se está
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,

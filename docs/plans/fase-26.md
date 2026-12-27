@@ -170,18 +170,19 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_village_residents.gd` (novo): a primeira lista; mudar horas, desinstalar e reabrir não mexem em ninguém; a troca de um jogo do castelo, o cancelamento no meio e as 24 acesas; RPG novo; jogo que saiu da conta; arquivo quebrado, repetido ou com lixo.
   - Commit: `Fase 26.7: Os moradores da vila`
   - **Correções da revisão (26.7.1, `fb2dc1c`):** o disco cheio e um arquivo preso por outro programa não apagam mais a vila.
-- [ ] **26.8 A casa acesa e a casa apagada** (grande: visual e integração · Opus, worker · high · trilha A)
+- [x] **26.8 A casa acesa e a casa apagada** — `94d5f88`, 2026-12-27 (grande: visual e integração · Opus, worker · high · trilha A)
   - Faz: as 24 casas com os moradores de verdade. A apagada tem geada, neve na porta, lampião frio e janela em brasa. A luz acende na hora em que o jogo fica pronto, sem reabrir o hub.
   - Arquivos: `worlds/city/village/village.gd`, `worlds/city/village/village_house.gd`.
   - Teste: `tests/check_village.gd` cresce: o estado do portal muda a casa na hora, nos dois sentidos, e nada sobra na cena depois de dez trocas.
   - Manual: fotos com 2, 12 e 24 acesas, às 13h e às 22h.
   - Commit: `Fase 26.8: As 24 casas, acesas e apagadas`
-- [ ] **26.9 O mapa, a rota e o metrô** (grande: contrato entre sistemas · Opus, worker · high · trilha A)
+- [x] **26.9 O mapa, a rota e o metrô** — `0919e38`, 2026-12-27 (grande: contrato entre sistemas · Opus, worker · high · trilha A)
   - Faz: a vila no mapa e no minimapa, com o caminho, o castelo e um ponto por casa (cheio ou vazado). A rota segue as ruas até o portão e depois a curva. A estação do RPG fica no largo.
   - Arquivos: `worlds/city/city_map.gd`, `worlds/city/city_route_guide.gd`, `ui/map_view.gd`, `worlds/city/city.gd`.
   - Teste: `check_city_map`, `check_metro` e `check_search` crescem: da praça, de outro bairro, de dentro da vila e da cabana, a rota chega à porta certa sem atravessar casa nem mureta.
   - Manual: fotos do mapa com cidade pequena e com 200 jogos.
   - Commit: `Fase 26.9: A vila no mapa, na rota e no metrô`
+  - **Correções da revisão da 26.5, feitas aqui:** com só RPGs instalados, a estação do bairro nascia embaixo da montanha; agora fica sempre no largo. A planta da vila caiu de 53 para 9,5 ms, e a primeira rota, de 15 para 3 ms (26.9.1, `f286667`).
 - [ ] **26.10 O castelo e a estante** (grande: interior e integração · Opus, worker · high · trilha A)
   - Faz: o salão coberto na passagem do castelo, com tochas, e a estante nas paredes. A capa colorida abre o jogo, e a apagada pede a instalação.
   - Arquivos: `components/library_shelf/` (a estante muda de pasta), `worlds/home/` (passa a lista do disco), `worlds/city/village/village_castle.gd`.
@@ -267,6 +268,8 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-27: **as peças miúdas da vila somem a mais de 120 m** (26.5): molduras, venezianas e caixotes pesavam vistos da cidade.
 - 2026-12-27: **os robôs e a estante foram adiantados,** nas partes que não dependem da vila, para a fase andar em paralelo.
 - 2026-12-27: **a primeira lista de moradores espera as horas lidas** (revisão da 26.7). Sem as horas, a ordem sairia errada e ficaria assim para sempre. É a 26.8 que cuida disso.
+- 2026-12-27: **a busca lista também as portas apagadas,** porque elas são portas da cidade. A marca "para instalar" vem na 26.13.
+- 2026-12-27: **"N jogos perto", no metrô, conta só os jogos prontos.** Entra na 26.10.
 
 ## Limites conhecidos
 Achados nas revisões, provados, e aceitos por serem raros ou pequenos:
