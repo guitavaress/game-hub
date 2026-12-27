@@ -39,8 +39,8 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 
 | De | Para | Passa quando |
 |---|---|---|
-| **Agora:** a Fase 25 está feita, e você usa o hub por sete dias | A vila do RPG | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
-| **A vila do RPG** (Fase 26) | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
+| A Fase 25 (feita) | A vila do RPG (feita) | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
+| **Agora:** a vila do RPG está feita (Fase 26), e você joga por ela | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
 | **A internet e o segundo bairro** | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
 
 ### As versões da visão (storyboard V1–V6)
@@ -49,7 +49,7 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 |---|---|---|
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
-| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita); a seguir, [o mundo novo](#13-o-mundo-novo) com a conta inteira |
+| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo)); a seguir, o segundo bairro |
 | **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos) na mesma rede, com voz, feita na Fase 21; [pela internet](#9-visitar-amigos-pela-internet) é a próxima etapa |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
@@ -66,8 +66,8 @@ Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase come�
 
 **A ordem de agora** (2026-12-24). A lista abaixo segue o número de cada item, e não a ordem:
 1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md): feita em 2026-12-25;
-2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). O plano é o da [Fase 26](plans/fase-26.md). Em paralelo, a prova do [item 9](#9-visitar-amigos-pela-internet);
-3. o [item 9](#9-visitar-amigos-pela-internet) de verdade;
+2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). É a [Fase 26](plans/fase-26.md): feita em 2026-12-27;
+3. o [item 9](#9-visitar-amigos-pela-internet), a visita pela internet: **é a próxima** e começa pela prova do convite pela Steam;
 4. o [item 6](#6-amigos-andando-pela-cidade) e o segundo bairro.
 
 A casa e o avatar descansam depois da Fase 25.
@@ -209,6 +209,8 @@ Estudo de partida (modelo grátis, revisado): [estudo-amigos-andando](design/est
 **Pronto quando:** com amigos online, você os vê andando pelas ruas, nenhum atravessa nada, e dá para achar qualquer um pelo mapa.
 
 ### 7. Instalar jogos pelo hub
+**No RPG, feita (2026-12-27),** com a [Fase 26](plans/fase-26.md). Faltam os outros bairros.
+
 **A menor versão entra na vila do RPG,** junto com o [item 13](#13-o-mundo-novo); os outros bairros ganham a deles quando forem refeitos (escolha do dono em 2026-12-24).
 
 **Objetivo:** a cidade conta a conta inteira, e não só o disco. O jogo que você tem, mas não instalou, já tem a casa dele de pé, com a luz da porta apagada, e dá para mandar instalar de dentro do hub.
@@ -335,7 +337,9 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** você monta no editor um avatar bem diferente do padrão e o amigo o vê igual no encontro; e você importa um VRM do VRoid e anda com ele na primeira e na terceira pessoa, com o cabelo balançando.
 
 ### 13. O mundo novo
-**Vem logo depois do [item 12](#12-avatares-sem-limite)** (escolha do dono em 2026-12-23). A vila do RPG será a Fase 26 e leva junto a menor versão do [item 7](#7-instalar-jogos-pelo-hub) (2026-12-24).
+**O piloto está feito (2026-12-27):** a vila do RPG está na `main` (PR #22), no [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). É a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). As decisões do plano valem mais do que a lista abaixo. O segundo bairro vem depois do [item 9](#9-visitar-amigos-pela-internet).
+
+**Veio logo depois do [item 12](#12-avatares-sem-limite)** (escolha do dono em 2026-12-23). A vila do RPG levou junto a menor versão do [item 7](#7-instalar-jogos-pelo-hub) (2026-12-24).
 
 **Objetivo:** cada bairro com a sua arquitetura, e os biomas como lugares de verdade, sem a grade de ruas e sem os arcos. A vila do RPG na neve é o piloto, e a cidade vem depois.
 
@@ -345,7 +349,7 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** a medida no desktop fica dentro da meta, existe um vídeo de 30 segundos da vila, e você abre jogos por ela em 4 de 7 dias. Sem um amigo disponível antes disso, o vídeo é o convite.
 
-**Andamento:** é a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). A entrevista foi em 2026-12-26 (duas rodadas), com um protótipo da vila fora da grade e um download de verdade observado. O dono aprovou o plano no mesmo dia, e a execução começou pela 26.1 e pela 26.2. Em 2026-12-27, 13 das 16 subetapas estão prontas: a vila está na cidade, com as 24 casas acesas ou apagadas, o salão do castelo com a estante, a equipe de robôs na porta que baixa, e a busca. Faltam o acabamento, a medida e o Release. A fase termina com uma noite jogando.
+**Falta só o que é do dono:** uma noite jogando pela vila e, depois, jogos abertos por ela em 4 de 7 dias.
 
 ## Dia de conferência
 
