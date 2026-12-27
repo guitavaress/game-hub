@@ -81,11 +81,20 @@ var _trail: MountainTrail
 var _banners: Array[TrailBanner] = []
 var _art_queue: Array[TrailBanner] = []
 var _campfire: Campfire
+## A montagem aos pedaços (26.15): o que falta fazer, as linhas das paredes e os lugares dos
+## estandartes, já achados quando os jogos chegam.
+var _steps: Array[Callable] = []
+var _lines: Array[PackedVector3Array] = []
+var _slots: Array[Dictionary] = []
+var _slot_index: int = BANNER_FIRST
 
 ## A margem tem só 0,5 m: peças compridas acompanham a trilha, sem alargá-la.
 const CONTENT_DEPTH: float = 0.34
 const CONTENT_MARGIN: float = 0.06
 const BANNER_SPACING: int = 3
+const BANNER_FIRST: int = 14
+## Quantos pontos da trilha são provados por passo, à procura dos lugares dos estandartes.
+const SLOTS_PER_STEP: int = 12
 const STOP_SHARES: Array[float] = [0.20, 0.43, 0.65, 0.84]
 const STOP_KINDS: Array[String] = ["campfire", "cairn", "frozen_fall", "bench"]
 const STOP_LENGTHS: Array[float] = [3.4, 2.8, 3.2, 2.0]
@@ -115,32 +124,61 @@ const FALL_BANK_RISE: float = 1.6
 const FALL_COLUMNS: int = 13
 
 
-## Monta tudo para a trilha. "stone" é o material dos pilares (null = cinza).
-func setup(field: Heightfield, trail: MountainTrail, stone: Material = null) -> void:
+## Prepara a montagem; quem monta é o build_next(). "stone" é o material dos pilares (null =
+## cinza) e "stops", a resposta de stop_spots() para este chão.
+func setup(field: Heightfield, trail: MountainTrail, stone: Material, stops: Array[Dictionary]) -> void:
 	name = "TrailDressing"
 	_field = field
 	_trail = trail
 	set_process(false)
 	add_to_group("city_night")
-	var lines := wall_lines(field, trail)
+	_steps = [_build_walls, _build_fence, _add_lamps.bind(field, trail),
+			_add_gate.bind(trail, stone if stone != null else CityDecor.make_material(STONE_COLOR))]
+	for spot: Dictionary in stops:
+		_steps.append(_add_stop.bind(field, spot))
+	_steps.append(_find_slots.bind(stops))
+
+
+## Monta o próximo pedaço. Falso quando acabou. Um passo que devolve verdadeiro roda de novo.
+func build_next() -> bool:
+	if _steps.is_empty():
+		return false
+	if not _steps[0].call():
+		_steps.pop_front()
+	if _steps.is_empty():
+		set_night(0.0)
+	return not _steps.is_empty()
+
+
+func _build_walls() -> void:
+	var field := _field
+	var trail := _trail
+	_lines = wall_lines(field, trail)
 	# A plataforma do mirante (15.10) tem guarda-corpo próprio: a parede dela
 	# entra no corpo das paredes, mas não ganha estacas.
 	var deck := LookoutDeck.outline(field, trail, LookoutDeck.direction(field, trail))
-	var walls := lines.duplicate()
+	var walls := _lines.duplicate()
 	if deck.size() >= 2:
 		walls.append(deck)
 	_add_walls(field, walls)
+
+
+func _build_fence() -> void:
 	# Os arcos do anel do mirante ganham o guarda-corpo de madeira (17.8,
 	# LookoutDeck); as estacas e a corda ficam só nos lados da trilha.
 	var sides: Array[PackedVector3Array] = []
-	for line in lines:
-		if not is_ring_line(field, trail, line):
+	for line in _lines:
+		if not is_ring_line(_field, _trail, line):
 			sides.append(line)
-	_add_fence(field, sides)
-	_add_lamps(field, trail)
-	_add_gate(trail, stone if stone != null else CityDecor.make_material(STONE_COLOR))
-	_add_stops(field, trail)
-	set_night(0.0)
+	_add_fence(_field, sides)
+
+
+## Um pedaço dos lugares dos estandartes. Verdadeiro = ainda falta trilha.
+func _find_slots(stops: Array[Dictionary]) -> bool:
+	var to := _slot_index + SLOTS_PER_STEP * BANNER_SPACING
+	_add_slots(_field, _trail, stops, _slot_index, to, _slots)
+	_slot_index = to
+	return to < _trail.points.size() - BANNER_FIRST
 
 
 ## Recebe a mesma Array de SteamGame de district["games"], depois de setup.
@@ -164,7 +202,7 @@ func set_games(games: Array) -> void:
 	for game: SteamGame in games:
 		entries.append({"app_id": game.app_id, "name": game.name,
 				"minutes": library.get_playtime_minutes(game.app_id)})
-	for placement in banner_spots(_field, _trail, entries):
+	for placement in _share_slots(_slots, entries):
 		var banner := TrailBanner.new()
 		banner.transform = placement["transform"]
 		add_child(banner)
@@ -208,41 +246,69 @@ static func ordered_games(games: Array[Dictionary]) -> Array[Dictionary]:
 ## Cada parada tem transform, size, index e kind. Procura uma reta perto da
 ## fração desejada; não força uma peça numa curva em que ela não cabe.
 static func stop_spots(field: Heightfield, trail: MountainTrail) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if not trail.valid:
-		return result
-	var lamps := lamp_spots(field, trail)
-	for k in STOP_KINDS.size():
-		var wanted := roundi((trail.points.size() - 1) * STOP_SHARES[k])
-		var size := Vector2(STOP_LENGTHS[k], CONTENT_DEPTH)
-		var kind := STOP_KINDS[k]
-		var found: Dictionary = {}
-		# Primeiro um lugar do jeito que a parada pede (o barranco, o chão
-		# suave); sem ele, qualquer lugar com o lado de fora livre.
-		for picky: bool in [true, false]:
-			for offset in range(0, 25):
-				for direction: int in [1, -1]:
-					var index := wanted + offset * direction
-					for side: float in [1.0, -1.0]:
-						var spot := _content_spot(field, trail, index, side, size)
-						if spot.is_empty() or not _away_from_lamps(spot, lamps):
-							continue
-						spot["kind"] = kind
-						if not _outside_clear(field, trail, spot):
-							continue
-						if picky and not _suits(field, spot):
-							continue
-						found = spot
-						break
-					if not found.is_empty():
-						break
-				if not found.is_empty():
-					break
-			if not found.is_empty():
-				break
+	var search := StopSearch.new(field, trail)
+	while search.next():
+		pass
+	return search.spots
+
+
+## A procura das paradas, aos pedaços (26.15): inteira, ela custa mais de 80 ms.
+class StopSearch extends RefCounted:
+	const REACH: int = 25
+
+	var spots: Array[Dictionary] = []
+
+	var _field: Heightfield
+	var _trail: MountainTrail
+	var _lamps: PackedVector2Array
+	var _kind: int = 0
+	var _picky: bool = true
+	var _offset: int = 0
+
+	func _init(field: Heightfield, trail: MountainTrail) -> void:
+		_field = field
+		_trail = trail
+		if trail.valid:
+			_lamps = TrailDressing.lamp_spots(field, trail)
+		else:
+			_kind = STOP_KINDS.size()
+
+	## Prova uma distância da fração desejada, para a frente e para trás. Falso quando acabou.
+	func next() -> bool:
+		if _kind >= STOP_KINDS.size():
+			return false
+		var found := _try_offset()
+		_offset += 1
 		if not found.is_empty():
-			result.append(found)
-	return result
+			spots.append(found)
+		elif _offset < REACH:
+			return true
+		elif _picky:
+			# Primeiro um lugar do jeito que a parada pede (o barranco, o chão
+			# suave); sem ele, qualquer lugar com o lado de fora livre.
+			_picky = false
+			_offset = 0
+			return true
+		_kind += 1
+		_picky = true
+		_offset = 0
+		return _kind < STOP_KINDS.size()
+
+	func _try_offset() -> Dictionary:
+		var wanted := roundi((_trail.points.size() - 1) * STOP_SHARES[_kind])
+		var size := Vector2(STOP_LENGTHS[_kind], CONTENT_DEPTH)
+		for direction: int in [1, -1]:
+			for side: float in [1.0, -1.0]:
+				var spot := TrailDressing._content_spot(_field, _trail, wanted + _offset * direction, side, size)
+				if spot.is_empty() or not TrailDressing._away_from_lamps(spot, _lamps):
+					continue
+				spot["kind"] = STOP_KINDS[_kind]
+				if not TrailDressing._outside_clear(_field, _trail, spot):
+					continue
+				if _picky and not TrailDressing._suits(_field, spot):
+					continue
+				return spot
+		return {}
 
 
 ## Os pontos (x e z do mundo) da área de fora de uma parada; vazio se ela
@@ -298,13 +364,18 @@ static func rise_at(field: Heightfield, spot: Dictionary, local: Vector2) -> flo
 
 ## Distribui os jogos pela subida inteira, sem ocupar paradas ou lampiões.
 static func banner_spots(field: Heightfield, trail: MountainTrail, games: Array[Dictionary]) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
 	if games.is_empty() or not trail.valid:
-		return result
-	var stops := stop_spots(field, trail)
-	var lamps := lamp_spots(field, trail)
+		return []
 	var slots: Array[Dictionary] = []
-	for index in range(14, trail.points.size() - 14, BANNER_SPACING):
+	_add_slots(field, trail, stop_spots(field, trail), BANNER_FIRST, trail.points.size(), slots)
+	return _share_slots(slots, games)
+
+
+## Acha os lugares livres entre dois pontos da trilha e os põe no fim de "slots".
+static func _add_slots(field: Heightfield, trail: MountainTrail, stops: Array[Dictionary], from: int, to: int,
+		slots: Array[Dictionary]) -> void:
+	var lamps := lamp_spots(field, trail)
+	for index in range(from, mini(to, trail.points.size() - BANNER_FIRST), BANNER_SPACING):
 		var reserved := false
 		for stop in stops:
 			if absi(index - int(stop["index"])) < 5:
@@ -317,6 +388,11 @@ static func banner_spots(field: Heightfield, trail: MountainTrail, games: Array[
 			if not spot.is_empty() and _away_from_lamps(spot, lamps):
 				slots.append(spot)
 				break
+
+
+## Espalha os jogos por esses lugares.
+static func _share_slots(slots: Array[Dictionary], games: Array[Dictionary]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
 	var ordered := ordered_games(games)
 	var count := mini(ordered.size(), slots.size())
 	for i in count:
@@ -518,22 +594,21 @@ const BENCH_LEG_REACH: float = 0.4
 ## As quatro paradas. O monte de pedras e o banco ficam na margem (a faixa
 ## de 0,5 m entre a trilha e a cerca); a fogueira e a queda congelada passam
 ## da cerca, para terem tamanho sem estreitar o caminho.
-func _add_stops(field: Heightfield, trail: MountainTrail) -> void:
-	for spot in stop_spots(field, trail):
-		var stop := Node3D.new()
-		stop.name = "TrailStop_%s" % spot["kind"]
-		stop.transform = spot["transform"]
-		stop.set_meta("trail_stop", spot["kind"])
-		add_child(stop)
-		match String(spot["kind"]):
-			"campfire":
-				_add_camp(stop, field, spot)
-			"cairn":
-				_add_rest(stop, field, spot, "bench_short", CAIRN_BENCH_X, true)
-			"frozen_fall":
-				_add_frozen_fall(stop, field, spot)
-			"bench":
-				_add_rest(stop, field, spot, "bench_long", 0.0, false)
+func _add_stop(field: Heightfield, spot: Dictionary) -> void:
+	var stop := Node3D.new()
+	stop.name = "TrailStop_%s" % spot["kind"]
+	stop.transform = spot["transform"]
+	stop.set_meta("trail_stop", spot["kind"])
+	add_child(stop)
+	match String(spot["kind"]):
+		"campfire":
+			_add_camp(stop, field, spot)
+		"cairn":
+			_add_rest(stop, field, spot, "bench_short", CAIRN_BENCH_X, true)
+		"frozen_fall":
+			_add_frozen_fall(stop, field, spot)
+		"bench":
+			_add_rest(stop, field, spot, "bench_long", 0.0, false)
 
 
 ## Um banco da margem e, na parada do monte de pedras, o monte ao lado.

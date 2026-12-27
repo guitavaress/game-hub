@@ -94,7 +94,9 @@ func _check_layout(field: Heightfield, trail: MountainTrail, rows: Array[Diction
 func _check_nodes(field: Heightfield, trail: MountainTrail, rows: Array[Dictionary]) -> void:
 	var dressing: Node3D = _script.new()
 	root.add_child(dressing)
-	dressing.setup(field, trail)
+	dressing.setup(field, trail, null, _script.stop_spots(field, trail))
+	while dressing.build_next():
+		pass
 	_check("sem chamada, só cenário", _banner_nodes(dressing).is_empty())
 	var fire: Node3D = dressing.get_node_or_null("TrailStop_campfire/Campfire")
 	_check("fogueira existe no grupo city_night", fire != null and fire.is_in_group("city_night"))
