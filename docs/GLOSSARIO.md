@@ -121,23 +121,27 @@ _Evite_: nicho, buraco
 ## O corpo
 
 **Corpo**:
-A pessoa que se vê andar no hub: a sua, a de uma visita ou a de um **Holograma**. Os três se movem do mesmo jeito.
+A pessoa que se vê andar no hub: a sua, a de uma visita ou a de um **Amigo**. Os três se movem do mesmo jeito.
 _Evite_: boneco, personagem, avatar (o avatar é a aparência escolhida, e não o corpo que anda)
 
-**Holograma**:
-O **Corpo** de luz de um amigo da Steam que está online. Mostra a pessoa, mas ninguém o controla: quem visita de verdade tem o corpo sólido.
-_Evite_: NPC, amigo virtual, visita
+**Amigo**:
+O **Corpo** de um amigo da Steam que está online. Mostra a pessoa, mas ninguém o controla: quem vem de verdade é a visita.
+_Evite_: holograma, NPC, amigo virtual, visita
 
 **Passeio**:
-O que o **Holograma** faz por conta do hub: andar, sentar, olhar, acenar. Nunca diz nada sobre a pessoa.
+O que o **Amigo** faz por conta do hub: andar, sentar, olhar, acenar. Nunca diz nada sobre a pessoa.
 _Evite_: rotina, comportamento
 
+**Parada**:
+Um ponto de um **Lugar** onde o **Amigo** para durante o **Passeio**: um banco, uma vista ou um canto para conversar em dupla.
+_Evite_: ponto, waypoint, estação (é a do metrô)
+
 **Rastro**:
-A plaquinha na porta de um jogo que conta que um amigo jogou ali há pouco. Vem da Steam, e aparece mesmo com ele offline.
-_Evite_: histórico, atividade
+Os retratos ao lado da porta de um jogo, que contam quem jogou ali há pouco. Vem da Steam, e aparece mesmo com o amigo offline.
+_Evite_: histórico, atividade, plaquinha (é a de cima da cabeça)
 
 **Ficha do amigo**:
-O que se abre ao falar com um **Holograma**: quem é, o que está jogando e o que jogou há pouco.
+O que se abre ao falar com um **Amigo**: quem é, o que está jogando e o que jogou há pouco.
 _Evite_: perfil (é o da Steam), plaquinha (é a de cima da cabeça)
 
 **Peso**:

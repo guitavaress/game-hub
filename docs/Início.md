@@ -12,7 +12,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **O vídeo de 30 segundos:** `C:\Projetos\game-hub-referencias\fase-26\release\vila-30s.mp4`.
   - **Espera você:** o teste manual, no fim do [plano](plans/fase-26.md#checklist-de-teste-manual-fim-da-fase), com uma noite jogando pela vila, e a pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
 - **O rumo novo (2026-12-27):** o mundo inteiro no nível da vila, e as pessoas de verdade por último. São seis fases, uma por vez, na [ROADMAP](ROADMAP.md#próximas-fases):
-  - **27, [amigos vivos](ROADMAP.md#6-amigos-vivos): é a próxima.** Os hologramas passeiam pela vila e pela praça, e a porta conta quem jogou ali há pouco. Ela começa pelo texto de abertura.
+  - **27, [amigos vivos](plans/fase-27.md): é a de agora, com o plano pronto.** Os amigos ganham corpo de verdade, passeiam pela vila e pela praça, e a porta mostra quem jogou ali há pouco. Tem o [spec](plans/fase-27-spec.md). As fotos que você viu: `C:\Projetos\game-hub-referencias\fase-27\holograma\`.
   - **28, [o centro](ROADMAP.md#14-o-centro):** uma praça pequena e fechada, com um caminho para cada lugar.
   - **29, [galpões e telões](ROADMAP.md#15-galpões-e-telões):** Ação e Esportes, com uma arena no fim.
   - **30, [sobrados coloridos](ROADMAP.md#16-sobrados-coloridos):** Casual, Cartas e Outros, com a roda-gigante.

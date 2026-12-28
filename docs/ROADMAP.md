@@ -75,7 +75,7 @@ O segundo é o mais importante: se você não usa todo dia, ainda não é hora d
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
 | **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc--feita-na-fase-19), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo--feita-na-fase-26)); a seguir, o [centro](#14-o-centro) e mais quatro lugares |
-| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) na mesma rede, com voz, feita na Fase 21; a seguir, os [amigos vivos](#6-amigos-vivos) como hologramas. [Pela internet](#9-visitar-amigos-pela-internet) fica por último |
+| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) na mesma rede, com voz, feita na Fase 21; a seguir, os [amigos vivos](#6-amigos-vivos), passeando pelo mundo. [Pela internet](#9-visitar-amigos-pela-internet) fica por último |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
 
@@ -90,7 +90,7 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 26), com o plano aprovado em `plans/fase-N.md`.
 
 **A ordem de agora** (2026-12-27). A lista abaixo segue o número de cada item, e não a ordem:
-1. o [item 6](#6-amigos-vivos), os amigos vivos: **é a próxima**, a Fase 27;
+1. o [item 6](#6-amigos-vivos), os amigos vivos: **é a de agora**, a [Fase 27](plans/fase-27.md);
 2. o [item 14](#14-o-centro), o centro: Fase 28;
 3. o [item 15](#15-galpões-e-telões), os galpões e telões: Fase 29;
 4. o [item 16](#16-sobrados-coloridos), os sobrados coloridos: Fase 30;
@@ -227,35 +227,35 @@ A foto continua como reserva na qualidade Leve e enquanto a cidade monta.
 As palavras (casa, prédio da casa, endereço, retrato e vidro) estão no [glossário](GLOSSARIO.md).
 
 ### 6. Amigos vivos
-**É a próxima, a Fase 27.** O tamanho é médio: o corpo já sabe andar, acenar e conversar com gestos, e a vila já tem caminho. Não depende de nada novo e não pede download.
+**É a [Fase 27](plans/fase-27.md), com o plano escrito em 2026-12-27.** O tamanho é médio: o corpo já sabe andar, sentar, acenar e conversar com gestos, e a vila já tem caminho. Não depende de nada novo e não pede download.
 
 **Objetivo:** o mundo deixa de estar vazio: os amigos da Steam passeiam pela vila e pela praça, e o que se lê neles é sempre verdade.
 
 **O que você vai ver:**
 - **amigos passeando:** eles andam pelo caminho da vila, sentam, param para olhar o castelo, conversam em dupla com gestos e acenam quando você chega perto;
-- **o que acontece na Steam acontece no mundo:** o amigo surge quando fica online, anda até a porta quando abre um jogo e se desfaz em luz quando sai;
-- **o rastro:** na porta de um jogo, uma plaquinha conta que um amigo jogou ali nas últimas duas semanas, mesmo com ele offline;
-- **a ficha do amigo:** apertar E abre a foto, o status, o jogo e o que ele jogou há pouco, com "Conversar na Steam" e "Ir até a porta do jogo";
+- **o que acontece na Steam acontece no mundo:** o amigo aparece aos poucos quando fica online, vai até a porta quando abre um jogo e some do mesmo jeito quando sai;
+- **o rastro:** ao lado da porta de um jogo, os retratos dos amigos que jogaram ali nas últimas duas semanas, mesmo com eles offline;
+- **a ficha do amigo:** apertar E abre a foto, o status, o jogo e o que ele jogou há pouco, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo";
 - **robozinhos soltos:** eles varrem a neve e cuidam das lanternas da vila quando não há nada baixando.
 
 **Decidido pelo dono em 2026-12-27:**
 - **a verdade e o passeio:** a plaquinha só diz a verdade, e o corpo só passeia. O hub nunca inventa fala, opinião nem jogo;
-- **continuam hologramas,** com menos azul e mais das cores do personagem, um contorno de luz na cor do status e o disco de luz deslizando sob os pés. O corpo sólido fica para quem visita de verdade;
-- **onde cada um passeia:** no lugar do jogo que mais jogou nas últimas duas semanas. Quem não mostra isso, ou jogou algo de um lugar ainda não refeito, fica na praça;
+- **sem hologramas:** o corpo é sólido, com sombra, na cidade toda. O status fica só na plaquinha (na entrevista da fase, trocou o "continuam hologramas");
+- **onde cada um passeia:** no lugar do jogo que mais jogou nas últimas duas semanas. Até os outros lugares ficarem prontos, quem jogou qualquer RPG vai para a vila, e o resto fica na praça;
 - **o que não fazem:** seguir você, entrar na casa do jogo ou visitar a sua casa;
 - **na praça de hoje, só uns poucos pontos** em volta do obelisco, porque ela é refeita na fase seguinte.
 
 **O que a fase tem de resolver (o plano decide):**
 - **quem escolhe aonde ir:** uma peça genérica em `components/`. O lugar só publica os seus caminhos e pontos de parada, como dado; os lugares novos já nascem com os deles;
 - **não atravessar nada:** casa, porta, carroça, você, nem um ao outro;
-- **sentar em banco:** o clipe já está baixado (Mesh2Motion, CC0), e falta passá-lo para o corpo;
+- **sentar em banco:** com a pose da cama, que o hub já tem (provado);
 - **achar o amigo:** o mapa (M) e a busca mostram onde ele está andando;
 - **os dados:** o que a Steam deixa ler, os limites e a privacidade estão no [estudo](design/estudo-dados-dos-amigos-2026-12-27.md). Nada vai para o disco;
 - **o custo:** quantos corpos andam perto e quantos ficam simples de longe.
 
 O [estudo de 2026-11-15](design/estudo-amigos-andando-2026-11-15.md) foi escrito para as calçadas da grade. Dele valem a rede de pontos e a peça genérica; a parte das ruas ficou para trás.
 
-**Pronto quando:** com amigos online, você os vê andar, sentar e conversar na vila sem atravessar nada; um amigo que abre um jogo anda até a porta dele; a ficha abre a conversa na Steam; com todos offline, ainda há rastros e robozinhos; e a vila continua em 120 FPS ou mais, no desktop, na Alta.
+**Pronto quando:** com amigos online, você os vê andar, sentar e conversar na vila sem atravessar nada; um amigo que abre um jogo anda até a porta dele; a ficha abre a conversa na Steam; com todos offline, ainda há rastros e robozinhos; e a vila continua em 120 FPS ou mais, no desktop, na Alta. A lista inteira está no [plano](plans/fase-27.md#pronto-quando).
 
 ### 7. Instalar jogos pelo hub
 **No RPG, feita (2026-12-27),** com a [Fase 26](plans/fase-26.md). Nos outros, entra junto com cada lugar refeito (itens 15 a 18), e não tem fase própria.
@@ -524,7 +524,6 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 
 - **Etapa pública do produto:** custos, questões legais, monetização e o PoC no Reddit.
 - **Noite de jogo marcada:** um dia e uma hora em que os amigos se encontram no hub. Só depois que duas pessoas de casas diferentes quiserem voltar.
-- **Esconder um amigo:** escolher quem não aparece andando no hub.
 - **V4 ao vivo:** ver o amigo andando, com o avatar dele, e eventos. É o primeiro item com custo de servidor; o estudo da fase [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) diz se ele é necessário.
 - **Addons para depois** ([avaliação](design/addons-2026-10-13.md)): GodotSteam (amigos sem a chave da Web API), gdcef (navegador no `Screen3D`), trailers nos telões, LimboAI e Godot Steam Audio.
 - **Brand kit** (`game-hub-brand-kit/`, estudo não aprovado): no máximo um acento de cor e o símbolo, quando o produto pedir (revisão de design).
@@ -542,7 +541,7 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
   - as pessoas de verdade ficam por último, depois de quatro sinais;
   - os 10 bairros viram 5 lugares, e o centro também é refeito;
   - a ordem é amigos vivos, centro, galpões, sobrados, mata e torres;
-  - os amigos continuam hologramas: a plaquinha só diz a verdade, e o corpo só passeia;
+  - a plaquinha do amigo só diz a verdade, e o corpo só passeia. Os hologramas saíram no mesmo dia, na entrevista da Fase 27;
   - o amigo offline não anda, mas deixa o rastro do que jogou;
   - entram robozinhos e bichos, e não entra gente desconhecida: todo corpo no hub é alguém que ele conhece;
   - instalar pelo hub entra junto com cada lugar;
