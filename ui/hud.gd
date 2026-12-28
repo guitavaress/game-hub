@@ -60,6 +60,7 @@ var _look_label: Label
 var _look_title: Label
 var _look_detail: Label
 var _look_friends: Label
+var _look_trace: Label
 var _look_action: Label
 ## A dica como veio do alvo, com os marcadores ({interact}), para refazer o
 ## texto quando o jogador troca de aparelho.
@@ -144,6 +145,8 @@ func set_look_info(info: Dictionary) -> void:
 	_set_line(_look_detail, str(info.get("detail", "")))
 	var friends := str(info.get("friends", ""))
 	_set_line(_look_friends, "●  " + friends if not friends.is_empty() else "")
+	# Quem jogou há pouco: sem a bolinha, que quer dizer "agora".
+	_set_line(_look_trace, str(info.get("trace", "")))
 	# Dica de interação ("Segure {interact} para jogar"), só nos alvos que
 	# respondem ao E. O marcador vira a tecla do aparelho de agora.
 	_look_action_raw = str(info.get("action", ""))
@@ -170,6 +173,10 @@ func set_look_text(text: String) -> void:
 ## As linhas extras do cartão (rótulo do bairro e amigos) sobre o que se olha.
 func get_look_action() -> String:
 	return _look_action.text
+
+
+func get_look_trace() -> String:
+	return _look_trace.text
 
 
 func get_look_extras() -> PackedStringArray:
@@ -495,6 +502,8 @@ func _build_look_card() -> void:
 	column.add_child(_look_detail)
 	_look_friends = _make_label(&"HubStatusOk")
 	column.add_child(_look_friends)
+	_look_trace = _make_label(&"HubBodyLight")
+	column.add_child(_look_trace)
 	_look_action = _make_label(&"HubValue")
 	column.add_child(_look_action)
 

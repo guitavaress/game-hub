@@ -50,6 +50,9 @@ enum State {
 @export var floor_top: float = 0.0
 ## Esta porta aceita um jogo que não está no disco? Escolha antes de pôr na árvore.
 @export var installable: bool = false
+## A parede livre para os retratos de quem jogou há pouco (veja PortalShell.portal_trace).
+## Sem tamanho = esta porta não tem rastro. Escolha antes de pôr na árvore.
+@export var trace_room: AABB = AABB()
 
 ## Ao sair da porta antes da hora, a tela clareia X vezes mais rápido do que escureceu.
 const CANCEL_SPEED: float = 3.0
@@ -113,6 +116,7 @@ func _ready() -> void:
 	add_to_group("game_portal")
 	_apply_sizes()
 	_build_sounds()
+	_build_trace()
 	_entry_area.body_entered.connect(_on_entry_body_entered)
 	_entry_area.body_exited.connect(_on_entry_body_exited)
 	GameLauncher.session_ended.connect(_on_session_ended)
@@ -213,6 +217,28 @@ func _on_install_state_changed(_app_id: int, _state: InstallWatch.State) -> void
 	state_changed.emit(_last_state)
 
 
+# --- O rastro ----------------------------------------------------------------
+
+## Os retratos de quem jogou há pouco. Olhar para eles é olhar para a porta: o cartão é o
+## mesmo, com a frase. Se eles ficam ao lado do alvo do olhar, o alvo cresce até lá.
+func _build_trace() -> void:
+	if not trace_room.has_volume():
+		return
+	var trace := FriendTrace.new()
+	trace.name = "FriendTrace"
+	trace.app_id = app_id
+	trace.room = trace_room
+	add_child(trace)
+	if maxf(-trace_room.position.x, trace_room.end.x) <= look_size.x / 2.0:
+		return
+	var box := BoxShape3D.new()
+	box.size = Vector3(trace_room.size.x, trace_room.size.y, look_size.z)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = Vector3(trace_room.get_center().x, trace_room.get_center().y, 0.0)
+	$LookArea.add_child(shape)
+
+
 # --- Pedir a instalação ------------------------------------------------------
 
 func _build_install_target() -> void:
@@ -264,6 +290,7 @@ func get_look_label() -> String:
 ##   label/label_color: a categoria do jogo ("CARTAS E TABULEIRO", na cor néon);
 ##   title/detail: o nome e "24 h jogadas · jogado ontem";
 ##   friends: "Ana e Bruno jogando agora" ("" = ninguém);
+##   trace: "Ana e mais 2 jogaram aqui há pouco" ("" = ninguém);
 ##   accent: cor da mira enquanto olha para cá;
 ##   action: como entrar ("Entre pela porta para jogar"). O texto é genérico
 ##   (vale para prédio, arco ou o que for a casca). Fica aqui, e não no

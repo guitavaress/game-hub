@@ -24,6 +24,10 @@ const FACADE_SHADER: Shader = preload("res://worlds/city/building_facade.gdshade
 const DOOR_WIDTH: float = 2.4
 const DOOR_HEIGHT: float = 3.0
 const DOOR_DEPTH: float = 1.6
+const DOOR_POST: float = 0.22
+## Do meio da porta até o caixilho da primeira vitrine: 3,2 m por célula, com 78% de vidro e 3%
+## de caixilho de cada lado (as contas SHOP_* do building_facade.gdshader).
+const SHOP_START: float = 3.2 * (1.0 - 0.78 / 2.0 - 0.03)
 ## Letreiro (logo) acima da porta: tamanho máximo.
 const LOGO_MAX_SIZE: Vector2 = Vector2(6.5, 1.8)
 const LOGO_BOTTOM: float = 3.9
@@ -151,8 +155,8 @@ func _build_door_decoration() -> void:
 	var metal := _make_metal_material()
 	var neon := _make_glow_material(neon_color(), CityDecor.NEON_DAY)
 	_door_neon_material = neon
-	var post_size := Vector3(0.22, DOOR_HEIGHT + 0.22, 0.25)
-	var post_x := DOOR_WIDTH / 2.0 + 0.11
+	var post_size := Vector3(DOOR_POST, DOOR_HEIGHT + 0.22, 0.25)
+	var post_x := (DOOR_WIDTH + DOOR_POST) / 2.0
 	var z := _front_z() + 0.08
 	_add_box(Vector3(-post_x, post_size.y / 2.0, z), post_size, metal)
 	_add_box(Vector3(post_x, post_size.y / 2.0, z), post_size, metal)
@@ -300,6 +304,12 @@ func _on_art_ready(app_id: int, texture: Texture2D) -> void:
 func _on_hero_ready(app_id: int, texture: Texture2D) -> void:
 	if app_id == game.app_id:
 		_show_hero(texture)
+
+
+## O rastro vai no pano de parede entre a moldura da porta e a vitrine, do lado esquerdo.
+func portal_trace() -> AABB:
+	var edge := DOOR_WIDTH / 2.0 + DOOR_POST
+	return AABB(Vector3(-SHOP_START, 0.9, 0.0), Vector3(SHOP_START - edge, 1.45, 0.05))
 
 
 ## 0 = dia, 1 = noite: à noite, o néon fica mais forte e o logo brilha um
