@@ -38,11 +38,15 @@ const PLATE_DISTANCE: float = 8.0
 const EYES_AT: float = 0.92
 ## Além desta distância da câmera (m), a figura para de se mexer: não se vê, e custa.
 const STILL_BEYOND: float = 35.0
-## Além desta (m), a pose dele muda num quadro sim, num não (AvatarBody.poses_in_turns).
-const TURNS_BEYOND: float = 10.0
+## Além desta (m), a pose dele muda mais devagar quanto mais longe (AvatarBody.pose_every): a cada metro,
+## mais este tanto (s), até FAR_EVERY. Na tela, o corpo anda sempre um pixel, mais ou menos, entre duas poses.
+const POSES_BEYOND: float = 10.0
+const POSE_PER_METER: float = 1.0 / 900.0
+## O corpo inteiro cabe a isto (m) do meio dele: fora da tela com esta folga, não se vê nada dele.
+const BODY_REACH: float = 1.0
 ## Quadros entre um personagem e outro, quando precisam vir do disco.
 const TURN_GAP: int = 3
-## Longe e com a figura parada, a conta dele é só a cada tanto (s).
+## Longe e com a figura parada, a conta dele é só a cada tanto (s). Fora da tela, a pose também.
 const FAR_EVERY: float = 1.0 / 30.0
 const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
@@ -182,6 +186,12 @@ func _process(delta: float) -> void:
 
 # --- O passeio -----------------------------------------------------------------
 
+## A que velocidade ele anda (m/s, no mundo). Pergunte aqui, e não pela diferença entre dois quadros: de
+## longe, ele junta uns quadros num passo só, e a diferença diria "parado, parado, parado, disparado".
+func get_velocity() -> Vector3:
+	return _velocity
+
+
 ## Onde ele está AGORA: o lugar, a velocidade (m/s, no mundo) e quanto está sentado (0 a 1), com
 ## o assento a "seat" m do chão. "going" = a caminho: ele não se vira para ninguém.
 func pose(place: Transform3D, velocity: Vector3 = Vector3.ZERO, seated: float = 0.0, seat: float = 0.0, going: bool = false) -> void:
@@ -204,11 +214,6 @@ func pose(place: Transform3D, velocity: Vector3 = Vector3.ZERO, seated: float = 
 ## Ele já andou, ou sentou, alguma vez: quem o leva continua a chamar pose().
 func is_strolling() -> bool:
 	return _strolls
-
-
-## Está a caminho de algum lugar? Quem anda sai da frente dos outros sozinho (FriendSteps).
-func is_going() -> bool:
-	return _is_going
 
 
 ## Para onde (rad, no mundo) a figura está virada. O nó passa a olhar para lá, e quem o leva
@@ -256,6 +261,7 @@ func fade_out() -> void:
 	_velocity = Vector3.ZERO  # ele some parado: as pernas também
 	_shown = false
 	_told = false
+	_plate.set_process(true)  # ela também se apaga, mesmo longe: senão, surgiria acesa noutro lugar
 
 
 ## Some já, sem esmaecer: ninguém está olhando (o hub acabou de acordar).
@@ -300,18 +306,32 @@ func _on_settings_changed(section: String, key: String) -> void:
 ## malha. Quem está olhando, girando ou acenando termina antes de parar. Quem anda continua
 ## mudando de lugar: só a pose descansa.
 func _rest_when_far() -> void:
-	_body.poses_in_turns = _is_beyond(TURNS_BEYOND)
+	_body.pose_every = _pose_every()
 	# O ausente de cabeça já baixa também descansa: ela não se mexe mais.
 	var still := (not _gazing or _is_away() and absf(_gaze_pitch + BOW) < 0.02) and _turn == 0.0 \
 			and _body.get_gestures().shown == AvatarGestures.NONE \
 			and _is_beyond(STILL_BEYOND)
 	_rests = still
+	_plate.set_process(not (still and _told))  # de longe ela nem se vê
 	if not _strolls:
 		_body.get_animation_player().active = not still
 	elif still == _body.is_processing():
 		_body.set_process(not still)
 		if not still:
 			_body.settle()
+
+
+## De quanto em quanto tempo (s) a pose muda, visto daqui. Fora da tela, só a sombra dele pode aparecer.
+func _pose_every() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 0.0
+	var middle := to_global(Vector3(0.0, _gaze_height / 2.0, 0.0))
+	var away := camera.global_position.distance_to(middle)
+	var ahead := camera.global_position - camera.global_basis.z * away
+	if away > AvatarFace.BESIDE and not camera.is_position_in_frustum(middle.move_toward(ahead, BODY_REACH)):
+		return FAR_EVERY
+	return minf(away * POSE_PER_METER, FAR_EVERY) if away > POSES_BEYOND else 0.0
 
 
 ## A câmera está a mais que isto (m) dele?

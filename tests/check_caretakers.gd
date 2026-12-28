@@ -375,7 +375,9 @@ func _check_doors_with(count: int) -> void:
 		player.global_position = place.path.sample_baked(at + 16.0) * Vector3(1, 0, 1)
 		await physics_frame
 		for i: int in 6:
-			_friends[i].pose(house.portal.friend_spot_at(i) if i < count else Transform3D(Basis.IDENTITY, Vector3(3000.0 + i * 5.0, 0.0, 0.0)))
+			# Um sim, um não está no meio de um passeio, sem ter para onde sair: é igual.
+			_friends[i].pose(house.portal.friend_spot_at(i) if i < count else Transform3D(Basis.IDENTITY, Vector3(3000.0 + i * 5.0, 0.0, 0.0)),
+					Vector3.ZERO, 0.0, 0.0, i % 2 == 1)
 		var nearest := INF
 		var worked := false
 		for state: Array in [[watch.State.NONE, 1.0], [watch.State.DOWNLOADING, 45.0], [watch.State.READY, 60.0]]:
@@ -598,7 +600,10 @@ func _check_in_the_way() -> bool:
 		robot.global_position = Vector3(3000.0, 0.0, 9.0)
 		keeper.work_left = 0.0
 		_run_until(func() -> bool: return keeper.walker.act == FriendSteps.Act.WALKING and keeper.walker._walked > 1.0 and keeper.walker.left() > 6.0, 60.0)
-		body.global_position = keeper.walker._route.at(keeper.walker._walked + 3.0).origin
+		var spot: Vector3 = keeper.walker._route.at(keeper.walker._walked + 3.0).origin
+		body.global_position = spot
+		if body == _friends[0]:
+			_friends[0].pose(Transform3D(Basis.IDENTITY, spot))  # parado: ele podia vir andando
 		var nearest := INF
 		for i: int in 60 * 9:
 			keepers.advance(1.0 / 60.0)  # só ele: o amigo não sai do lugar

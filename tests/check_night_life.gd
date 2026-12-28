@@ -34,6 +34,8 @@ func _run() -> void:
 	_check("poças nas ruas", puddles > 10)
 	_check("um círculo por poste", pools.size() == city.find_children("*", "StreetLight", true, false).size())
 
+	var door_lights: Array = city.find_children("*", "DoorLight", true, false)
+	_check("a cidade cria a luz da porta, uma só", door_lights.size() == 1)
 	city._on_night_changed(1.0)
 	_check("círculos acesos à noite", pools[0].visible and pools[0].emission_energy > 0.3)
 	city._on_night_changed(0.0)

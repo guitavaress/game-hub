@@ -293,7 +293,7 @@ func _walk(walker: Walker, delta: float) -> void:
 	var way := walker._route.at(walker._walked, walker._right).basis.z
 	walker._choose_in -= delta
 	walker._look_in -= delta
-	if walker._look_in <= 0.0001:
+	if walker._look_in <= delta / 2.0:  # o quadro mais perto da hora
 		walker._look_in = LONGEST
 		walker._free = _choose_lane(walker)
 		walker._threat = _threat(walker)

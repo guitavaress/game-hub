@@ -73,8 +73,8 @@ const FILE: Array[float] = [0.0, 1.75, 3.05]
 const LADDER_ROOM: float = 1.55
 const FILE_ROOM: float = 0.95
 const LANES: Array[float] = [-0.12, 0.16, -0.1]
-## A que distância eles saem da frente do jogador, de um amigo parado (na porta em que
-## trabalham, por exemplo) e uns dos outros (m).
+## A que distância eles saem da frente do jogador, de um amigo (na porta em que trabalham,
+## por exemplo) e uns dos outros (m).
 const PLAYER_ROOM: float = 0.85
 const ROBOT_ROOM: float = 0.42
 ## Eles notam quem chega perto; só notam de novo depois que a pessoa se afasta (m).
@@ -743,7 +743,8 @@ func _play(delta: float) -> void:
 	var friends := PackedVector3Array()
 	for node: Node in get_tree().get_nodes_in_group(FriendNpc.GROUP):
 		var friend := node as FriendNpc
-		if friend.get_alpha() > 0.0 and not friend.is_going():
+		# Quem passeia sai da frente antes; mas, encurralado, não tem para onde: também é contornado.
+		if friend.get_alpha() > 0.0:
 			friends.append(Vector3(friend.global_position.x, PLAYER_ROOM, friend.global_position.z))
 	for i: int in _robots.size():
 		var robot := _robots[i]

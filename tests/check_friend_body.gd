@@ -5,7 +5,7 @@ extends SceneTree
 ##   - aparece e some aos poucos: no meio um do outro, e com o personagem ainda carregando;
 ##   - a lista que chega igual não recria ninguém, e a ficha nova muda a plaquinha na hora;
 ##   - dois amigos não usam o mesmo personagem;
-##   - de perto, ele se vira, olha e acena; mais longe, a pose muda num quadro sim, num não.
+##   - de perto, ele se vira, olha e acena; mais longe, ou fora da tela, a pose muda menos vezes.
 ## Guarda o config.cfg antes e o devolve no fim (troca a qualidade).
 ## Roda com --fixed-fps 60 (o run_tests.sh já passa): o peso do PC não muda o que se vê.
 
@@ -269,27 +269,36 @@ func _check_strolling() -> void:
 			and turned == 0.0)
 	_check("e olha para você", npc._gazing)
 
-	# A pose em quadros alternados (Fase 27.12): só dos mais longe, e só com quadros de sobra.
-	for case: Array in [[5.0, 1.0 / 144.0, 40], [20.0, 1.0 / 144.0, 20], [20.0, 1.0 / 60.0, 40], [20.0, 0.25, 40]]:
+	# A pose no ritmo da distância (Fase 27.12): só a dos mais longe, ou fora da tela, e só com quadros de sobra.
+	# Um corpo que só conta as poses que lhe pedem, e com quanto tempo; quem decide é o do amigo.
+	var counting := GDScript.new()
+	counting.source_code = "extends \"res://components/avatar/avatar_body.gd\"\nvar poses: int = 0\nvar passed: float = 0.0\nfunc advance(delta: float) -> void:\n\tposes += 1\n\tpassed += delta\n"
+	counting.reload()
+	var counter: Node3D = counting.new()
+	npc.get_parent().add_child(counter)
+	counter.set_process(false)
+	# [a quantos metros, virada para onde (graus, 0 = para ele), o tempo de um quadro, quantas poses em 40 quadros]
+	for case: Array in [[5.0, 0.0, 1.0 / 144.0, 40], [20.0, 0.0, 1.0 / 144.0, 13], [34.0, 0.0, 1.0 / 144.0, 8],
+			[20.0, 0.0, 1.0 / 60.0, 40], [20.0, 0.0, 0.25, 40], [5.0, 180.0, 1.0 / 144.0, 8], [2.0, 180.0, 1.0 / 144.0, 40]]:
 		player.global_position = at + Vector3(0.0, 0.0, 20.0)
 		camera.global_position = at + Vector3(0.0, 1.5, case[0])
+		camera.global_rotation = Vector3(0.0, deg_to_rad(case[1]), 0.0)
 		await _wait(1.0)  # o aceno e o olhar de antes acabam
-		npc.set_process(false)  # senão ele acorda o corpo de novo
-		npc._body.set_process(false)
-		npc._body._owed = 0.0
-		var poses := 0
-		var passed := 0.0
+		counter.pose_every = npc._body.pose_every
+		counter._owed = 0.0
+		counter.poses = 0
+		counter.passed = 0.0
 		for i in 40:
-			await process_frame
-			var owed: float = npc._body._owed
-			npc._body._process(case[1])
-			if npc._body._owed == 0.0:
-				poses += 1
-				passed += case[1] + owed
-		npc.set_process(true)
-		npc._body.set_process(true)
-		_check("a %.0f m, a %.0f FPS: %d poses em 40 quadros, e nenhum tempo perdido" % [case[0], 1.0 / case[1], poses],
-				poses == case[2] and absf(passed + npc._body._owed - 40.0 * case[1]) < 0.0001)
+			counter._process(case[2])
+		_check("a %.0f m, a %.0f graus, a %.0f FPS: %d poses em 40 quadros, e nenhum tempo perdido (%.3f s)" % [case[0], case[1], 1.0 / case[2], counter.poses, counter.passed],
+				counter.poses == case[3] and absf(counter.passed + counter._owed - 40.0 * case[2]) < 0.0001)
+	# As pernas na beira da tela contam como na tela: a 4 m, olhando o chão.
+	camera.global_position = at + Vector3(0.0, 1.6, 4.0)
+	camera.global_rotation = Vector3(deg_to_rad(-50.0), 0.0, 0.0)
+	await _wait(0.2)
+	_check("só as pernas na tela: a pose é a de todo quadro", npc._body.pose_every == 0.0)
+	camera.global_rotation = Vector3.ZERO
+	counter.queue_free()
 
 	# Longe: ele continua andando, e só a pose descansa.
 	camera.global_position = at + Vector3(0.0, 1.5, 80.0)

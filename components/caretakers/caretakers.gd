@@ -322,7 +322,7 @@ func _look_around(delta: float) -> void:
 			_meet(robot, before, delta, true)
 	for node: Node in get_tree().get_nodes_in_group(FriendNpc.GROUP):
 		if (node as FriendNpc).get_alpha() > 0.0:
-			_meet(node as Node3D, before, delta, false)
+			_meet(node as Node3D, before, delta, false).velocity = (node as FriendNpc).get_velocity()
 	for keeper: Keeper in _keepers:
 		if keeper.is_here:
 			_steps.around.append(keeper.walker)

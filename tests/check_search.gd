@@ -208,6 +208,17 @@ func _check_friends() -> void:
 	_check("você chegou: a faixa apaga, e a espera longa acaba", not guide.has_route() and search._waiting_id.is_empty()
 			and crowd._people[Pins.id(1)].hold <= search.ARRIVED_GRACE)
 
+	print("\n== o ausente ==")
+	player.teleport_to(square)
+	guide.clear_route()
+	friends[1].status = SteamFriend.Status.AWAY
+	await _press("search_game")
+	search.set_query("Inventado 02")
+	await _key(KEY_ENTER)
+	_check("a faixa até o ausente é cinza, como a plaquinha dele (%.2f)" % guide.get_target_color().s, guide.has_route()
+			and guide.get_target_color().s < 0.4)
+	friends[1].status = SteamFriend.Status.ONLINE
+
 	print("\n== na porta ==")
 	player.teleport_to(square)
 	await _press("search_game")
