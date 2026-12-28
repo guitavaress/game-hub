@@ -19,7 +19,18 @@ func _run() -> void:
 		await physics_frame
 	var player = city.get_node("Player")
 
-	print("== canais de áudio e volumes ==")
+	print("== a cidade refeita no quadro em que um som avulso ia tocar ==")
+	# O aviso do relógio chega com o nó já fora da árvore. Sem o cuidado, é ERRO DE SCRIPT.
+	var gone := AmbientEmitter.new()
+	gone.one_shots = [AudioStreamWAV.new()] as Array[AudioStream]
+	gone.interval = Vector2(0.05, 0.05)
+	root.add_child(gone)
+	root.remove_child(gone)
+	await create_timer(0.2).timeout
+	_check("quem já saiu não toca", not gone.playing)
+	gone.free()
+
+	print("\n== canais de áudio e volumes ==")
 	for bus_name in ["Master", "Efeitos", "Ambiente", "Música"]:
 		var bus := AudioServer.get_bus_index(bus_name)
 		print("   %-8s índice %d | %.1f dB" % [bus_name, bus, AudioServer.get_bus_volume_db(bus) if bus >= 0 else 0.0])

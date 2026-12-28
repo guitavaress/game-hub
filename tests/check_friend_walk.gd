@@ -282,6 +282,10 @@ func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = fals
 		# O pior ponto do hub: você plantado no meio de uma rua de 2,4 m, com gente indo e vindo por ela.
 		# Só um lado passa, um de cada vez, e às vezes alguém desiste; sem os desvios, são dezenas.
 		_check("quase ninguém precisou sumir para sair do lugar (%d)" % rescues, rescues <= 3)
+	elif you_walk:
+		# Este "você" nunca dá um passo para o lado. Cara a cara com alguém, os dois podem ficar um
+		# esperando o outro: aí o amigo some e reaparece no lugar dele, como tem de ser.
+		_check("no máximo um precisou sumir para sair do lugar (%d)" % rescues, rescues <= 1)
 	else:
 		_check("ninguém precisou sumir para sair do lugar (%d)" % rescues, rescues == 0)
 

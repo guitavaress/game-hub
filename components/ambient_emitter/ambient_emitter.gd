@@ -41,6 +41,8 @@ func _schedule_next() -> void:
 
 
 func _play_one_shot() -> void:
+	if not is_inside_tree():
+		return  # a cidade foi refeita neste mesmo quadro, e este nó já saiu dela
 	stream = one_shots.pick_random()
 	pitch_scale = randf_range(pitch_range.x, pitch_range.y)
 	play()
