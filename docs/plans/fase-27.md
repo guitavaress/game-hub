@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** o corpo, os dados e os bancos estão prontos (27.1 a 27.4). Em andamento: o passeio (27.5) e o rastro (27.6).
+- **Agora:** os amigos já passeiam, e o rastro está nas portas (27.1 a 27.6). Em andamento: a ida até a porta (27.7) e a ficha (27.8).
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
@@ -128,7 +128,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Skills: `level-design`, `codebase-design`.
   - Manual: seis bancos na beira do caminho da vila.
   - Commit: `Fase 27.4: Os bancos da vila e as paradas do passeio`
-- [ ] **27.5 O passeio** (grande: contrato entre sistemas · Opus, worker · high · trilha A · revisão de risco)
+- [x] **27.5 O passeio** — `6fe03fb`, 2026-12-28 (grande: contrato entre sistemas · Opus, worker · high · trilha A · revisão de risco)
   - Faz: o `FriendCrowd` assume os corpos da praça, das portas e do castelo. Os amigos andam, param, olham o castelo e sentam, sem atravessar nada.
   - Arquivos: `components/friend_walk/friend_crowd.gd` e `friend_steps.gd` (novos), `components/friend_npc/friend_npc.gd`, `components/game_portal/game_portal.gd`, `worlds/city/village/village_hall.gd`, `worlds/city/city.gd`.
   - Teste: `tests/check_friend_walk.gd` (novo): os 10 minutos simulados do "Pronto quando", a 4, 60 e 144 FPS. `tests/check_friend_crowd.gd` (novo): 0, 1, 17, 40 e 64 amigos, com e sem vila, nas três qualidades; a consulta que chega igual não recria nenhum corpo.
@@ -148,7 +148,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 27.9: A conversa em dupla e o ausente`
 
 **Parte 3: o que se lê neles**
-- [ ] **27.6 O rastro** (grande: visual e muitas portas · Opus, worker · high · trilha B)
+- [x] **27.6 O rastro** — `a80db09`, 2026-12-28 (grande: visual e muitas portas · Opus, worker · high · trilha B)
   - Faz: até 3 retratos emoldurados ao lado da porta, com o nome embaixo e "+N" se houver mais. Olhar para eles diz "Fulano e mais 2 jogaram aqui há pouco". Vale em todas as portas. Na estante do castelo, a frase vai no cartão do jogo.
   - Arquivos: `components/friend_trace/friend_trace.gd` (novo), `components/game_portal/game_portal.gd` (o ponto do rastro), `components/portal_shell/`, `worlds/city/city_building.gd`, `worlds/city/village/village_house.gd`, `components/library_shelf/library_shelf.gd`.
   - Teste: `tests/check_friend_trace.gd` (novo): 0, 1, 3 e 8 amigos; porta acesa e apagada; nas 24 casas e nos prédios, o retrato não bate em sacada, janela, lampião nem quina; o nome comprido cabe; sem foto, fica a inicial.
@@ -216,6 +216,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 
 - 2026-12-28: **a loja que falha é perguntada de novo no aviso seguinte** (27.2.1), depois da revisão de risco. Antes, a categoria de um jogo só voltava a ser pedida em 3 horas, e o amigo podia passear no lugar errado.
 - 2026-12-28: **dois postes da Fase 26 saíram de cima do lugar do amigo na porta,** e a vila na Alta ficou com 11 caixotes em vez de 16, porque eles desviam das paradas (27.4).
+- 2026-12-28: **anda no máximo um amigo a cada 8 m de rua** (27.5). Na praça dá três de cada vez; com oito dando a volta juntos, eles se trancavam. A volta da praça passou de 2,0 para 2,4 m de largura, para eles passarem por você.
+- 2026-12-28: **quem fica preso tem saída certa** (27.5): aos 5 s tenta outro caminho, e aos 14 s some aos poucos e reaparece na parada dele.
+- 2026-12-28: **os retratos do rastro ficam em coluna,** do lado da tabuleta, em 23 das 24 casas e nos prédios (27.6). O triângulo da foto aprovada só cabe numa casa: nas outras há uma janela a meio metro da porta.
 
 ## Decisões que esperam você
 Nenhuma.

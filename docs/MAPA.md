@@ -86,7 +86,10 @@
 - `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
 - `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
 - `components/friend_npc/friend_npc.gd` — Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
+- `components/friend_trace/friend_trace.gd` — O RASTRO (Fase 27.6): ao lado da porta de um jogo, os retratos de quem jogou aquilo há pouco.
+- `components/friend_walk/friend_crowd.gd` — O DONO DOS CORPOS DOS AMIGOS (Fase 27.5): onde cada amigo está agora, e para onde vai. A cidade
 - `components/friend_walk/friend_place.gd` — UM LUGAR POR ONDE OS AMIGOS PASSEIAM (Fase 27.4): onde se para e por onde se anda. São só
+- `components/friend_walk/friend_steps.gd` — A CONTA DO PASSO (Fase 27.5): qual é o próximo passo de quem passeia, sem bater em ninguém.
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
 - `components/game_portal/install_hold.gd` — SEGURAR E PARA INSTALAR (Fase 26.6; fora do portal desde a 26.10): a regra que a
