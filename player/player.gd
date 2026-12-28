@@ -230,6 +230,9 @@ var _camera_rest: Transform3D = Transform3D.IDENTITY
 var _bed: Node3D = null
 var _on_pillow: bool = false
 
+## A FICHA DE UM AMIGO aberta (Fase 27.8; null = nenhuma). Contrato: close().
+var _sheet: Node3D = null
+
 ## TERCEIRA PESSOA (veja as constantes ARM_*): o braço, a visão escolhida, o
 ## andamento da passagem (0 = primeira pessoa, 1 = terceira), o comprimento do
 ## braço para este lugar (fora ou dentro de casa), o comprimento de verdade
@@ -366,12 +369,15 @@ func _ready() -> void:
 	# Dormiu e acordou por qualquer outro caminho: ninguém volta de um jogo
 	# deitado, com o hub prestes a fechar.
 	HubWindow.woke_up.connect(_leave_bed_now)
+	# E ninguém volta de um jogo no meio de uma conversa. (Ao acordar, e não ao dormir: aí o
+	# mouse é do jogo.)
+	HubWindow.woke_up.connect(_close_sheet)
 	# Dormindo, nada aqui corre (o mundo está pausado): ao acordar, o gesto já acabou.
 	HubWindow.woke_up.connect(_drop_gesture)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if in_intro or _focus_screen != null:
+	if in_intro or _focus_screen != null or _sheet != null:
 		return
 	if event.is_action_pressed("toggle_view") and not event.is_echo():
 		if toggle_view():
@@ -859,11 +865,11 @@ func get_camera_finish() -> CameraFinish:
 
 
 ## Algum painel por cima do jogo (menu, busca, mapa, metrô) está aberto, ou o
-## jogador está usando uma tela 3D ou na cama? Cada painel confere isto antes de abrir:
-## só um de cada vez.
+## jogador está usando uma tela 3D, na cama ou com a ficha de um amigo? Cada painel
+## confere isto antes de abrir: só um de cada vez.
 func is_overlay_open() -> bool:
 	return _pause_menu.is_open() or _game_search.is_open() or _world_map.is_open() \
-			or _transit_panel.is_open() or _focus_screen != null or _bed != null
+			or _transit_panel.is_open() or _focus_screen != null or _bed != null or _sheet != null
 
 
 ## O ÚNICO lugar que decide se o HUD aparece: fora da abertura, sem foco numa
@@ -1049,9 +1055,9 @@ func retarget_travel(target: Transform3D) -> void:
 		_travel_target = target
 
 
-## Viajando, usando uma tela 3D ou na cama: o jogador não anda nem pula.
+## Viajando, usando uma tela 3D, na cama ou com uma ficha aberta: o jogador não anda nem pula.
 func _is_movement_locked() -> bool:
-	return _traveling or _focus_screen != null or _bed != null
+	return _traveling or _focus_screen != null or _bed != null or _sheet != null
 
 
 # --- Na cama (Fase 23.12) -------------------------------------------------------
@@ -1111,6 +1117,36 @@ func end_rest(stand: Vector3) -> void:
 func _leave_bed_now() -> void:
 	if _bed != null:
 		_bed.call("cancel_now")
+
+
+# --- A ficha de um amigo (Fase 27.8) ---------------------------------------------
+
+## A ficha pede o jogador: ele para, o mouse aparece, e o HUD e os painéis saem do caminho
+## (is_overlay_open). A câmera não se mexe. Devolve se deu.
+func start_sheet(sheet: Node3D) -> bool:
+	if not _can_interact() or not is_view_settled():
+		return false
+	_sheet = sheet
+	_reset_interact_hold()
+	velocity = Vector3(0.0, velocity.y, 0.0)
+	_update_hud_visibility()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	return true
+
+
+## A ficha fechou: o jogador ganha tudo de volta.
+func end_sheet(sheet: Node3D) -> void:
+	if _sheet != sheet:
+		return
+	_sheet = null
+	_update_hud_visibility()
+	if not HubWindow.is_sleeping:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _close_sheet() -> void:
+	if _sheet != null:
+		_sheet.call("close")
 
 
 ## O som do lençol (o pano do pulo), ao sentar e ao deitar.
@@ -1243,6 +1279,7 @@ func travel_to(target: Transform3D, message: String = "", fade_seconds: float = 
 	if _traveling:
 		return
 	_leave_bed_now()
+	_close_sheet()
 	_traveling = true
 	_travel_target = target
 	velocity = Vector3.ZERO
@@ -1262,7 +1299,7 @@ func _update_look_target() -> void:
 	var info := {}
 	# Com o foco numa tela, o cartão some (o raio continua preso à câmera).
 	var hit := _look_target()
-	if _focus_screen == null and _bed == null and hit != null:
+	if _focus_screen == null and _bed == null and _sheet == null and hit != null:
 		info = _find_look_info(hit)
 	if info != _current_look_info:
 		_current_look_info = info

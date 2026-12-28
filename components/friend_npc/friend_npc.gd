@@ -361,6 +361,37 @@ func get_look_label() -> String:
 	return "%s — %s" % [friend.name, friend.status_text()]
 
 
+# --- A ficha (Fase 27.8) ---------------------------------------------------------
+
+## O cartão do HUD. A ação só aparece quando dá para falar com ele.
+func get_look_info() -> Dictionary:
+	var info := {"title": friend.name, "detail": friend.status_text()}
+	if _can_talk():
+		info["action"] = "{interact} para falar"
+	return info
+
+
+## Abre a ficha dele (o Player chama, pelo contrato do E).
+func interact(player: Node) -> void:
+	if _can_talk():
+		FriendSheet3D.open(player as Player, self)
+
+
+## Perto (ele já olha para você), e aqui de vez, sem estar aparecendo nem sumindo.
+func _can_talk() -> bool:
+	return _watching and _shown and get_alpha() == 1.0
+
+
+## Com a ficha aberta, a plaquinha dá lugar a ela: diz a mesma coisa, e ficaria meio tapada.
+func hide_plate(on: bool) -> void:
+	_plate.shown = _shown and not on
+
+
+## A cor do estado, a mesma da plaquinha.
+func get_status_color() -> Color:
+	return _status_color()
+
+
 func _build_collision() -> void:
 	# Colisão: o jogador não atravessa o amigo (camada 1 = mundo; o raio da
 	# câmera também enxerga essa camada, então dá para "olhar" para ele).
