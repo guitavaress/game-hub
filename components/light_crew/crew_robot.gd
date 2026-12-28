@@ -515,7 +515,7 @@ func _move_to(target: Vector3, speed: float, delta: float, avoid: PackedVector3A
 			push += side.rotated(Vector3.UP, 0.8) * (other.y - gap)
 	_push = push.length()
 	var before := global_position
-	var step := global_position.move_toward(target, speed * delta) + push * minf(delta * 9.0, 1.0)
+	var step := global_position.move_toward(target, speed * delta) + push * minf(delta * 12.0, 1.0)
 	if not on_path:
 		var behind := limit.distance_to(step)
 		if behind < 0.0:

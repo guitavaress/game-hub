@@ -184,6 +184,11 @@ func is_strolling() -> bool:
 	return _strolls
 
 
+## Está a caminho de algum lugar? Quem anda sai da frente dos outros sozinho (FriendSteps).
+func is_going() -> bool:
+	return _is_going
+
+
 ## Para onde (rad, no mundo) a figura está virada. O nó passa a olhar para lá, e quem o leva
 ## continua daí: sair andando depois de olhar para alguém não dá um tranco.
 func take_turn() -> float:

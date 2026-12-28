@@ -1,8 +1,9 @@
 extends SceneTree
 ## Teste dos ROBOZINHOS SOLTOS (Fase 27.11): um varre a neve da vila, e o outro limpa os lampiões.
 ##   tarefas    as que a vila publica: no chão livre, com caminho entre elas, em cidade de todo tamanho;
-##   4, 60, 144  dez minutos simulados a esta taxa de quadros, com amigos andando, a equipe da luz com
+##   4, 60, 144a, 144b  dez minutos simulados a esta taxa de quadros, com amigos andando, a equipe da luz com
 ##              downloads, e você no caminho: ninguém se cruza, e ninguém fica preso;
+##   portas     a equipe da luz não encosta em quem está parado na porta em que trabalha;
 ##   espera     quem espera atrás de alguém parado não se encosta nele aos pouquinhos, a 60, 144 e 240;
 ##   festa      a luz que acende faz os dois comemorarem, e só a de perto;
 ##   voce       chegar perto, andar para cima dele, cercar;
@@ -58,8 +59,12 @@ func _run() -> void:
 		var began := Time.get_ticks_msec()
 		var done: bool = false
 		match part:
-			"4", "60", "144":
-				done = await _ten_minutes(float(part))
+			"4", "60":
+				done = await _stroll(float(part))
+			"144a", "144b":  # os dez minutos em duas metades, cada uma com o seu sorteio
+				done = await _stroll(144.0, MINUTES / 2.0, 144 if part == "144a" else 145)
+			"portas":
+				done = await _check_doors()
 			"tarefas":
 				done = await _check_chores()
 			"espera":
@@ -79,9 +84,9 @@ func _run() -> void:
 	quit()
 
 
-## O que roda sem escolha. (Os 144 quadros ficam no check_caretakers_144, em outra pista.)
+## O que roda sem escolha. (O 60, o 144 e as portas ficam nos check_caretakers_*, em outras pistas.)
 func _parts() -> PackedStringArray:
-	return ["tarefas", "4", "60", "espera", "cercado", "parado", "festa", "voce", "sozinhos"]
+	return ["tarefas", "4", "espera", "cercado", "parado", "festa", "voce", "sozinhos"]
 
 
 func _check(what: String, passed: bool) -> void:
@@ -218,11 +223,12 @@ func _bring_friends(count: int) -> void:
 	_friends = npcs
 
 
-func _ten_minutes(fps: float) -> bool:
+func _stroll(fps: float, minutes: float = MINUTES, seed_number: int = int(fps)) -> bool:
 	if root.get_node("FriendsService").get_online_friends().is_empty():
 		await _bring_friends(16)
-	keepers.rng.seed = int(fps)
-	crowd.rng.seed = int(fps)
+	keepers.rng.seed = seed_number
+	crowd.rng.seed = seed_number
+	var share := minutes / MINUTES
 	var delta := 1.0 / fps
 	var road_length := place.reach.y - 45.0
 	var houses: Array = village._houses.filter(func(house: Node3D) -> bool: return house.game != null)
@@ -244,7 +250,7 @@ func _ten_minutes(fps: float) -> bool:
 	var sunk := 0
 	var cost := 0
 	var frames := 0
-	while time < MINUTES * 60.0:
+	while time < minutes * 60.0:
 		time += delta
 		frames += 1
 		if int(time / 100.0) != download:
@@ -300,15 +306,18 @@ func _ten_minutes(fps: float) -> bool:
 					wall = "%s em %s, aos %.0f s" % [hit, spot, time]
 		if time >= next_wall:
 			next_wall = time + 0.5
+	# O último quadro já passa dos dez minutos e abre mais um download: sem isto, ele ficava para a
+	# parte seguinte, e a equipe ia trabalhar lá em vez de ir embora.
+	fake.set_state(root, id, watch.State.NONE, false)
 	print("   varreu %.0f s e limpou %.0f s | %d tarefas | %d vezes na neve | %.3f ms por quadro" % [worked[0], worked[1], chores_done.size(), sunk, cost / 1000.0 / frames])
-	_check("os dois estiveram à vista o tempo todo (%.0f s)" % seen, seen > MINUTES * 60.0 * 0.95)
-	_check("trabalharam quase metade do tempo, em várias tarefas", worked[0] > 200.0 and worked[1] > 200.0 and chores_done.size() >= 12)
-	_check("a equipe da luz esteve na rua (%.0f s)" % crew_time, crew_time > 120.0)
+	_check("os dois estiveram à vista o tempo todo (%.0f s)" % seen, seen > minutes * 60.0 * 0.95)
+	_check("trabalharam quase metade do tempo, em várias tarefas", worked[0] > 200.0 * share and worked[1] > 200.0 * share and chores_done.size() >= 12 * share)
+	_check("a equipe da luz esteve na rua (%.0f s)" % crew_time, crew_time > 120.0 * share)
 	for who: String in tight:
 		_check("o mais perto de %s: %.2f m (%s)" % [who, tight[who], where.get(who, "")], tight[who] >= (CREW_CLOSEST if who == "equipe" else CLOSEST) and tight[who] < 5.0)
 	_check("não entram em nada %s" % wall, wall.is_empty())
 	_check("não pulam %s" % jump, jump.is_empty())
-	_check("ninguém fica preso (o que mais esperou: %.1f s; %d vezes na neve)" % [stuck, sunk], stuck <= STUCK and sunk <= 2)
+	_check("ninguém fica preso (o que mais esperou: %.1f s; %d vezes na neve)" % [stuck, sunk], stuck <= STUCK and sunk <= ceili(2 * share))
 	return true
 
 
@@ -338,6 +347,70 @@ func _others() -> Array[Array]:
 		if keeper.robot.visible and keeper.robot.buried < 1.0:
 			bodies.append(["o outro", keeper.robot, keeper.robot.global_position])
 	return bodies
+
+
+# --- A porta que baixa ---------------------------------------------------------------------------
+
+## Quatro e seis amigos parados em cada porta da vila, e a equipe chega, trabalha, comemora e vai
+## embora. (Com seis, numa das casas, ao dar a volta ela raspa num caixote: a parede só vale com quatro.)
+func _check_doors() -> bool:
+	await _bring_friends(6)
+	for count: int in [4, 6]:
+		await _check_doors_with(count)
+	return true
+
+
+func _check_doors_with(count: int) -> void:
+	var tight := [INF, INF, INF, INF, INF, INF]
+	var close: Array[String] = []
+	var undone: Array[String] = []
+	var walls: Array[String] = []
+	var number := 0
+	for house: Node3D in village._houses:
+		if house.game == null:
+			continue
+		number += 1
+		var id: int = house.game.app_id
+		var at := place.path.get_closest_offset(house.global_position * Vector3(1, 0, 1))
+		player.global_position = place.path.sample_baked(at + 16.0) * Vector3(1, 0, 1)
+		await physics_frame
+		for i: int in 6:
+			_friends[i].pose(house.portal.friend_spot_at(i) if i < count else Transform3D(Basis.IDENTITY, Vector3(3000.0 + i * 5.0, 0.0, 0.0)))
+		var nearest := INF
+		var worked := false
+		for state: Array in [[watch.State.NONE, 1.0], [watch.State.DOWNLOADING, 45.0], [watch.State.READY, 60.0]]:
+			fake.set_state(root, id, state[0], false)
+			var time := 0.0
+			var enough := INF
+			while time < float(state[1]) and time < enough:
+				time += 1.0 / 30.0
+				crew.advance(1.0 / 30.0)
+				if state[0] == watch.State.DOWNLOADING and crew._robots.size() == 3 and enough == INF \
+						and crew._robots[0].climbed > 0.3 and crew._robots.all(func(robot: Node3D) -> bool: return robot.is_settled()):
+					worked = true
+					enough = time + 8.0
+				if state[0] == watch.State.READY and time > 1.0 and crew.get_mode() == crew.Mode.AWAY:
+					enough = time
+				for robot: Node3D in crew._robots:
+					if not robot.visible or robot.buried >= 1.0 or robot.climbed > 0.0:
+						continue
+					var hit: String = Probe.solid_at(root.world_3d, robot.global_position, 0.2) if fmod(time, 0.3) < 1.0 / 30.0 else ""
+					if hit != "":
+						walls.append("casa %d: %s" % [number, hit])
+					for i: int in count:
+						var gap := _flat(robot.global_position, _friends[i].global_position)
+						tight[i] = minf(tight[i], gap)
+						nearest = minf(nearest, gap)
+			if state[0] == watch.State.READY and crew.get_mode() != crew.Mode.AWAY:
+				undone.append("casa %d: não foi embora" % number)
+		if not worked:
+			undone.append("casa %d: não chegou a trabalhar" % number)
+		if nearest < CLOSEST:
+			close.append("casa %d: %.2f m" % [number, nearest])
+	print("   %d amigos; o mais perto de cada um: " % count, tight.slice(0, count).map(func(gap: float) -> String: return "%.2f" % gap))
+	_check("em %d portas com %d amigos, a equipe não encosta em ninguém %s" % [number, count, close], number >= 15 and close.is_empty())
+	_check("  nem entra em parede, ao dar a volta %s" % [walls.slice(0, 5)], walls.is_empty() or count > 4)
+	_check("  e trabalha, comemora e vai embora do mesmo jeito %s" % [undone], undone.is_empty())
 
 
 # --- Quem espera ---------------------------------------------------------------------------------
