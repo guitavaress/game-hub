@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** eles passeiam, vão até a porta do jogo, têm a ficha, aparecem no mapa e na busca e conversam em dupla, e os dois robozinhos cuidam da vila (27.1 a 27.11). Em andamento: o acabamento e a medida (27.12).
+- **Agora:** eles passeiam, vão até a porta do jogo, têm a ficha, aparecem no mapa e na busca e conversam em dupla, e os dois robozinhos cuidam da vila (27.1 a 27.11). A 27.12 (o acabamento e a medida) está **pausada** desde 2026-12-28, a pedido do dono, com o código pela metade guardado na branch. Falta provar que a caminhada da cidade perde no máximo 5%. Depois dela, só o fim da fase (27.13).
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
