@@ -16,11 +16,12 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 | Planejar uma fase, arquitetura | Opus, no modo plano | high | sessão nova |
 | Coordenar a fase | Opus | medium | uma sessão por fase; nova quando ficar longa |
 | Subetapa grande | Opus | high | worker próprio |
-| Subetapa pequena | Sonnet | medium | worker ou subagente da coordenadora |
+| Subetapa pequena | Sonnet | medium | worker |
 | Revisão de risco (só nas grandes de risco) | um segundo Opus, só de leitura, sem o contexto de quem escreveu | high | worker próprio, depois da entrega |
+| Pesquisa de escopo fechado | Sonnet | medium | worker só de leitura |
 | Revisão visual com capturas | Opus | medium | a da coordenadora |
-| Explorar e ler | subagente Explore, com o Haiku | low | a da coordenadora |
-| Rodar e relatar testes, texto mecânico | Haiku, como subagente | low | a da coordenadora |
+| Explorar e ler | Haiku | low | worker só de leitura (fora do Orca, o subagente Explore) |
+| Rodar e relatar testes, texto mecânico | Haiku | low | worker (fora do Orca, um subagente) |
 
 - O Haiku fica com o que não pede julgamento: shader, geometria, integração, revisão visual, arquitetura, `.tres` e revisão de risco vão para o Opus. Ele edita só texto que nenhum outro agente esteja mexendo, e quem o chamou confere o que ele entrega.
 - `xhigh`/`max` servem só a um bloqueio isolado, com hipótese e reprodução. Dois erros iguais pedem replanejamento, e não mais esforço.
