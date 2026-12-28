@@ -1,6 +1,6 @@
 # Fase 27: Amigos vivos
 
-**Status:** em planejamento. As decisões saíram da entrevista de 2026-12-27 (duas rodadas).
+**Status:** em andamento. O dono aprovou o plano no `/goal` de 2026-12-27. As decisões saíram da entrevista do mesmo dia (duas rodadas).
 **Branch:** `fase-27`, criada de `docs/proximas-fases` em `a21ed19`.
 
 ## Para o dono (até 10 linhas)
@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** o plano espera o seu sim. Nenhum código do hub foi escrito.
+- **Agora:** a parte 1, o corpo de verdade e os dados (27.1 a 27.3).
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
