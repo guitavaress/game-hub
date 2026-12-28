@@ -7,7 +7,7 @@ extends SceneTree
 ##   - tirar devolve exatamente o original, que nunca é tocado;
 ##   - a cabeça escondida (1ª pessoa) troca a malha, e o acabamento vai junto;
 ##   - trocar de avatar, de cor e de qualidade com o acabamento posto;
-##   - a cópia da sombra fica sem acabamento, e o holograma continua por cima;
+##   - a cópia da sombra fica sem acabamento, e o amigo usa o dele;
 ##   - o piscar e a boca continuam, e a luz da voz não briga com o acabamento; os dois corpos do jogador recebem o mesmo.
 ## A imagem (o brilho, o espelho, a linha) se confere por captura.
 
@@ -43,7 +43,7 @@ func _run() -> void:
 	await _check_head()
 	await _check_swap()
 	await _check_quality()
-	await _check_shadow_and_hologram()
+	await _check_shadow_and_friend()
 	await _check_face()
 	await _check_goodbye()
 	await _check_player()
@@ -199,8 +199,8 @@ func _check_quality() -> void:
 	body.free()
 
 
-func _check_shadow_and_hologram() -> void:
-	print("== a sombra e o holograma ==")
+func _check_shadow_and_friend() -> void:
+	print("== a sombra e o amigo ==")
 	for id: String in [PATCHED, "human"]:
 		var body := await _body(id, 4)
 		body.set_shadow_twin_layers(1)
@@ -209,15 +209,6 @@ func _check_shadow_and_hologram() -> void:
 				return twin.get_surface_override_material(i) == null)
 		_check("%s: a cópia da sombra não tem acabamento" % id, bare)
 		body.free()
-	var hologram := StandardMaterial3D.new()
-	for id: String in [PATCHED, "human"]:
-		var friend := AvatarBody.new()
-		friend.spec = _spec(id, 2)
-		friend.overlay_material = hologram
-		root.add_child(friend)
-		await _arrive(friend)
-		_check("%s: o holograma fica por cima do acabamento" % id, friend.get_meshes()[0].material_overlay == hologram and _wears(friend, 2))
-		friend.free()
 	await _check_friend()
 
 
@@ -234,10 +225,9 @@ func _check_friend() -> void:
 	for finish: int in [2, 4, 1, 0]:
 		avatars._friends[WHO] = _spec(PATCHED, finish).to_dict()
 		avatars.friend_changed.emit(WHO)
-		var over: Array = npc._body.get_meshes().map(func(mesh: MeshInstance3D) -> bool:
-			return mesh.material_overlay is ShaderMaterial and (mesh.material_overlay as ShaderMaterial).shader == npc.HOLOGRAM_SHADER)
-		_check("amigo com %s: ainda é holograma, com o acabamento por baixo" % AvatarFinish.NAMES[finish],
-				not over.has(false) and (_wears(npc._body, finish) if finish != 0 else _bare(npc._body)))
+		var clear: bool = npc._body.get_meshes().all(func(mesh: MeshInstance3D) -> bool: return mesh.material_overlay == null)
+		_check("amigo com %s: é o que se vê, sem nada por cima" % AvatarFinish.NAMES[finish],
+				clear and (_wears(npc._body, finish) if finish != 0 else _bare(npc._body)))
 	avatars._friends.erase(WHO)
 	npc.free()
 
@@ -299,7 +289,7 @@ func _check_goodbye() -> void:
 			body = await _body(id, finish)
 			body.free()
 			await process_frame
-			# Trocar de modelo com a malha de antes ainda por atualizar (o holograma e o sumir mexem nela).
+			# Trocar de modelo com a malha de antes ainda por atualizar (o sumir mexe nela).
 			body = await _body(id, finish)
 			body.get_meshes()[0].transparency = 0.5
 			body.apply_spec(_spec("human" if id != "human" else VISOR, finish))

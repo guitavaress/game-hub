@@ -13,7 +13,7 @@ extends Node3D
 ## Nós filhos (veja game_portal.tscn):
 ##   EntryArea   : a "porta". Ficar dentro dela por enter_time segundos abre o jogo.
 ##   LookArea    : alvo do raio da câmera; olhar para ela mostra o nome no HUD.
-##   FriendSpot  : onde NPCs de amigos vão aparecer (fase 5).
+##   FriendSpot  : onde os amigos aparecem (com os pés no piso, floor_top).
 ##   ReturnPoint : onde o jogador reaparece quando o jogo fecha.
 ##
 ## A PORTA QUE INSTALA (Fase 26.6): com "installable" ligado, a porta também serve a
@@ -46,6 +46,8 @@ enum State {
 @export var entry_size: Vector3 = Vector3(2.0, 2.6, 1.2)
 ## Tamanho da área "olhável" (largura, altura, profundidade), em metros.
 @export var look_size: Vector3 = Vector3(3.0, 3.5, 1.0)
+## A altura do piso em frente à porta (m): é onde pisam os amigos.
+@export var floor_top: float = 0.0
 ## Esta porta aceita um jogo que não está no disco? Escolha antes de pôr na árvore.
 @export var installable: bool = false
 
@@ -61,7 +63,7 @@ const INSTALL_HOLD_SECONDS: float = InstallHold.SECONDS
 ## Onde a mão alcança a porta que instala: a altura de uma maçaneta (m).
 const HAND_SPOT: Vector3 = Vector3(0.0, 1.05, 0.0)
 
-## Sons (Kenney, CC0): rumor grave (diferente do zumbido dos hologramas) enquanto a tela escurece e "whoosh" ao entrar.
+## Sons (Kenney, CC0): rumor grave enquanto a tela escurece e "whoosh" ao entrar.
 const CHARGE_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/spaceEngineLow_000.ogg")
 const ENTER_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/doorOpen_000.ogg")
 ## Tom e volume do zumbido: do começo ao fim da espera na porta.
@@ -338,20 +340,13 @@ func _on_entry_body_exited(body: Node3D) -> void:
 
 ## Mostra, ao lado da porta, os amigos que estão jogando este jogo agora.
 func _update_friends() -> void:
-	for npc in _friend_npcs:
-		npc.queue_free()
-	_friend_npcs.clear()
-	if app_id <= 0:
-		return
-
-	var friends := FriendsService.get_friends_playing(app_id)
-	for i in friends.size():
-		var npc := FriendNpc.new()
-		npc.friend = friends[i]
-		npc.show_game_name = false  # a placa do prédio já diz qual é o jogo
-		npc.position = _friend_slot(i)
-		add_child(npc)
-		_friend_npcs.append(npc)
+	var friends: Array[SteamFriend] = []
+	if app_id > 0:
+		friends = FriendsService.get_friends_playing(app_id)
+	_friend_npcs = FriendNpc.refresh(self, _friend_npcs, friends)
+	for i in _friend_npcs.size():
+		_friend_npcs[i].show_game_name = false  # a placa do prédio já diz qual é o jogo
+		_friend_npcs[i].position = _friend_slot(i)
 
 
 ## Posição do amigo número "index": o primeiro no FriendSpot, os outros se
@@ -362,7 +357,7 @@ func _friend_slot(index: int) -> Vector3:
 	var side := 1.0 if in_row % 2 == 0 else -1.0
 	var step := floori(in_row / 2.0)
 	var base := friend_spot.position
-	return Vector3(side * (absf(base.x) + step * FRIEND_SPACING), base.y, base.z + row * FRIEND_SPACING)
+	return Vector3(side * (absf(base.x) + step * FRIEND_SPACING), floor_top, base.z + row * FRIEND_SPACING)
 
 
 ## Cada portal ganha formas de colisão próprias com os tamanhos exportados.

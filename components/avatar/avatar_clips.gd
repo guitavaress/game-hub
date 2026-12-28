@@ -45,9 +45,9 @@ const DANCE_2: StringName = &"Dance2"
 ## speed x cycle é quanto o corpo anda por volta (stride).
 const CLIPS: Dictionary[StringName, Dictionary] = {
 	IDLE: {"use": "parado", "loop": true},
-	IDLE_SUBTLE: {"use": "parado, quase imóvel (hologramas)", "loop": true},
-	IDLE_FOLD_ARMS: {"use": "parado, de braços cruzados (hologramas)", "loop": true},
-	IDLE_LISTENING: {"use": "parado, com a mão na cintura (hologramas)", "loop": true},
+	IDLE_SUBTLE: {"use": "parado, quase imóvel (amigos)", "loop": true},
+	IDLE_FOLD_ARMS: {"use": "parado, de braços cruzados (amigos)", "loop": true},
+	IDLE_LISTENING: {"use": "parado, com a mão na cintura (amigos)", "loop": true},
 	TALK: {"use": "conversa parado", "loop": true},
 	WALK: {"use": "andar", "loop": true, "speed": 1.67, "cycle": 1.0333,
 			"left": [0.806, 0.516], "right": [0.290, 0.548]},

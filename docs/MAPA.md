@@ -63,6 +63,7 @@
 - `components/avatar/avatar_builder.gd` — O MONTADOR (Fase 25.14): a receita de uma pessoa (o corpo e os números do AvatarSpec.PARTS)
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
 - `components/avatar/avatar_face.gd` — O ROSTO (Fase 25.5): pisca sozinho e mexe a boca com a voz (set_voice_level). As formas de
+- `components/avatar/avatar_fade.gd` — APARECER E SUMIR AOS POUCOS: a opacidade de um corpo inteiro. A visita (RemoteAvatar) e o
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
 - `components/avatar/avatar_finish.gd` — OS ACABAMENTOS de um avatar (Fase 25.10): neon, ouro, argila e contorno de desenho, por
 - `components/avatar/avatar_gestures.gd` — OS GESTOS (Fase 24.11): a tabela, que a roda, o corpo e a rede leem, e o gesto que UM
@@ -82,7 +83,7 @@
 - `components/desk_monitor_3d/desk_monitor_view.gd` — O CONTEÚDO de um monitor da mesa (Fase 14.19, 14.28): desenha a imagem da
 - `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
 - `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
-- `components/friend_npc/friend_npc.gd` — Um amigo da Steam "em pessoa", como HOLOGRAMA: o personagem dele (25.8), com as
+- `components/friend_npc/friend_npc.gd` — Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
 - `components/game_portal/install_hold.gd` — SEGURAR E PARA INSTALAR (Fase 26.6; fora do portal desde a 26.10): a regra que a

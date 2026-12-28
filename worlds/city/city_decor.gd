@@ -10,6 +10,9 @@ extends RefCounted
 ## abaixo de 1 m o "low-poly" não aparece).
 ## Uso:  CityDecor.add_park(self, lote)  — cada função acrescenta nós ao "parent".
 
+## O topo do piso da praça: é onde pisam os amigos.
+const PLAZA_TOP: float = 0.045
+
 const AMBIENTCG: String = "res://assets/ambientcg/"
 
 ## Emissão de TODO o néon da cidade (faixas, moldura da porta, letreiros):
@@ -289,7 +292,7 @@ static func add_plaza(parent: Node3D, loose_corner: Vector2 = Vector2.ZERO) -> N
 	# repete a cada 4 m, o dobro da calçada: a repetição quase não aparece).
 	add_pad(parent, Vector3.ZERO, Vector2(size, size), pbr_material("Tiles141", 3.0, Color(0.5, 0.5, 0.49)), 0.04)
 	var inner := size - PLAZA_BORDER * 2.0
-	add_pad(parent, Vector3.ZERO, Vector2(inner, inner), pbr_material("Tiles139", 4.0, Color(0.6, 0.64, 0.72)), 0.045)
+	add_pad(parent, Vector3.ZERO, Vector2(inner, inner), pbr_material("Tiles139", 4.0, Color(0.6, 0.64, 0.72)), PLAZA_TOP)
 
 	# Chafariz: uma bacia (cilindro MENOS um cilindro menor) com água dentro.
 	var basin := CSGCylinder3D.new()

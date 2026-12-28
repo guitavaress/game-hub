@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
 ## para a frente, com limite de ângulo e de velocidade. É a peça "Look" da ordem dos
 ## modificadores: vem depois do quadril e das pernas, que ela não mexe. O AvatarBody cria
-## (look_at_point, look_ahead); serve também ao corpo que nunca anda (o holograma).
+## (look_at_point, look_ahead); serve também ao corpo que nunca anda (o amigo parado).
 ##
 ## As contas (advance) correm mesmo com o corpo escondido; os ossos, só à vista. No corpo
 ## que nunca anda, elas param sozinhas quando a cabeça já voltou para a frente (active).

@@ -60,9 +60,6 @@ func _run() -> void:
 	_check("a câmera avança um pouco", player._camera_feel.get_offset().length() > 0.001)
 	_check("o vão acende (o sinal chegou à casca)", building._charge_ratio > 0.2
 		and building._door_glow_material.emission_energy_multiplier > building.DOOR_GLOW_ENERGY * 1.3)
-	var hum: String = load("res://components/friend_npc/friend_npc.gd").HUM_SOUND.resource_path
-	_check("o som da carga não é o dos hologramas", portal._charge_sound.stream.resource_path != hum
-		and portal.CHARGE_SOUND.resource_path != hum)
 
 	print("\n== recuando (cancela) ==")
 	player.global_position = outside

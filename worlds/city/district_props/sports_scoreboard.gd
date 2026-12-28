@@ -245,7 +245,7 @@ func _build_start_line(pivot: Node3D) -> void:
 	_line.size = Vector3(LINE_SIZE.x, 1.0, LINE_SIZE.y)
 	_line.albedo_mix = 1.0
 	_line.normal_fade = 0.9  # só no chão (os postes não ganham xadrez)
-	_line.cull_mask = 1      # só o mundo (não os hologramas)
+	_line.cull_mask = 1      # só o mundo (camada 1)
 	_line.position = Vector3(0.0, 0.3, 0.0)
 	pivot.add_child(_line)
 

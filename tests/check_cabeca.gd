@@ -4,7 +4,7 @@ extends SceneTree
 ##   - o olhar do corpo (look_at_point): a cabeça aponta para o ponto dentro do limite, não
 ##     passa dele nem da velocidade máxima, igual a 30, 60 e 144 quadros; o tronco vai em
 ##     parte; o ponto nas costas não a faz trocar de lado; look_ahead() volta; serve ao
-##     corpo que nunca anda (o holograma); na cama, nada vira;
+##     corpo que nunca anda (o amigo parado); na cama, nada vira;
 ##   - no jogador: a cabeça do corpo inteiro (a 3ª pessoa, o espelho e a sombra) segue a
 ##     mira, para os lados e na altura; parado, só ela e o tronco viram;
 ##   - a câmera da 1ª pessoa: andando, segue a cabeça com o teto por eixo, e o ponto olhado
@@ -184,7 +184,7 @@ func _check_others() -> void:
 	still.play_idle()
 	for i in 5:
 		await process_frame
-	_check("o holograma que ninguém manda olhar não paga nada", not still.is_processing()
+	_check("o corpo parado que ninguém manda olhar não paga nada", not still.is_processing()
 			and still.get_skeleton().get_node_or_null("Look") == null)
 	var watch := Passo.Walker.new(root, "régua")
 	watch.skeleton.skeleton_updated.disconnect(watch._measure)

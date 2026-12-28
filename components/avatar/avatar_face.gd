@@ -6,8 +6,8 @@ extends Timer
 ##
 ## A voz que é LUZ (Fase 25.6): quem o catálogo diz (AvatarCharacter.voice_light) acende essa
 ## parte da pintura, no lugar da boca. O material é dividido entre os corpos: quem fala ganha uma
-## cópia só dele, que sai quando a voz acaba. Com outro material na malha (um holograma, um
-## acabamento) ou sem cabeça, não acende, e não é erro.
+## cópia só dele, que sai quando a voz acaba. Com outro material na malha (um acabamento) ou sem
+## cabeça, não acende, e não é erro.
 ##
 ## A espera entre duas piscadas é o próprio Timer: nela o rosto não roda código nenhum. Na
 ## hora de piscar, ele pergunta se alguém o vê; longe ou fora da câmera, só marca a próxima.

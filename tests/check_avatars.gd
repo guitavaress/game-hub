@@ -7,7 +7,7 @@ extends SceneTree
 ##   - Avatars: a fila e os amigos num arquivo à parte, com JSON estragado, grande demais ou
 ##     cortado no meio da troca; só guarda quem é amigo;
 ##   - AvatarBody: trocar de modelo não perde nada (modificadores, cabeça, sombra, camadas,
-##     holograma, cama, gesto, fase do passo), não deixa nó sobrando e só vale o último pedido;
+##     transparência, cama, gesto, fase do passo), não deixa nó sobrando e só vale o último pedido;
 ##   - PlayerAvatar: os dois corpos trocam no mesmo quadro.
 ## Guarda o config.cfg e devolve no fim. Os arquivos do Avatars ficam numa pasta só do teste.
 
@@ -608,7 +608,7 @@ func _check_files() -> void:
 	_clean_folder()
 
 
-## O SORTEIO do holograma (25.8): sem encontro, o amigo é um personagem da galeria.
+## O SORTEIO do amigo (25.8): sem encontro, o amigo é um personagem da galeria.
 func _check_lottery() -> void:
 	print("== o sorteio ==")
 	_clean_folder()
@@ -906,14 +906,13 @@ func _pose_of(first: String, second: String, start: Callable) -> Array[Vector3]:
 	return pose
 
 
-## O corpo que nunca anda, com o material de holograma.
+## O corpo que nunca anda, sem sombra e meio transparente (o amigo que chega).
 func _check_swap_still() -> void:
-	print("== trocar um holograma ==")
-	var glow := StandardMaterial3D.new()
+	print("== trocar o corpo que nunca anda ==")
 	var body := AvatarBody.new()
 	body.cast_shadows = false
-	body.overlay_material = glow
 	root.add_child(body)
+	body.set_transparency(0.4)
 	body.play_idle(0.5)
 	var player := body.get_animation_player()
 	var at := player.current_animation_position
@@ -923,8 +922,8 @@ func _check_swap_still() -> void:
 	await _arrive(body)
 	await process_frame
 	var mesh := body.get_meshes()[0]
-	_check("o material do holograma segue por cima", body._shown.key == ASTRONAUT
-			and mesh.material_overlay == glow and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_check("o modelo novo herda a transparência e a sombra", body._shown.key == ASTRONAUT
+			and is_equal_approx(mesh.transparency, 0.4) and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_check("a mesma animação, no mesmo ponto (%.2f -> %.2f), e ela mexe o esqueleto novo" % [at, seen[0]], body.get_animation_player() == player
 			and player.current_animation == AvatarBody.IDLE_ANIMATION and seen[0] >= at and seen[0] < at + 1.0
 			and _bone(body, AvatarClips.LEFT_HAND).y < _bone(body, AvatarClips.LEFT_UPPER_ARM).y - 0.2)

@@ -1789,24 +1789,14 @@ func _build_clock_tower() -> void:
 ## aqui) ficam em volta do chafariz. Quem joga aparece na porta do jogo, mesmo apagada, ou ao
 ## lado da estante do castelo.
 func _update_plaza_friends() -> void:
-	for npc in _plaza_friends:
-		npc.queue_free()
-	_plaza_friends.clear()
-
-	var plaza_friends: Array[SteamFriend] = []
-	for friend in FriendsService.get_online_friends():
-		var at_a_portal := friend.game_id > 0 and GameLauncher.has_door(friend.game_id)
-		if not at_a_portal:
-			plaza_friends.append(friend)
-
-	for i in plaza_friends.size():
-		var npc := FriendNpc.new()
-		npc.friend = plaza_friends[i]
-		npc.position = _plaza_friend_position(i, plaza_friends.size())
+	var here: Array[SteamFriend] = FriendsService.get_online_friends().filter(func(friend: SteamFriend) -> bool:
+			return friend.game_id <= 0 or not GameLauncher.has_door(friend.game_id))
+	_plaza_friends = FriendNpc.refresh(self, _plaza_friends, here)
+	for i in here.size():
+		var npc := _plaza_friends[i]
+		npc.position = _plaza_friend_position(i, here.size())
 		# Virado para o chafariz, como quem conversa em roda (o personagem olha para +Z).
 		npc.rotation.y = atan2(-npc.position.x, -npc.position.z)
-		add_child(npc)
-		_plaza_friends.append(npc)
 
 
 ## Posição do amigo número "index" em volta do chafariz. O primeiro fica ao
@@ -1824,12 +1814,12 @@ func _plaza_friend_position(index: int, total: int) -> Vector3:
 	var steps_from_north := ceili(in_ring / 2.0) * (1 if in_ring % 2 == 1 else -1)
 	var angle := steps_from_north * step
 	var radius := PLAZA_FRIEND_RADIUS + ring * PLAZA_FRIEND_RING_STEP
-	var spot := Vector3(sin(angle) * radius, 0.0, -cos(angle) * radius)
+	var spot := Vector3(sin(angle) * radius, CityDecor.PLAZA_TOP, -cos(angle) * radius)
 	for attempt in 8:
 		if not _is_plaza_reserved(spot):
 			break
 		angle += PLAZA_FRIEND_CLEARANCE / radius  # ~2 m pela roda
-		spot = Vector3(sin(angle) * radius, 0.0, -cos(angle) * radius)
+		spot = Vector3(sin(angle) * radius, CityDecor.PLAZA_TOP, -cos(angle) * radius)
 	return spot
 
 

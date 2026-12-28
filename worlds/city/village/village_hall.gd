@@ -180,19 +180,13 @@ func _on_session_ended(app_id: int, source: Node, _success: bool, _message: Stri
 
 ## Quem está jogando um jogo da estante aparece ao lado dela, com o nome do jogo.
 func _update_friends() -> void:
-	for npc: FriendNpc in _friends:
-		npc.queue_free()
-	_friends.clear()
 	if _shelf == null:
 		return
-	for friend: SteamFriend in FriendsService.get_online_friends():
-		if friend.game_id <= 0 or not has_game(friend.game_id):
-			continue
-		var npc := FriendNpc.new()
-		npc.friend = friend
-		npc.transform = _shelf.transform * Transform3D(Basis.IDENTITY, _friend_slot(_friends.size()))
-		add_child(npc)
-		_friends.append(npc)
+	var here: Array[SteamFriend] = FriendsService.get_online_friends().filter(func(friend: SteamFriend) -> bool:
+			return friend.game_id > 0 and has_game(friend.game_id))
+	_friends = FriendNpc.refresh(self, _friends, here)
+	for i in _friends.size():
+		_friends[i].transform = _shelf.transform * Transform3D(Basis.IDENTITY, _friend_slot(i))
 
 
 ## Um de cada lado, e depois para fora; a estante fica livre. Cheio, abre outra fileira.

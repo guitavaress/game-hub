@@ -329,7 +329,7 @@ func _add_mark(where: Vector3, direction: Vector3, color: Color) -> Decal:
 	mark.emission_energy = MARK_ENERGY
 	mark.modulate = Color(color, 0.0)
 	mark.albedo_mix = 1.0
-	mark.cull_mask = 1  # só o mundo (camada 1), não os hologramas
+	mark.cull_mask = 1  # só o mundo (camada 1)
 	add_child(mark)
 	mark.global_position = where + Vector3.UP * 0.5
 	mark.rotation.y = atan2(direction.x, direction.z)

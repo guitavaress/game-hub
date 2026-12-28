@@ -920,6 +920,14 @@ func _check_friends(city: Node, village: Node3D) -> void:
 		return [plaza, doors, hall]
 	_check("o que joga o da porta apagada está nela; o do castelo, no salão; o outro, na praça (%s)" % [spots.call()],
 			spots.call() == [[NOWHERE_ID], [dark.game.app_id], [homeless[0].app_id]])
+	# A consulta de 60 em 60 s traz a mesma lista: ninguém pisca (Fase 27.1).
+	var here: Array = get_nodes_in_group(&"friend_npc").filter(func(npc: Node) -> bool: return npc.friend in friends)
+	service._set_friends(friends)
+	_check("a mesma lista de novo: os mesmos três corpos, também no castelo", here.size() == 3
+			and get_nodes_in_group(&"friend_npc").filter(func(npc: Node) -> bool: return npc.friend in friends) == here)
+	var salon: Node = village.get_castle().get_hall()
+	_check("na porta da vila e no castelo, os pés no piso", here.all(func(npc: Node3D) -> bool: return is_equal_approx(npc.global_position.y,
+			salon.FLOOR_TOP if salon.is_ancestor_of(npc) else village.GROUND_TOP if village.is_ancestor_of(npc) else 0.045)))
 	_set_state(homeless[0].app_id, "DOWNLOADING")
 	_check("o jogo ganhou casa: o amigo sai do salão e vai para a porta (%s)" % [spots.call()],
 			spots.call()[0] == [NOWHERE_ID] and spots.call()[1].count(homeless[0].app_id) == 1

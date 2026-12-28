@@ -24,7 +24,7 @@ const BOX_FLOAT: float = 0.03
 const MAP_SCALE: float = 25.0
 const METAL_COLOR: Color = Color("1A1D22")
 const GRID_SHADER: Shader = preload("res://worlds/city/district_props/estrategia_grid.gdshader")
-const HOLOGRAM_SHADER: Shader = preload("res://components/friend_npc/hologram.gdshader")
+const HOLOGRAM_SHADER: Shader = preload("res://worlds/city/district_props/estrategia_holograma.gdshader")
 
 ## Os prédios e o quarteirão (a cidade preenche antes de adicionar).
 var buildings: Array[CityBuilding] = []

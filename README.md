@@ -6,7 +6,7 @@
 
 **Sua biblioteca Steam é um lugar. Entre para jogar.**
 
-Um launcher em forma de **mundo 3D em primeira ou terceira pessoa**, inspirado no PlayStation Home e feito em Godot. Você começa em casa, sai para uma cidade construída com os seus jogos e encontra os amigos como hologramas pelo caminho.
+Um launcher em forma de **mundo 3D em primeira ou terceira pessoa**, inspirado no PlayStation Home e feito em Godot. Você começa em casa, sai para uma cidade construída com os seus jogos e encontra os amigos pelo caminho.
 
 Cada jogo instalado tem uma porta, e os RPGs da sua conta têm uma vila inteira, instalados ou não. Entre, espere o anel da mira encher e o jogo abre pela Steam. O hub se minimiza; quando você fecha o jogo, volta ao mesmo lugar, com um resumo da sessão.
 
@@ -69,7 +69,7 @@ Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você jo
 
 ### Veja onde os amigos estão
 
-Com a integração opcional da Steam, amigos aparecem como **hologramas**, cada um com o seu personagem, na porta do jogo que estão jogando. Acima da cabeça vai uma plaquinha com a foto e o nome (dá para desligar em **Esc › Configurações › Amigos**). Depois de um encontro, o hub lembra o avatar que o amigo escolheu, e é com ele que o amigo aparece na praça. Quem está online sem jogar, ou num jogo que você não tem, fica na praça. Cada um tem o seu jeito de ficar parado, e, quando você chega perto, ele **se vira, olha e acena**.
+Com a integração opcional da Steam, amigos aparecem **em pessoa**, cada um com o seu personagem, na porta do jogo que estão jogando. Acima da cabeça vai uma plaquinha com a foto e o nome (dá para desligar em **Esc › Configurações › Amigos**). Depois de um encontro, o hub lembra o avatar que o amigo escolheu, e é com ele que o amigo aparece na praça. Quem está online sem jogar, ou num jogo que você não tem, fica na praça. Cada um tem o seu jeito de ficar parado, e, quando você chega perto, ele **se vira, olha e acena**.
 
 ### Receba um amigo em casa
 
@@ -107,7 +107,7 @@ O `LEIA-ME.txt` do pacote explica o primeiro uso e como apagar os dados. Em **Co
 | **Linux** | Testado no Omarchy, com Hyprland e Wayland, rodando pelo código. A Steam nativa é a opção testada; Flatpak ainda não foi conferido. |
 | **Mesa com apps dentro do mundo** | Recurso experimental só do Linux, com extensão nativa compilada à parte. O desenvolvimento do desktop virtual está em pausa. |
 
-O foco atual é **levar o mundo inteiro ao nível da vila do RPG**: os amigos da Steam passeando como hologramas, um centro novo e mais quatro lugares. As visitas pela internet vêm depois. O [roadmap](docs/ROADMAP.md) reúne o histórico, as próximas fases e as pendências de validação.
+O foco atual é **levar o mundo inteiro ao nível da vila do RPG**: os amigos da Steam passeando por ele, um centro novo e mais quatro lugares. As visitas pela internet vêm depois. O [roadmap](docs/ROADMAP.md) reúne o histórico, as próximas fases e as pendências de validação.
 
 ## Controles
 
@@ -159,7 +159,7 @@ Sem chave, o mural da casa mostra os passos para conectar. Aperte **E** nele par
 
 **Guarde a chave em segredo.** Ela fica apenas no `config.cfg`, na pasta de dados do usuário, fora do repositório. Não cole a chave em chats, relatos de problema ou commits. No menu, ela aparece mascarada.
 
-Os hologramas dependem da privacidade da Steam: **Lista de amigos** precisa estar pública para a consulta, e **Detalhes do jogo** para mostrar o que cada amigo joga. Amigos offline não aparecem.
+Os amigos no hub dependem da privacidade da Steam: **Lista de amigos** precisa estar pública para a consulta, e **Detalhes do jogo** para mostrar o que cada amigo joga. Amigos offline não aparecem.
 
 ## Rodar pelo código
 
@@ -188,7 +188,7 @@ A separação principal é simples: **os sistemas abrem jogos e acompanham sess�
 | `autoload/` | Biblioteca, capas, launcher, amigos e configurações |
 | `autoload/platform/` | Tudo o que depende de Windows ou Linux |
 | `profiles/` | Dados dos bairros, biomas, casas e avatares |
-| `components/` | Peças reutilizáveis: portais, hologramas, telas e portas de viagem |
+| `components/` | Peças reutilizáveis: portais, amigos, telas e portas de viagem |
 | `worlds/` | Casa, cidade e bioma da montanha |
 | `player/` e `ui/` | Primeira pessoa, HUD, mapas, busca e menus |
 | `tests/` e `tools/` | Testes, geração de assets, medição e empacotamento |
@@ -309,7 +309,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - **Ícone (Fase 18):** o símbolo casa-portal do estudo de marca do próprio Game Hub (versão flat), em `assets/brand/icone.svg`. É arte do projeto, sob a mesma licença **MIT** (`assets/brand/LICENSE.txt`).
 - **Fonte:** Barlow e Barlow Condensed, de Jeremy Tribby ([Google Fonts](https://github.com/google/fonts)), licença **SIL Open Font License 1.1**. O texto da licença está em `assets/fonts/barlow/OFL.txt`.
 - **Árvores (Fase 19.3; 19.7):** a árvore de rua, o pinheiro e a árvore da floresta são modelos do próprio projeto, feitos por script no Blender ([`tools/blender/gerar_arvore.py`](tools/blender/gerar_arvore.py)), em `assets/models/trees/` (**MIT**, como o resto do repositório). As fotos de longe saem desses modelos, por [`tools/make_tree_impostor.gd`](tools/make_tree_impostor.gd). Até a 19.2, as árvores eram fotos da `jacaranda_tree` e da `fir_sapling_medium` da [Poly Haven](https://polyhaven.com) (**CC0**).
-- **Avatar e hologramas dos amigos:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk) e regravado com o descanso em T (Fase 24.5). Detalhes em `assets/quaternius/LICENSE.txt`.
+- **O avatar Clássico:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk) e regravado com o descanso em T (Fase 24.5). Detalhes em `assets/quaternius/LICENSE.txt`.
 - **Personagens da galeria (Fase 25.3):** o "[Astronaut White Suit](https://stuffin3d.com/product/astronaut-white-suit)", da Stuffin3D, e 15 personagens da coleção [100Avatars](https://github.com/ToxSam/open-source-avatars) (Polygonal Mind e opensourceavatars.com): Astro Nacho, Cool Tiger, Bot Bunny, Good Knight, Urban TV, Mushroom Fairy, Yeti Dude, Megan The Fox, Cyberpal, Sport Mecha, Ghost Pumpking, Cute Saurus, Chill Penguin, Avocado e Skelly. Todos **CC0**, adaptados por [`tools/blender/avatar_vrm.py`](tools/blender/avatar_vrm.py). A ficha de cada um está em `assets/models/avatar/personagens/LICENSE.txt`.
 - **Peças do avatar montado (Fase 25.13):** o corpo, os rostos, os cabelos, as roupas e quase todos os calçados são do [MakeHuman](http://www.makehumancommunity.org) (Data Collection AB, Joel Palmius e Jonas Hauquier); a bota, a sapatilha e o sapato de pano são de MRT (toigo), da comunidade dele. O boné e o gorro são deste projeto. Todos **CC0**, adaptados por [`tools/blender/avatar_montar.py`](tools/blender/avatar_montar.py). A ficha de cada peça está em `assets/models/avatar/montar/LICENSE.txt`.
 - **Casas da vila (Fase 26.3):** [Medieval Village MegaKit](https://quaternius.com), edição Standard, da Quaternius (**CC0**): 39 peças e seis texturas reduzidas por [`tools/gerar_pecas_vila.py`](tools/gerar_pecas_vila.py). Detalhes em `assets/quaternius/medieval_village/LICENSE`.

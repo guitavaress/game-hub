@@ -4,7 +4,7 @@ extends SceneTree
 ##   - os números da tabela são os do contrato da rede;
 ##   - cada gesto toca e volta ao parado; o que se repete vai até alguém parar; a sola não
 ##     entra no chão (nem na calçada, que só os pés veem) e o quadril não dá tranco;
-##   - o corpo que nunca anda (o holograma) também gesticula, e volta à pose dele;
+##   - o corpo que nunca anda (o amigo parado) também gesticula, e volta à pose dele;
 ##   - dançar junto: a menos de 4 m, a mesma dança entra na fase do vizinho;
 ##   - andar, pular, focar, viajar, deitar, a abertura, um jogo abrindo e o hub dormindo
 ##     acabam com o gesto (um caso por porta de entrada);
@@ -73,7 +73,7 @@ func _run() -> void:
 	await process_frame
 	_check("o quadro dura 1/60 s (rodou com --fixed-fps 60?)", is_equal_approx(root.get_process_delta_time(), DELTA))
 	var parts := OS.get_cmdline_user_args()
-	for part: Array in [["tabela", _check_table], ["corpo", _check_body], ["holograma", _check_still_body], ["junto", _check_together]]:
+	for part: Array in [["tabela", _check_table], ["corpo", _check_body], ["parado", _check_still_body], ["junto", _check_together]]:
 		if parts.is_empty() or part[0] in parts:
 			await (part[1] as Callable).call()
 	player = load("res://player/player.tscn").instantiate()

@@ -257,10 +257,10 @@ func _check_fade() -> void:
 	while t < RemoteAvatar.IDLE_TIMEOUT:
 		r.step(0.25)
 		t += 0.25
-	r.step(RemoteAvatar.FADE_TIME)
+	r.step(AvatarFade.SECONDS)
 	_check("sem pose por muito tempo, some", not r.visible and r.get_alpha() == 0.0)
 	r.push_pose({"p": Vector3.ZERO, "y": 0.0, "v": 0.0, "f": true, "g": 0})
-	r.step(RemoteAvatar.FADE_TIME + 0.1)
+	r.step(AvatarFade.SECONDS + 0.1)
 	_check("com pose de novo, volta", r.visible and r.get_alpha() > 0.99)
 	_check("de volta, faz sombra de novo", _casts_shadow(r))
 	r.queue_free()

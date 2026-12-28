@@ -277,7 +277,7 @@ func _check_plates(host_home: Node3D, guest_home: Node3D, host: Variant, guest_i
 
 	var body: Node3D = host_home.get_visit().get_visitor(guest_id).get_body()
 	_check("fica acima da cabeça", plate.global_position.y > body.global_position.y + body.height)
-	_check("é a mesma dos hologramas: some a 5 m", plate._plate.visibility_range_end == 5.0 and plate.size.y < 0.4)
+	_check("a da visita some a 5 m (a do amigo, a 8)", plate._plate.visibility_range_end == 5.0 and plate.size.y < 0.4)
 	var mirror_camera: Camera3D = host_home.get_furniture("espelho").get_mirror_camera()
 	_check("o espelho não a mostra (sairia ao contrário)", mirror_camera.cull_mask & plate._plate.layers == 0)
 	# Só na memória: o config.cfg não pode mudar.

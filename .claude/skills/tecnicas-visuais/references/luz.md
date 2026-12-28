@@ -82,7 +82,7 @@ O hub é gerado por código em Forward+, com dia e noite. Isso decide quase tudo
 | Planar Reflections | `SubViewport` com câmera espelhada: desenha a cena de novo | **Hub:** `worlds/home/home_mirror.gd` |
 | Hybrid Reflections | SSR + sonda, que a Godot mistura sozinha. Com RT Fallback: **Fora** | |
 | Glossy Reflections, Specular Highlights | `roughness` com variação no mapa; superfície lisa por igual parece plástico | |
-| Fresnel | Já vem no PBR; à mão só em shader `unshaded` | **Hub:** holograma, janela |
+| Fresnel | Já vem no PBR; à mão só em shader `unshaded` | **Hub:** mesa holográfica da Estratégia, janela |
 | Specular Anti-Aliasing | **Nativo**: `screen_space_roughness_limiter`, ligado por padrão | |
 | Ray-Traced Reflections | ver Ray tracing | |
 
