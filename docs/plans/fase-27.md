@@ -101,7 +101,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - **As esperas:** a 27.5 espera a 27.2; a 27.8 e a 27.10 esperam a 27.5; a 27.11 espera a 27.4 e a 27.5; a 27.12 espera todas.
 
 **Parte 1: o corpo e os dados**
-- [ ] **27.1 O corpo de verdade** (grande: corpo e luz · Opus, worker · high · trilha A · revisão de risco)
+- [x] **27.1 O corpo de verdade** — `4a5956b`, 2026-12-28 (grande: corpo e luz · Opus, worker · high · trilha A · revisão de risco)
   - Faz: mede a vila e a cidade de antes. Tira o holograma da cidade toda: corpo sólido com sombra, sem projetor nem zumbido. Aparece e some aos poucos. A plaquinha vai a 8 m. Dois amigos não usam o mesmo personagem.
   - Arquivos: `components/friend_npc/friend_npc.gd`, `components/friend_npc/hologram.gdshader` (sai), `components/avatar/avatar_fade.gd` (novo, tirado do `remote_avatar.gd`), `components/remote_avatar/remote_avatar.gd`, `components/name_plate/name_plate.gd`, `autoload/avatars.gd`, `README.md` e `AGENTS.md` (a palavra "holograma").
   - Teste: `check_holograms` vira `tests/check_friend_body.gd`: sombra na Alta e na Média, e não na Leve; esmaece e volta; 16 amigos, 16 personagens; o avatar do encontro não muda. Mais `check_name_plate`, `check_avatar*`, `check_home_visit` e a `provar_troca_de_casa.sh`.
