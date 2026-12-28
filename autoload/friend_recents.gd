@@ -61,12 +61,16 @@ var _asking_tags: bool = false
 func _ready() -> void:
 	FriendsService.restarted.connect(_on_restarted)
 	FriendsService.friends_changed.connect(_on_friends_changed)
+	AppConfig.settings_changed.connect(_on_setting_changed)
 
 
-## Os jogos do amigo nas duas semanas, do mais jogado para o menos. [] = nenhum, ou não sei.
-## Não mude a lista devolvida.
+## Os jogos do amigo nas duas semanas, do mais jogado para o menos. [] = nenhum, não sei, ou o
+## dono o escondeu. Não mude a lista devolvida.
 ## As outras perguntas passam todas por aqui: quem não deve aparecer se tira só neste lugar.
+## (O que se leu dele continua na memória: ao desfazer, o rastro volta sem pedir nada.)
 func get_recent(steam_id: String) -> Array[RecentGame]:
+	if AppConfig.get_hidden_friends().has(steam_id):
+		return [] as Array[RecentGame]
 	return _recent.get(steam_id, [] as Array[RecentGame])
 
 
@@ -109,6 +113,11 @@ func played_category(steam_id: String, category_id: String) -> bool:
 
 
 # --- Quando ler --------------------------------------------------------------
+
+func _on_setting_changed(section: String, key: String) -> void:
+	if section == "steam" and key == AppConfig.HIDDEN_FRIENDS_KEY:
+		changed.emit()
+
 
 ## A chave, a conta ou a opção dos amigos mudou: nada do que se sabia vale mais. Um pedido
 ## antigo que ainda chegue não está mais no _active, e é ignorado.
@@ -154,7 +163,7 @@ func _on_friends_changed() -> void:
 ## Quem estava num jogo no último aviso e agora não está mais nele.
 func _who_closed_a_game() -> Array[String]:
 	var now: Dictionary[String, int] = {}
-	for friend in FriendsService.get_online_friends():
+	for friend in FriendsService.get_online_friends(true):
 		if friend.game_id > 0:
 			now[friend.steam_id] = friend.game_id
 	var closed: Array[String] = []
@@ -204,7 +213,7 @@ func _announce() -> void:
 func _unknown_games() -> Array[int]:
 	var result: Dictionary[int, bool] = {}
 	for steam_id in _recent:
-		for game in get_recent(steam_id):
+		for game: RecentGame in _recent[steam_id]:
 			if OwnedGames.get_game(game.app_id) == null and not StoreInfo.knows_tags(game.app_id):
 				result[game.app_id] = true
 	return result.keys().slice(0, MAX_UNKNOWN_GAMES)

@@ -86,6 +86,24 @@ static func read_updating() -> Dictionary[int, bool]:
 	return _backend.read_updating()
 
 
+## Um SteamID64 é um texto de 17 números, e mais nada.
+static func is_steam_id(text: String) -> bool:
+	if text.length() != 17:
+		return false
+	for letter in text:
+		if letter < "0" or letter > "9":
+			return false
+	return true
+
+
+## Abre a janela de conversa da Steam com este amigo. Nada é enviado.
+## O número é conferido ANTES de ir para o endereço steam://, e nunca vai para o log.
+static func open_chat(steam_id: String) -> bool:
+	if not is_steam_id(steam_id):
+		return false
+	return _backend.open_chat(steam_id) == OK
+
+
 ## O backend para esta pasta de teste ("" = o do sistema operacional).
 static func _create_backend(test_root: String) -> SteamClientBackend:
 	var os_backend := _create_os_backend()
