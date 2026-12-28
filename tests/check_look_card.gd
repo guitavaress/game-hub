@@ -66,6 +66,17 @@ func _run() -> void:
 	_check("cartão some, volta o ponto", not hud.is_look_card_shown() and not hud.is_crosshair_ring()
 		and hud._crosshair_dot.visible)
 
+	print("\n== o cartão some com o texto, sem virar uma caixinha vazia ==")
+	hud.set_look_info({"title": "Outro alvo", "detail": "um detalhe", "action": "E para testar"})
+	var size: Vector2 = hud._look_card.get_combined_minimum_size()
+	hud._click.stop()
+	hud.set_look_info({})
+	_check("sumindo, ele tem o tamanho de antes (%s)" % size,
+			hud._look_card.visible and hud._look_card.get_combined_minimum_size() == size)
+	_check("e já não responde nada", hud.get_look_text() == "" and hud.get_look_action() == "" and not hud._click.playing)
+	hud.set_look_info({"title": "Outro alvo"})
+	_check("olhar de novo para o mesmo alvo toca o clique", hud._click.playing)
+
 	print("\n== contrato antigo (só get_look_label) ==")
 	hud.set_look_text("Ana — Online")
 	_check("vira título + detalhes, sem anel", hud.get_look_text() == "Ana — Online" and not hud.is_crosshair_ring()
