@@ -20,7 +20,7 @@ Primeiro o script importa o projeto (erro de script para tudo). Depois roda cada
 
 **O compositor (Rust, só Linux):** na bateria inteira, depois dos testes da Godot, roda o `cargo test` de `native/compositor/` e a checagem de licenças dos crates (`tools/linux/checar_licencas.sh`). Sem Rust, fora do Linux ou antes da primeira `bash tools/linux/compilar_compositor.sh`, aparece "cargo test: pulado". O `check_compositor` passa com e sem a extensão compilada (sem ela, pula a parte que liga um compositor de verdade).
 
-**Quando rodar:** antes de cada commit. Durante uma subetapa, rode só os testes ligados a ela e deixe a bateria inteira para o fim.
+**Quando rodar:** a bateria inteira roda uma vez, no fim da fase, antes do merge na `main`. Antes de cada commit, rode os testes ligados ao que mudou.
 
 **O `user://` da bateria (Fase Ambiente, E.4).** A bateria **nunca lê nem grava o `config.cfg` de quem roda**. Cada teste roda num `user://` só dela, e antes de cada teste o `config.cfg` desse `user://` volta a ser a cópia fixa `tests/config_da_bateria.cfg`:
 - **a configuração fixa** é a de quem acabou de instalar o hub (o texto que o `AppConfig` escreve), sem chave e sem SteamID, com qualidade Alta, primeira pessoa e a casa padrão (tema, disposição e cores vazios). Só a seção `[ui]` foge disso: o cartão de controles e o aviso de PC fraco já vistos, como para quem volta ao hub (senão eles abririam em todo teste). Teste que precisa de outra coisa a pede (`app.set_view("third")`, `app.set_quality("leve")`...);

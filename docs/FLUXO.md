@@ -31,7 +31,7 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 - **A, a principal:** o checkout na branch da fase (`C:\Projetos\game-hub` no desktop; `~/git/game-hub` no notebook). É dona do mundo (`city.gd`, builders, `.tres`), do plano e do status, e faz os merges.
 - **B, a paralela:** um worktree e uma sessão próprios (branch `worktree/<nome>`), só com os arquivos que o plano dá a ela. Ela entrega à A o hash-base, os arquivos, a API, o comando e o resultado dos testes, e as pendências. Um contrato compartilhado só muda combinado com a A.
 - Subagente sozinho não isola arquivos: quem edita confere a base antes.
-- **A bateria nas trilhas:** quem trabalha num worktree roda só os testes do que mudou, mesmo numa grande, e faz as próprias capturas e medidas. A **bateria completa roda uma vez por merge**, feita pela coordenadora no checkout principal. No checkout principal, a subetapa grande roda a bateria completa antes do commit.
+- **A bateria nas trilhas:** quem trabalha num worktree roda só os testes do que mudou, mesmo numa grande, e faz as próprias capturas e medidas. Ao juntar trilhas, a coordenadora roda os testes do que mudou dos dois lados. A **bateria completa roda uma vez, antes do merge na `main`**, feita pela coordenadora com a máquina livre: junto com uma medida ou com os testes de um worker, ela já levou 118 minutos, em vez de uns 17.
 - A **trilha grátis do OpenCode está parada:** a 19.11 reprovou o modelo e não houve uso depois. O período OpenCode/OpenAI é histórico, em [OPENCODE.md](OPENCODE.md). Sem ela, a trilha paralela é um segundo worker do Claude num worktree.
 
 ## O Orca

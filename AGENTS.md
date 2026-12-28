@@ -62,13 +62,13 @@ O gancho `.githooks/pre-commit` recusa sozinho: autor fora do e-mail noreply, `c
 
 ## Fluxo de uma fase
 1. **Plano primeiro**, no modo plano e pelo roteiro ["Como uma fase começa"](docs/plans/README.md#como-uma-fase-começa), aprovado pelo dono e registrado em `docs/plans/fase-N.md`. Uma branch por fase (`fase-N`), subetapas numeradas, um commit por subetapa, e o dono aprova uma a uma.
-2. **O tamanho decide a cerimônia.** **Grande** (geometria, shader, compositor, dado salvo como `config.cfg`/`.tres`/cache, contrato entre sistemas, integração difícil): bateria completa, captura se for visual e revisão de risco se for de risco. **Pequena:** só os testes do que mudou e uma captura se algo visível mudou. **Só de docs:** sem bateria.
+2. **O tamanho decide a cerimônia.** **Grande** (geometria, shader, compositor, dado salvo como `config.cfg`/`.tres`/cache, contrato entre sistemas, integração difícil): os testes de tudo o que a mudança alcança, captura se for visual e revisão de risco se for de risco. **Pequena:** só os testes do que mudou e uma captura se algo visível mudou. **Só de docs:** sem bateria.
 3. **Volte ao modo plano** diante de uma decisão de arquitetura que o plano não previa, ou do mesmo erro duas vezes seguidas.
 4. **Ao fim de cada subetapa:** `bash tools/marcar_subetapa.sh docs/plans/fase-N.md <id>` e as mudanças em `docs/ROADMAP.md` e `docs/Início.md`, no mesmo commit ou num "Docs:" logo depois. Ideia nova vai para `docs/ideias/`.
 5. **Ao fim da fase:** README e ROADMAP atualizados; o merge na `main` espera o dono pedir (a frase do merge no `/goal` dele já é o pedido). A entrega traz o texto de abertura da próxima fase, preenchido.
 
 ## Testes
-- **Bateria completa:** `bash tests/run_tests.sh`, até `RESULTADO GERAL: TUDO OK`. Roda na subetapa grande, antes de cada merge e no fim da fase. Na pequena: `bash tests/run_tests.sh check_<a> check_<b>`. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.
+- **Bateria completa:** `bash tests/run_tests.sh`, até `RESULTADO GERAL: TUDO OK`. Roda **uma vez, no fim da fase, antes do merge na `main`** (e de novo só se o código mudar depois dela). No meio da fase, na subetapa grande, na pequena e ao juntar trilhas: `bash tests/run_tests.sh check_<a> check_<b>`, com os testes do que mudou. A `--matriz` roda antes do merge só se a fase mexeu em qualidade, horas de jogo, vista, montanha, casa ou espelho. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.
 - A bateria já usa uma Steam de teste (E.9) e um `user://` só dela (E.4). O `--biblioteca-real` serve para quando a mudança mexe na própria leitura da Steam.
 - Recurso novo ganha um `tests/check_<nome>.gd`.
 - Bateria com falha: a triagem `python tools/jev/triar_falhas.py <saída>` (skill `triagem-falhas`) roda de novo só o que falhou e diz a causa. É opcional, só código, e o log inteiro continua sendo lido.
@@ -88,7 +88,7 @@ O gancho `.githooks/pre-commit` recusa sozinho: autor fora do e-mail noreply, `c
 - **Antes de basear uma fase num projeto aberto,** conte os commits de código por ano (a data de push engana).
 
 ## Definição de pronto
-1. Os testes do tamanho passaram (bateria completa na grande, os do que mudou na pequena), e recurso novo tem o seu `check_<nome>.gd`.
+1. Os testes do que mudou passaram (a bateria completa fica para antes do merge na `main`), e recurso novo tem o seu `check_<nome>.gd`.
 2. As regras de arquitetura continuam valendo.
 3. A mudança visual foi conferida por captura, fora do repositório.
 4. O dono recebeu o resumo (começando pelo que ele vai ver) e o checklist de teste manual.
