@@ -11,7 +11,7 @@ extends "res://tests/check_friend_crowd.gd"
 ## Um estado novo (a dupla, a ficha aberta) é uma linha em _states; uma notícia nova, em _news.
 ##
 ## Depois: você no caminho, a casa que troca de morador, a vila que some, a abertura e o sono.
-## Uma parte só: ... -s res://tests/check_friend_events.gd -- tabela   (abre, chegada, voce, casa, sono,
+## Uma parte só: ... -s res://tests/check_friend_events.gd -- tabela   (abre, chegada, juntos, voce, casa, sono,
 ## leve, cidade), e da tabela só alguns estados: -- tabela sentado "na porta"
 
 const WALK_LIMIT: float = 40.0
@@ -47,7 +47,7 @@ func _run() -> void:
 	await _make_city(true)
 	_meet_city()
 	var only := _parts()
-	for part: Array in [["abre", _check_opening], ["tabela", _check_table], ["chegada", _check_arrivals], ["voce", _check_you_there],
+	for part: Array in [["abre", _check_opening], ["tabela", _check_table], ["chegada", _check_arrivals], ["juntos", _check_together], ["voce", _check_you_there],
 			["casa", _check_house], ["sono", _check_waking], ["leve", _check_quality], ["cidade", _check_new_city]]:
 		if part[0] in only:
 			await (part[1] as Callable).call()
@@ -62,7 +62,7 @@ func _run() -> void:
 
 func _parts() -> PackedStringArray:
 	var only := OS.get_cmdline_user_args()
-	return only if not only.is_empty() else PackedStringArray(["abre", "tabela", "chegada", "voce", "casa", "sono", "leve", "cidade"])
+	return only if not only.is_empty() else PackedStringArray(["abre", "tabela", "chegada", "juntos", "voce", "casa", "sono", "leve", "cidade"])
 
 
 func _meet_city() -> void:
@@ -504,6 +504,41 @@ func _check_arrivals() -> void:
 	_check("fica online já com o jogo aberto: surge antes da porta e anda %s" % result, result.is_empty())
 
 
+## Seis abrem o mesmo jogo longe, na mesma notícia: surgem antes da porta, e nunca um dentro do outro.
+func _check_together() -> void:
+	print("\n== seis juntos ==")
+	var close: Array[String] = []
+	var late: Array[String] = []
+	var doors := 0
+	for house: Node3D in village._houses:
+		if house.game == null:
+			continue
+		doors += 1
+		await _start_over()
+		var idle: Array[SteamFriend] = []
+		var friends: Array[SteamFriend] = []
+		for i: int in 6:
+			idle.append(_friend(i))
+			friends.append(_friend(i, house.game.app_id))
+		_tell(idle)
+		await _until(func() -> bool: return crowd._people.values().all(func(person: RefCounted) -> bool:
+				return person.npc.get_alpha() == 1.0 and not person.is_moving), 20.0)
+		_tell(friends)
+		var nearest := [INF]
+		var arrived := await _until(func() -> bool:
+				var seen: Array = crowd._people.values().filter(func(person: RefCounted) -> bool: return person.npc.get_alpha() > 0.0)
+				for i: int in seen.size():
+					for k: int in i:
+						nearest[0] = minf(nearest[0], _flat(seen[i].npc.global_position, seen[k].npc.global_position))
+				return seen.size() == 6 and seen.all(func(person: RefCounted) -> bool: return person.is_home()), 90.0)
+		if nearest[0] < 0.6:
+			close.append("casa %d: %.2f m" % [doors, nearest[0]])
+		if not arrived:
+			late.append("casa %d" % doors)
+	_check("em %d portas, ninguém surge dentro de outro %s" % [doors, close], doors >= 15 and close.is_empty())
+	_check("  e os seis chegam %s" % [late], late.is_empty())
+
+
 func _check_you_there() -> void:
 	print("\n== você no caminho ==")
 	await _start_over()
@@ -645,20 +680,23 @@ func _check_waking() -> void:
 				wrong.append("%s, jogo %d: %s" % [state, app_id, _where()])
 	_check("de cada estado, já no lugar final %s" % [wrong], wrong.is_empty())
 
-	await _start_over()
-	await _be_standing()
-	hub.is_sleeping = true
-	hub.is_sleeping = false
-	hub.woke_up.emit()
-	var app_near := _village_door(30.0, 20.0, WALK_LIMIT - 1.0)
-	_one(app_near)
-	_look()
-	var walked := false
-	for i: int in 30:
-		_tick()
-		walked = walked or _who().is_going()
-	_check("a primeira notícia depois de acordar: some e já surge na porta, sem andar", not walked and _is_settled()
-			and jump < 0.02 and _flat(back_at, _door_of(app_near).friend_spot_at(0).origin) < 0.05)
+	for delay: float in [0.0, 25.0]:  # a Steam pode demorar a responder
+		await _start_over()
+		await _be_standing()
+		hub.is_sleeping = true
+		hub.is_sleeping = false
+		hub.woke_up.emit()
+		_who().rest = 1000.0  # ele não sai para passear nessa espera
+		_wait(delay)
+		var app_near := _village_door(30.0, 20.0, WALK_LIMIT - 1.0)
+		_one(app_near)
+		_look()
+		var walked := false
+		for i: int in 30:
+			_tick()
+			walked = walked or _who().is_going()
+		_check("a primeira notícia, %.0f s depois de acordar: some e já surge na porta, sem andar" % delay, not walked and _is_settled()
+				and jump < 0.02 and _flat(back_at, _door_of(app_near).friend_spot_at(0).origin) < 0.05)
 	_one()
 	_look()
 	_wait(3.0)
