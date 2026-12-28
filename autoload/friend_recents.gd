@@ -326,7 +326,7 @@ static func parse_games(list: Variant) -> Array[RecentGame]:
 			continue
 		var game := RecentGame.new()
 		game.app_id = _whole(entry.get("appid"), SteamClient.MAX_APP_ID)
-		game.name = _clean_name(entry.get("name"))
+		game.name = clean_name(entry.get("name"))
 		game.minutes = _whole(entry.get("playtime_2weeks"), MAX_MINUTES)
 		if game.app_id == 0 or game.name.is_empty() or game.minutes == 0 or seen.has(game.app_id):
 			continue
@@ -346,7 +346,7 @@ static func _whole(value: Variant, maximum: int) -> int:
 
 ## O nome sem os caracteres que não se veem (de controle, e os que mudam a direção do texto),
 ## no tamanho máximo. "" se não for um texto.
-static func _clean_name(value: Variant) -> String:
+static func clean_name(value: Variant) -> String:
 	if not value is String:
 		return ""
 	var text := ""

@@ -118,6 +118,13 @@ func close() -> void:
 	queue_free()
 
 
+## O controle chega mesmo com o hub atrás de outro programa: lá, ele é do outro.
+func _input(event: InputEvent) -> void:
+	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not _talker.focus_checker.call():
+		return
+	super(event)
+
+
 ## O Esc e o B: com a pergunta aberta, voltam às ações; senão, fecham.
 func leave_focus() -> void:
 	if _sheet.is_asking():
@@ -210,7 +217,7 @@ func _find_door(app_id: int) -> Dictionary:
 func _place() -> void:
 	var camera := _talker.get_viewport().get_camera_3d()
 	var window := camera.get_viewport().get_visible_rect().size
-	var pixel := 2.0 * tan(deg_to_rad(camera.fov) / 2.0) / window.y  # um pixel do HUD, a 1 m
+	var pixel := 2.0 * tan(deg_to_rad(_talker.get_rest_fov()) / 2.0) / window.y  # um pixel do HUD, a 1 m
 	var friend := camera.global_transform.affine_inverse() * (_friend.global_position + Vector3.UP)
 	var depth := maxf(-friend.z, 0.1)
 	var aside := FRIEND_HALF / depth / pixel + GAP + PIXELS.x / 2.0

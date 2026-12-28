@@ -443,6 +443,53 @@ func _check_actions() -> bool:
 				and guide.get_target_position().distance_to(castle.get_shelf().global_position) < 0.01)
 		guide.clear_route()
 
+	print("== nomes estranhos ==")
+	# Como a Steam os manda: quebras de linha de todo tipo, texto invertido, vazio, comprido.
+	var strange: Dictionary[String, String] = {
+			"Um\u2028Dois\u2028Tres\u2028Quatro\u2028Cinco\u2028Seis": "UmDoisTresQuatroCincoSeis",
+			"Um\rDois\nTres\r\nQuatro\u0085Cinco": "UmDoisTresQuatroCinco",
+			"\u202eodarT": "odarT", "": "?", "\n \u2029": "?", "[b]%s[/b]": "[b]%s[/b]", "W".repeat(32): "W".repeat(32)}
+	for raw: String in strange:
+		var told: Array[SteamFriend] = service.parse_players({"response": {"players": [{"steamid": _id(1), "personaname": raw,
+				"personastate": 1, "gameextrainfo": "Jogo\nde\u2028fora\rda Steam"}]}})
+		_check("\"%s\" chega limpo, e o jogo também" % raw.c_escape(), told[0].name == strange[raw]
+				and told[0].game_name == "Jogodeforada Steam")
+		told[0].game_id = NOWHERE_ID
+		await _open_on(told[0])
+		_check("  a ficha o mostra", _sheet() != null and _sheet()._sheet._name.text == strange[raw])
+		_sheet()._sheet.ask_to_hide(true)
+		await _frames(2)
+		_check("  e cabe, também na pergunta (%.0f)" % _sheet()._sheet.get_child(0).size.y, _sheet()._sheet.get_child(0).size.y <= 520.0)
+	_check("sem nome nenhum: \"?\"", service.parse_players({"response": {"players": [{"steamid": _id(1)}]}})[0].name == "?")
+
+	print("== pulando e correndo ==")
+	await _open_on(_friend(1))
+	_sheet().close()
+	npc = crowd.body_of(_id(1))
+	await _frames(20)
+	npc.interact(player)
+	var wanted: Vector2 = _sheet().screen_size
+	var there: Transform3D = _sheet().transform
+	_sheet().close()
+	await _frames(3)
+	player._camera_feel._sprint_fov = 5.0
+	camera.fov = 80.0  # como quem chega correndo
+	npc.interact(player)
+	_check("correndo, o painel nasce do mesmo tamanho e no mesmo lugar", _sheet() != null and _sheet().screen_size.is_equal_approx(wanted)
+			and _sheet().transform.origin.distance_to(there.origin) < 0.02)
+	_sheet().close()
+	await _frames(30)
+	Input.action_press("jump")
+	await _frames(2)
+	Input.action_release("jump")
+	await _frames(8)
+	_check("(você está no ar)", not player.is_on_floor())
+	npc.interact(player)
+	_check("no ar, ela não abre", _sheet() == null and hud.visible)
+	await _frames(60)
+	npc.interact(player)
+	_check("de volta ao chão, abre", player.is_on_floor() and _sheet() != null)
+
 	print("== sem nada para mostrar ==")
 	recents._recent.clear()
 	await _open_on(_friend(1))
@@ -496,11 +543,15 @@ func _check_events() -> bool:
 	_check("troca por outro: também", _sheet() != null and _texts().contains("Jogo Inventado %d" % ((NOWHERE_ID + 7) % 1000)))
 	_tell([_friend(2, 0, SteamFriend.Status.AWAY)] as Array[SteamFriend])
 	await _frames(2)
-	_check("fica ausente: a ficha diz", _sheet() == null or (_texts().contains("Ausente")
-			and _sheet()._sheet._state.get_theme_color("font_color") == crowd.body_of(id)._status_color()))
-	if _sheet() != null:
-		_sheet().close()
+	_check("em pé, fica ausente: vai para um banco, e ela fecha", _sheet() == null)
 	await _check_free("ausente", id)
+	_check("já sentado, ela abre", await _open_on_bench(_friend(2)))
+	_tell([_friend(2, 0, SteamFriend.Status.AWAY)] as Array[SteamFriend])
+	await _frames(2)
+	_check("  fica ausente: ele não sai do lugar, e a ficha diz", _sheet() != null and _texts().contains("Ausente")
+			and _sheet()._sheet._state.get_theme_color("font_color") == crowd.body_of(id)._status_color())
+	_sheet().close()
+	await _check_free("ausente no banco", id)
 
 	await _open_on(_friend(2, doors[1].app_id))
 	await _key(KEY_DOWN)
@@ -536,8 +587,14 @@ func _check_events() -> bool:
 
 	print("== o hub ==")
 	_check("o menu, o mapa, a busca e o metrô não podem abrir por cima", _sheet() != null
-			and [player.get_pause_menu(), player.get_world_map(), player.get_game_search()].all(func(panel: Node) -> bool:
+			and [player.get_pause_menu(), player.get_world_map(), player.get_game_search(), player.get_transit_panel()].all(func(panel: Node) -> bool:
 				return not panel.can_open()) and not player.get_pause_menu().open_tab("Casa"))
+	_sheet().close()
+	await _frames(3)
+	_check("  (fechada, os quatro podem)", [player.get_pause_menu(), player.get_world_map(), player.get_game_search(),
+			player.get_transit_panel()].all(func(panel: Node) -> bool: return panel.can_open()))
+	await _check_behind(id)
+	await _open_on(_friend(2))
 	hud.show_message("Um aviso", "Que chega no meio", 0)
 	await _frames(2)
 	_check("um aviso que chega espera o HUD voltar", not hud.visible and _sheet() != null)
@@ -590,6 +647,57 @@ func _check_events() -> bool:
 	await _open_on(_friend(2))
 	_sheet().close()
 	return true
+
+
+## O hub atrás de outra janela (a conversa da Steam, um jogo de fora) com a ficha aberta.
+func _check_behind(id: String) -> void:
+	print("== o hub atrás de outra janela ==")
+	await _open_on(_friend(2))
+	var real: Callable = player.focus_checker
+	var asked: Array = steam._backend.chat_requests
+	asked.clear()
+	var questions: Array[int] = [0]  # uma lista: a função de dentro não muda um número de fora
+	player.focus_checker = func() -> bool:
+		questions[0] += 1
+		return false
+	await _pad(JOY_BUTTON_A)
+	_check("o A do controle não pede a conversa", asked.is_empty())
+	await _pad(JOY_BUTTON_B)
+	_check("  nem o B fecha a ficha", _sheet() != null)
+	questions[0] = 0
+	_tell([] as Array[SteamFriend])
+	await _frames(3)
+	# Sem janela, o modo do mouse não muda: aí só se vê que a pergunta foi feita.
+	_check("ele sai da Steam: ela fecha, e o mouse continua solto", _sheet() == null and questions[0] == 1
+			and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	player.focus_checker = real
+	await _frames(3)
+	_check("  de volta ao hub, ainda solto", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	await _click_at(Vector2(200.0, 200.0))
+	await _check_free("  e um clique na janela o prende", id)
+	await _open_on(_friend(2))
+	await _pad(JOY_BUTTON_A)
+	_check("com o hub na frente, o A pede a conversa", asked == [id])
+	_sheet().close()
+	await _frames(3)
+
+
+func _open_on_bench(friend: SteamFriend) -> bool:
+	_tell([friend] as Array[SteamFriend])
+	var person: RefCounted = crowd._people[friend.steam_id]
+	await _settle(int(friend.steam_id.right(5)) - 100)
+	for berth: RefCounted in crowd._berths:
+		if berth.stop.seat <= 0.0 or not berth.held_by.is_empty():
+			continue
+		crowd._take(person, berth)
+		crowd._place_now(person)
+		crowd.hold(friend.steam_id, 100000.0)
+		await _frames(2)
+		for turn: float in [0.0, 30.0, -30.0, 60.0, -60.0]:
+			if await _stand_by(person.npc, 1.9, turn):
+				await _press_e()
+				return _sheet() != null
+	return false
 
 
 ## A cidade se refaz: os corpos se vão, todos, com a ficha aberta. É a última parte: não há mais amigos.
@@ -664,10 +772,49 @@ func _check_on_the_way() -> bool:
 		_check("  sem tranco (gira no máximo a %.0f graus por segundo)" % rad_to_deg(fastest), fastest < deg_to_rad(320.0))
 		_check("  e nunca de costas (no máximo a %.0f graus de para onde vai)" % rad_to_deg(backwards), backwards < deg_to_rad(90.0))
 		player.set_physics_process(true)
+	await _check_sitting(npc, person)
 	npc.set_process(true)
 	crowd.set_process(true)
 	await _frames(2)
 	return true
+
+
+## Parado enquanto recua até o banco: ele termina de sentar, sem se virar para você no meio.
+func _check_sitting(npc: Node3D, person: RefCounted) -> void:
+	print("== parado enquanto senta ==")
+	player.set_physics_process(false)
+	var walker: RefCounted = person.walker
+	var tried := 0
+	for berth: RefCounted in crowd._berths:
+		if berth.stop.seat <= 0.0 or not berth.held_by.is_empty() or tried == 4:
+			continue
+		tried += 1
+		crowd._take(person, berth)
+		crowd._place_now(person)
+		walker.spot = berth.entry()
+		walker._back = 0.0
+		walker.seated = 0.0
+		crowd._steps._begin(walker, FriendSteps.Act.SITTING)
+		crowd._set_hold(person, 0.0)
+		crowd._show_pose(person)
+		var side: Vector3 = berth.spot().basis.z.rotated(Vector3.UP, deg_to_rad(80.0))
+		player.teleport_to(Transform3D(Basis.looking_at(-side), npc.global_position + side * 1.6))
+		await process_frame
+		_step(npc, 0.02)
+		_step(npc, 0.02)
+		crowd.hold(_id(3), 100.0)
+		var last := _figure_yaw(npc)
+		var most := 0.0
+		for i: int in 250:
+			_step(npc, 0.02)
+			var yaw := _figure_yaw(npc)
+			most = maxf(most, absf(wrapf(yaw - last, -PI, PI)))
+			last = yaw
+		_check("banco %d: sentou, sem tranco (no máximo %.1f graus num quadro)" % [tried, rad_to_deg(most)],
+				walker.seated == 1.0 and most < deg_to_rad(5.0))
+	_check("quatro bancos", tried == 4)
+	crowd.hold(_id(3), 0.0)
+	player.set_physics_process(true)
 
 
 func _step(npc: Node3D, delta: float) -> void:

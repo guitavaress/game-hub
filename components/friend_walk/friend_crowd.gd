@@ -604,7 +604,8 @@ func _follow(person: Person) -> void:
 
 func _show_pose(person: Person) -> void:
 	var walker := person.walker
-	person.npc.pose(walker.place(), walker.velocity, walker.seated, walker.seat, person.is_going() and person.hold == 0.0)
+	person.npc.pose(walker.place(), walker.velocity, walker.seated, walker.seat,
+			person.is_going() and (person.hold == 0.0 or walker.act != FriendSteps.Act.WALKING))
 
 
 # --- A vez de andar --------------------------------------------------------------------------------

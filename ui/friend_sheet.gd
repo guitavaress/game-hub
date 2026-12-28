@@ -73,7 +73,7 @@ func _init() -> void:
 
 ## O que se sabe dele agora. Pode ser chamado de novo a qualquer hora: o foco fica onde estava.
 func show_friend(friend: SteamFriend, state_color: Color, recent: Array[RecentGame], has_door: bool) -> void:
-	_name.text = friend.name.replace("\n", " ")
+	_name.text = friend.name
 	_state.text = "●  " + friend.status_text()
 	HubTheme.tint(_state, state_color)
 	_plain.color = FriendTrace.plain_color(friend.steam_id)

@@ -297,9 +297,11 @@ static func parse_players(json: Variant) -> Array[SteamFriend]:
 			continue
 		var friend := SteamFriend.new()
 		friend.steam_id = str(player.get("steamid", ""))
-		friend.name = str(player.get("personaname", "?"))
+		friend.name = FriendRecents.clean_name(player.get("personaname"))
+		if friend.name.is_empty():
+			friend.name = "?"
 		friend.status = int(player.get("personastate", 0))
-		friend.game_name = str(player.get("gameextrainfo", ""))
+		friend.game_name = FriendRecents.clean_name(player.get("gameextrainfo"))
 		friend.avatar_url = str(player.get("avatarmedium", ""))
 		# Jogos fora da Steam têm um "gameid" gigante: esses não são app IDs.
 		var game_id := str(player.get("gameid", ""))

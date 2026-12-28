@@ -232,6 +232,8 @@ var _on_pillow: bool = false
 
 ## A FICHA DE UM AMIGO aberta (Fase 27.8; null = nenhuma). Contrato: close().
 var _sheet: Node3D = null
+## A janela do hub está na frente? A ficha e o fim dela perguntam aqui. Só os testes trocam.
+var focus_checker: Callable = func() -> bool: return DisplayServer.window_is_focused()
 
 ## TERCEIRA PESSOA (veja as constantes ARM_*): o braço, a visão escolhida, o
 ## andamento da passagem (0 = primeira pessoa, 1 = terceira), o comprimento do
@@ -847,6 +849,11 @@ func _drop_gesture() -> void:
 
 
 ## O HUD do jogador (para o mundo mostrar avisos, por exemplo).
+## O FOV da câmera parada (correndo, ele abre um pouco).
+func get_rest_fov() -> float:
+	return _camera_feel.get_base_fov()
+
+
 func get_hud() -> Hud:
 	return _hud
 
@@ -1124,7 +1131,7 @@ func _leave_bed_now() -> void:
 ## A ficha pede o jogador: ele para, o mouse aparece, e o HUD e os painéis saem do caminho
 ## (is_overlay_open). A câmera não se mexe. Devolve se deu.
 func start_sheet(sheet: Node3D) -> bool:
-	if not _can_interact() or not is_view_settled():
+	if not _can_interact() or not is_view_settled() or not is_on_floor():
 		return false
 	_sheet = sheet
 	_reset_interact_hold()
@@ -1134,13 +1141,14 @@ func start_sheet(sheet: Node3D) -> bool:
 	return true
 
 
-## A ficha fechou: o jogador ganha tudo de volta.
+## A ficha fechou: o jogador ganha tudo de volta. Ela pode fechar sozinha com você na conversa
+## da Steam: aí o mouse é de lá, e um clique na janela do hub o prende de novo (_unhandled_input).
 func end_sheet(sheet: Node3D) -> void:
 	if _sheet != sheet:
 		return
 	_sheet = null
 	_update_hud_visibility()
-	if not HubWindow.is_sleeping:
+	if not HubWindow.is_sleeping and focus_checker.call():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
