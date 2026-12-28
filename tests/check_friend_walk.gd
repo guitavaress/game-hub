@@ -248,12 +248,14 @@ func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = fals
 				var step: Vector3 = spot - before[id]
 				step.y = 0.0
 				total += step.length()
-				if step.length() > 1.7 * minf(delta, 1.0) + 0.01:
+				# De longe da câmera, ele junta uns quadros num passo só, até LONGEST.
+				var most: float = maxf(delta, FriendSteps.LONGEST) if walker.is_far else delta
+				if step.length() > 1.7 * minf(most, 1.0) + 0.01:
 					jump = "%s: %.2f m num quadro, aos %.0f s" % [person.npc.friend.name, step.length(), time]
-				if step.length() > 0.6 * delta and step.normalized().dot(person.npc.global_basis.z) < -0.3 and walker._back == 0.0:
-					backs[id] = backs.get(id, 0.0) + delta
+				if step.length() > 0.6 * most and step.normalized().dot(person.npc.global_basis.z) < -0.3 and walker._back == 0.0:
+					backs[id] = backs.get(id, 0.0) + most
 					backwards = maxf(backwards, backs[id])
-				else:
+				elif walker.owed == 0.0:  # de longe, há quadros em que ele nem se mexe
 					backs[id] = 0.0
 			before[id] = spot
 		busiest = maxi(busiest, going)

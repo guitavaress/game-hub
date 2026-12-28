@@ -1,10 +1,10 @@
 extends SceneTree
 ## Teste da CONTA DE QUEM ESTÁ LONGE (Fase 27.12), sem cidade, com amigos inventados:
 ##   - com todos longe da câmera, a multidão e cada amigo fazem a conta umas 30 vezes por segundo,
-##     e nenhum tempo se perde;
+##     e nenhum tempo se perde; a plaquinha de quem está longe nem conta faz;
 ##   - alguém chegou perto: a multidão e ele voltam a contar já neste quadro;
 ##   - o mesmo caminho, de longe e de perto: os dois andam igual, e o de longe com um quarto das contas;
-##   - num computador lento, longe ou perto é igual: a conta é em todo quadro.
+##   - o robozinho ao lado de quem anda longe o vê no passo de sempre, em todo quadro.
 
 const FRAMES: int = 144
 
@@ -31,6 +31,7 @@ func _run() -> void:
 	await _check_crowd()
 	await _check_friend()
 	_check_steps()
+	_check_seen()
 	print("\nRESULTADO: ", "TUDO OK" if failures == 0 else "%d FALHA(S)" % failures)
 	quit()
 
@@ -99,20 +100,29 @@ func _check_friend() -> void:
 	while not (npc.get_alpha() == 1.0 and npc._told and npc._rests) and Time.get_ticks_msec() < limit:
 		await process_frame
 	npc.set_process(false)
-	_check("longe, ele já chegou e a figura descansa", npc._rests and npc._told)
+	npc._process(1.0)
+	_check("longe, ele já chegou, e a figura e a plaquinha descansam", npc._rests and npc._told and not npc._plate.is_processing())
 	var far := _pass(npc, FRAMES, 1.0 / FRAMES)
 	_check("longe, a %d FPS: %d contas em 1 s, e nenhum tempo perdido (%.3f s)" % [FRAMES, far[0], far[1]],
 			far[0] > 20 and far[0] <= 30 and absf(far[1] + npc._owed - 1.0) < 0.001)
+	npc._owed = 0.0  # acabou de fazer a conta: só a distância o acorda
 	camera.global_position = Vector3(0.0, 1.6, 5.0)
 	npc._process(1.0 / FRAMES)
-	_check("de perto, ele acorda já no mesmo quadro", not npc._rests)
+	_check("de perto, ele e a plaquinha acordam já no mesmo quadro", not npc._rests and npc._plate.is_processing())
 	var near := _pass(npc, 60, 1.0 / FRAMES)
 	_check("e conta em todo quadro (%d em 60)" % near[0], near[0] == 60)
 	camera.global_position = Vector3(0.0, 1.6, 60.0)
 	_pass(npc, FRAMES, 1.0 / FRAMES)
 	npc.fade_out()
 	npc._process(1.0 / FRAMES)
-	_check("de longe, sumir começa já no mesmo quadro", npc.get_alpha() < 1.0)
+	_check("de longe, sumir começa já no mesmo quadro, com a plaquinha", npc.get_alpha() < 1.0 and npc._plate.is_processing()
+			and not npc._plate.shown)
+	npc.fade_in()
+	npc._process(1.0)
+	npc._process(1.0)
+	var asleep: bool = not npc._plate.is_processing()
+	npc.vanish()
+	_check("e sumir de uma vez (o hub acordou) também acorda a plaquinha, para ela se apagar", asleep and npc._plate.is_processing())
 	npc.queue_free()
 	await process_frame
 
@@ -120,21 +130,11 @@ func _check_friend() -> void:
 ## Dois na mesma rua reta, sem se verem: um longe da câmera, o outro perto.
 func _check_steps() -> void:
 	print("== o passo de quem anda ==")
-	var points := PackedVector3Array()
-	var rooms := PackedFloat32Array()
-	for i in 41:
-		points.append(Vector3(0.0, 0.0, float(i)))
-		rooms.append(3.0)
 	var walked: Array[float] = []
 	var moves: Array[int] = []
 	for is_far: bool in [false, true]:
 		var steps := FriendSteps.new()
-		var walker := FriendSteps.Walker.new()
-		var goal := Transform3D(Basis.IDENTITY, points[40])
-		steps.put(walker, Transform3D(Basis.IDENTITY, points[0]))
-		steps.go(walker, FriendPlace.Route.new(points, rooms), goal)
-		walker.is_far = is_far
-		steps.around = [walker]
+		var walker := _walker(steps, is_far)
 		var moved := 0
 		for i in FRAMES * 20:
 			var before := walker.spot
@@ -144,3 +144,48 @@ func _check_steps() -> void:
 		moves.append(moved)
 	_check("em 20 s, os dois andaram o mesmo (%.2f e %.2f m)" % walked, walked[0] > 20.0 and absf(walked[0] - walked[1]) < 0.15)
 	_check("perto, um passo por quadro (%d); longe, um a cada quatro (%d)" % moves, moves[0] > FRAMES * 19 and moves[1] <= FRAMES * 5)
+
+
+## Quem sai agora por uma rua reta de 40 m.
+func _walker(steps: FriendSteps, is_far: bool) -> FriendSteps.Walker:
+	var points := PackedVector3Array()
+	var rooms := PackedFloat32Array()
+	for i in 41:
+		points.append(Vector3(0.0, 0.0, float(i)))
+		rooms.append(3.0)
+	var walker := FriendSteps.Walker.new()
+	var goal := Transform3D(Basis.IDENTITY, points[40])
+	steps.put(walker, Transform3D(Basis.IDENTITY, points[0]))
+	steps.go(walker, FriendPlace.Route.new(points, rooms), goal)
+	walker.is_far = is_far
+	steps.around = [walker]
+	return walker
+
+
+## O robozinho pergunta em todo quadro a que velocidade o amigo anda: de longe, a resposta é a mesma.
+func _check_seen() -> void:
+	print("== o amigo longe, visto pelo robozinho ==")
+	var npc: Node3D = load("res://components/friend_npc/friend_npc.gd").new()
+	npc.friend = _friend(10)
+	root.add_child(npc)
+	npc.set_process(false)
+	npc._fade.alpha = 1.0
+	var keepers: Node3D = load("res://components/caretakers/caretakers.gd").new()
+	root.add_child(keepers)
+	keepers.set_process(false)
+	var steps := FriendSteps.new()
+	var walker := _walker(steps, true)
+	var slowest := INF
+	var fastest := 0.0
+	for i in FRAMES * 6:
+		steps.advance([walker] as Array[FriendSteps.Walker], 1.0 / FRAMES)
+		if walker.owed == 0.0:  # como a multidão faz (FriendCrowd.advance)
+			npc.pose(walker.place(), walker.velocity, 0.0, 0.0, true)
+		keepers._look_around(1.0 / FRAMES)
+		if i > FRAMES * 3:  # a arrancada passou
+			var seen: float = keepers._others[npc].velocity.length()
+			slowest = minf(slowest, seen)
+			fastest = maxf(fastest, seen)
+	_check("ele anda sempre no mesmo passo (de %.2f a %.2f m/s)" % [slowest, fastest], slowest > 1.1 and fastest < 1.4)
+	keepers.queue_free()
+	npc.queue_free()
