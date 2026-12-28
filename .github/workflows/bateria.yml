@@ -1,0 +1,112 @@
+# A bateria inteira (tests/run_tests.sh) no GitHub Actions, dividida em pedaços ao
+# mesmo tempo. Como rodar e como ler: tests/README.md, "A bateria no GitHub".
+#
+# 1. importar: importa o projeto uma vez e guarda a pasta .godot no cache;
+# 2. pedaco:   cada um pega a .godot pronta e roda a sua parte dos testes;
+# 3. resultado: confere que TODO tests/check_*.gd rodou e passou, e termina com a
+#    linha "RESULTADO GERAL". É esse job que vale como prova.
+#
+# Nenhum segredo é usado, e o workflow só pode ler o repositório.
+
+name: Bateria
+
+on:
+  push:
+    branches: ["ci-bateria"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bateria-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  # As máquinas do GitHub são mais lentas que o desktop (lá os limites são 240 e 300).
+  GAME_HUB_LIMITE_TESTE: 600
+  GAME_HUB_LIMITE_IMPORTACAO: 1200
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  importar:
+    name: importar (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: importado
+        with:
+          path: .godot
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ hashFiles('project.godot', 'assets/**', 'addons/**', '**/*.gd', '**/*.uid', '**/*.import', '**/*.tscn', '**/*.tres', '**/*.gdshader') }}
+          restore-keys: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}-
+      - uses: ./.github/actions/godot
+        if: steps.importado.outputs.cache-hit != 'true'
+      - name: Importar o projeto
+        if: steps.importado.outputs.cache-hit != 'true'
+        run: bash tests/run_tests.sh --so-importar
+
+  pedaco:
+    name: pedaço ${{ matrix.i }}/8 (${{ matrix.os }})
+    needs: importar
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        i: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # o check_plan_hashes confere hashes do histórico inteiro
+      - uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ hashFiles('project.godot', 'assets/**', 'addons/**', '**/*.gd', '**/*.uid', '**/*.import', '**/*.tscn', '**/*.tres', '**/*.gdshader') }}
+          fail-on-cache-miss: true
+      - uses: ./.github/actions/godot
+      - name: Rodar o pedaço
+        run: GAME_HUB_RESULTADOS="$RUNNER_TEMP/resultados" bash tests/run_tests.sh --pedaco ${{ matrix.i }}/8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bateria-${{ matrix.os }}-${{ matrix.i }}
+          path: ${{ runner.temp }}/resultados
+          overwrite: true
+          retention-days: 14
+
+  resultado:
+    name: resultado (${{ matrix.os }})
+    needs: [importar, pedaco]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bateria-${{ matrix.os }}-*
+          path: pedacos
+      - name: RESULTADO GERAL
+        env:
+          JOBS: ${{ needs.importar.result }} ${{ needs.pedaco.result }}
+        run: bash tests/juntar_pedacos.sh pedacos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tempos-${{ matrix.os }}
+          path: pedacos/tempos.txt
+          overwrite: true
