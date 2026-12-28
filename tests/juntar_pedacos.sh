@@ -62,13 +62,14 @@ LC_ALL=C awk -v so_no_pc="$SO_NO_PC" '
 falhas=$(grep -c '^0|' "$TABELA")
 instaveis=$(grep -c '^1|' "$TABELA")
 fora=$(grep -c '|só no PC|' "$TABELA")
+pulados=$(grep -c '^2|.*|pulado|' "$TABELA")
 esperados=$(wc -l <"$ESPERADOS")
 certos=$(grep -c '^[12]|' "$TABELA")
 problemas_jobs=""
 [ -n "$JOBS" ] || problemas_jobs="não informado"
 for fim in $JOBS; do [ "$fim" = "success" ] || problemas_jobs+="$fim "; done
 
-conta="$MODO: de $esperados, $((certos - fora)) passaram ($instaveis na 2ª vez), $fora só no PC, $falhas com problema"
+conta="$MODO: de $esperados, $((certos - fora - pulados)) passaram ($instaveis na 2ª vez), $fora só no PC, $pulados pulados na matriz, $falhas com problema"
 echo "== $conta =="
 awk -F'|' '{ printf "%-42s %-18s %5s s  %s\n", $2, $3, $5, $4 }' "$TABELA"
 awk -F'|' '$3 == "-" { print $2, $5 }' "$TABELA" | LC_ALL=C sort >"$PASTA/tempos.txt"

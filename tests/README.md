@@ -70,6 +70,28 @@ bash tests/run_tests.sh --matriz check_trees check_mirror # só estes, nas 8
 - **A saída:** cada rodada, depois uma tabela teste × combinação (`ok`, `FALHOU`, `INSTÁVEL` ou `-`), as falhas com as linhas do teste, o tempo e o `RESULTADO GERAL`. A coluna `Ls3` é Leve, sem horas, 3ª pessoa. Os instáveis seguem a regra de cima, com a combinação junto do nome.
 - **Quando rodar:** ela **não** entra na bateria comum (o grupo padrão leva uns 20 minutos no desktop). Roda antes do merge de quem mexe em qualidade, horas, vista, montanha, casa ou espelho.
 
+## A bateria no GitHub
+
+A bateria inteira roda também no GitHub Actions, de graça e sem ocupar o PC: [`bateria.yml`](../.github/workflows/bateria.yml), aba **Actions → Bateria**. Uma máquina importa o projeto uma vez; 8 máquinas Windows rodam um pedaço cada, ao mesmo tempo; e o job **resultado** junta tudo.
+
+**Rodar:**
+- **Pull request para a `main`:** roda sozinha. A matriz entra junto quando a mudança mexe em qualidade, horas, vista, montanha, casa ou espelho (a lista de pastas está no job `importar`).
+- **À mão** (depois que o `bateria.yml` estiver na `main`): botão **Run workflow** na aba Actions, ou `gh workflow run bateria.yml --ref fase-N -f matriz=true`.
+- **Push na branch `ci-bateria`:** para mexer na própria bateria. Com `[matriz]` na mensagem do último commit, a matriz entra junto.
+
+Uma rodada nova na mesma branch cancela a velha.
+
+**Ler:** só o job **resultado** vale como prova. O resumo dele começa por `RESULTADO GERAL: TUDO OK`, ou por quantos testes têm problema, e traz a tabela com teste, resultado e segundos, com os problemas em cima. Ele não acredita nos pedaços: confere que cada `tests/check_*.gd` da branch tem um resultado, e só um (`tests/juntar_pedacos.sh`). Teste que sumiu, pedaço que caiu ou job cancelado é falha.
+
+- `INSTÁVEL (passou na 2ª)`: a mesma regra do PC, mas sem a conta da 3ª vez, porque o registro não passa de uma rodada para a outra.
+- `só no PC`: o teste se pulou inteiro lá. Só o `check_exported_build` pode (ele abre o `.pck` do Release); qualquer outro é falha.
+
+**Um teste caiu lá:** baixe a saída inteira dele, que fica 14 dias guardada: `gh run download <id da rodada> -D <pasta>`, e procure `saidas/<teste>.txt` (a primeira tentativa é a `.primeira.txt`). As máquinas de lá são mais lentas, usam o relógio UTC e não têm placa de vídeo: teste que só cai lá costuma depender da hora, da velocidade ou de algo deste PC. Conserte essa dependência, sem afrouxar a conferência.
+
+**O que ela não prova:** janela, placa de vídeo e desempenho continuam sendo conferidos no PC.
+
+**A divisão** sai de `tests/tempos.txt` (teste e segundos; quem não está lá vale 30 s), com `bash tests/run_tests.sh --pedaco 3/8`. Se um pedaço demorar muito mais que os outros, troque o arquivo pelo `tempos.txt` da rodada (`gh run download <id> -n tempos`). O tempo máximo de cada teste é 240 s no PC e 600 s lá (`GAME_HUB_LIMITE_TESTE`).
+
 ## Escrever um teste novo
 
 Um teste por recurso: `tests/check_<recurso>.gd`, que o `run_tests.sh` encontra sozinho.
