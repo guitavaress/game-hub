@@ -80,6 +80,9 @@ const LAMP_FROM_PATH: float = 3.4
 ## No largo eles ficam mais longe: da praça se vê o portão e o castelo entre eles.
 const LAMP_FROM_PATH_YARD: float = 7.5
 const LAMP_HEIGHT: float = 3.0
+## Do poste até o lampião pendurado, para o lado da rua, e a altura do meio do vidro (m).
+const LAMP_REACH: float = 0.55
+const LAMP_GLASS: float = 2.4
 ## Nenhum poste na frente de uma porta de jogo, nem onde se reaparece (m).
 const LAMP_DOOR_GAP: float = 2.2
 const LAMP_FRIEND_GAP: float = 0.6
@@ -194,6 +197,7 @@ var _crew_paths: Array[PackedVector3Array] = []
 var _crew_sites: Dictionary[int, LightCrew.Site] = {}
 var _castle_site: LightCrew.Site
 var _stops: VillageStops
+var _caretakers: Caretakers
 
 
 ## Pede à outra thread o que a vila lê do disco, para nenhum quadro parar esperando por ele.
@@ -924,7 +928,7 @@ func _build_lamps() -> void:
 		_lamp_spots.append(foot.origin)
 		add_block(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT / 2.0, 0.0)), Vector3(0.15, LAMP_HEIGHT, 0.15), wood())
 		add_block(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.12, 0.3)), Vector3(0.10, 0.10, 0.75), wood())
-		add_lantern(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.17, 0.55)),
+		add_lantern(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.17, LAMP_REACH)),
 				LAMP_ENERGY if index % lit_step == 0 else 0.0, LAMP_RANGE)
 		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT / 2.0, 0.0)), Vector3(0.2, LAMP_HEIGHT, 0.2))
 		along += LAMP_SPACING
@@ -1022,9 +1026,15 @@ func _build_crew() -> void:
 	_crew.name = "LightCrew"
 	add_child(_crew)
 	_crew.set_night(_night)  # o aviso da hora só sai quando ela muda
+	_caretakers = Caretakers.new()
+	_caretakers.name = "Caretakers"
+	_caretakers.setup(_stops.published, _stops.chores, VillageKit.mound())
+	add_child(_caretakers)
 	for i: int in _houses.size():
 		var house := _houses[i]
-		house.light_came_on.connect(func() -> void: _crew.celebrate(house.portal))
+		house.light_came_on.connect(func() -> void:
+				_crew.celebrate(house.portal)
+				_caretakers.cheer(house.global_position))
 		_place_crew(i)
 
 	var place := _crew_castle_place()

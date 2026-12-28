@@ -369,7 +369,7 @@ func _get_loose(walker: Walker, delta: float) -> void:
 func _may(walker: Walker, to: Vector3) -> bool:
 	for other: Someone in walker._near:
 		var away := _flat(to, other.spot)
-		if away < TOUCH + other.girth and away < _flat(walker.spot, other.spot) - 0.0001:
+		if away < TOUCH + other.girth and away < _flat(walker.spot, other.spot):
 			return false
 	return true
 

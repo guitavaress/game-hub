@@ -1056,7 +1056,8 @@ func _build_effects() -> void:
 	_glow.visible = false
 	add_child(_glow)
 	for i: int in 3:
-		_puffs.append(_particles(18, 0.7, Color(0.93, 0.96, 1.0, 0.8), 0.11, Vector2(0.7, 1.6), 55.0, -3.5, false))
+		_puffs.append(particles(18, 0.7, Color(0.93, 0.96, 1.0, 0.8), 0.11, Vector2(0.7, 1.6), 55.0, -3.5, false))
+		add_child(_puffs[i])
 		var label := Label3D.new()
 		label.text = "z"
 		label.font = HubFonts.SIGN
@@ -1068,11 +1069,12 @@ func _build_effects() -> void:
 		label.visible = false
 		add_child(label)
 		_snores.append(label)
-	_sparks = _particles(60, 1.5, Color(1.0, 0.72, 0.3), 0.035, Vector2(1.2, 2.8), 100.0, -2.6, true)
+	_sparks = particles(60, 1.5, Color(1.0, 0.72, 0.3), 0.035, Vector2(1.2, 2.8), 100.0, -2.6, true)
+	add_child(_sparks)
 
 
 ## Um sopro de partículas que sai uma vez a cada restart().
-func _particles(amount: int, seconds: float, color: Color, width: float, speed: Vector2, spread: float,
+static func particles(amount: int, seconds: float, color: Color, width: float, speed: Vector2, spread: float,
 		gravity: float, glows: bool) -> GPUParticles3D:
 	var motion := ParticleProcessMaterial.new()
 	motion.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -1119,5 +1121,4 @@ func _particles(amount: int, seconds: float, color: Color, width: float, speed: 
 	particles.draw_pass_1 = quad
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	particles.visibility_aabb = AABB(Vector3(-3.0, -2.5, -3.0), Vector3(6.0, 6.0, 6.0))
-	add_child(particles)
 	return particles

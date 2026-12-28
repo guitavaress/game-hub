@@ -50,6 +50,19 @@ const CREW_GAP: float = 0.85
 const DOOR_FRIENDS: Array[Vector3] = [Vector3(2.0, 0.0, 1.5), Vector3(-2.0, 0.0, 1.5), Vector3(3.5, 0.0, 1.5), Vector3(-3.5, 0.0, 1.5)]
 const FRIEND_GAP: float = 1.0
 
+## AS TAREFAS DOS ROBOZINHOS (27.11). A neve se varre na beira da rua, para fora dela, a cada tanto,
+## alternando os lados: fica fora da mão de quem passa. O lampião se limpa do lado dele, a esta
+## distância do vidro. Longe de quem para, para um não fechar o outro (m).
+const SWEEP_EVERY: float = 8.0
+const SWEEP_FROM_PATH: Array[float] = [2.45, 2.15, 2.75]
+const SWEEP_TURN: float = 0.5
+const DUST_FROM: float = 0.8
+## Do meio do lampião até a face que ele limpa (m).
+const GLASS_FACE: float = 0.22
+const DUST_ANGLES: Array[float] = [PI / 2.0, -PI / 2.0, PI / 3.0, -PI / 3.0, PI / 6.0, -PI / 6.0, 0.0]
+const CHORE_GAP: float = 0.4
+const CHORE_APART: float = APART
+
 ## Os dois da lareira do salão, no espaço do castelo (x, z), virados para o fogo.
 const HEARTH: Array[Vector2] = [Vector2(-2.55, 0.6), Vector2(-2.55, -1.4)]
 ## O alto da torre do farol (no espaço do castelo) e a altura de uma casa com o telhado: a vista
@@ -60,8 +73,9 @@ const EYES: float = 1.6
 ## Até onde se passeia dentro do salão, a partir do meio do castelo (m).
 const HALL_REACH: float = 5.0
 
-## O lugar que sai daqui, com as paradas já postas.
+## O lugar que sai daqui, com as paradas já postas, e o que há para os robozinhos fazerem nele.
 var published: FriendPlace
+var chores: Array[Caretakers.Chore] = []
 var _plan: VillagePlan
 var _steps: Array[Callable] = []
 var _doors: Array[Transform3D] = []
@@ -108,6 +122,7 @@ static func create(plan: VillagePlan, spec: PlaceSpec, category_id: String, bloc
 	while left > 0:
 		stops._steps.append(stops._put_spread.bind(FriendPlace.Kind.STAND, mini(left, STANDS_AT_ONCE)))
 		left -= STANDS_AT_ONCE
+	stops._steps.append(stops._put_chores)
 	return stops
 
 
@@ -245,6 +260,52 @@ func _spread(choices: Array[FriendPlace.Stop], count: int) -> void:
 		for i: int in choices.size():
 			for spot: Transform3D in stop.spots:
 				gaps[i] = minf(gaps[i], choices[i].place.origin.distance_to(spot.origin))
+
+
+# --- As tarefas dos robozinhos ---------------------------------------------------
+
+## Vêm por último: não mudam parada nenhuma. Do portão ao castelo, onde há casas.
+func _put_chores() -> void:
+	var along := _plan.gate.offset + GATE_CLEAR
+	var side := 1.0
+	while along < _plan.castle.offset - CASTLE_CLEAR:
+		var spot := _sweep_spot(along, side)
+		if spot == Transform3D.IDENTITY:
+			along += 1.0
+			continue
+		chores.append(Caretakers.Chore.create(Caretakers.Kind.SNOW, spot))
+		along += SWEEP_EVERY
+		side = -side
+	for lamp: Vector3 in _lamps:
+		var at := _plan.path.get_closest_offset(Vector3(lamp.x, 0.0, lamp.z))
+		if at < _plan.gate.offset + GATE_CLEAR:
+			continue
+		var to_road := _plan.path.sample_baked(at) - lamp
+		to_road = Vector3(to_road.x, 0.0, to_road.z).normalized()
+		var glass := lamp + to_road * Village.LAMP_REACH + Vector3.UP * Village.LAMP_GLASS
+		for angle: float in DUST_ANGLES:
+			var spot := Vector3(glass.x, Village.GROUND_TOP, glass.z) + to_road.rotated(Vector3.UP, angle) * DUST_FROM
+			if _chore_fits(spot):
+				var turned := Basis(Vector3.UP, atan2(glass.x - spot.x, glass.z - spot.z))
+				chores.append(Caretakers.Chore.create(Caretakers.Kind.LAMP, Transform3D(turned, spot), glass - turned.z * GLASS_FACE))
+				break
+
+
+## Onde se varre neste ponto do caminho: de costas para a rua, na diagonal, com a beira livre na
+## frente. IDENTITY = em lugar nenhum.
+func _sweep_spot(along: float, side: float) -> Transform3D:
+	for turn: float in [SWEEP_TURN, -SWEEP_TURN]:
+		for distance: float in SWEEP_FROM_PATH:
+			var spot := _beside(along, side, distance) * Transform3D(Basis(Vector3.UP, PI + turn), Vector3.ZERO)
+			if _chore_fits(spot.origin) and _is_free(spot * Vector3(0.0, 0.0, 1.0), 0.0):
+				return spot
+	return Transform3D.IDENTITY
+
+
+func _chore_fits(spot: Vector3) -> bool:
+	return _is_free(spot, CHORE_GAP) and published.is_open(spot) \
+			and Array(_people).all(func(person: Vector3) -> bool: return FriendPlace._flat(spot, person) >= CHORE_APART) \
+			and chores.all(func(chore: Caretakers.Chore) -> bool: return FriendPlace._flat(spot, chore.spot.origin) >= CHORE_APART)
 
 
 func _add(stop: FriendPlace.Stop) -> void:
