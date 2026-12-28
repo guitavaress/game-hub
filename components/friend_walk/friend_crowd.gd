@@ -20,6 +20,11 @@ extends Node3D
 ##                               parado num ponto de sobra
 ## Se a resposta é a mesma de antes, nada acontece: nenhum corpo novo, nenhum destino novo.
 ##
+## E COMO SE VAI DAQUI ATÉ LÁ é outra pergunta só (_send), feita de onde ele estiver: andando,
+## sentado, na porta ou já sumindo. A pé, se há caminho e a porta fica a até WALKS_TO_DOOR; senão, some
+## aos poucos e surge lá (_land). Para uma porta com caminho, surge uns metros antes e anda o
+## resto. Quem chegou tarde à notícia (o hub abriu, ou dormia) não encena nada: já aparece lá.
+##
 ## Ele não conhece a vila, a praça nem o castelo: só o FriendPlace, e as portas, que são os nós do
 ## grupo "friend_door" (has_game(app_id) e friend_spot_at(n)).
 ##
@@ -57,6 +62,14 @@ const DOORSTEP: float = 2.2
 const TRY_AGAIN: float = 3.0
 const GIVE_UP: float = 5.0
 const LAST_RESORT: float = 14.0
+## Até uma porta a esta distância, pelo caminho (m), ele vai andando.
+const WALKS_TO_DOOR: float = 40.0
+## De mais longe, surge a tantos metros dela. Se há alguém ali, tenta os outros.
+const APPEARS_BEFORE: Array[float] = [15.0, 18.0, 12.0]
+## Quem vai surgir procura um lugar a mais disto de você (m).
+const SHY: float = 4.0
+## E espera passar quem vem andando: a folga (m), a mais que a de quem está parado.
+const PASSING: float = 0.6
 ## Quanto você é mais largo que um amigo (m): ele para antes de encostar em você.
 const PLAYER_GIRTH: float = 0.16
 ## Depois de acordar, a primeira notícia da Steam ainda conta o que mudou com o hub dormindo (s).
@@ -98,6 +111,8 @@ class Person extends RefCounted:
 	var berth: Berth = null
 	var number: int = -1
 	var home: Transform3D = Transform3D.IDENTITY
+	## O lugar por cujos caminhos ele pode andar agora (null = está fora deles: a grade, a sobra).
+	var place: FriendPlace = null
 	## Quanto ainda descansa, e quanto ainda espera por alguém (s).
 	var rest: float = 0.0
 	var hold: float = 0.0
@@ -106,16 +121,22 @@ class Person extends RefCounted:
 	## Está sumindo para mudar de lugar, ou para ir embora.
 	var is_moving: bool = false
 	var is_leaving: bool = false
+	## Já devia estar lá: não encena a chegada.
+	var is_late: bool = false
 	## Num lugar que dá a volta: para que lado ele vai (1 ou -1).
 	var way: float = 1.0
 
 	func is_going() -> bool:
 		return walker.act != FriendSteps.Act.STILL
 
+	func is_home() -> bool:
+		return not is_going() and FriendCrowd._is_near(walker.place(), home)
+
 
 ## O sorteio do passeio, para os testes repetirem o mesmo.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
+var _places: Array[FriendPlace] = []
 var _berths: Array[Berth] = []
 ## Onde fica quem não coube em lugar nenhum: spare(número) -> Transform3D, no mundo.
 var _spare: Callable
@@ -127,13 +148,15 @@ var _you: FriendSteps.Someone = FriendSteps.Someone.new()
 var _crew: Dictionary[CrewRobot, FriendSteps.Someone] = {}
 var _next_rank: int = 0
 var _turns_in: float = 0.0
-## Quanto falta (s) para as notícias voltarem a ser encenadas.
-var _catch_up: float = 0.0
+## Quanto falta (s) para as notícias voltarem a ser encenadas. O hub abre sem saber de ninguém: a
+## primeira notícia, quando vier, conta o que já era assim.
+var _catch_up: float = INF
 
 
 ## Chame antes do add_child. O primeiro lugar é o de quem não tem outro.
 func setup(places: Array[FriendPlace], spare: Callable) -> void:
 	_spare = spare
+	_places = places
 	for place: FriendPlace in places:
 		for stop: FriendPlace.Stop in place.stops:
 			for i: int in stop.spots.size():
@@ -153,6 +176,8 @@ func _ready() -> void:
 	HubWindow.woke_up.connect(_on_woke_up)
 	AppConfig.settings_changed.connect(_on_setting_changed)
 	ask_again()
+	if not _people.is_empty():
+		_catch_up = 0.0
 
 
 func _process(delta: float) -> void:
@@ -173,7 +198,8 @@ func body_of(steam_id: String) -> FriendNpc:
 	return person.npc if person != null else null
 
 
-## Ele termina o passo e fica onde está. Um status novo ainda o leva embora.
+## Ele termina o passo e fica onde está. Um status novo ainda o leva embora, se ele tem de sumir para
+## ir; se dá para ir andando, espera ser solto.
 func hold(steam_id: String, seconds: float) -> bool:
 	var person := _here(steam_id)
 	if person == null:
@@ -200,23 +226,32 @@ func _here(steam_id: String) -> Person:
 ## Algo mudou no mundo (uma casa trocou de morador, a torre saiu da praça): pergunta de novo.
 func ask_again() -> void:
 	if not HubWindow.is_sleeping:  # dormindo, espera acordar
-		_ask(false)
+		_ask()
 
 
 func _on_news() -> void:
 	if HubWindow.is_sleeping:
 		return
-	_ask(_catch_up > 0.0)
+	_ask()
 	_catch_up = 0.0
 
 
-## Ao acordar, ninguém está no meio do caminho: cada um já está no lugar dele.
+## Ao acordar, ninguém está no meio do caminho: cada um já está no lugar dele. Quem mudou aparece lá
+## assim que o ponto estiver livre: você pode estar bem ali.
 func _on_woke_up() -> void:
 	_catch_up = CATCH_UP
+	_ask()
 	for person: Person in _people.values():
-		if not person.is_leaving and (person.is_going() or person.is_moving):
+		if person.is_leaving:
+			_remove(person)
+	_look_around(0.0)
+	for person: Person in _people.values():
+		if person.is_moving or not person.is_home():
 			_place_now(person)
-	_ask(true)
+			if _steps.is_clear(person.home.origin, person.walker):
+				person.npc.fade_in()
+			else:
+				person.npc.vanish()  # você parou bem ali: ele espera sem corpo
 
 
 func _on_setting_changed(section: String, key: String) -> void:
@@ -226,8 +261,11 @@ func _on_setting_changed(section: String, key: String) -> void:
 
 # --- A pergunta -------------------------------------------------------------------------
 
-## Como está cada amigo agora? "at_once" = ninguém estava olhando: sem sumir de um lugar antes.
-func _ask(at_once: bool) -> void:
+## Como está cada amigo agora?
+func _ask() -> void:
+	var is_late := _catch_up > 0.0
+	if is_late:
+		_look_around(0.0)  # ainda não olhou, ou faz tempo
 	var online := _the_ones_who_fit()
 	var ids: Array[String] = []
 	for friend: SteamFriend in online:
@@ -236,7 +274,7 @@ func _ask(at_once: bool) -> void:
 
 	for steam_id: String in _people.keys():
 		if not ids.has(steam_id):
-			_say_goodbye(_people[steam_id], at_once)
+			_say_goodbye(_people[steam_id])
 	var answers := _answers(online)
 	# Primeiro saem todos os que mudam, e só depois se escolhe: uma vaga que abre já vale.
 	var moved: Array[Person] = []
@@ -254,7 +292,9 @@ func _ask(at_once: bool) -> void:
 		if person in moved and not (answer.place != null and person.berth != null and person.berth.place == answer.place):
 			_let_go(person)
 	for person: Person in moved:
-		_send(person, at_once)
+		person.is_late = is_late
+		_send(person)
+	_turns_in = 0.0  # quem saiu andando pode ter passado da conta
 
 
 ## Os amigos online, até o limite.
@@ -393,12 +433,12 @@ func _welcome(friend: SteamFriend) -> Person:
 	return person
 
 
-func _say_goodbye(person: Person, at_once: bool) -> void:
+func _say_goodbye(person: Person) -> void:
 	if person.is_leaving:
 		return
 	person.is_leaving = true
 	_let_go(person)
-	if at_once or person.npc.get_alpha() == 0.0:
+	if person.npc.get_alpha() == 0.0:
 		_remove(person)
 	else:
 		person.npc.fade_out()
@@ -417,26 +457,92 @@ func _let_go(person: Person) -> void:
 	person.number = -1
 
 
-## A RESPOSTA MUDOU. Aqui se decide COMO ele vai: hoje, a pé só até um banco do mesmo lugar; o
-## resto some aos poucos e reaparece lá. (É aqui que entra a ida a pé até a porta.)
-func _send(person: Person, at_once: bool) -> void:
+## A RESPOSTA MUDOU: como ele vai daqui até lá? A pé, se der; senão, some aos poucos e surge lá. Quem
+## já estava sumindo, para mudar de lugar ou ir embora, volta atrás se agora dá para ir a pé.
+func _send(person: Person) -> void:
 	person.is_leaving = false
 	person.waits_turn = false
-	person.walker.is_paused = person.hold > 0.0
-	person.npc.show_game_name = not (person.answer.kind == Kind.DOOR and person.answer.door.is_in_group(&"game_portal"))
-	var stays_in_place := person.berth != null
-	if stays_in_place and not at_once and not person.is_moving and person.npc.get_alpha() > 0.0:
-		person.npc.fade_in()  # podia estar indo embora
-		if person.answer.kind == Kind.SEAT and person.berth.stop.seat == 0.0:
-			person.rest = 0.0  # vai até um banco na próxima vez dele
+	if person.npc.get_alpha() > 0.0 and not person.is_late and _walks(person):
+		person.is_moving = false
+		person.npc.fade_in()
 		return
 	_find_home(person)
-	if at_once:
-		person.npc.vanish()
-		_place_now(person)
+	_move(person)
+
+
+## Dá para ir a pé? Então ele já vai.
+func _walks(person: Person) -> bool:
+	if person.answer.place == null:
+		_find_home(person)
+		return _walk_home(person)
+	if person.berth == null:
+		return _choose_way(person)
+	if person.answer.kind == Kind.SEAT and person.berth.stop.seat == 0.0:
+		person.rest = 0.0  # vai até um banco na próxima vez dele
+	return person.berth.place == person.place
+
+
+## A pé até o lugar dele. false = não há caminho, ou a porta é longe.
+func _walk_home(person: Person) -> bool:
+	if person.is_home():
+		return true
+	if person.place == null or person.answer.kind == Kind.SPARE:
+		return false
+	var route := person.place.route(_steps.start_of(person.walker), person.berth.entry() if person.berth != null else person.home.origin)
+	if route == null or (person.berth == null and route.length > WALKS_TO_DOOR):
+		return false
+	_set_off(person, route)
+	return true
+
+
+## Sai por esta rota. Parado com alguém que o segura, só sai, ou se levanta, quando for solto
+## (_give_turns).
+func _set_off(person: Person, route: FriendPlace.Route) -> void:
+	if not person.is_going():
+		if person.hold > 0.0:
+			return
+		person.walker.yaw = person.npc.take_turn()
+	_steps.go(person.walker, route, person.home, person.berth.stop.seat if person.berth != null else 0.0)
+
+
+## Some daqui para surgir lá.
+func _move(person: Person) -> void:
+	person.is_moving = true
+	if person.npc.get_alpha() == 0.0:
+		_land(person)
 	else:
-		person.is_moving = true
 		person.npc.fade_out()
+
+
+## Ninguém o vê: ele já pode estar em outro lugar.
+func _land(person: Person) -> void:
+	if person.is_late or person.answer.kind != Kind.DOOR or not _land_before_door(person):
+		_place_now(person)
+	person.is_moving = false
+	person.is_late = false
+
+
+## Uns metros antes da porta, pelo caminho, com você longe. false = não há caminho, ou não há onde.
+func _land_before_door(person: Person) -> bool:
+	var door := person.home.origin
+	var place := _place_with(door)
+	if place == null:
+		return false
+	for meters: float in APPEARS_BEFORE:
+		var start := place.spot_before(door, meters)
+		var route := place.route(start.origin, door)
+		if route != null and route.length > SHY and route.length < WALKS_TO_DOOR and _steps.is_clear(start.origin, person.walker) \
+				and FriendPlace._flat(start.origin, _you.spot) > SHY:
+			_put(person, start, place)
+			return true
+	return false
+
+
+func _place_with(point: Vector3) -> FriendPlace:
+	for place: FriendPlace in _places:
+		if place.holds(point):
+			return place
+	return null
 
 
 ## Escolhe onde ele vai ficar.
@@ -446,15 +552,21 @@ func _find_home(person: Person) -> void:
 			var taken := _people.values().filter(func(other: Person) -> bool:
 					return other != person and not other.is_leaving and other.answer.kind == person.answer.kind \
 							and other.answer.door == person.answer.door).map(func(other: Person) -> int: return other.number)
-			person.number = 0
-			while person.number in taken:
-				person.number += 1
-			person.home = _door_spot(person.answer, person.number) if person.answer.kind == Kind.DOOR \
-					else _spare.call(person.number)
+			# O primeiro número livre em que não há ninguém: você pode estar parado bem ali.
+			for number: int in MOST * 2:
+				if number in taken:
+					continue
+				person.number = number
+				person.home = _door_spot(person.answer, number) if person.answer.kind == Kind.DOOR else _spare.call(number)
+				if _steps.is_clear(person.home.origin, person.walker):
+					break
 		_:
 			var berth := person.berth
 			if berth == null or (person.answer.kind == Kind.SEAT and berth.stop.seat == 0.0):
 				var free := _free_berths(person)
+				var away := free.filter(func(other: Berth) -> bool: return FriendPlace._flat(other.spot().origin, _you.spot) > SHY)
+				if not away.is_empty():
+					free = away
 				if free.is_empty():
 					free = _free_berths(person, false)  # há alguém parado lá: ele espera para aparecer
 				if not free.is_empty():
@@ -498,19 +610,25 @@ func _is_in_use(berth: Berth, person: Person) -> bool:
 ## Já está lá, sem caminho nem esmaecer.
 func _place_now(person: Person) -> void:
 	person.is_moving = false
+	person.is_late = false
 	person.rest = rng.randf_range(FIRST_REST.x, FIRST_REST.y)
 	person.waits_turn = false
 	person.walker.is_paused = person.hold > 0.0
 	if person.berth != null:
 		person.home = person.berth.spot()
-		_steps.put(person.walker, person.home, person.berth.stop.seat, person.berth.entry())
+		_put(person, person.home, person.berth.place, person.berth.stop.seat, person.berth.entry())
+	else:
+		_put(person, person.home, _place_with(person.home.origin) if person.answer.kind == Kind.DOOR else null)
+
+
+## Põe o corpo num ponto. Onde há caminho, já com as pernas de andar: trocar depois daria um tranco.
+func _put(person: Person, spot: Transform3D, place: FriendPlace, seat: float = 0.0, entry: Vector3 = spot.origin) -> void:
+	person.place = place
+	_steps.put(person.walker, spot, seat, entry)
+	if place != null or person.npc.is_strolling():
 		_show_pose(person)
 	else:
-		_steps.put(person.walker, person.home)
-		if person.npc.is_strolling():
-			_show_pose(person)
-		else:
-			person.npc.global_transform = person.home
+		person.npc.global_transform = spot
 
 
 func _on_faded(shown: bool, person: Person) -> void:
@@ -519,16 +637,17 @@ func _on_faded(shown: bool, person: Person) -> void:
 	if person.is_leaving:
 		_remove(person)
 	elif person.is_moving:
-		_place_now(person)
+		_land(person)
 
 
 ## Quem não se vê aparece assim que o ponto dele estiver livre: ninguém surge em cima de você.
 func _show_or_hide(person: Person) -> void:
 	if person.is_moving or person.is_leaving or person.npc.get_alpha() > 0.0:
 		return
-	var clear := _steps.is_clear(person.walker.spot, person.walker)
+	var clear := _steps.is_clear(person.walker.spot, person.walker, PASSING)
 	if clear and not person.npc.is_shown():
 		person.npc.fade_in()
+		_steps.look_again()  # quem passa por perto já o vê
 	elif not clear and person.npc.is_shown():
 		person.npc.fade_out()  # o personagem ainda carregava, e alguém parou ali
 
@@ -585,7 +704,7 @@ func _look_around(delta: float) -> void:
 		_steps.around.append(someone)
 	for person: Person in _people.values():
 		if person.npc.get_alpha() > 0.0:
-			if not person.is_going() or person.is_moving:
+			if not person.is_going() or person.is_moving or person.is_leaving:
 				person.walker.velocity = Vector3.ZERO
 			_steps.around.append(person.walker)
 
@@ -593,12 +712,13 @@ func _look_around(delta: float) -> void:
 ## O corpo acompanha a conta, e quem chegou, ou não consegue chegar, muda de ideia.
 func _follow(person: Person) -> void:
 	var walker := person.walker
-	if walker.act == FriendSteps.Act.STILL:
+	if walker.stuck > LAST_RESORT:
+		person.is_late = true  # surge já lá, e não outra vez no caminho que fechou
+		_move(person)
+		return
+	if walker.act == FriendSteps.Act.STILL and person.berth != null:
 		var rests := RESTS[person.berth.stop.kind]
 		person.rest = rng.randf_range(rests.x, rests.y)
-	elif walker.stuck > LAST_RESORT:
-		person.is_moving = true
-		person.npc.fade_out()
 	_show_pose(person)
 
 
@@ -617,8 +737,12 @@ func _give_turns() -> void:
 	var rested: Array[Person] = []
 	for person: Person in _people.values():
 		_show_or_hide(person)
-		if person.is_moving or person.is_leaving or person.berth == null:
+		if person.is_moving or person.is_leaving:
 			continue
+		# Já na porta, a tabuleta diz o jogo; a caminho dela, ou na estante, quem diz é a plaquinha.
+		var says_game := not (person.answer.kind == Kind.DOOR and person.is_home() and person.answer.door is GamePortal)
+		if person.npc.show_game_name != says_game:
+			person.npc.show_game_name = says_game
 		if person.is_going():
 			if person.walker.stuck > GIVE_UP and fmod(person.walker.stuck, TRY_AGAIN) < TURNS_EVERY * 1.5:
 				_change_mind(person)
@@ -626,14 +750,25 @@ func _give_turns() -> void:
 				waiting.append(person)
 			elif person.hold <= 0.0:
 				walking.append(person)
-		elif person.rest <= 0.0 and person.hold <= 0.0 and person.npc.get_alpha() == 1.0 \
-				and not (person.answer.kind == Kind.SEAT and person.berth.stop.seat > 0.0):
+		elif person.hold > 0.0 or person.npc.get_alpha() < 1.0:
+			continue
+		elif not person.is_home():
+			# Surgiu no caminho da porta, ou acabou de ser solto: agora vai.
+			if _walk_home(person):
+				walking.append(person)
+			else:
+				_move(person)
+		elif person.rest <= 0.0 and person.berth != null and not (person.answer.kind == Kind.SEAT and person.berth.stop.seat > 0.0):
 			rested.append(person)
-	# A qualidade baixou: os que têm mais caminho pela frente esperam onde estão.
-	walking.sort_custom(func(a: Person, b: Person) -> bool: return a.walker.left() < b.walker.left())
-	while walking.size() > most and walking[-1].walker.act == FriendSteps.Act.WALKING:
-		walking[-1].waits_turn = true
-		walking.pop_back().walker.is_paused = true
+	# Quem vai até uma porta passa na frente. Dos outros, se a qualidade baixou ou alguém abriu um jogo,
+	# os que têm mais caminho pela frente esperam onde estão.
+	var turn := func(person: Person) -> float: return person.walker.left() + (0.0 if person.answer.kind == Kind.DOOR else 10000.0)
+	var goes_first := func(a: Person, b: Person) -> bool: return turn.call(a) < turn.call(b)
+	walking.sort_custom(goes_first)
+	waiting.sort_custom(goes_first)
+	for person: Person in walking.slice(most):
+		person.waits_turn = true
+		person.walker.is_paused = true
 	var room := most - walking.size()
 	for person: Person in waiting:
 		if room > 0:
@@ -643,7 +778,7 @@ func _give_turns() -> void:
 	# Quem descansou mais vai primeiro. Um por vez: cada rota custa quase 1 ms.
 	rested = rested.filter(func(person: Person) -> bool:
 			var place := person.berth.place
-			var others := walking.filter(func(other: Person) -> bool: return other.berth.place == place).size()
+			var others := walking.filter(func(other: Person) -> bool: return other.place == place).size()
 			return (others + 1) * STREET_EACH <= place.reach.y - place.reach.x)
 	rested.sort_custom(func(a: Person, b: Person) -> bool: return a.rest < b.rest)
 	if room > 0 and not rested.is_empty():
@@ -652,14 +787,18 @@ func _give_turns() -> void:
 
 ## Sai para outra parada. Sem caminho livre, fica mais um pouco.
 func _set_out(person: Person) -> void:
-	person.walker.yaw = person.npc.take_turn()
 	if not _choose_way(person):
 		person.rest = TRY_AGAIN
 
 
-## O caminho fechou: outra parada, ou de volta ao banco de que se levantava.
+## O caminho fechou: outra parada, ou de volta ao banco de que se levantava. Quem vai a uma porta
+## pergunta de novo onde fica nela: alguém pode ter parado no ponto dele.
 func _change_mind(person: Person) -> void:
-	if person.walker.act == FriendSteps.Act.RISING:
+	if person.berth == null:
+		if person.walker.act == FriendSteps.Act.WALKING:
+			_find_home(person)
+			_walk_home(person)
+	elif person.walker.act == FriendSteps.Act.RISING:
 		_steps.sit_back(person.walker)
 		_retake(person)
 	elif person.walker.act != FriendSteps.Act.TURNING:
@@ -676,12 +815,14 @@ func _retake(person: Person) -> void:
 
 ## Escolhe a parada e o caminho até ela. false = nenhuma serve agora.
 func _choose_way(person: Person) -> bool:
+	if person.answer.place != person.place:
+		return false
 	var from := _steps.start_of(person.walker)
 	var seeks_bench := person.answer.kind == Kind.SEAT
 	var tries := 0
 	for berth: Berth in _free_berths(person):
-		if tries == CHOICES or (seeks_bench and berth.stop.seat == 0.0):
-			break  # o ausente só anda até um banco
+		if tries == CHOICES or (seeks_bench and berth.stop.seat == 0.0 and person.berth != null):
+			break  # o ausente que já tem uma parada só a troca por um banco
 		var away := FriendPlace._flat(from, berth.entry())
 		if not seeks_bench and not berth.place.is_loop and (away < STROLL.x or away > STROLL.y):
 			continue
@@ -690,7 +831,7 @@ func _choose_way(person: Person) -> bool:
 			return true
 	# Num lugar que dá a volta, cheio, passear é dar a volta e parar no mesmo ponto; e, se o caminho
 	# fechou, é chegar lá pelo outro lado.
-	return person.berth.place.is_loop and not seeks_bench and _start(person, person.berth, from)
+	return person.berth != null and person.berth.place.is_loop and not seeks_bench and _start(person, person.berth, from)
 
 
 func _start(person: Person, berth: Berth, from: Vector3) -> bool:
@@ -703,7 +844,7 @@ func _start(person: Person, berth: Berth, from: Vector3) -> bool:
 		return false
 	_take(person, berth)
 	person.way = way
-	_steps.go(person.walker, route, berth.spot(), berth.stop.seat)
+	_set_off(person, route)
 	return true
 
 

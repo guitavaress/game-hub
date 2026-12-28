@@ -3,7 +3,8 @@ extends RefCounted
 ## teste pergunta pelo LUGAR de cada um, e não de quem ele é filho.
 ##
 ##   const At := preload("res://tests/friends_at.gd")
-##   At.door(self, portal)      os FriendNpc que estão nesta porta (ou no castelo), em ordem
+##   At.home_of(self, id)       o lugar dele: onde está, ou para onde já vai andando
+##   At.door(self, portal)      os FriendNpc que têm lugar nesta porta (ou no castelo), em ordem
 ##   At.nowhere(self)     os que não estão em porta nenhuma (passeando, ou de sobra)
 ##   At.crowd(self)             o FriendCrowd
 ##   At.lone_crowd(root)        um só para uma porta solta, sem cidade
@@ -13,12 +14,16 @@ static func crowd(tree: SceneTree) -> Node3D:
 	return tree.get_first_node_in_group("friend_crowd")
 
 
+static func home_of(tree: SceneTree, steam_id: String) -> Vector3:
+	return crowd(tree)._people[steam_id].home.origin
+
+
 static func door(tree: SceneTree, place: Node) -> Array:
 	var here: Array = []
 	for i: int in 16:
 		var spot: Vector3 = place.friend_spot_at(i).origin
 		here.append_array(_npcs(tree).filter(func(npc: Node) -> bool:
-				return crowd(tree).where_is(npc.friend.steam_id).distance_to(spot) < 0.1))
+				return home_of(tree, npc.friend.steam_id).distance_to(spot) < 0.1))
 	return here
 
 

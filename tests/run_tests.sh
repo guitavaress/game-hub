@@ -120,9 +120,9 @@ GRUPO_MATRIZ=(
 	# Leve, a oclusão e as placas em casa, nas duas vistas e com a torre
 	# virada pela montanha (que cresce com as horas).
 	check_janela_de_verdade      # o vidro, a luz de dentro e o espelho
-	# Os amigos vivos (27.5): quantos andam vem da qualidade, e as portas, as
-	# vagas da vila e os pontos de sobra da praça mudam com as horas.
-	check_friend_crowd           # um corpo por amigo, e cada um no lugar certo
+	# Os amigos vivos (27.5): as portas e os pontos de sobra da praça mudam com
+	# as horas. (As contas do check_friend_crowd já passam pelas três qualidades.)
+	check_friend_crowd_portas    # as fileiras nas portas, o sono e a casa que troca
 )
 
 if [ $# -gt 0 ]; then

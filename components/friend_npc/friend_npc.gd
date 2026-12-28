@@ -209,6 +209,7 @@ func fade_in() -> void:
 
 
 func fade_out() -> void:
+	_velocity = Vector3.ZERO  # ele some parado: as pernas também
 	_shown = false
 	_told = false
 

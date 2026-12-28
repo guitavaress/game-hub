@@ -12,11 +12,14 @@ extends SceneTree
 ##     está na porta não troca de personagem quando a casa muda; e da segunda fileira em diante os
 ##     pés ficam no chão.
 ##
+## Este arquivo faz as contas (quantos e onde) na Alta. Os outros casos têm o arquivo deles, para
+## correrem ao mesmo tempo na bateria: check_friend_crowd_qualidades (as contas na Média e na Leve),
+## _caminhos, _portas (portas, voce, sono e casa), _praca e _praca_qualidades.
 ## Um caso só: ... -s res://tests/check_friend_crowd.gd -- caminhos
-## (contas, caminhos, portas, voce, sono, casa; praca = a cidade sem a vila)
 ## Guarda o config.cfg antes e o devolve no fim (troca a qualidade).
 
 const At := preload("res://tests/friends_at.gd")
+const Probe := preload("res://tests/friend_places_probe.gd")
 const CONFIG: String = "user://config.cfg"
 const PLACE_ID: String = "rpg"
 const NOWHERE_ID: int = 424242
@@ -50,25 +53,34 @@ func _run() -> void:
 	app = root.get_node("AppConfig")
 	app._config.set_value("steam", "hidden_friends", "")
 	app.set_quality("alta")
-	var only := OS.get_cmdline_user_args()
-	var parts: Array[Array] = [["contas", _check_counts], ["caminhos", _check_paths], ["portas", _check_door_rows],
+	var only := _parts()
+	var parts: Array[Array] = [["contas", _check_counts], ["qualidades", _check_other_qualities], ["caminhos", _check_paths], ["portas", _check_door_rows],
 			["voce", _check_on_top_of_you], ["sono", _check_sleep], ["casa", _check_moving_house]]
-	if only.is_empty() or not "praca" in only:
+	if not "praca" in only:
 		await _make_city(true)
 		for part: Array in parts:
-			if only.is_empty() or part[0] in only:
+			if part[0] in only:
 				await (part[1] as Callable).call()
 		await _drop_city()
-	if only.is_empty() or "praca" in only:
+	else:
 		await _make_city(false)
-		await _check_counts()
-		_check_spares()
+		if "qualidades" in only:
+			await _check_other_qualities()
+		else:
+			await _check_counts()
+			_check_spares()
 		await _drop_city()
 	var file := FileAccess.open(CONFIG, FileAccess.WRITE)
 	file.store_string(backup)
 	file.close()
 	print("\nRESULTADO: ", "TUDO OK" if failures == 0 else "%d FALHA(S)" % failures)
 	quit()
+
+
+## Os casos deste arquivo ("praca" = a cidade sem a vila).
+func _parts() -> PackedStringArray:
+	var only := OS.get_cmdline_user_args()
+	return only if not only.is_empty() else PackedStringArray(["contas"])
 
 
 func _check(what: String, passed: bool) -> void:
@@ -169,8 +181,8 @@ func fake_rpg() -> int:
 func _pass(seconds: float, step: float = 0.1) -> void:
 	for i: int in ceili(seconds / step):
 		crowd.advance(step)
-		for npc: Node in _all_bodies():
-			npc._advance_fade(step)
+		for person: RefCounted in crowd._people.values():
+			person.npc._advance_fade(step)
 
 
 ## Espera todos aparecerem (os personagens carregam em outra linha).
@@ -179,7 +191,7 @@ func _settle() -> void:
 	while Time.get_ticks_msec() < limit:
 		_pass(0.2)
 		await process_frame
-		if _all_bodies().all(func(npc: Node) -> bool: return npc.get_alpha() == 1.0):
+		if crowd._people.values().all(func(person: RefCounted) -> bool: return person.npc.get_alpha() == 1.0):
 			return
 
 
@@ -230,9 +242,14 @@ func _closest() -> float:
 # --- Quantos e onde ------------------------------------------------------------------------------
 
 func _check_counts() -> void:
-	for quality: String in ["alta", "media", "leve"]:
+	for count: int in [0, 1, 17, 40, 64]:
+		await _check_count(count, "alta")
+
+
+func _check_other_qualities() -> void:
+	for quality: String in ["media", "leve"]:
 		app.set_quality(quality)
-		for count: int in ([0, 1, 17, 40, 64] if quality == "alta" else [17, 64]):
+		for count: int in [17, 64]:
 			await _check_count(count, quality)
 	app.set_quality("alta")
 
@@ -436,6 +453,18 @@ func _check_paths() -> void:
 	_check("segurado: fica onde estava", crowd.where_is(id).distance_to(at) < 0.01)
 	_pass(8.0)
 	_check("solto pelo tempo: anda", crowd.where_is(id).distance_to(at) > 1.0)
+	limit = 0.0
+	while crowd._people[id].walker.velocity.length() < 1.0 and limit < 200.0:
+		_pass(0.1)
+		limit += 0.1
+	var walker: Node = crowd.body_of(id)
+	var going: bool = walker._velocity.length() > 1.0
+	app.hide_friend(id)
+	_check("some no meio do passo: as pernas param com ele", going and walker._velocity == Vector3.ZERO)
+	app.show_friend(id)
+	service._set_friends(friends)
+	await _settle()
+	await _check_no_bench()
 
 	print("\n== a qualidade no meio do passeio ==")
 	service._set_friends(_gang(40))
@@ -459,6 +488,38 @@ func _check_paths() -> void:
 	_check("  e os corpos se vão", _all_bodies().is_empty())
 	load("res://tests/quiet_friends.gd").install(root)
 
+
+
+## Um ausente sem banco, em pé: ele olha para você, você vai embora, e ele volta para a frente dele.
+func _check_no_bench() -> void:
+	print("\n== o ausente sem banco ==")
+	var friends: Array[SteamFriend] = []
+	for i: int in 13:
+		friends.append(_friend(i, 0, SteamFriend.Status.AWAY))
+	service._set_friends(friends)
+	await _settle()
+	_pass(120.0)
+	var standing: Array = crowd._people.values().filter(func(p: RefCounted) -> bool: return p.walker.seated == 0.0 and not p.is_going())
+	_check("há um ausente em pé (%d)" % standing.size(), standing.size() == 1)
+	if standing.is_empty():
+		return
+	var person: RefCounted = standing[0]
+	var player: Node3D = get_first_node_in_group("player")
+	var home := player.global_position
+	player.set_physics_process(false)
+	player.global_position = person.home * Vector3(1.6, 0.0, 0.6)
+	var most := 0.0
+	for i: int in 80:
+		_pass(0.1)
+		person.npc._update_attention(0.1)
+		most = maxf(most, absf(person.npc._turn))
+	player.global_position = home
+	for i: int in 80:
+		_pass(0.1)
+		person.npc._update_attention(0.1)
+	var off: float = absf(wrapf(AvatarMotion.yaw_of(person.npc._figure.global_basis) - AvatarMotion.yaw_of(person.home.basis), -PI, PI))
+	_check("ele se virou para você (%.0f graus) e voltou (%.1f)" % [rad_to_deg(most), rad_to_deg(off)], most > 0.7 and off < 0.02)
+	player.set_physics_process(true)
 
 
 func _check_spares() -> void:
@@ -498,6 +559,17 @@ func _check_door_rows() -> void:
 		friends.remove_at(0)
 		service._set_friends(friends)
 		_check("o primeiro sai: os outros ficam", crowd.where_is(_id(2)) == third)
+	service._set_friends([] as Array[SteamFriend])
+	_pass(1.0)
+	await process_frame
+	await physics_frame
+	var inside: Array[String] = []
+	for portal: Node3D in get_nodes_in_group("game_portal"):
+		for i: int in 12:
+			var hit := Probe.solid_at(root.world_3d, portal.friend_spot_at(i).origin, 0.33)
+			if hit != "":
+				inside.append("%s nº %d em %s" % [portal.get_parent().name, i, hit])
+	_check("nenhum dos doze pontos de porta nenhuma dentro de algo %s" % [inside.slice(0, 3)], inside.is_empty())
 	_check_far_spares()
 
 
@@ -559,13 +631,42 @@ func _check_sleep() -> void:
 			return not person.is_going() and not person.is_moving))
 	friends[2].game_id = other_door.app_id
 	service._set_friends(friends)
-	_check("a primeira notícia depois de acordar também vale na hora", _place_of(_id(2)) == "porta"
+	_pass(1.5)
+	_check("a primeira notícia depois de acordar não é encenada: ele já surge na porta", _place_of(_id(2)) == "porta"
 			and crowd.body_of(_id(2)).global_position.distance_to(crowd.where_is(_id(2))) < 0.01)
 	await _settle()
 	friends[4].game_id = other_door.app_id
 	service._set_friends(friends)
 	_check("e a segunda já se vê acontecer", crowd._people[_id(4)].is_moving)
 	await _settle()
+
+	# Você em pé na parada para onde alguém ia.
+	var player: Node3D = get_first_node_in_group("player")
+	var home := player.global_position
+	player.set_physics_process(false)
+	var goer: RefCounted = null
+	for i: int in 2000:
+		_pass(0.1)
+		for person: RefCounted in crowd._people.values():
+			if person.is_going() and not person.is_moving and person.walker.left() > 6.0:
+				goer = person
+		if goer != null:
+			break
+	player.global_position = goer.home.origin
+	hub.is_sleeping = true
+	hub.is_sleeping = false
+	hub.woke_up.emit()
+	var on_you := func() -> bool: return crowd._people.values().any(func(person: RefCounted) -> bool:
+			return not person.npc._collision.disabled and person.npc.global_position.distance_to(player.global_position) < 0.7)
+	var ever: bool = on_you.call()
+	for i: int in 30:
+		_pass(0.1)
+		ever = ever or on_you.call()
+	_check("acordou com você na parada de alguém: ninguém surge em cima de você", not ever)
+	player.global_position = home
+	await _settle()
+	_check("  você saiu: ele aparece", goer.npc.get_alpha() == 1.0)
+	player.set_physics_process(true)
 
 
 # --- A casa troca de morador ----------------------------------------------------------------------------------------

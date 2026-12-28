@@ -947,7 +947,7 @@ func _check_friends(city: Node, village: Node3D) -> void:
 
 ## A que altura (m) ficam os pés dele.
 func _height_of(npc: Node) -> float:
-	return At.crowd(self).where_is(npc.friend.steam_id).y
+	return At.home_of(self, npc.friend.steam_id).y
 
 
 func _check_return(city: Node, village: Node3D) -> void:
