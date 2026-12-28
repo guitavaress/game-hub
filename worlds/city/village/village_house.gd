@@ -695,6 +695,15 @@ func _build_sign() -> void:
 	var wall := Transform3D(Basis.IDENTITY, Vector3(_sign_x, 0.0, walls.y / 2.0))
 	_own_mesh(_sign_mesh(), wall)
 	var middle := wall * Transform3D(Basis.IDENTITY, _sign_center())
+	# Ela avança sobre a rua: a câmera de trás e a ficha do amigo não entram nela.
+	var block := CameraBlock.make_body("SignCameraBlock")
+	var shape := CollisionShape3D.new()
+	var board := BoxShape3D.new()
+	board.size = Vector3(0.12, COVER_SIZE.y + FRAME * 2.0, COVER_SIZE.x + FRAME * 2.0)
+	shape.shape = board
+	block.add_child(shape)
+	block.transform = middle
+	_own(block)
 	_cover_material = ShaderMaterial.new()
 	_cover_material.shader = SIGN_SHADER
 	_cover = _own_mesh(_cover_mesh(), middle, _cover_material)

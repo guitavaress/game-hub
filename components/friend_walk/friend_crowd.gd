@@ -80,8 +80,6 @@ const SHY: float = 4.0
 const PASSING: float = 0.6
 ## Quanto você é mais largo que um amigo (m): ele para antes de encostar em você.
 const PLAYER_GIRTH: float = 0.16
-## Depois de acordar, a primeira notícia da Steam ainda conta o que mudou com o hub dormindo (s).
-const CATCH_UP: float = 20.0
 ## O passo de cada um: até este tanto mais lento ou mais rápido.
 const PACE_SPREAD: float = 0.08
 ## A DUPLA (s): a primeira, quanto dura a conversa, o intervalo até a próxima, a vez de cada um
@@ -282,7 +280,7 @@ func _on_news() -> void:
 ## Ao acordar, ninguém está no meio do caminho: cada um já está no lugar dele. Quem mudou aparece lá
 ## assim que o ponto estiver livre: você pode estar bem ali.
 func _on_woke_up() -> void:
-	_catch_up = CATCH_UP
+	_catch_up = INF  # a primeira notícia ainda conta o que mudou com o hub dormindo, venha quando vier
 	_ask()
 	for person: Person in _people.values():
 		if person.is_leaving:
@@ -691,6 +689,7 @@ func _show_or_hide(person: Person) -> void:
 	var clear := _steps.is_clear(person.walker.spot, person.walker, PASSING)
 	if clear and not person.npc.is_shown():
 		person.npc.fade_in()
+		_steps.around.append(person.walker)  # quem ia surgir no mesmo ponto, agora, espera
 		_steps.look_again()  # quem passa por perto já o vê
 	elif not clear and person.npc.is_shown():
 		person.npc.fade_out()  # o personagem ainda carregava, e alguém parou ali

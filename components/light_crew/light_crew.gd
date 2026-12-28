@@ -73,7 +73,8 @@ const FILE: Array[float] = [0.0, 1.75, 3.05]
 const LADDER_ROOM: float = 1.55
 const FILE_ROOM: float = 0.95
 const LANES: Array[float] = [-0.12, 0.16, -0.1]
-## A que distância eles saem da frente do jogador e uns dos outros (m).
+## A que distância eles saem da frente do jogador, de um amigo parado (na porta em que
+## trabalham, por exemplo) e uns dos outros (m).
 const PLAYER_ROOM: float = 0.85
 const ROBOT_ROOM: float = 0.42
 ## Eles notam quem chega perto; só notam de novo depois que a pessoa se afasta (m).
@@ -739,12 +740,17 @@ func _play(delta: float) -> void:
 		_keep_file()
 	_play_gaze(viewer, delta)
 	var progress := _progress()
+	var friends := PackedVector3Array()
+	for node: Node in get_tree().get_nodes_in_group(FriendNpc.GROUP):
+		var friend := node as FriendNpc
+		if friend.get_alpha() > 0.0 and not friend.is_going():
+			friends.append(Vector3(friend.global_position.x, PLAYER_ROOM, friend.global_position.z))
 	for i: int in _robots.size():
 		var robot := _robots[i]
 		if _mode == Mode.ON_DUTY and progress >= 0.0:
 			robot.fill = progress
 		robot.limit = Plane(_site.frame().basis.z, _site.at(0.0, _site.wall_z + 0.3))
-		var avoid := PackedVector3Array()
+		var avoid := friends.duplicate()
 		if viewer != Vector3.INF and absf(viewer.y - robot.global_position.y) < 2.0:
 			avoid.append(Vector3(viewer.x, PLAYER_ROOM, viewer.z))
 		for other: CrewRobot in _robots:
@@ -1056,7 +1062,8 @@ func _build_effects() -> void:
 	_glow.visible = false
 	add_child(_glow)
 	for i: int in 3:
-		_puffs.append(_particles(18, 0.7, Color(0.93, 0.96, 1.0, 0.8), 0.11, Vector2(0.7, 1.6), 55.0, -3.5, false))
+		_puffs.append(particles(18, 0.7, Color(0.93, 0.96, 1.0, 0.8), 0.11, Vector2(0.7, 1.6), 55.0, -3.5, false))
+		add_child(_puffs[i])
 		var label := Label3D.new()
 		label.text = "z"
 		label.font = HubFonts.SIGN
@@ -1068,11 +1075,12 @@ func _build_effects() -> void:
 		label.visible = false
 		add_child(label)
 		_snores.append(label)
-	_sparks = _particles(60, 1.5, Color(1.0, 0.72, 0.3), 0.035, Vector2(1.2, 2.8), 100.0, -2.6, true)
+	_sparks = particles(60, 1.5, Color(1.0, 0.72, 0.3), 0.035, Vector2(1.2, 2.8), 100.0, -2.6, true)
+	add_child(_sparks)
 
 
 ## Um sopro de partículas que sai uma vez a cada restart().
-func _particles(amount: int, seconds: float, color: Color, width: float, speed: Vector2, spread: float,
+static func particles(amount: int, seconds: float, color: Color, width: float, speed: Vector2, spread: float,
 		gravity: float, glows: bool) -> GPUParticles3D:
 	var motion := ParticleProcessMaterial.new()
 	motion.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -1119,5 +1127,4 @@ func _particles(amount: int, seconds: float, color: Color, width: float, speed: 
 	particles.draw_pass_1 = quad
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	particles.visibility_aabb = AABB(Vector3(-3.0, -2.5, -3.0), Vector3(6.0, 6.0, 6.0))
-	add_child(particles)
 	return particles
