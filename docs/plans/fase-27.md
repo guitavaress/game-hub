@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** a parte 1, o corpo de verdade e os dados (27.1 a 27.3).
+- **Agora:** o corpo, os dados e os bancos estão prontos (27.1 a 27.4). Em andamento: o passeio (27.5) e o rastro (27.6).
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
@@ -108,20 +108,20 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Skills: `godot-animation`, `tecnicas-visuais`.
   - Manual: na praça, os amigos têm cor de verdade e fazem sombra.
   - Commit: `Fase 27.1: Os amigos com corpo de verdade`
-- [ ] **27.2 O que os amigos jogaram** (grande: dado de fora e privacidade · Opus, worker · high · trilha B · revisão de risco)
+- [x] **27.2 O que os amigos jogaram** — `9621e76`, 2026-12-28 (grande: dado de fora e privacidade · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o autoload `FriendRecents` e a tag de jogo lida sem gravar.
   - Arquivos: `autoload/friend_recents.gd` (novo), `autoload/store_info.gd`, `project.godot`.
   - Teste: `tests/check_friend_recents.gd` (novo): resposta certa, vazia, cortada, gigante e com tipo errado; perfil fechado; erro 401, 403 e 429; o hub que dorme no meio; quem fecha um jogo é relido sozinho. Depois de tudo, nenhum arquivo novo em `user://` e nenhuma linha de log com endereço, nome ou SteamID.
   - Skills: `godot-gdscript-headless-testing`.
   - Commit: `Fase 27.2: O que os amigos jogaram há pouco`
-- [ ] **27.3 Esconder e conversar** (pequena · Sonnet, worker · medium · trilha B)
+- [x] **27.3 Esconder e conversar** — `b854a45`, 2026-12-28 (pequena · Sonnet, worker · medium · trilha B)
   - Faz: a lista de escondidos no `AppConfig`, o filtro no `FriendsService` e no `FriendRecents`, a lista para desfazer em Configurações › Amigos e o `SteamClient.open_chat()`.
   - Arquivos: `autoload/app_config.gd`, `autoload/friends_service.gd`, `autoload/friend_recents.gd`, `autoload/platform/steam_client.gd` e os backends, `ui/settings_view.gd`.
   - Teste: `tests/check_friend_hide.gd` (novo): some da lista, da porta, do mural e do rastro; uma visita dele ainda tem nome; desfazer traz de volta; `config.cfg` quebrado não trava. `check_platform`: SteamID com letra, curto ou vazio é recusado.
   - Commit: `Fase 27.3: Esconder um amigo e abrir a conversa`
 
 **Parte 2: eles andam**
-- [ ] **27.4 As paradas e os bancos** (grande: contrato e geometria · Opus, worker · high · trilha A)
+- [x] **27.4 As paradas e os bancos** — `3f50456`, 2026-12-28 (grande: contrato e geometria · Opus, worker · high · trilha A)
   - Faz: o contrato `FriendPlace`. A vila publica o caminho, 6 bancos de 2 lugares, as vistas para o castelo e pelo menos 24 pontos para ficar em pé. A praça publica 8 pontos em volta do obelisco. O lugar do banco é conta, e não enfeite sorteado.
   - Arquivos: `components/friend_walk/friend_place.gd` (novo), `worlds/city/village/village_stops.gd` e `worlds/city/plaza_stops.gd` (novos), `worlds/city/village/village.gd`, `profiles/place_spec.gd`, `worlds/city/city.gd`.
   - Teste: `tests/check_friend_places.gd` (novo), com 0, 1, 8 e 200 RPGs: nenhuma parada em porta, poste, caixote, carroça, saída do metrô ou caminho da equipe; a rota entre duas paradas não atravessa nada; a mesma entrada dá as mesmas paradas.
@@ -213,6 +213,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-27: **"sem hologramas" troca a decisão do mesmo dia** ("continuam hologramas"). Vale para a cidade toda. A visita não se confunde: hoje ela só aparece na casa do jogador, onde os amigos não entram. Como distinguir os dois na rua fica para a fase da internet.
 - 2026-12-27: **rodada 2** ("sim para todas"): o status só na plaquinha, a até 8 m; aparecer e sumir aos poucos, sem luz; a segunda opção para o personagem repetido; os quadrinhos em vez da tábua; a ficha da foto; o amigo no mapa e na busca; desviar sem empurrar; só os passos.
 - 2026-12-27: **pessoa montada fica fora do sorteio.** O hub escolheria corpo de homem ou de mulher para alguém de verdade, e poderia errar.
+
+- 2026-12-28: **a loja que falha é perguntada de novo no aviso seguinte** (27.2.1), depois da revisão de risco. Antes, a categoria de um jogo só voltava a ser pedida em 3 horas, e o amigo podia passear no lugar errado.
+- 2026-12-28: **dois postes da Fase 26 saíram de cima do lugar do amigo na porta,** e a vila na Alta ficou com 11 caixotes em vez de 16, porque eles desviam das paradas (27.4).
 
 ## Decisões que esperam você
 Nenhuma.

@@ -12,6 +12,7 @@
 - `autoload/desk_layout.gd` — O ARRANJO DAS JANELAS nos monitores da mesa (Fase 14.29). GDScript puro, sem
 - `autoload/desktop_app.gd` — Ficha de um programa instalado (um app comum, não um jogo da Steam).
 - `autoload/feedback_report.gd` — Resumo local: só lê os campos permitidos; nunca envia nem grava dados.
+- `autoload/friend_recents.gd` — FriendRecents: o que cada amigo da Steam jogou nas duas últimas semanas (autoload).
 - `autoload/friends_service.gd` — FriendsService: descobre quais amigos da Steam estão online e o que jogam (autoload).
 - `autoload/game_art.gd` — GameArt: arranja a imagem de capa de cada jogo (autoload).
 - `autoload/game_categories.gd` — GameCategories: decide a CATEGORIA de cada jogo (autoload).
@@ -44,6 +45,7 @@
 - `autoload/platform/win_registry.gd` — Ajudante para ler valores do Registro do Windows.
 - `autoload/platform/window_host.gd` — Quem esconde e mostra a JANELA do hub quando um jogo abre e fecha.
 - `autoload/platform/window_host_hyprland.gd` — A janela do hub no Hyprland (Linux), usando workspaces pelo "hyprctl":
+- `autoload/recent_game.gd` — Um jogo que um amigo jogou nas duas últimas semanas (veja o FriendRecents).
 - `autoload/steam_friend.gd` — Ficha de um amigo da Steam, como a Web API descreve (GetPlayerSummaries).
 - `autoload/steam_game.gd` — Ficha de um jogo instalado, lida do appmanifest_<appid>.acf.
 - `autoload/steam_library.gd` — SteamLibrary: lê os jogos instalados neste PC (autoload).
@@ -84,6 +86,7 @@
 - `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
 - `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
 - `components/friend_npc/friend_npc.gd` — Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
+- `components/friend_walk/friend_place.gd` — UM LUGAR POR ONDE OS AMIGOS PASSEIAM (Fase 27.4): onde se para e por onde se anda. São só
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
 - `components/game_portal/install_hold.gd` — SEGURAR E PARA INSTALAR (Fase 26.6; fora do portal desde a 26.10): a regra que a
@@ -194,6 +197,7 @@
 - `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
 - `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.
+- `worlds/city/plaza_stops.gd` — AS PARADAS DA PRAÇA (Fase 27.4): oito, em volta do chafariz e da torre do relógio, viradas para
 - `worlds/city/sector_layout.gd` — Planta da cidade em SETORES (Fase 15.3): cada bairro ganha uma fatia que vai
 - `worlds/city/skyline.gd` — O horizonte da cidade: um anel de silhuetas de prédios a 400 m, que cobre
 - `worlds/city/street_light.gd` — Poste de rua moderno, feito por código: haste fina de metal escuro, braço
@@ -208,6 +212,7 @@
 - `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
 - `worlds/city/village/village_residents.gd` — OS MORADORES da vila (Fase 26.7): que jogo mora em cada casa, e quem fica na estante do
 - `worlds/city/village/village_route.gd` — POR ONDE SE ANDA NA VILA (Fase 26.9): só contas, nenhum nó. O fio da rota é uma
+- `worlds/city/village/village_stops.gd` — AS PARADAS DA VILA (Fase 27.4): onde os amigos sentam, olham o castelo, conversam em dupla e
 - `worlds/city/weather_director.gd` — O TEMPO da cidade (Fase 19.6): um só para o mundo todo. Ele decide se está
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,
