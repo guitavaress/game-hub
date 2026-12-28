@@ -23,6 +23,11 @@ extends CanvasLayer
 ## "instalando". A busca só leva até o jogo: nunca abre nem pede a instalação.
 ##
 ## Com a busca aberta o mundo fica pausado (o que se digita não anda).
+##
+## OS AMIGOS (27.10) entram na mesma lista, com a foto e onde estão. Quem diz é o mundo (o
+## get_map_friends() de quem está no grupo "world_map"). Escolher um acende a faixa até ele e pede
+## que ele espere (hold() do grupo "friend_crowd") por até WAIT_SECONDS, ou até você chegar; o
+## atalho leva até perto dele. Quem sai some da lista e apaga a faixa.
 
 signal opened
 signal closed
@@ -33,6 +38,19 @@ const WIDTH: float = 500.0
 const TOP: float = 72.0
 ## Quantos jogos aparecem de uma vez (a janela da lista).
 const MAX_RESULTS: int = 8
+## Quanto o amigo escolhido espera (s) e, depois que você chega, quanto ainda fica.
+const WAIT_SECONDS: float = 120.0
+const ARRIVED_GRACE: float = 10.0
+## De quanto em quanto tempo se confere a espera (s).
+const WAIT_TICK: float = 0.25
+## "Chegou": a faixa apaga a 3 m, e aqui há folga (m). Se ele se afastou mais que STRAYED, foi
+## para outro lugar.
+const ARRIVED: float = 3.5
+const STRAYED: float = 3.0
+## O atalho põe você a esta distância dele (m), num dos lados, o da frente primeiro.
+const NEAR: float = 2.0
+const NEAR_TURNS: Array[float] = [0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0]
+const FACE: float = 24.0
 const CHOOSE_SOUND: AudioStream = preload("res://assets/kenney/interface-sounds/click_003.ogg")
 ## Letras com acento -> sem acento (para "pokemon" achar "Pokémon").
 const ACCENTS: Dictionary[String, String] = {
@@ -52,6 +70,12 @@ class Entry:
 	var state: GamePortal.State = GamePortal.State.READY
 	## Metros até lá (INF = o mundo ainda não sabe onde ele fica).
 	var distance: float = INF
+	## Um amigo, como o mundo o conta ({} = é um jogo).
+	var friend: Dictionary = {}
+
+	## Quem é, para a escolha continuar nele quando a lista se refaz.
+	func key() -> String:
+		return str(friend["id"]) if not friend.is_empty() else str(app_id)
 
 
 var _field: LineEdit
@@ -70,6 +94,13 @@ var _more: Label
 var _sound: AudioStreamPlayer
 ## Texto do Enter na dica (em casa vira "ir até a porta").
 var _enter_hint: Label
+## O amigo que está esperando por você ("" = ninguém), quanto falta, onde ele parou e até onde
+## vai a faixa.
+var _waiting_id: String = ""
+var _waiting_left: float = 0.0
+var _waiting_spot: Vector3 = Vector3.ZERO
+var _waiting_target: Vector3 = Vector3.ZERO
+var _tick: float = 0.0
 
 
 func _ready() -> void:
@@ -92,7 +123,7 @@ func _ready() -> void:
 	panel.add_child(column)
 
 	_field = LineEdit.new()
-	_field.placeholder_text = "Buscar um jogo…"
+	_field.placeholder_text = "Buscar um jogo ou um amigo…"
 	_field.text_changed.connect(func(_text: String) -> void: _update_results())
 	_field.text_submitted.connect(func(_text: String) -> void: _confirm())
 	_field.gui_input.connect(_on_field_input)
@@ -101,7 +132,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 2)
 	column.add_child(_list)
-	_empty = _label("Nenhum jogo com esse nome.", &"HubCaption")
+	_empty = _label("Nada com esse nome.", &"HubCaption")
 	column.add_child(_empty)
 	_more = _label("", &"HubCaption")
 	column.add_child(_more)
@@ -115,7 +146,10 @@ func _ready() -> void:
 
 	# A conta pode chegar com a busca aberta. "Deferred": a vila escuta o mesmo sinal
 	# e arruma os moradores dela primeiro.
-	OwnedGames.loaded.connect(_on_account_loaded, CONNECT_DEFERRED)
+	OwnedGames.loaded.connect(_regather, CONNECT_DEFERRED)
+	# Amigos que entram, saem ou são escondidos: o dono dos corpos ouve primeiro.
+	FriendsService.friends_changed.connect(_regather, CONNECT_DEFERRED)
+	FriendsService.avatar_ready.connect(_on_avatar_ready, CONNECT_DEFERRED)
 
 
 func _input(event: InputEvent) -> void:
@@ -215,7 +249,8 @@ func _is_indoors() -> bool:
 
 
 func _update_hint() -> void:
-	_enter_hint.text = "ir até a porta" if _is_indoors() else "acender o caminho"
+	var at_friend := _selected < _results.size() and not _results[_selected].friend.is_empty()
+	_enter_hint.text = ("ir até perto" if at_friend else "ir até a porta") if _is_indoors() else "acender o caminho"
 
 
 # --- Resultados ------------------------------------------------------------------
@@ -227,6 +262,10 @@ func _gather() -> void:
 	var player := get_parent() as Node3D
 	if player == null:
 		return
+	for friend: Dictionary in _friends_now():
+		var found := _add_entry(0, friend["name"], GamePortal.State.READY)
+		found.friend = friend
+		found.distance = player.global_position.distance_to(friend["spot"])
 	var with_door: Dictionary[int, bool] = {}
 	for node in get_tree().get_nodes_in_group("game_portal"):
 		var portal := node as GamePortal
@@ -269,15 +308,24 @@ func _find_spot(app_id: int) -> Dictionary:
 	return {}
 
 
-func _on_account_loaded() -> void:
+## A conta ou os amigos mudaram com a busca aberta. A escolha segue no mesmo; se ele saiu, fica
+## no mesmo lugar da lista.
+func _regather() -> void:
 	if not visible:
 		return
-	var chosen := _results[_selected].app_id if _selected < _results.size() else 0
+	var chosen := _results[_selected].key() if _selected < _results.size() else ""
+	var at := _selected
 	_gather()
 	_update_results()
 	for i in _results.size():
-		if _results[i].app_id == chosen:
-			_select(i)
+		if _results[i].key() == chosen:
+			at = i
+	if not _results.is_empty():
+		_select(mini(at, _results.size() - 1))
+
+
+func _on_avatar_ready(_steam_id: String, _texture: Texture2D) -> void:
+	_regather()
 
 
 ## Filtra pelo nome (sem ligar para maiúsculas e acentos). Os prontos vêm
@@ -326,6 +374,10 @@ func _make_row(entry: Entry, index: int) -> PanelContainer:
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	row.add_child(content)
+	row.gui_input.connect(_on_row_input.bind(index))
+	if not entry.friend.is_empty():
+		_fill_friend_row(content, entry)
+		return row
 	# Quem não está pronto fica com o nome mais apagado e diz o porquê ao lado.
 	var is_ready := entry.state == GamePortal.State.READY
 	var game_name := _label(entry.name, &"HubBody" if is_ready else &"HubBodyLight")
@@ -342,23 +394,55 @@ func _make_row(entry: Entry, index: int) -> PanelContainer:
 	var district_label := _label(district, &"HubCaption")
 	HubTheme.tint(district_label, GameCategories.get_neon_color(category_id))  # o neon do bairro é dado
 	content.add_child(district_label)
+	_add_distance(content, entry)
+	return row
+
+
+## A linha de um amigo: a foto redonda (é o que a separa de um jogo de mesmo nome), o nome e
+## onde ele está.
+func _fill_friend_row(content: HBoxContainer, entry: Entry) -> void:
+	var face := Control.new()
+	face.custom_minimum_size = Vector2(FACE, FACE)
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	face.draw.connect(MapView.draw_face.bind(face, Vector2(FACE, FACE) / 2.0, FACE / 2.0 - 1.0, entry.friend))
+	content.add_child(face)
+	var friend_name := _label(entry.name, &"HubBody")
+	friend_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	friend_name.clip_text = true
+	friend_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	content.add_child(friend_name)
+	var where := _label(entry.friend["where"], &"HubCaption")
+	HubTheme.tint(where, entry.friend["color"])  # a cor do status é dado
+	where.clip_text = true
+	where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	content.add_child(where)
+	_add_distance(content, entry)
+
+
+func _add_distance(content: HBoxContainer, entry: Entry) -> void:
 	if entry.distance < INF:
 		content.add_child(_label("· %d m" % (roundi(entry.distance / 10.0) * 10), &"HubCaption"))
-	row.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			if event.shift_pressed:
-				_travel(index)
-			else:
-				_choose(index)
-		elif event is InputEventMouseMotion and _selected != index:
-			_selected = index
-			_paint_selection())
-	return row
+
+
+func _on_row_input(event: InputEvent, index: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.shift_pressed:
+			_travel(index)
+		else:
+			_choose(index)
+	elif event is InputEventMouseMotion and _selected != index:
+		_selected = index
+		_paint_selection()
 
 
 func _paint_selection() -> void:
 	for i in _rows.size():
 		_rows[i].theme_type_variation = &"HubRowSelected" if _scroll + i == _selected else &"HubRow"
+	_update_hint()
 
 
 ## Enter (ou o A do controle): acende o caminho; com Shift, ou em casa, viaja.
@@ -400,6 +484,9 @@ func _choose(index: int) -> void:
 	var entry := _results[index]
 	close()
 	_sound.play()
+	if not entry.friend.is_empty():
+		_call_friend(str(entry.friend["id"]))
+		return
 	if entry.portal != null:
 		get_tree().call_group("route_guide", "show_route", get_parent(), entry.portal)
 	else:
@@ -422,6 +509,9 @@ func _travel(index: int) -> void:
 	if player == null or GameLauncher.is_busy():
 		return
 	_sound.play()
+	if not entry.friend.is_empty():
+		_join_friend(player, str(entry.friend["id"]))
+		return
 	if entry.portal != null:
 		player.travel_to(entry.portal.get_arrival_transform(), entry.name)
 		return
@@ -443,6 +533,144 @@ func _open_spot(app_id: int) -> Dictionary:
 	if not spot.is_empty() and spot["shelf"] != null:
 		(spot["shelf"] as LibraryShelf).show_game(app_id)
 	return spot
+
+
+# --- Os amigos ----------------------------------------------------------------
+
+func _friends_now() -> Array[Dictionary]:
+	var map := get_tree().get_first_node_in_group("world_map")
+	if map == null or not map.has_method("get_map_friends"):
+		return []
+	return map.get_map_friends()
+
+
+## Como ele está agora ({} = saiu ou foi escondido).
+func _friend_now(steam_id: String) -> Dictionary:
+	for friend: Dictionary in _friends_now():
+		if friend["id"] == steam_id:
+			return friend
+	return {}
+
+
+## Pede que ele espere (s); 0 o solta.
+func _hold(steam_id: String, seconds: float) -> void:
+	get_tree().call_group("friend_crowd", "hold", steam_id, seconds)
+
+
+## A faixa de luz até onde ele está agora, e ele espera.
+func _call_friend(steam_id: String) -> void:
+	_stop_waiting(true)
+	var friend := _friend_now(steam_id)
+	var player := get_parent() as Node3D
+	if friend.is_empty() or player == null:
+		return
+	_hold(steam_id, WAIT_SECONDS)
+	var door: Dictionary = friend["door"]
+	var target: Transform3D
+	if door.is_empty():
+		target = _facing(friend["spot"], player.global_position)
+	else:
+		target = door["door"]
+		if door["shelf"] != null:
+			(door["shelf"] as LibraryShelf).show_game(FriendsService.get_friend(steam_id).game_id)
+	get_tree().call_group("route_guide", "show_route_to", player, target, friend["color"], WAIT_SECONDS)
+	_waiting_id = steam_id
+	_waiting_left = WAIT_SECONDS
+	_waiting_spot = friend["spot"]
+	_waiting_target = target.origin
+
+
+## O atalho: até perto dele. Na porta, a chegada de sempre.
+func _join_friend(player: Player, steam_id: String) -> void:
+	_stop_waiting(false)
+	var friend := _friend_now(steam_id)
+	if friend.is_empty():
+		return
+	var door: Dictionary = friend["door"]
+	var arrival: Transform3D = door["arrival"] if not door.is_empty() else _near(player, friend["spot"])
+	if not door.is_empty() and door["shelf"] != null:
+		(door["shelf"] as LibraryShelf).show_game(FriendsService.get_friend(steam_id).game_id)
+	_hold(steam_id, ARRIVED_GRACE)
+	player.travel_to(arrival, friend["name"])
+
+
+## Um lugar no chão, com "origin" e o +Z virado para "toward".
+static func _facing(origin: Vector3, toward: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, atan2(toward.x - origin.x, toward.z - origin.z)), origin)
+
+
+## A NEAR metros dele, onde haja chão e nada no meio; você chega olhando para ele.
+func _near(player: Player, spot: Vector3) -> Transform3D:
+	var space := player.get_world_3d().direct_space_state
+	var body := CylinderShape3D.new()
+	body.radius = 0.4
+	body.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = 1
+	# O corpo dele e o seu não contam como parede.
+	var skip: Array[RID] = [player.get_rid()]
+	for node: Node in get_tree().get_nodes_in_group(FriendNpc.GROUP):
+		var npc := node as Node3D
+		if npc.global_position.distance_to(spot) < 0.1:
+			for solid: Node in npc.find_children("*", "CollisionObject3D", true, false):
+				skip.append((solid as CollisionObject3D).get_rid())
+	query.exclude = skip
+	var toward := player.global_position - spot
+	var front := atan2(toward.x, toward.z)
+	for turn: float in NEAR_TURNS:
+		var there := spot + Vector3(0.0, 0.0, NEAR).rotated(Vector3.UP, front + deg_to_rad(turn))
+		query.transform.origin = spot + Vector3.UP * 0.95
+		query.motion = there - spot
+		if space.cast_motion(query)[0] < 1.0:
+			continue
+		var floor_ray := PhysicsRayQueryParameters3D.create(there + Vector3.UP, there + Vector3.DOWN * 2.0, 1, skip)
+		var floor_hit := space.intersect_ray(floor_ray)
+		if floor_hit.is_empty():
+			continue
+		there.y = (floor_hit["position"] as Vector3).y + 0.05
+		return _facing(there, there * 2.0 - spot)  # o +Z para longe dele: você olha para ele
+	var ahead := spot + Vector3(0.0, 0.05, NEAR).rotated(Vector3.UP, front)
+	return _facing(ahead, ahead * 2.0 - spot)
+
+
+## Esquece a espera. "release" o solta já; sem ele, o último pedido de espera continua.
+func _stop_waiting(release: bool) -> void:
+	if _waiting_id.is_empty():
+		return
+	if release:
+		_hold(_waiting_id, 0.0)
+	_waiting_id = ""
+
+
+func _process(delta: float) -> void:
+	if _waiting_id.is_empty() or get_tree().paused:
+		return
+	_waiting_left -= delta
+	_tick -= delta
+	if _tick > 0.0:
+		return
+	_tick = WAIT_TICK
+	var guide: Node = null
+	for node: Node in get_tree().get_nodes_in_group("route_guide"):
+		if node.call("has_route") and (node.call("get_target_position") as Vector3).is_equal_approx(_waiting_target):
+			guide = node
+	var player := get_parent() as Node3D
+	var arrived := player.global_position.distance_to(_waiting_spot) < ARRIVED \
+			or player.global_position.distance_to(_waiting_target) < ARRIVED
+	var friend := _friend_now(_waiting_id)
+	# Saiu, foi para outro lugar ou cansou: a faixa apontaria para ninguém.
+	if friend.is_empty() or _waiting_spot.distance_to(friend["spot"]) > STRAYED or _waiting_left <= 0.0:
+		if guide != null:
+			guide.call("clear_route")
+		_stop_waiting(true)
+	elif guide == null:
+		if arrived:
+			_hold(_waiting_id, ARRIVED_GRACE)
+		_stop_waiting(not arrived)
+	else:
+		# A ficha, ao fechar, solta o amigo: com a faixa acesa, pede-se de novo.
+		_hold(_waiting_id, _waiting_left)
 
 
 # --- Peças --------------------------------------------------------------------

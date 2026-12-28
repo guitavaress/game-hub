@@ -9,6 +9,8 @@ extends SceneTree
 
 const BALATRO := 2379780
 
+const Pins := preload("res://tests/friend_pins.gd")
+
 var failures := 0
 
 
@@ -18,6 +20,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	load("res://tests/quiet_friends.gd").install(root)
 	var config := root.get_node("AppConfig")
 	var original_show: bool = config.get_show_map()
 	config.set_show_map(true)
@@ -35,6 +38,7 @@ func _run() -> void:
 	city = await _new_city()
 	await _check_world_map(city)
 	await _check_fits(city)
+	await _check_friends(city)
 
 	config.set_show_map(original_show)
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -178,6 +182,58 @@ func _check_fits(city: Node) -> void:
 	_check("o jogador aparece dentro do mapa grande", Rect2(Vector2.ZERO, view.size).has_point(view.get_player_pixel()))
 	world_map.close()
 	await process_frame
+
+
+## Os amigos nos dois mapas (27.10): a foto no lugar, que anda junto; muitos juntos viram um
+## grupo com "+N"; sem foto, a inicial.
+func _check_friends(city: Node) -> void:
+	print("\n== os amigos nos mapas ==")
+	var player = city.get_node("Player")
+	var mini = player.get_hud().get_minimap()
+	var world_map = player.get_world_map()
+	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 8)))
+	mini.refresh()
+	_check("sem amigos, nenhum rosto", mini.get_friend_pins().is_empty())
+
+	await Pins.set_friends(self, [Pins.friend(1)])
+	mini.refresh()
+	var pins: Array = mini.get_friend_pins()
+	var spot: Vector3 = get_first_node_in_group("friend_crowd").where_is(Pins.id(1))
+	_check("um amigo, um rosto onde ele está", pins.size() == 1
+			and pins[0]["at"].distance_to(mini.to_pixel(Vector2(spot.x, spot.z))) < 0.5)
+	_check("sem foto própria: vai a inicial", pins.size() == 1 and pins[0]["friends"][0]["photo"] == null)
+	var from: Vector2 = pins[0]["at"]
+	await Pins.until_he_moves(self, Pins.id(1))
+	await create_timer(0.5).timeout  # o mapa se refaz sozinho
+	_check("o rosto segue quem anda", mini.get_friend_pins()[0]["at"].distance_to(from) > 1.0)
+
+	var gang: Array = []
+	for i: int in 17:
+		gang.append(Pins.friend(i))
+	await Pins.set_friends(self, gang)
+	mini.refresh()
+	world_map.open()
+	await process_frame
+	await process_frame
+	var view = world_map.get_view()
+	view.refresh()
+	_check("o rosto do minimapa é menor (%d e %d px)" % [mini.get_face_size(), view.get_face_size()],
+			mini.get_face_size() < view.get_face_size())
+	for map_view: Control in [view, mini]:
+		var total := 0
+		var apart := true
+		var list: Array = map_view.get_friend_pins()
+		for i: int in list.size():
+			total += list[i]["friends"].size()
+			for j: int in i:
+				apart = apart and list[i]["at"].distance_to(list[j]["at"]) >= map_view.get_face_size()
+		var seen: int = get_nodes_in_group("world_map")[0].get_map_friends().filter(func(entry: Dictionary) -> bool:
+				return Rect2(Vector2.ZERO, map_view.size).has_point(map_view.to_pixel(entry["pos"]))).size()
+		_check("17 juntos: %d grupos, %d de %d contados, nenhum rosto de um grupo em cima de outro" % [list.size(), total, seen],
+				total == seen and total >= 6 and list.size() < total and apart)
+	world_map.close()
+	await process_frame
+	await Pins.set_friends(self, [])
 
 
 func _press(action: String) -> void:

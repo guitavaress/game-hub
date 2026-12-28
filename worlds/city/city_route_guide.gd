@@ -74,8 +74,8 @@ func show_route(player: Node3D, portal: GamePortal) -> float:
 
 
 ## A mesma faixa até um lugar que não é a porta de um jogo (o castelo): a origem no
-## chão, o +Z para fora.
-func show_route_to(player: Node3D, door: Transform3D, color: Color) -> float:
+## chão, o +Z para fora. A faixa dura ao menos "seconds" (27.10: quanto o amigo espera).
+func show_route_to(player: Node3D, door: Transform3D, color: Color, seconds: float = 0.0) -> float:
 	clear_route()
 	var points := points_to(player.global_position, door)
 	var length := 0.0
@@ -95,7 +95,7 @@ func show_route_to(player: Node3D, door: Transform3D, color: Color) -> float:
 			along += MARK_SPACING
 		length += segment
 	_target = door.origin
-	_lifetime = maxf(LIFETIME_SECONDS, total / PlayerMotion.STREET_WALK * LIFETIME_SLACK)
+	_lifetime = maxf(maxf(LIFETIME_SECONDS, seconds), total / PlayerMotion.STREET_WALK * LIFETIME_SLACK)
 	_target_color = color
 	_player = player
 	_started_ms = Time.get_ticks_msec()
@@ -149,6 +149,10 @@ func route_points(from: Vector3, portal: GamePortal) -> PackedVector3Array:
 ## cidade, pelas ruas. Na vila, pelo caminho dela (VillageRoute); de uma para a outra,
 ## pelas ruas até o largo do portão e dali pela curva.
 func points_to(from: Vector3, door: Transform3D) -> PackedVector3Array:
+	# Os dois na praça (um amigo, 27.10): reto, sem ir até a rua e voltar. O ponto repetido faz o
+	# _dodge contornar o chafariz.
+	if _in_plaza(from) and _in_plaza(door.origin):
+		return _dodge(PackedVector3Array([Vector3(from.x, 0.0, from.z), door.origin, door.origin]))
 	if village == null or not (village.holds(from) or village.holds(door.origin)):
 		return _dodge(street_points(from, door))
 	if ways.is_valid():

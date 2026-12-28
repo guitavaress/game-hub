@@ -229,12 +229,17 @@ class Portrait extends Node3D:
 
 	## null = sem foto: um fundo liso, da cor da pessoa, com a inicial.
 	func set_photo(texture: Texture2D) -> void:
-		var plain := Color.from_hsv(absi(hash(steam_id)) % 360 / 360.0, 0.45, 0.42)
+		var plain := FriendTrace.plain_color(steam_id)
 		_material.albedo_texture = texture
 		_material.albedo_color = Color.WHITE if texture != null else plain
 		_material.emission_texture = texture
 		_material.emission = Color.BLACK if texture != null else plain
 		_initial.visible = texture == null
+
+
+## A cor de quem não tem foto (a ficha usa a mesma).
+static func plain_color(friend_id: String) -> Color:
+	return Color.from_hsv(absi(hash(friend_id)) % 360 / 360.0, 0.45, 0.42)
 
 
 static func _piece(parent: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D:

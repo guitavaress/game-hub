@@ -204,9 +204,16 @@ func hold(steam_id: String, seconds: float) -> bool:
 	var person := _here(steam_id)
 	if person == null:
 		return false
-	person.hold = maxf(seconds, 0.0)
+	_set_hold(person, maxf(seconds, 0.0))
 	person.walker.is_paused = person.hold > 0.0 or person.waits_turn
 	return true
+
+
+## Segurado no caminho, ele se virou para quem o parou (_show_pose): solto, sai daí, sem tranco.
+func _set_hold(person: Person, seconds: float) -> void:
+	if person.hold > 0.0 and seconds == 0.0 and person.is_going():
+		person.walker.yaw = person.npc.take_turn()
+	person.hold = seconds
 
 
 func _here(steam_id: String) -> Person:
@@ -652,7 +659,7 @@ func advance(delta: float) -> void:
 	_catch_up = maxf(_catch_up - delta, 0.0)
 	_look_around(delta)
 	for person: Person in _people.values():
-		person.hold = maxf(person.hold - delta, 0.0)
+		_set_hold(person, maxf(person.hold - delta, 0.0))
 		person.walker.is_paused = person.hold > 0.0 or person.waits_turn
 		if not person.is_going() and not person.is_moving:
 			person.rest -= delta
@@ -717,7 +724,8 @@ func _follow(person: Person) -> void:
 
 func _show_pose(person: Person) -> void:
 	var walker := person.walker
-	person.npc.pose(walker.place(), walker.velocity, walker.seated, walker.seat, person.is_going())
+	person.npc.pose(walker.place(), walker.velocity, walker.seated, walker.seat,
+			person.is_going() and (person.hold == 0.0 or walker.act != FriendSteps.Act.WALKING))
 
 
 # --- A vez de andar --------------------------------------------------------------------------------
