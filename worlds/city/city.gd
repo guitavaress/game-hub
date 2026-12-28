@@ -134,6 +134,8 @@ var _home_fading: bool = false
 var _ambience_bed: AudioStreamPlayer
 ## Bonequinhos dos amigos que estão na praça.
 var _plaza_friends: Array[FriendNpc] = []
+## Por onde os amigos passeiam (27.4): a praça e os lugares próprios dos bairros.
+var _friend_places: Array[FriendPlace] = [PlazaStops.publish()]
 ## Trechos da praça onde nenhum amigo pode ficar, cada um [de, até]: a calçada
 ## da estação Central (da boca até a saída) e, com a torre da casa, as faces e
 ## o meio do núcleo dela (23.4; o 3º anel da roda encosta no núcleo).
@@ -733,6 +735,7 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 		while village.build_next():
 			await _keep_frame_light()
 		_map.set_place(district["id"], village.get_plan())
+		_friend_places.append(village.get_friend_place())
 		return village
 	return null
 
@@ -1821,6 +1824,12 @@ func _plaza_friend_position(index: int, total: int) -> Vector3:
 		angle += PLAZA_FRIEND_CLEARANCE / radius  # ~2 m pela roda
 		spot = Vector3(sin(angle) * radius, CityDecor.PLAZA_TOP, -cos(angle) * radius)
 	return spot
+
+
+## Os lugares por onde os amigos passeiam. A praça é sempre o primeiro; a vila só existe com RPGs.
+## São os mesmos até a cidade ser montada de novo.
+func get_friend_places() -> Array[FriendPlace]:
+	return _friend_places
 
 
 func _is_plaza_reserved(spot: Vector3) -> bool:

@@ -215,6 +215,18 @@ func distance_to_path(point: Vector2) -> float:
 	return sqrt(nearest)
 
 
+## Para onde o caminho vai, a "along" metros do começo.
+func heading(along: float) -> Vector3:
+	var length := path.get_baked_length()
+	return (path.sample_baked(minf(along + 0.5, length)) - path.sample_baked(maxf(along - 0.5, 0.0))).normalized()
+
+
+## Um lugar ao lado do caminho, com a frente (+Z) virada para ele. "side" 1 = leste.
+func beside(along: float, side: float, distance: float) -> Transform3D:
+	var away := heading(along).cross(Vector3.UP) * side
+	return Transform3D(Basis(Vector3.UP, atan2(-away.x, -away.z)), path.sample_baked(along) + away * distance)
+
+
 ## As casas de um lado (1 = leste, -1 = oeste), com a maior folga em que todas
 ## cabem: assim elas ocupam o caminho inteiro, e não só o começo.
 func _spread(shapes: Array, side: float) -> Array[Lot]:
