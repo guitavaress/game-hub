@@ -182,6 +182,7 @@ func _handle_height(door: Mesh) -> float:
 
 ## Raios de fora para dentro, em volta da casa e em várias alturas: todos batem na
 ## face da parede. E, na frente da porta, nada segura o jogador antes dela.
+## (Só o mundo, camada 1: a tabuleta tem um bloco que só a câmera vê.)
 func _wall_problems(house: Node3D, floors: int) -> Array[String]:
 	var space: PhysicsDirectSpaceState3D = house.get_world_3d().direct_space_state
 	var missed: int = 0
@@ -193,7 +194,7 @@ func _wall_problems(house: Node3D, floors: int) -> Array[String]:
 		for step: int in int(length / 0.25) + 1:
 			var x := step * 0.25 - length / 2.0
 			for y: float in [0.05, 1.0, 1.8, floors * 3.0 - 0.1]:
-				var query := PhysicsRayQueryParameters3D.create(turn * Vector3(x, y, out + 3.0), turn * Vector3(x, y, 0.0))
+				var query := PhysicsRayQueryParameters3D.create(turn * Vector3(x, y, out + 3.0), turn * Vector3(x, y, 0.0), 1)
 				var hit := space.intersect_ray(query)
 				rays += 1
 				var gap: float = INF if hit.is_empty() else (turn.inverse() * (hit["position"] as Vector3)).z - out
