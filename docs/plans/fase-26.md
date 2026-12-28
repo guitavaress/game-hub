@@ -13,7 +13,7 @@
 - **Decisões que esperam você:** uma, que não para a fase: o que fazer com a [casa de um jogo que some da conta](#decisões-que-esperam-você).
 
 ## Contexto
-É o [item 13 da ROADMAP](../ROADMAP.md#13-o-mundo-novo) com a menor versão do [item 7](../ROADMAP.md#7-instalar-jogos-pelo-hub). O RPG é o piloto do mundo novo: um bairro com arquitetura e planta próprias, que mostra a conta inteira e não só o disco.
+É o [item 13 da ROADMAP](../ROADMAP.md#13-o-mundo-novo--feita-na-fase-26) com a menor versão do [item 7](../ROADMAP.md#7-instalar-jogos-pelo-hub). O RPG é o piloto do mundo novo: um bairro com arquitetura e planta próprias, que mostra a conta inteira e não só o disco.
 
 - **O spec** (o que a fase entrega, do ponto de vista de quem joga): [fase-26-spec.md](fase-26-spec.md).
 - **As palavras** (vila, morador, casa do jogo, tabuleta, castelo, largo do portão): [GLOSSARIO.md](../GLOSSARIO.md#a-vila).
@@ -271,8 +271,8 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - **A tela cheia e a janela da Steam.** Se o hub em tela cheia tapar a janela, a 26.6 resolve sem minimizar o hub.
 
 ## Fora do escopo
-- Instalar jogos e a equipe da luz nos outros bairros, e o néon e a tocha no lugar do lampião (o próximo bairro do [item 13](../ROADMAP.md#13-o-mundo-novo)).
-- Amigos andando pela vila ([item 6](../ROADMAP.md#6-amigos-andando-pela-cidade)). O amigo que joga um RPG seu aparece na porta do jogo, acesa ou apagada. Se o jogo mora no castelo, ele fica ao lado da estante.
+- Instalar jogos e a equipe da luz nos outros bairros, e o néon e a tocha no lugar do lampião (o próximo bairro do [item 13](../ROADMAP.md#13-o-mundo-novo--feita-na-fase-26)).
+- Amigos andando pela vila ([item 6](../ROADMAP.md#6-amigos-vivos)). O amigo que joga um RPG seu aparece na porta do jogo, acesa ou apagada. Se o jogo mora no castelo, ele fica ao lado da estante.
 - Pausar, cancelar ou desinstalar por dentro do hub: isso continua na Steam.
 - A conta pela Steam Web API, como segunda fonte.
 - A conferência no notebook com Linux: fica no [dia de conferência](conferencia-desktop.md).
@@ -322,7 +322,7 @@ Achados nas revisões, provados, e aceitos por serem raros ou pequenos:
 
 ## Decisões que esperam você
 Nenhuma impede a fase. Vale a regra de hoje até você responder.
-- **A casa de um jogo que some da conta.** Hoje ela fica vazia, e o próximo RPG novo pode ocupá-la. Se o jogo some só por um dia (outra conta entrou na Steam, por exemplo) e volta, ele pode voltar em outra casa. A outra opção é guardar a casa para ele até alguém ocupar. Sugestão: guardar.
+- **A casa de um jogo que some da conta.** Respondido em 2026-12-27: ela fica vazia, como hoje, e o próximo RPG novo pode ocupá-la. Falta confirmar um caso: o jogo que some só por um dia (outra conta entrou na Steam, por exemplo) e volta. Hoje ele pode voltar em outra casa. Sugestão: a casa fica vazia, mas continua dele até alguém ocupar.
 
 ## Checklist de teste manual (fim da fase)
 1. Abra o hub e saia na praça. Ao norte, você vê o largo, o portão e a torre do castelo.

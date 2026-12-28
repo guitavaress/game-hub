@@ -35,13 +35,38 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 - ela fica melhor com mais alguém dentro?
 - ela aparece num vídeo de 30 segundos?
 
+### A régua da vila
+
+A vila do RPG (Fase 26) é a régua de qualidade do mundo (decisão de 2026-12-27). Todo [lugar](GLOSSARIO.md#a-cidade) novo segue estas oito regras:
+1. Um caminho estreito em curva, que esconde o próximo trecho.
+2. Um marco alto no fim, visto de longe.
+3. Bordas fechadas: nunca se vê o vazio.
+4. Uma só família de materiais, com o chão contínuo.
+5. Luz quente nas portas contra um ambiente mais frio, e nenhuma fachada escura demais à noite.
+6. A porta conta o estado do jogo, e o lugar mostra a conta inteira, não só o que está instalado.
+7. Nenhum letreiro flutuando.
+8. Robozinhos que cuidam do lugar, cada um com um trabalho dali.
+
+A neve não é regra: cada lugar tem o seu clima.
+
+### Pronto para chamar as pessoas
+
+As pessoas de verdade ficam por último (decisão de 2026-12-27). É hora de chamá-las quando os quatro sinais forem verdade:
+1. Nada da grade antiga sobrou: o centro e os cinco lugares passam na régua da vila.
+2. Durante duas semanas, você abriu jogos pelo hub em pelo menos 4 de cada 7 dias.
+3. Existe um vídeo de 60 segundos, sem corte, que você publicaria.
+4. O programa baixado do Release roda uma semana sem erro e dentro da meta de desempenho.
+
+O segundo é o mais importante: se você não usa todo dia, ainda não é hora de convidar.
+
 ### Quando passar adiante
 
 | De | Para | Passa quando |
 |---|---|---|
-| A Fase 25 (feita) | A vila do RPG (feita) | existe a lista dos motivos de ter ido direto à Steam, e a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md) conectou ou falhou por um motivo conhecido |
-| **Agora:** a vila do RPG está feita (Fase 26), e você joga por ela | A internet e o segundo bairro | você abre jogos pela vila em 4 de 7 dias |
-| **A internet e o segundo bairro** | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
+| A Fase 25 (feita) | A vila do RPG (feita) | feito em 2026-12-27 |
+| **Agora:** a vila do RPG está feita (Fase 26), e você joga por ela | O mundo no nível da vila (Fases 27 a 32) | já pode começar. Os seus 4 de 7 dias abrindo jogos pela vila correm junto |
+| **O mundo no nível da vila** | As pessoas de verdade | os quatro sinais de [Pronto para chamar as pessoas](#pronto-para-chamar-as-pessoas) |
+| **As pessoas de verdade** (a visita pela internet) | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
 
 ### As versões da visão (storyboard V1–V6)
 
@@ -49,8 +74,8 @@ Uma ideia nova só entra na fila se responder "sim" a pelo menos uma destas perg
 |---|---|---|
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
-| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo)); a seguir, o segundo bairro |
-| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos) na mesma rede, com voz, feita na Fase 21; [pela internet](#9-visitar-amigos-pela-internet) é a próxima etapa |
+| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc--feita-na-fase-19), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo--feita-na-fase-26)); a seguir, o [centro](#14-o-centro) e mais quatro lugares |
+| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) na mesma rede, com voz, feita na Fase 21; a seguir, os [amigos vivos](#6-amigos-vivos) como hologramas. [Pela internet](#9-visitar-amigos-pela-internet) fica por último |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
 
@@ -64,13 +89,26 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 26), com o plano aprovado em `plans/fase-N.md`.
 
-**A ordem de agora** (2026-12-24). A lista abaixo segue o número de cada item, e não a ordem:
-1. o [item 12](#12-avatares-sem-limite), que é a [Fase 25](plans/fase-25.md): feita em 2026-12-25;
-2. o [item 13](#13-o-mundo-novo), a vila do RPG, junto com a menor versão do [item 7](#7-instalar-jogos-pelo-hub). É a [Fase 26](plans/fase-26.md): feita em 2026-12-27;
-3. o [item 9](#9-visitar-amigos-pela-internet), a visita pela internet: **é a próxima** e começa pela prova do convite pela Steam;
-4. o [item 6](#6-amigos-andando-pela-cidade) e o segundo bairro.
+**A ordem de agora** (2026-12-27). A lista abaixo segue o número de cada item, e não a ordem:
+1. o [item 6](#6-amigos-vivos), os amigos vivos: **é a próxima**, a Fase 27;
+2. o [item 14](#14-o-centro), o centro: Fase 28;
+3. o [item 15](#15-galpões-e-telões), os galpões e telões: Fase 29;
+4. o [item 16](#16-sobrados-coloridos), os sobrados coloridos: Fase 30;
+5. o [item 17](#17-a-cidade-tomada-pela-mata), a cidade tomada pela mata: Fase 31;
+6. o [item 18](#18-torres-de-vidro), as torres de vidro: Fase 32;
+7. o [item 9](#9-visitar-amigos-pela-internet), as pessoas de verdade: só depois dos [quatro sinais](#pronto-para-chamar-as-pessoas).
 
-A casa e o avatar descansam depois da Fase 25.
+**Os 10 bairros viram 5 lugares,** e o centro liga todos:
+
+| Lugar | Junta | O marco | Fase |
+|---|---|---|---|
+| Vila | RPG | o castelo | 26, feita |
+| Galpões e telões | Ação e Esportes | uma arena iluminada | 29 |
+| Sobrados coloridos | Casual, Cartas e Outros | a roda-gigante | 30 |
+| Cidade tomada pela mata | Aventura e Sobrevivência | uma torre em ruínas | 31 |
+| Torres de vidro | Estratégia e Simulação | a torre mais alta | 32 |
+
+O retrato de partida (as fotos dos 10 bairros, da praça e da casa), os números da biblioteca e os desenhos de conceito ficam fora do repositório, em `game-hub-referencias/proximas-fases-2026-12-27/`.
 
 Os planos e as revisões antigas citam outros números: a "Fase 16" deles é a fase 3 abaixo (biomas), a "Fase 17" é a 4 (amigos) e a "Fase 18" está em [Parados](#parados).
 
@@ -188,30 +226,39 @@ A foto continua como reserva na qualidade Leve e enquanto a cidade monta.
 
 As palavras (casa, prédio da casa, endereço, retrato e vidro) estão no [glossário](GLOSSARIO.md).
 
-### 6. Amigos andando pela cidade
-**Vem depois do [item 9](#9-visitar-amigos-pela-internet)** (escolha do dono em 2026-12-24): o amigo de verdade vem antes do passeio inventado.
+### 6. Amigos vivos
+**É a próxima, a Fase 27.** O tamanho é médio: o corpo já sabe andar, acenar e conversar com gestos, e a vila já tem caminho. Não depende de nada novo e não pede download.
 
-**Objetivo:** os amigos que hoje ficam parados em roda no chafariz passam a andar livremente pela cidade: pelas calçadas, de bairro em bairro, parando de vez em quando. A cidade deixa de parecer vazia.
+**Objetivo:** o mundo deixa de estar vazio: os amigos da Steam passeiam pela vila e pela praça, e o que se lê neles é sempre verdade.
 
-**Pedida pelo dono em 2026-11-15.** Hoje, o amigo online que não está num jogo da sua biblioteca vira um holograma parado na praça (`_update_plaza_friends`, em `worlds/city/city.gd`). Quem está jogando um jogo seu continua na porta desse jogo: isso não muda.
+**O que você vai ver:**
+- **amigos passeando:** eles andam pelo caminho da vila, sentam, param para olhar o castelo, conversam em dupla com gestos e acenam quando você chega perto;
+- **o que acontece na Steam acontece no mundo:** o amigo surge quando fica online, anda até a porta quando abre um jogo e se desfaz em luz quando sai;
+- **o rastro:** na porta de um jogo, uma plaquinha conta que um amigo jogou ali nas últimas duas semanas, mesmo com ele offline;
+- **a ficha do amigo:** apertar E abre a foto, o status, o jogo e o que ele jogou há pouco, com "Conversar na Steam" e "Ir até a porta do jogo";
+- **robozinhos soltos:** eles varrem a neve e cuidam das lanternas da vila quando não há nada baixando.
 
-O que a fase tem de resolver (o plano decide):
-- **por onde andam:** só nas calçadas e na praça, sem atravessar prédio, porta, boca do metrô, marco, árvore nem rocha. A planta da cidade (`CityMap`) e as áreas de desvio dos biomas já existem;
-- **o corpo andando:** o holograma hoje é parado; precisa de um passo que não pareça deslizar;
-- **achar o amigo:** com ele andando, o mapa (M) e o minimapa mostram onde ele está, e a busca leva até ele;
-- **a regra de arquitetura:** o andar é uma peça genérica em `components/` (serve a qualquer mundo); a cidade só diz onde se pode andar;
-- **o custo:** muitos amigos online não podem derrubar a medida do desktop.
+**Decidido pelo dono em 2026-12-27:**
+- **a verdade e o passeio:** a plaquinha só diz a verdade, e o corpo só passeia. O hub nunca inventa fala, opinião nem jogo;
+- **continuam hologramas,** com menos azul e mais das cores do personagem, um contorno de luz na cor do status e o disco de luz deslizando sob os pés. O corpo sólido fica para quem visita de verdade;
+- **onde cada um passeia:** no lugar do jogo que mais jogou nas últimas duas semanas. Quem não mostra isso, ou jogou algo de um lugar ainda não refeito, fica na praça;
+- **o que não fazem:** seguir você, entrar na casa do jogo ou visitar a sua casa;
+- **na praça de hoje, só uns poucos pontos** em volta do obelisco, porque ela é refeita na fase seguinte.
 
-É um passeio **inventado pelo hub**, e não a posição real do amigo: ver o amigo de verdade andando é a "V4 ao vivo" do [Horizonte](#horizonte-sem-compromisso), que pede servidor.
+**O que a fase tem de resolver (o plano decide):**
+- **quem escolhe aonde ir:** uma peça genérica em `components/`. O lugar só publica os seus caminhos e pontos de parada, como dado; os lugares novos já nascem com os deles;
+- **não atravessar nada:** casa, porta, carroça, você, nem um ao outro;
+- **sentar em banco:** o clipe já está baixado (Mesh2Motion, CC0), e falta passá-lo para o corpo;
+- **achar o amigo:** o mapa (M) e a busca mostram onde ele está andando;
+- **os dados:** o que a Steam deixa ler, os limites e a privacidade estão no [estudo](design/estudo-dados-dos-amigos-2026-12-27.md). Nada vai para o disco;
+- **o custo:** quantos corpos andam perto e quantos ficam simples de longe.
 
-Estudo de partida (modelo grátis, revisado): [estudo-amigos-andando](design/estudo-amigos-andando-2026-11-15.md).
+O [estudo de 2026-11-15](design/estudo-amigos-andando-2026-11-15.md) foi escrito para as calçadas da grade. Dele valem a rede de pontos e a peça genérica; a parte das ruas ficou para trás.
 
-**Pronto quando:** com amigos online, você os vê andando pelas ruas, nenhum atravessa nada, e dá para achar qualquer um pelo mapa.
+**Pronto quando:** com amigos online, você os vê andar, sentar e conversar na vila sem atravessar nada; um amigo que abre um jogo anda até a porta dele; a ficha abre a conversa na Steam; com todos offline, ainda há rastros e robozinhos; e a vila continua em 120 FPS ou mais, no desktop, na Alta.
 
 ### 7. Instalar jogos pelo hub
-**No RPG, feita (2026-12-27),** com a [Fase 26](plans/fase-26.md). Faltam os outros bairros.
-
-**A menor versão entra na vila do RPG,** junto com o [item 13](#13-o-mundo-novo); os outros bairros ganham a deles quando forem refeitos (escolha do dono em 2026-12-24).
+**No RPG, feita (2026-12-27),** com a [Fase 26](plans/fase-26.md). Nos outros, entra junto com cada lugar refeito (itens 15 a 18), e não tem fase própria.
 
 **Objetivo:** a cidade conta a conta inteira, e não só o disco. O jogo que você tem, mas não instalou, já tem a casa dele de pé, com a luz da porta apagada, e dá para mandar instalar de dentro do hub.
 
@@ -250,14 +297,14 @@ O que a fase tem de resolver (o plano decide):
 - **dentro de casa:** a sala é pequena para uma câmera atrás do corpo, e o espelho passa a ter o seu corpo de verdade na frente dele;
 - **a sombra e o reflexo:** o corpo faz sombra no chão nas duas visões;
 - **a escolha fica guardada** (`config.cfg`) e aparece no menu e nas dicas de tecla;
-- **serve aos amigos:** o corpo que anda aqui é a mesma peça dos [amigos andando](#6-amigos-andando-pela-cidade) e do "V4 ao vivo"; vale fazer o andar uma vez só, em `components/avatar/`.
+- **serve aos amigos:** o corpo que anda aqui é a mesma peça dos [amigos vivos](#6-amigos-vivos) e do "V4 ao vivo"; vale fazer o andar uma vez só, em `components/avatar/`.
 
 **Pronto quando:** você aperta a tecla e passa a ver o seu avatar por trás, anda pela cidade e pela casa sem a câmera entrar em parede, volta à primeira pessoa, olha para baixo e vê o seu corpo andando; abrir um jogo, o mapa e a busca funcionam igual nas duas.
 
 **Andamento:** é a [Fase 20](plans/fase-20.md), aprovada em 2026-11-16. O dono escolheu este item para vir antes dos itens 4 a 7. A ordem: o corpo aprende a andar sem deslizar → a tecla e a opção no menu → o corpo em primeira pessoa → a câmera em terceira pessoa → o que depende da visão → medida e fechamento. **A fase está feita e na `main`** (PR #7, 2026-11-16), com o [Release 0.20.0](https://github.com/guitavaress/game-hub/releases/tag/v0.20.0) publicado no mesmo dia; a terceira pessoa ficou no jeito "Ombro" (o avatar sempre de costas).
 
 ### 9. Visitar amigos pela internet
-**Passa à frente do [item 6](#6-amigos-andando-pela-cidade)** (escolha do dono em 2026-12-24). A prova do convite pela Steam corre em paralelo com a vila, isolada do mundo. Antes dela, sem código novo, a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md).
+**Fica por último** (escolha do dono em 2026-12-27, no lugar da ordem de 2026-12-24): vem depois dos cinco lugares e dos [quatro sinais](#pronto-para-chamar-as-pessoas). Antes dela, sem código novo, a [primeira visita fora de casa](design/roteiro-visita-fora-de-casa-2026-12-24.md).
 
 **Objetivo:** o encontro da Fase 21 deixa de depender da mesma rede: um amigo em outra casa entra na sua pelo hub, sem configurar roteador.
 
@@ -310,7 +357,7 @@ O que a fase tem de resolver (o plano decide):
 - **o IK nativo da Godot 4.6+, sem addon:** nos pés (`TwoBoneIK3D`), para pisar no degrau e não atravessar a rampa; nas mãos, para pegar a maçaneta; e na cabeça, que olha para onde você olha. É a mesma peça que a VR de corpo inteiro vai pedir. O *motion matching* (um addon MIT, versão 0.2, instável) fica só como leitura;
 - **o balanço da câmera vem da cabeça:** na primeira pessoa, a câmera segue o osso da cabeça do avatar, estabilizada (o olho compensa, como no corpo real), no lugar da onda. A opção "Balanço da câmera" continua. Na VR, o balanço é sempre zero;
 - **os gestos:** acenar, apontar e dançar (inclusive em grupo, como no trailer), num menu rápido. No encontro, o amigo vê o gesto; pela rede vai só o número do gesto, conferido;
-- **uma peça só:** o corpo em `components/avatar/` anda igual para você, para as visitas e para os hologramas. Ele prepara o [item 6](#6-amigos-andando-pela-cidade);
+- **uma peça só:** o corpo em `components/avatar/` anda igual para você, para as visitas e para os hologramas. Ele prepara o [item 6](#6-amigos-vivos);
 - **o custo:** o IK de 4 visitas e dos hologramas da praça não pode derrubar a meta do desktop. O corpo longe pode desligar o IK.
 
 **Pronto quando:** você aprova um vídeo curto de cada situação, comparado com a abertura do trailer, e a bateria confere que o pé não escorrega mais que poucos centímetros nem afunda no degrau. Os vídeos saem do Movie Maker da Godot (determinístico e sem janela): sair andando, parar, virar parado, subir e descer escada, rampa, correr e frear, olhar em volta, abrir a porta e um gesto.
@@ -336,8 +383,8 @@ O que a fase tem de resolver (o plano decide):
 
 **Pronto quando:** você monta no editor um avatar bem diferente do padrão e o amigo o vê igual no encontro; e você importa um VRM do VRoid e anda com ele na primeira e na terceira pessoa, com o cabelo balançando.
 
-### 13. O mundo novo
-**O piloto está feito (2026-12-27):** a vila do RPG está na `main` (PR #22), no [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). É a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). As decisões do plano valem mais do que a lista abaixo. O segundo bairro vem depois do [item 9](#9-visitar-amigos-pela-internet).
+### 13. O mundo novo — feita na Fase 26
+**O piloto está feito (2026-12-27):** a vila do RPG está na `main` (PR #22), no [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). É a [Fase 26](plans/fase-26.md), com o [spec](plans/fase-26-spec.md). As decisões do plano valem mais do que a lista abaixo. Os outros lugares são os itens 14 a 18.
 
 **Veio logo depois do [item 12](#12-avatares-sem-limite)** (escolha do dono em 2026-12-23). A vila do RPG levou junto a menor versão do [item 7](#7-instalar-jogos-pelo-hub) (2026-12-24).
 
@@ -350,6 +397,84 @@ O que a fase tem de resolver (o plano decide):
 **Pronto quando:** a medida no desktop fica dentro da meta, existe um vídeo de 30 segundos da vila, e você abre jogos por ela em 4 de 7 dias. Sem um amigo disponível antes disso, o vídeo é o convite.
 
 **Falta só o que é do dono:** uma noite jogando pela vila e, depois, jogos abertos por ela em 4 de 7 dias.
+
+### 14. O centro
+**Será a Fase 28.** O tamanho é grande: muda a planta do mundo. Depende do [item 6](#6-amigos-vivos), que diz do que os amigos precisam para andar e sentar.
+
+**Objetivo:** a primeira coisa que se vê passa na régua da vila: a praça vira um centro pequeno e fechado, de onde sai um caminho para cada lugar.
+
+**O que você vai ver:**
+- **uma praça aconchegante:** fachadas baixas em volta, fonte, bancos, árvores e lampiões, sem asfalto e sem letreiro no céu;
+- **cinco saídas, como as pontas de uma estrela:** a vila ao norte e as outras quatro com a direção já reservada;
+- **os amigos** em volta da fonte, sentados e conversando;
+- **bichos** e robozinhos;
+- **a sua casa:** a torre do loft faz parte das fachadas, e os cantos do loft ficam menos escuros à noite.
+
+**Decidido pelo dono em 2026-12-27:** o centro é refeito, e o metrô continua como atalho. Os bairros antigos ficam entre as pontas até a vez deles.
+
+**O que a fase tem de resolver (o plano decide):**
+- **a planta em estrela:** hoje só o norte tem lugar reservado. O mapa, o minimapa, a rota, a busca, o metrô e a volta do jogo na mesma porta precisam conhecer as cinco direções;
+- **o vazio em volta:** de cima e das pontas, não se vê mais o quadrado cinza;
+- **os bichos:** pedem modelos novos. O nome, a origem, o tamanho e a licença vêm no plano, para o seu sim.
+
+**Pronto quando:** com só 10 jogos instalados, o centro parece completo de dia e de noite; dele se vê o caminho da vila; um lugar novo entra na sua ponta sem mudar os outros de posição; e a meta de desempenho vale.
+
+### 15. Galpões e telões
+**Será a Fase 29.** O tamanho é grande: é o maior lugar, e dele sai o molde dos seguintes. Depende do [item 14](#14-o-centro), que reserva a direção.
+
+**Objetivo:** Ação e Esportes viram um lugar só, com a mesma força da vila e uma cara oposta: tijolo, aço, luz de néon e telões, com uma arena acesa no fim.
+
+**O que você vai ver:**
+- um beco em curva entre galpões, com passarelas de aço, portões de correr e telões de luz;
+- uma arena com torres de refletores, vista por cima dos telhados, com a estante dos outros jogos dentro;
+- as portas acesas e apagadas, e a instalação de dentro do hub;
+- robozinhos polindo os telões, e os amigos que têm jogado ação ou esporte.
+
+**O que a fase tem de resolver (o plano decide):**
+- **o molde:** hoje o caminho, as casas, os moradores e o marco são código da vila. O que serve a todo lugar vira peça comum, e a vila passa a usá-la sem mudar de aparência;
+- **quantas casas:** é o lugar com mais jogos. Com 24 casas cabem cerca de 80% das horas dele; com 32, perto de 90%;
+- **os telões** mostram só luz e formas. Trailers continuam no [Horizonte](#horizonte-sem-compromisso).
+
+**Pronto quando:** você sai do centro, segue o beco e chega à arena sem ver o vazio; instala e abre um jogo dali; a vila continua igual nas fotos de antes e depois; e um lugar novo passa a ser um perfil mais uma família de peças, sem copiar código.
+
+### 16. Sobrados coloridos
+**Será a Fase 30.** O tamanho é médio: é o menor lugar e usa o molde do [item 15](#15-galpões-e-telões).
+
+**Objetivo:** Casual, Cartas e Outros viram uma rua alegre de sobrados e cafés, o melhor lugar para ver os amigos sentados.
+
+**O que você vai ver:**
+- sobrados estreitos em cores vivas, com sacadas, toldos e varais de luz;
+- mesas na calçada com cartas e tabuleiros, e hologramas sentados nelas;
+- a roda-gigante no fim da rua, girando;
+- robozinhos regando as plantas.
+
+**Pronto quando:** cada jogo das três categorias tem uma casa ou um lugar na estante da roda-gigante; um amigo senta à mesa sem flutuar nem atravessar a cadeira; e as fotos das 13h e das 22h passam na régua da vila.
+
+### 17. A cidade tomada pela mata
+**Será a Fase 31.** O tamanho é médio para grande, por causa das plantas. Usa o molde do [item 15](#15-galpões-e-telões) e as árvores que o hub já tem.
+
+**Objetivo:** Aventura e Sobrevivência, os dois bairros mais fracos do retrato, viram um lugar só: o caminho começa em ruínas na mata e termina numa cidade abandonada.
+
+**O que você vai ver:**
+- arcos e colunas com musgo na entrada, e depois prédios vazios cobertos de hera;
+- raios de sol entre as árvores de dia, e lanternas com névoa à noite, sem ficar escuro demais;
+- uma torre em ruínas acima das copas;
+- robozinhos cortando o mato.
+
+**Pronto quando:** a passagem das ruínas para a cidade se sente andando, sem placa; de dia e de noite se lê qual porta está acesa; e a mata cabe na meta de desempenho.
+
+### 18. Torres de vidro
+**Será a Fase 32.** O tamanho é médio. Usa o molde do [item 15](#15-galpões-e-telões) e é o último lugar.
+
+**Objetivo:** Estratégia e Simulação viram um passeio moderno entre torres de vidro, e a grade antiga some do hub.
+
+**O que você vai ver:**
+- um caminho com jardins e um canal raso entre torres finas, com saguões acesos na altura da rua;
+- pontes de vidro entre as torres, e um guindaste ao lado da mais alta;
+- robozinhos limpando os vidros;
+- o mundo inteiro visto de cima, com cinco lugares em volta do centro e nenhum quarteirão cinza.
+
+**Pronto quando:** nenhum bairro mora mais na grade, e o código dela sai; o passeio pelos cinco lugares cabe num vídeo de 60 segundos; e os [quatro sinais](#pronto-para-chamar-as-pessoas) podem começar a ser contados.
 
 ## Dia de conferência
 
@@ -399,8 +524,8 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 
 - **Etapa pública do produto:** custos, questões legais, monetização e o PoC no Reddit.
 - **Noite de jogo marcada:** um dia e uma hora em que os amigos se encontram no hub. Só depois que duas pessoas de casas diferentes quiserem voltar.
-- **Os robozinhos soltos pelo mundo:** a equipe da luz passeando e cuidando dos bairros quando não há nada baixando.
-- **V4 ao vivo:** ver o amigo andando, com o avatar dele, e eventos. É o primeiro item com custo de servidor; o estudo da fase [Visitar amigos](#4-visitar-amigos) diz se ele é necessário.
+- **Esconder um amigo:** escolher quem não aparece andando no hub.
+- **V4 ao vivo:** ver o amigo andando, com o avatar dele, e eventos. É o primeiro item com custo de servidor; o estudo da fase [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) diz se ele é necessário.
 - **Addons para depois** ([avaliação](design/addons-2026-10-13.md)): GodotSteam (amigos sem a chave da Web API), gdcef (navegador no `Screen3D`), trailers nos telões, LimboAI e Godot Steam Audio.
 - **Brand kit** (`game-hub-brand-kit/`, estudo não aprovado): no máximo um acento de cor e o símbolo, quando o produto pedir (revisão de design).
 - **VR de verdade:** o hub num headset ligado ao PC, pelo OpenXR (SteamVR ou o Quest pelo cabo ou pelo Air Link). O Quest sozinho fica de fora, porque pediria outro renderizador. Começa por um spike, quando houver headset. Na VR, cada quadro é desenhado duas vezes, a 90 FPS. **A dívida** (o que já existe e não serve na VR): o HUD grudado na tela (bússola, minimapa, dicas e avisos); o "E para interagir" pela mira do centro da tela; a câmera que vai sozinha até o computador, a luneta, o provador e a mesa; a viagem rápida e o metrô com corte; a tela "Abrindo" e as telas cheias (a busca, o mapa e o menu); o balanço da câmera em onda; e a terceira pessoa, que na VR seria só uma opção.
@@ -412,6 +537,16 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **Engine: seguir na Godot.** O hub fica aberto junto com os jogos, então ser leve é requisito.
 - **Sem protótipo paralelo** (outra engine, web 3D): dividiria o esforço antes de a experiência estar validada.
 - **Monetização depois** da etapa 2 do produto.
+- **2026-12-27, o mundo no nível da vila:** o dono escolheu o rumo e respondeu a duas rodadas de perguntas. Vale mais do que a ordem de 2026-12-24.
+  - a vila é a régua, com oito regras. Os robozinhos entram nela por escolha dele: todo lugar tem os seus;
+  - as pessoas de verdade ficam por último, depois de quatro sinais;
+  - os 10 bairros viram 5 lugares, e o centro também é refeito;
+  - a ordem é amigos vivos, centro, galpões, sobrados, mata e torres;
+  - os amigos continuam hologramas: a plaquinha só diz a verdade, e o corpo só passeia;
+  - o amigo offline não anda, mas deixa o rastro do que jogou;
+  - entram robozinhos e bichos, e não entra gente desconhecida: todo corpo no hub é alguém que ele conhece;
+  - instalar pelo hub entra junto com cada lugar;
+  - a casa de um jogo que some da conta fica vazia.
 - **2026-12-24, conversa sobre o conceito e o horizonte:** o dono respondeu às oito perguntas.
   - o conceito é "um lugar feito com os seus jogos, onde os seus amigos aparecem";
   - a cidade conta a conta inteira, com até 24 casas por bairro e o resto no prédio gigante; a vila do RPG prova primeiro;
@@ -441,6 +576,6 @@ Ideias guardadas para não se perderem. Nada aqui está planejado. Ideias novas 
 - **2026-12-19:** com o trailer "Welcome Home!" do PlayStation Home como referência, o dono aceitou as 11 recomendações ([registro](design/referencia-ps-home-2026-12-19.md)). O hub segue o [Pronto para VR](#pronto-para-vr) no código novo, e a VR de verdade fica no Horizonte, porque ainda não há headset. Depois da Fase 23 vêm o [corpo com peso](#11-o-corpo-com-peso) (item 11) e os [avatares sem limite](#12-avatares-sem-limite) (item 12), e só então os itens 6, 7 e 9. O movimento realista vem antes do corpo realista, o VRM é o formato do avatar, e pela rede vai só a receita.
 - **2026-11-29:** a Fase 21 fecha com o encontro na mesma rede e a voz. O caminho da internet (a 21.9) vira o [item 9](#9-visitar-amigos-pela-internet), porque o dono não tem amigos para testar por enquanto.
 - **2026-11-16:** a Fase 21 é "Visitar amigos" (o item 4), retomada pelo dono. Ela começa por um estudo curto, e o V-Sekai entra só como leitura de ideias. Os itens 5 a 7 seguem na mesma ordem.
-- **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).
+- **2026-11-12:** os biomas baratos passam à frente de visitar amigos, porque o jogo do V-Sekai está parado desde junho de 2025 (números na [fase 4](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede)). A Fase 19 ganha também as árvores no Blender e o céu vivo (dia em gradiente, clima dinâmico, chuva refeita).
 
 As regras de arquitetura (dados de mundo em perfis, plataforma isolada etc.) estão no [AGENTS.md](../AGENTS.md#regras-de-arquitetura).

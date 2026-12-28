@@ -107,7 +107,7 @@ O `LEIA-ME.txt` do pacote explica o primeiro uso e como apagar os dados. Em **Co
 | **Linux** | Testado no Omarchy, com Hyprland e Wayland, rodando pelo código. A Steam nativa é a opção testada; Flatpak ainda não foi conferido. |
 | **Mesa com apps dentro do mundo** | Recurso experimental só do Linux, com extensão nativa compilada à parte. O desenvolvimento do desktop virtual está em pausa. |
 
-O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigos, vêm o estudo de visitas com V-Sekai e novos biomas. O [roadmap](docs/ROADMAP.md) reúne o histórico, as próximas fases e as pendências de validação.
+O foco atual é **levar o mundo inteiro ao nível da vila do RPG**: os amigos da Steam passeando como hologramas, um centro novo e mais quatro lugares. As visitas pela internet vêm depois. O [roadmap](docs/ROADMAP.md) reúne o histórico, as próximas fases e as pendências de validação.
 
 ## Controles
 
