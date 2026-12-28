@@ -6,7 +6,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 
 ## Agora
 - **Em andamento (desde 2026-12-27):** [Fase 27, Amigos vivos](plans/fase-27.md). Tem o [spec](plans/fase-27-spec.md).
-  - **Agora:** a 27.9 (a dupla, o ausente e os passos) e a 27.11 (os robozinhos soltos), em paralelo.
+  - **Agora:** a 27.12, o acabamento e a medida. Depois dela, só o fim da fase (27.13).
 - **Feita (2026-12-27):** [Fase 26, A vila do RPG](plans/fase-26.md), na `main` pelo PR #22, com o [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). Tem o [spec](plans/fase-26-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#a-vila).
   - **O que muda:** o RPG vira uma vila na neve, entre a praça e a montanha, com um portão, 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala. Três robozinhos lampiões trabalham na porta enquanto o jogo baixa.
   - **A conta inteira:** a vila mostra também os RPGs que não estão no disco. Os que não têm casa ficam na estante do salão do castelo.

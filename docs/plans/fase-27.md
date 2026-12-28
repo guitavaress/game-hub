@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** eles passeiam, vão até a porta do jogo, têm a ficha e aparecem no mapa e na busca (27.1 a 27.8 e 27.10). Em andamento: a dupla (27.9) e os robozinhos (27.11).
+- **Agora:** eles passeiam, vão até a porta do jogo, têm a ficha, aparecem no mapa e na busca e conversam em dupla, e os dois robozinhos cuidam da vila (27.1 a 27.11). Em andamento: o acabamento e a medida (27.12).
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
@@ -140,7 +140,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `components/friend_walk/friend_crowd.gd`, `components/friend_npc/friend_npc.gd`.
   - Teste: `tests/check_friend_events.gd` (novo): cada mudança do status, a partir de cada estado (andando, sentado, em dupla, na porta, com a ficha aberta, esmaecendo). A porta a 30 m, a 100 m, no castelo, na grade e a de um jogo que não está no hub. Dois avisos seguidos no meio do caminho.
   - Commit: `Fase 27.7: O amigo que joga vai até a porta`
-- [ ] **27.9 A dupla, o ausente e os passos** (pequena · Sonnet, worker · medium · trilha A)
+- [x] **27.9 A dupla, o ausente e os passos** — `a9fa7a7`, 2026-12-28 (pequena · Sonnet, worker · medium · trilha A)
   - Faz: a conversa em dupla com gestos, o ausente de cabeça baixa e os passos baixinhos, na neve e na pedra, só de perto.
   - Arquivos: `components/friend_walk/friend_crowd.gd`, `components/friend_npc/friend_npc.gd`.
   - Teste: `check_friend_crowd`: uma dupla por vez, cada um virado para o outro; quem começa a jogar desfaz a dupla; o ausente senta. Um vídeo de 10 s da dupla para a coordenadora.
@@ -166,7 +166,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Arquivos: `ui/map_view.gd`, `ui/game_search.gd`, `worlds/city/city_map.gd`.
   - Teste: `check_city_map` e `check_search`: o ponto segue quem anda; amigo e jogo com o mesmo nome; o amigo que sai com a busca aberta; de dentro de casa, a busca leva você até perto dele.
   - Commit: `Fase 27.10: O amigo no mapa e na busca`
-- [ ] **27.11 Os robozinhos soltos** (grande: movimento e cena · Opus, worker · high · trilha B)
+- [x] **27.11 Os robozinhos soltos** — `cd8ec37`, 2026-12-28 (grande: movimento e cena · Opus, worker · high · trilha B)
   - Faz: dois robozinhos na vila. Um varre a neve do caminho, e o outro limpa os lampiões. Dão passagem a você, aos amigos e à equipe da luz. Quando uma luz acende perto, param e comemoram.
   - Arquivos: `components/caretakers/caretakers.gd` (novo), `components/light_crew/crew_robot.gd` (as duas poses novas), `worlds/city/village/village_stops.gd` (as tarefas), `worlds/city/village/village.gd`.
   - Teste: `tests/check_caretakers.gd` (novo): 10 minutos simulados com um download no meio, sem cruzar com a equipe; longe de você, não gastam nada; sem chave e sem amigos, estão lá. `check_light_crew` continua igual.
@@ -223,6 +223,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-28: **a ficha que fecha sozinha não prende o mouse** (27.8.1), depois da revisão de risco. O amigo podia mudar de estado enquanto você escrevia na conversa da Steam, e o hub, atrás, tomava o cursor.
 - 2026-12-28: **a conversa foi provada com a Steam de verdade e o hub em tela cheia** (27.8): a janela certa abre na frente, o hub não minimiza, e o Esc devolve o controle. Nada foi enviado.
 - 2026-12-28: **quem ficou online surge a 4 m ou mais de você,** e quem encontra você parado no lugar dele na porta para no lugar seguinte (27.7).
+- 2026-12-28: **a conversa em dupla só acontece na vila,** porque a praça não tem parada para dois. Só é chamado quem está a até 40 m: de mais longe, ele não chegava a tempo (27.9).
+- 2026-12-28: **a equipe da luz dá a volta em quem está parado na porta** (27.11.1), a 0,64 m ou mais nas 24 casas. Limite conhecido: com seis amigos na mesma porta, numa das casas testadas, um robô raspa num caixote.
+- 2026-12-28: **a tabuleta das casas para a câmera de trás e a ficha** (27.11.1). A ficha entrava na madeira quando você falava com um amigo na porta, em 3ª pessoa.
 
 ## Decisões que esperam você
 Nenhuma.
