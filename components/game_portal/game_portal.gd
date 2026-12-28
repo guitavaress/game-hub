@@ -62,6 +62,8 @@ const RETURN_FADE_TIME: float = 0.8
 ## Distância entre amigos lado a lado, e quantos cabem por fileira.
 const FRIEND_SPACING: float = 1.5
 const FRIENDS_PER_ROW: int = 6
+## Até onde se procura lugar para eles: mais longe que isto já não é a porta.
+const FRIEND_ROWS: int = 6
 ## Segundos segurando E até pedir a instalação.
 const INSTALL_HOLD_SECONDS: float = InstallHold.SECONDS
 ## Onde a mão alcança a porta que instala: a altura de uma maçaneta (m).
@@ -369,8 +371,34 @@ func has_game(id: int) -> bool:
 
 
 ## Onde fica o amigo número "index" de quem joga aqui (no mundo, de costas para a porta): o
-## primeiro no FriendSpot, os outros se alternando dos dois lados da entrada, em fileiras.
+## primeiro no FriendSpot, os outros se alternando dos dois lados da entrada, em fileiras. O ponto
+## em que não cabe um corpo (um poste, o portão do bairro) é pulado.
 func friend_spot_at(index: int) -> Transform3D:
+	var left := index
+	for i: int in FRIENDS_PER_ROW * FRIEND_ROWS:
+		var spot := _friend_slot(i)
+		if _fits_friend(spot.origin):
+			if left == 0:
+				return spot
+			left -= 1
+	return _friend_slot(index)
+
+
+## Cabe um corpo em pé neste ponto? Gente não conta: ela sai, e o ponto é o mesmo.
+func _fits_friend(point: Vector3) -> bool:
+	var body := CylinderShape3D.new()
+	body.radius = FriendPlace.BODY
+	body.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = AvatarFeet.WORLD_MASK
+	query.transform.origin = point + Vector3.UP * (0.3 + body.height / 2.0)
+	return get_world_3d().direct_space_state.intersect_shape(query).all(func(hit: Dictionary) -> bool:
+			var it: Node = hit["collider"]
+			return it is CharacterBody3D or it.get_parent() is FriendNpc)
+
+
+func _friend_slot(index: int) -> Transform3D:
 	var row := floori(index / float(FRIENDS_PER_ROW))
 	var in_row := index % FRIENDS_PER_ROW
 	var side := 1.0 if in_row % 2 == 0 else -1.0

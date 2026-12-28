@@ -437,6 +437,25 @@ func _check_corners() -> void:
 		nearest = minf(nearest, _flat(waiting.spot, marcher.spot))
 	_check("quem espera em pé também abre caminho (%.2f m)" % nearest, nearest >= CLOSEST and waiting.act == FriendSteps.Act.WALKING)
 
+	# Alguém surge a 0,7 m, bem na frente de quem anda: ele o vê já, e não na próxima olhada.
+	nearest = INF
+	for wait: int in 12:
+		var steps := FriendSteps.new()
+		var walker := FriendSteps.Walker.new()
+		steps.put(walker, Transform3D(Basis.IDENTITY, Vector3(0, 0, -8)))
+		steps.go(walker, _straight(Vector3(0, 0, -8), Vector3(0, 0, 8), 1.3), Transform3D(Basis.IDENTITY, Vector3(0, 0, 8)))
+		steps.around = [walker]
+		for i: int in 60 * 3 + wait:
+			steps.advance([walker] as Array[FriendSteps.Walker], 1.0 / 60.0)
+		var newcomer := FriendSteps.Someone.new()
+		newcomer.spot = walker.spot + walker.velocity.normalized() * 0.7
+		steps.around.append(newcomer)
+		steps.look_again()
+		for i: int in 60:
+			steps.advance([walker] as Array[FriendSteps.Walker], 1.0 / 60.0)
+			nearest = minf(nearest, _flat(walker.spot, newcomer.spot))
+	_check("alguém surge na frente dele: ele para (%.2f m)" % nearest, nearest >= CLOSEST)
+
 	# O quadro comprido é dividido: aos 5 s, quem anda sozinho está no mesmo ponto a 4 e a 120 quadros.
 	var reached: Array[float] = []
 	for fps: float in [4.0, 120.0]:

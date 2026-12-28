@@ -17,6 +17,7 @@ extends SceneTree
 ## Guarda o config.cfg antes e o devolve no fim (troca a qualidade).
 
 const At := preload("res://tests/friends_at.gd")
+const Probe := preload("res://tests/friend_places_probe.gd")
 const CONFIG: String = "user://config.cfg"
 const PLACE_ID: String = "rpg"
 const NOWHERE_ID: int = 424242
@@ -169,8 +170,8 @@ func fake_rpg() -> int:
 func _pass(seconds: float, step: float = 0.1) -> void:
 	for i: int in ceili(seconds / step):
 		crowd.advance(step)
-		for npc: Node in _all_bodies():
-			npc._advance_fade(step)
+		for person: RefCounted in crowd._people.values():
+			person.npc._advance_fade(step)
 
 
 ## Espera todos aparecerem (os personagens carregam em outra linha).
@@ -436,6 +437,18 @@ func _check_paths() -> void:
 	_check("segurado: fica onde estava", crowd.where_is(id).distance_to(at) < 0.01)
 	_pass(8.0)
 	_check("solto pelo tempo: anda", crowd.where_is(id).distance_to(at) > 1.0)
+	limit = 0.0
+	while crowd._people[id].walker.velocity.length() < 1.0 and limit < 200.0:
+		_pass(0.1)
+		limit += 0.1
+	var walker: Node = crowd.body_of(id)
+	var going: bool = walker._velocity.length() > 1.0
+	app.hide_friend(id)
+	_check("some no meio do passo: as pernas param com ele", going and walker._velocity == Vector3.ZERO)
+	app.show_friend(id)
+	service._set_friends(friends)
+	await _settle()
+	await _check_no_bench()
 
 	print("\n== a qualidade no meio do passeio ==")
 	service._set_friends(_gang(40))
@@ -459,6 +472,38 @@ func _check_paths() -> void:
 	_check("  e os corpos se vão", _all_bodies().is_empty())
 	load("res://tests/quiet_friends.gd").install(root)
 
+
+
+## Um ausente sem banco, em pé: ele olha para você, você vai embora, e ele volta para a frente dele.
+func _check_no_bench() -> void:
+	print("\n== o ausente sem banco ==")
+	var friends: Array[SteamFriend] = []
+	for i: int in 13:
+		friends.append(_friend(i, 0, SteamFriend.Status.AWAY))
+	service._set_friends(friends)
+	await _settle()
+	_pass(120.0)
+	var standing: Array = crowd._people.values().filter(func(p: RefCounted) -> bool: return p.walker.seated == 0.0 and not p.is_going())
+	_check("há um ausente em pé (%d)" % standing.size(), standing.size() == 1)
+	if standing.is_empty():
+		return
+	var person: RefCounted = standing[0]
+	var player: Node3D = get_first_node_in_group("player")
+	var home := player.global_position
+	player.set_physics_process(false)
+	player.global_position = person.home * Vector3(1.6, 0.0, 0.6)
+	var most := 0.0
+	for i: int in 80:
+		_pass(0.1)
+		person.npc._update_attention(0.1)
+		most = maxf(most, absf(person.npc._turn))
+	player.global_position = home
+	for i: int in 80:
+		_pass(0.1)
+		person.npc._update_attention(0.1)
+	var off: float = absf(wrapf(AvatarMotion.yaw_of(person.npc._figure.global_basis) - AvatarMotion.yaw_of(person.home.basis), -PI, PI))
+	_check("ele se virou para você (%.0f graus) e voltou (%.1f)" % [rad_to_deg(most), rad_to_deg(off)], most > 0.7 and off < 0.02)
+	player.set_physics_process(true)
 
 
 func _check_spares() -> void:
@@ -498,6 +543,17 @@ func _check_door_rows() -> void:
 		friends.remove_at(0)
 		service._set_friends(friends)
 		_check("o primeiro sai: os outros ficam", crowd.where_is(_id(2)) == third)
+	service._set_friends([] as Array[SteamFriend])
+	_pass(1.0)
+	await process_frame
+	await physics_frame
+	var inside: Array[String] = []
+	for portal: Node3D in get_nodes_in_group("game_portal"):
+		for i: int in 12:
+			var hit := Probe.solid_at(root.world_3d, portal.friend_spot_at(i).origin, 0.33)
+			if hit != "":
+				inside.append("%s nº %d em %s" % [portal.get_parent().name, i, hit])
+	_check("nenhum dos doze pontos de porta nenhuma dentro de algo %s" % [inside.slice(0, 3)], inside.is_empty())
 	_check_far_spares()
 
 
@@ -566,6 +622,34 @@ func _check_sleep() -> void:
 	service._set_friends(friends)
 	_check("e a segunda já se vê acontecer", crowd._people[_id(4)].is_moving)
 	await _settle()
+
+	# Você em pé na parada para onde alguém ia.
+	var player: Node3D = get_first_node_in_group("player")
+	var home := player.global_position
+	player.set_physics_process(false)
+	var goer: RefCounted = null
+	for i: int in 2000:
+		_pass(0.1)
+		for person: RefCounted in crowd._people.values():
+			if person.is_going() and not person.is_moving and person.walker.left() > 6.0:
+				goer = person
+		if goer != null:
+			break
+	player.global_position = goer.home.origin
+	hub.is_sleeping = true
+	hub.is_sleeping = false
+	hub.woke_up.emit()
+	var on_you := func() -> bool: return crowd._people.values().any(func(person: RefCounted) -> bool:
+			return not person.npc._collision.disabled and person.npc.global_position.distance_to(player.global_position) < 0.7)
+	var ever: bool = on_you.call()
+	for i: int in 30:
+		_pass(0.1)
+		ever = ever or on_you.call()
+	_check("acordou com você na parada de alguém: ninguém surge em cima de você", not ever)
+	player.global_position = home
+	await _settle()
+	_check("  você saiu: ele aparece", goer.npc.get_alpha() == 1.0)
+	player.set_physics_process(true)
 
 
 # --- A casa troca de morador ----------------------------------------------------------------------------------------

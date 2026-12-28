@@ -203,11 +203,13 @@ func _on_news() -> void:
 	_catch_up = 0.0
 
 
-## Ao acordar, ninguém está no meio do caminho: cada um já está no lugar dele.
+## Ao acordar, ninguém está no meio do caminho: cada um já está no lugar dele. Quem mudou aparece lá
+## assim que o ponto estiver livre: você pode estar bem ali.
 func _on_woke_up() -> void:
 	_catch_up = CATCH_UP
 	for person: Person in _people.values():
 		if not person.is_leaving and (person.is_going() or person.is_moving):
+			person.npc.vanish()
 			_place_now(person)
 	_ask(true)
 
@@ -522,6 +524,7 @@ func _show_or_hide(person: Person) -> void:
 	var clear := _steps.is_clear(person.walker.spot, person.walker)
 	if clear and not person.npc.is_shown():
 		person.npc.fade_in()
+		_steps.look_again()  # quem passa por perto já o vê
 	elif not clear and person.npc.is_shown():
 		person.npc.fade_out()  # o personagem ainda carregava, e alguém parou ali
 
@@ -644,8 +647,9 @@ func _give_turns() -> void:
 
 ## Sai para outra parada. Sem caminho livre, fica mais um pouco.
 func _set_out(person: Person) -> void:
-	person.walker.yaw = person.npc.take_turn()
-	if not _choose_way(person):
+	if _choose_way(person):
+		person.walker.yaw = person.npc.take_turn()  # só agora: quem fica volta para a frente dele
+	else:
 		person.rest = TRY_AGAIN
 
 

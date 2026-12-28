@@ -194,6 +194,11 @@ func is_clear(point: Vector3, but: Someone = null) -> bool:
 	return true
 
 
+## Alguém acabou de surgir: a lista de quem está perto de cada um se refaz já.
+func look_again() -> void:
+	_near_in = 0.0
+
+
 # --- O tempo -----------------------------------------------------------------------
 
 func advance(walkers: Array[Walker], delta: float) -> void:
