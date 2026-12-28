@@ -58,6 +58,16 @@ func portal_floor() -> float:
 	return 0.04
 
 
+## O pedaço de parede livre, ao lado da porta, onde cabe o RASTRO (os retratos de quem jogou
+## há pouco, FriendTrace), no espaço do portal: x e y dizem onde, e o z é a face da parede. Nada
+## pode entrar nele: janela, batente, lampião, viga. O meio fica na altura dos olhos (1,6 m).
+## Com 0,8 m de largura os três formam um triângulo; com 0,4 m, uma coluna de 1,4 m.
+## Prefira o lado esquerdo de quem olha: o primeiro amigo que joga fica em pé no direito.
+## Padrão: sem lugar, sem rastro.
+func portal_trace() -> AABB:
+	return AABB()
+
+
 ## A porta está carregando (ratio 0..1; 0 = parada). Cada casca decide como
 ## reage (o prédio acende o vão). Por padrão não faz nada.
 func _on_portal_charge(_ratio: float) -> void:
@@ -82,6 +92,7 @@ func build_portal() -> GamePortal:
 	portal.position = portal_position()
 	portal.floor_top = portal_floor()
 	portal.installable = installable
+	portal.trace_room = portal_trace()
 	add_child(portal)
 	portal.charge_changed.connect(_on_portal_charge)
 	portal.state_changed.connect(_on_portal_state)

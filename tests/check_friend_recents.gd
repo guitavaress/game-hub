@@ -299,6 +299,7 @@ func _check_wave() -> void:
 	_check("a frase com três", recents.phrase(SKYRIM) == "%s e mais 2 jogaram aqui há pouco" % _name(2))
 	_check("a frase com dois", recents.phrase(ACCOUNT_RPG) == "%s e %s jogaram aqui há pouco" % names)
 	recents._recent.erase(_id(2))
+	recents.changed.emit()  # quem jogou o quê só é refeito no aviso (27.6)
 	_check("a frase com um", recents.phrase(ACCOUNT_RPG) == "%s jogou aqui há pouco" % _name(4))
 	await _reset_wave()
 

@@ -7,6 +7,7 @@ extends Node
 ## Uso:
 ##   FriendRecents.get_recent(steam_id)                 # os jogos dele, do mais jogado para o menos
 ##   FriendRecents.who_played(app_id)                   # os amigos que jogaram aquilo
+##   FriendRecents.friends_who_played(app_id)           # as fichas deles, para mostrar
 ##   FriendRecents.phrase(app_id)                       # "Ana e mais 2 jogaram aqui há pouco"
 ##   FriendRecents.played_category(steam_id, "rpg")     # jogou algo dessa categoria?
 ##
@@ -58,9 +59,14 @@ var _dirty: bool = false
 ## Pode faltar a categoria de algum jogo: falta perguntar à loja.
 var _tags_due: bool = false
 var _asking_tags: bool = false
+## App ID -> quem jogou, já em ordem. Feito uma vez por "changed": são centenas de portas
+## perguntando, e o cartão do HUD pergunta a cada quadro.
+var _players: Dictionary[int, Array] = {}
+var _players_known: bool = false
 
 
 func _ready() -> void:
+	changed.connect(func() -> void: _players_known = false)  # antes de qualquer outro ouvinte
 	FriendsService.restarted.connect(_on_restarted)
 	FriendsService.friends_changed.connect(_on_friends_changed)
 	AppConfig.settings_changed.connect(_on_setting_changed)
@@ -77,25 +83,42 @@ func get_recent(steam_id: String) -> Array[RecentGame]:
 
 
 ## Os SteamIDs de quem jogou isto há pouco, quem jogou mais primeiro. No empate, pelo SteamID.
+## Não mude a lista devolvida.
 func who_played(app_id: int) -> Array[String]:
-	var minutes: Dictionary[String, int] = {}
+	if not _players_known:
+		_sort_players()
+	return _players.get(app_id, [] as Array[String])
+
+
+func _sort_players() -> void:
+	_players_known = true
+	_players.clear()
+	var minutes: Dictionary[int, Dictionary] = {}
 	for steam_id in _recent:
 		for game in get_recent(steam_id):
-			if game.app_id == app_id:
-				minutes[steam_id] = game.minutes
-	var result: Array[String] = minutes.keys()
-	result.sort_custom(func(a: String, b: String) -> bool:
-		return minutes[a] > minutes[b] if minutes[a] != minutes[b] else a < b)
-	return result
+			minutes.get_or_add(game.app_id, {})[steam_id] = game.minutes
+	for app_id in minutes:
+		var played := minutes[app_id]
+		var ids: Array[String] = []
+		ids.assign(played.keys())
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			return played[a] > played[b] if played[a] != played[b] else a < b)
+		_players[app_id] = ids
 
 
-## "Ana jogou aqui há pouco", "Ana e Bruno jogaram...", "Ana e mais 2 jogaram..." ou "".
-func phrase(app_id: int) -> String:
+## As fichas de quem jogou isto há pouco, na mesma ordem: só quem ainda está na lista de amigos.
+func friends_who_played(app_id: int) -> Array[SteamFriend]:
 	var friends: Array[SteamFriend] = []
 	for steam_id in who_played(app_id):
 		var friend := FriendsService.get_friend(steam_id)
 		if friend != null:
 			friends.append(friend)
+	return friends
+
+
+## "Ana jogou aqui há pouco", "Ana e Bruno jogaram...", "Ana e mais 2 jogaram..." ou "".
+func phrase(app_id: int) -> String:
+	var friends := friends_who_played(app_id)
 	if friends.is_empty():
 		return ""
 	var names := SteamFriend.join_names(friends, 2 if friends.size() == 2 else 1)
