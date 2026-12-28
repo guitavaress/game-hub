@@ -327,15 +327,19 @@ anotar() {
 
 # Para o job final do GitHub (GAME_HUB_RESULTADOS): uma linha "teste, combinação,
 # resultado, segundos" assim que o teste acaba, e a saída inteira dele. $1 = o teste,
-# $2 = o resultado, $3 = os segundos.
+# $2 = o resultado, $3 = os segundos. O teste que se pulou inteiro (disse "pulado" e não
+# conferiu mais nada) não é um "ok": o resultado dele é "só no PC".
 guardar_resultado() {
-	local nome="$1${ROTULO//\//-}" combo="${ROTULO# [}"
+	local nome="$1${ROTULO//\//-}" combo="${ROTULO# [}" resultado="$2"
 	[ -n "$GAME_HUB_RESULTADOS" ] || return 0
 	combo="${combo%]}"
+	if [ "$resultado" = "ok" ] && grep -q "pulado" <<<"$out" && ! grep -F "[ok]" <<<"$out" | grep -qv "pulado"; then
+		resultado="só no PC"
+	fi
 	mkdir -p "$GAME_HUB_RESULTADOS/saidas"
 	printf '%s\n' "$out" >"$GAME_HUB_RESULTADOS/saidas/$nome.txt"
 	[ ! -f "$RODADA/$nome.primeira" ] || cp "$RODADA/$nome.primeira" "$GAME_HUB_RESULTADOS/saidas/$nome.primeira.txt"
-	printf '%s\t%s\t%s\t%s\n' "$1" "${combo:--}" "$2" "$3" >>"$GAME_HUB_RESULTADOS/resultados.tsv"
+	printf '%s\t%s\t%s\t%s\n' "$1" "${combo:--}" "$resultado" "$3" >>"$GAME_HUB_RESULTADOS/resultados.tsv"
 }
 
 # Lança um teste na primeira pista livre. $ROTULO (a combinação da matriz, ou nada)
