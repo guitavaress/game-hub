@@ -186,10 +186,12 @@ func is_open(walker: Walker, route: FriendPlace.Route) -> bool:
 	return true
 
 
-## Cabe um corpo aqui, sem encostar em ninguém ("but" não conta)?
-func is_clear(point: Vector3, but: Someone = null) -> bool:
+## Cabe um corpo aqui, sem encostar em ninguém ("but" não conta)? De quem vem andando, pede mais
+## "passing" metros.
+func is_clear(point: Vector3, but: Someone = null, passing: float = 0.0) -> bool:
 	for other: Someone in around:
-		if other != but and _flat(point, other.spot) < TOUCH + other.girth and _same_floor(point, other):
+		var room := TOUCH + other.girth + (passing if other.velocity.length() > 0.1 else 0.0)
+		if other != but and _flat(point, other.spot) < room and _same_floor(point, other):
 			return false
 	return true
 

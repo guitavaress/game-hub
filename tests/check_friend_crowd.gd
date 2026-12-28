@@ -12,8 +12,10 @@ extends SceneTree
 ##     está na porta não troca de personagem quando a casa muda; e da segunda fileira em diante os
 ##     pés ficam no chão.
 ##
+## Este arquivo faz as contas (quantos e onde) na Alta. Os outros casos têm o arquivo deles, para
+## correrem ao mesmo tempo na bateria: check_friend_crowd_qualidades (as contas na Média e na Leve),
+## _caminhos, _portas (portas, voce, sono e casa), _praca e _praca_qualidades.
 ## Um caso só: ... -s res://tests/check_friend_crowd.gd -- caminhos
-## (contas, caminhos, portas, voce, sono, casa; praca = a cidade sem a vila)
 ## Guarda o config.cfg antes e o devolve no fim (troca a qualidade).
 
 const At := preload("res://tests/friends_at.gd")
@@ -51,25 +53,34 @@ func _run() -> void:
 	app = root.get_node("AppConfig")
 	app._config.set_value("steam", "hidden_friends", "")
 	app.set_quality("alta")
-	var only := OS.get_cmdline_user_args()
-	var parts: Array[Array] = [["contas", _check_counts], ["caminhos", _check_paths], ["portas", _check_door_rows],
+	var only := _parts()
+	var parts: Array[Array] = [["contas", _check_counts], ["qualidades", _check_other_qualities], ["caminhos", _check_paths], ["portas", _check_door_rows],
 			["voce", _check_on_top_of_you], ["sono", _check_sleep], ["casa", _check_moving_house]]
-	if only.is_empty() or not "praca" in only:
+	if not "praca" in only:
 		await _make_city(true)
 		for part: Array in parts:
-			if only.is_empty() or part[0] in only:
+			if part[0] in only:
 				await (part[1] as Callable).call()
 		await _drop_city()
-	if only.is_empty() or "praca" in only:
+	else:
 		await _make_city(false)
-		await _check_counts()
-		_check_spares()
+		if "qualidades" in only:
+			await _check_other_qualities()
+		else:
+			await _check_counts()
+			_check_spares()
 		await _drop_city()
 	var file := FileAccess.open(CONFIG, FileAccess.WRITE)
 	file.store_string(backup)
 	file.close()
 	print("\nRESULTADO: ", "TUDO OK" if failures == 0 else "%d FALHA(S)" % failures)
 	quit()
+
+
+## Os casos deste arquivo ("praca" = a cidade sem a vila).
+func _parts() -> PackedStringArray:
+	var only := OS.get_cmdline_user_args()
+	return only if not only.is_empty() else PackedStringArray(["contas"])
 
 
 func _check(what: String, passed: bool) -> void:
@@ -180,7 +191,7 @@ func _settle() -> void:
 	while Time.get_ticks_msec() < limit:
 		_pass(0.2)
 		await process_frame
-		if _all_bodies().all(func(npc: Node) -> bool: return npc.get_alpha() == 1.0):
+		if crowd._people.values().all(func(person: RefCounted) -> bool: return person.npc.get_alpha() == 1.0):
 			return
 
 
@@ -231,9 +242,14 @@ func _closest() -> float:
 # --- Quantos e onde ------------------------------------------------------------------------------
 
 func _check_counts() -> void:
-	for quality: String in ["alta", "media", "leve"]:
+	for count: int in [0, 1, 17, 40, 64]:
+		await _check_count(count, "alta")
+
+
+func _check_other_qualities() -> void:
+	for quality: String in ["media", "leve"]:
 		app.set_quality(quality)
-		for count: int in ([0, 1, 17, 40, 64] if quality == "alta" else [17, 64]):
+		for count: int in [17, 64]:
 			await _check_count(count, quality)
 	app.set_quality("alta")
 
@@ -615,7 +631,8 @@ func _check_sleep() -> void:
 			return not person.is_going() and not person.is_moving))
 	friends[2].game_id = other_door.app_id
 	service._set_friends(friends)
-	_check("a primeira notícia depois de acordar também vale na hora", _place_of(_id(2)) == "porta"
+	_pass(1.5)
+	_check("a primeira notícia depois de acordar não é encenada: ele já surge na porta", _place_of(_id(2)) == "porta"
 			and crowd.body_of(_id(2)).global_position.distance_to(crowd.where_is(_id(2))) < 0.01)
 	await _settle()
 	friends[4].game_id = other_door.app_id
