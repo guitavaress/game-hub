@@ -159,7 +159,7 @@ func _check_motion() -> void:
 	var body := AvatarBody.new()
 	root.add_child(body)
 	await process_frame
-	_check("sem move, o corpo não gasta nada (o holograma)", not body.is_processing() and body.get_step_phase() < 0.0)
+	_check("sem move, o corpo não gasta nada (o amigo parado)", not body.is_processing() and body.get_step_phase() < 0.0)
 	body.set_process(false)
 
 	body.move(Vector3.ZERO, true)
@@ -278,7 +278,7 @@ func _check_motion() -> void:
 			and AvatarBody.indoor_layers() == (1 << 15) | (1 << 18))
 	body.queue_free()
 
-	# cast_shadows = false (como o FriendNpc e o espelho usam) segue valendo.
+	# cast_shadows = false segue valendo.
 	var quiet := AvatarBody.new()
 	quiet.cast_shadows = false
 	root.add_child(quiet)
@@ -667,17 +667,18 @@ func _check_friend_npc() -> void:
 	var colored = npc_script.new()
 	colored.friend = _fake_friend("76561190000000004", "Davi")
 	root.add_child(colored)
-	await process_frame
+	var limit := Time.get_ticks_msec() + 5000
+	while colored.get_alpha() < 1.0 and Time.get_ticks_msec() < limit:
+		await process_frame
 
 	var colored_mesh: MeshInstance3D = colored._body.find_children("*", "MeshInstance3D", true, false)[0]
-	_check("com o Clássico: as cores com o holograma por cima, sem sombra",
-			colored_mesh.material_override == colored._body.get_palette()
-			and (colored_mesh.material_overlay as ShaderMaterial).shader == npc_script.HOLOGRAM_SHADER
-			and colored_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_check("com o Clássico: as cores dele, sem nada por cima, com sombra",
+			colored_mesh.material_override == colored._body.get_palette() and colored_mesh.material_overlay == null
+			and colored_mesh.transparency == 0.0 and colored_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	_check("com o Clássico: a cor do amigo", Color(colored._body.get_palette().get_shader_parameter("hair_color"))
 			.is_equal_approx(Color("d4a017")))
 	var top: Vector3 = _bone(colored._body.get_skeleton(), AvatarClips.HEAD_TOP)
-	_check("o holograma continua com ~1,8 m", absf(top.y - colored._figure.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
+	_check("o amigo tem ~1,8 m, a partir do chão", absf(top.y - colored.global_position.y - AvatarBody.DEFAULT_HEIGHT) < 0.005)
 	colored.queue_free()
 	root.get_node("FriendsService")._friend_ids = PackedStringArray()
 	# A escolha guardada no user:// da bateria passaria para os outros testes.

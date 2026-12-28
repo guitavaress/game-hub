@@ -316,6 +316,11 @@ func portal_look_size() -> Vector3:
 	return Vector3(walls.x - absf(_door_x) * 2.0, floors * VillageKit.FLOOR_HEIGHT, 1.0)
 
 
+## A vila não tem calçada: em frente à porta é a neve das ruas (Village.GROUND_TOP).
+func portal_floor() -> float:
+	return BiomeBuilder.COVER_TOP
+
+
 func _on_portal_charge(ratio: float) -> void:
 	_charge = ratio
 	_apply_look()

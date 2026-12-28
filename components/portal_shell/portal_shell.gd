@@ -52,6 +52,12 @@ func portal_look_size() -> Vector3:
 	return Vector3(size.x, size.y, 1.0)
 
 
+## A altura do piso em frente à porta (m), onde os amigos pisam. Padrão: a calçada do
+## quarteirão (CityDecor.add_block_ground). Uma casca pode trocar.
+func portal_floor() -> float:
+	return 0.04
+
+
 ## A porta está carregando (ratio 0..1; 0 = parada). Cada casca decide como
 ## reage (o prédio acende o vão). Por padrão não faz nada.
 func _on_portal_charge(_ratio: float) -> void:
@@ -74,6 +80,7 @@ func build_portal() -> GamePortal:
 	portal.display_name = game.name
 	portal.look_size = portal_look_size()
 	portal.position = portal_position()
+	portal.floor_top = portal_floor()
 	portal.installable = installable
 	add_child(portal)
 	portal.charge_changed.connect(_on_portal_charge)

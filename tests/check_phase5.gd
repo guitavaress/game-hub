@@ -82,6 +82,9 @@ func _run() -> void:
 
 	print("\n== olhar para um amigo ==")
 	var ana = at_balatro[0]
+	var here_by := Time.get_ticks_msec() + 10000  # o personagem carrega, e ela aparece aos poucos
+	while ana.get_alpha() < 1.0 and Time.get_ticks_msec() < here_by:
+		await process_frame
 	var ana_pos: Vector3 = ana.global_position
 	var portal_forward: Vector3 = balatro.global_transform.basis.z
 	player.global_position = ana_pos + portal_forward * 3.0

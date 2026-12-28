@@ -39,7 +39,7 @@ O corpo do hub é do `components/avatar/` (Fase 24): leia o `avatar_motion.gd` e
 ## Sensação (Game Feel)
 
 Os números estão na skill `game-feel`. O que muda no hub, que é um lugar e não um jogo de ação:
-- **Rendem aqui:** Easing Curves, Anticipation, Follow-Through e Squash & Stretch leve em porta, botão, elevador e holograma; Responsive Controls; Input Buffering na interação; Haptics / Rumble (`Input.start_joy_vibration`) ao entrar na porta; Camera Lag / Smoothing só na 3ª pessoa.
+- **Rendem aqui:** Easing Curves, Anticipation, Follow-Through e Squash & Stretch leve em porta, botão e elevador; Responsive Controls; Input Buffering na interação; Haptics / Rumble (`Input.start_joy_vibration`) ao entrar na porta; Camera Lag / Smoothing só na 3ª pessoa.
 - **Só com motivo:** Coyote Time, porque o hub tem pulo, mas não tem plataforma; Animation Canceling, para sair de um gesto andando; Juice, um efeito por ação.
 - **Pedem opção de desligar:** Screen Shake, Hit Stop e Camera Look-Ahead mexem na câmera ou no tempo (regra de VR).
 

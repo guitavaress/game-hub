@@ -1,6 +1,6 @@
 // Holograma: translúcido, com a borda mais forte ("fresnel"), linhas de
 // varredura subindo e um leve tremor. Soma luz ao que está atrás (blend_add),
-// como uma projeção.
+// como uma projeção. É o das caixinhas da mesa do bairro Estratégia.
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 

@@ -10,7 +10,7 @@ extends SceneTree
 ##     estação do seu bairro;
 ##   - a estação da vila fica no largo do portão, também numa cidade só de RPGs (26.9);
 ##   - as estações aparecem no mapa (marcos do world_map);
-##   - com até 40 amigos na praça, nenhum holograma fica na saída de uma estação.
+##   - com até 40 amigos na praça, nenhum deles fica na saída de uma estação.
 
 const MAX_WALK := 180.0
 

@@ -21,7 +21,7 @@ var avatar_url: String = ""
 
 
 ## O amigo tem um avatar próprio? (O avatar padrão da Steam é um "?", e
-## mostrar ele no rosto do holograma só atrapalha.)
+## mostrar ele na plaquinha só atrapalha.)
 func has_custom_avatar() -> bool:
 	return not avatar_url.is_empty() and not avatar_url.contains(DEFAULT_AVATAR_HASH)
 

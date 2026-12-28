@@ -6,7 +6,7 @@ extends SceneTree
 ##   - trocar de avatar ou esconder a cabeça no meio do piscar não deixa o olho fechado;
 ##   - a boca: acompanha a voz aos poucos, para no teto e volta a zero;
 ##   - longe, fora da câmera ou escondido, o rosto para;
-##   - o jogador, a visita e o holograma têm rosto;
+##   - o jogador, a visita e o amigo têm rosto;
 ##   - a voz que é luz (Fase 25.6): acende só quem fala, com uma cópia do material que sai
 ##     depois; com outro material ou sem cabeça, não acende e não dá erro.
 
@@ -239,7 +239,7 @@ func _check_sight() -> void:
 
 ## O rosto nasce com o corpo: quem usa o AvatarBody o tem.
 func _check_everyone() -> void:
-	print("== O jogador, a visita e o holograma ==")
+	print("== O jogador, a visita e o amigo ==")
 	var keep := await _body(WITH_FACE)
 	var player_avatar: Node3D = load("res://player/player_avatar.gd").new()
 	root.add_child(player_avatar)
@@ -258,7 +258,7 @@ func _check_everyone() -> void:
 	root.add_child(friend)
 	await process_frame
 	_check("jogador: pisca o corpo inteiro, e não o sem cabeça", not full.get_face().is_stopped() and first.get_face().is_stopped())
-	for row: Array in [["visita", visit.find_children("*", "Skeleton3D", true, false)], ["holograma", friend.find_children("*", "Skeleton3D", true, false)]]:
+	for row: Array in [["visita", visit.find_children("*", "Skeleton3D", true, false)], ["amigo", friend.find_children("*", "Skeleton3D", true, false)]]:
 		var node: Node = (row[1] as Array)[0]
 		while not node is AvatarBody:
 			node = node.get_parent()
@@ -312,7 +312,7 @@ func _check_light() -> void:
 	await _wait(0.2)
 	_check("trocar de avatar no meio da fala não dá erro", body.get_face().get_viewport() != null)
 
-	# Outro material na malha (o holograma; um acabamento, mais tarde): não acende.
+	# Outro material na malha (um acabamento): não acende.
 	var other := StandardMaterial3D.new()
 	var dressed := quiet.get_meshes()[0]
 	for over: String in ["de superfície", "da malha inteira"]:

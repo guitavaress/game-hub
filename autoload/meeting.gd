@@ -12,7 +12,7 @@ extends Node
 ##
 ## O AMIGO RECONHECIDO (Fase 25.9): a sessão recebe a sua lista de amigos (FriendsService) e
 ## acha quem está na casa pelo carimbo. O avatar dele fica guardado (Avatars.remember_friend),
-## e o holograma da praça passa a usá-lo.
+## e o amigo na praça passa a usá-lo.
 ##
 ## O carimbo é uma dica, e não uma prova: ele se copia. Por isso, em cada encontro, só o
 ## primeiro número de visita reconhecido como aquele amigo grava o avatar dele, e no máximo duas

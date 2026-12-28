@@ -32,12 +32,8 @@ extends Node3D
 const INTERP_DELAY: float = 0.1
 ## Sem pose por este tempo (s), o avatar começa a sumir.
 const IDLE_TIMEOUT: float = 3.0
-## Quanto dura o fade (s), para sumir ou voltar.
-const FADE_TIME: float = 0.6
 ## Quantas amostras guardar (mais velhas que o necessário são descartadas).
 const MAX_SAMPLES: int = 32
-## Abaixo desta opacidade o corpo não faz sombra (a sombra não tem meio-termo).
-const SHADOW_MIN_ALPHA: float = 0.5
 ## Andou menos que isto (m) entre duas amostras: não dá para dizer para onde.
 const MIN_PATH: float = 0.02
 ## A queda (m/s) mais rápida que se tira de duas posições: a de um pulo parado. Com a
@@ -46,7 +42,7 @@ const MIN_PATH: float = 0.02
 const MAX_FALL: float = 4.8
 ## A altura da boca, acima dos pés (m): onde a voz sai (o corpo tem 1,7 m).
 const VOICE_HEIGHT: float = 1.55
-## O vão entre o alto da cabeça e a plaquinha (m), o mesmo dos hologramas.
+## O vão entre o alto da cabeça e a plaquinha (m), o mesmo dos amigos (FriendNpc).
 const PLATE_GAP: float = 0.1
 ## Quão depressa a plaquinha acompanha a cabeça (por segundo). Devagar: ela desce com quem
 ## senta ou deita, mas não balança com o passo nem com a dança.
@@ -63,8 +59,8 @@ var _clock: float = 0.0
 ## Amostras {"t": s, "p": Vector3, "y": float, "v": float, "f": bool, "g": int}, em ordem de tempo.
 var _samples: Array[Dictionary] = []
 var _last_pose_at: float = -1.0
-## 1 = visível, 0 = sumiu.
-var _alpha: float = 0.0
+## Aparecer e sumir aos poucos (o mesmo dos amigos).
+var _fade: AvatarFade
 ## A velocidade mostrada, no espaço do corpo.
 var _shown_velocity: Vector3 = Vector3.ZERO
 ## Para onde ele anda, no espaço do pai (a última direção que se viu).
@@ -74,13 +70,11 @@ var _shown_gesture: int = AvatarGestures.NONE
 ## O último número pedido ao corpo, e se ele já começou a fazê-lo.
 var _asked: int = AvatarGestures.NONE
 var _began: bool = false
-## O corpo faz sombra agora (muda na metade do fade).
-var _shadow_on: bool = true
 
 
 func _init() -> void:
 	_body = AvatarBody.new()
-	_body.cast_shadows = true
+	_fade = AvatarFade.new(_body)
 	add_child(_body)
 	visible = false
 
@@ -179,10 +173,9 @@ func step(delta: float) -> void:
 		return
 	_apply_sample(_clock - INTERP_DELAY)
 	var silent := _clock - _last_pose_at > IDLE_TIMEOUT
-	var target := 0.0 if silent else 1.0
-	_alpha = move_toward(_alpha, target, delta / FADE_TIME)
-	_apply_alpha()
-	if _alpha > 0.0:
+	_fade.advance(not silent, delta)
+	visible = _fade.alpha > 0.0
+	if visible:
 		_body.move(_shown_velocity, _shown_floor)
 	_update_gesture(AvatarGestures.NONE if silent else _shown_gesture)
 	_follow_head(delta)
@@ -198,7 +191,7 @@ func _move_mouth() -> void:
 
 ## A opacidade atual (0 a 1), para o teste.
 func get_alpha() -> float:
-	return _alpha
+	return _fade.alpha
 
 
 ## O corpo (para o teste conferir cores e animação).
@@ -262,21 +255,3 @@ func _velocity_between(a: Dictionary, b: Dictionary, speed: float) -> Vector3:
 		_direction = flat.normalized()
 	var falling := clampf(path.y / span, -MAX_FALL, MAX_FALL) if span > 0.0001 else 0.0
 	return basis.inverse() * (_direction * speed + Vector3.UP * falling)
-
-
-## A transparência do corpo (a GeometryInstance3D.transparency vira o ALPHA da
-## paleta). A sombra não fica transparente na Godot: ela some na metade do fade
-## (e volta na metade da volta), junto com a das cópias "só sombra", se houver.
-func _apply_alpha() -> void:
-	visible = _alpha > 0.0
-	if not _body.is_node_ready():
-		return
-	for mesh in _body.get_meshes():
-		mesh.transparency = 1.0 - _alpha
-	var shadow := _alpha >= SHADOW_MIN_ALPHA
-	if shadow != _shadow_on:
-		_shadow_on = shadow
-		_body.set_shadow_mode(AvatarBody.ShadowMode.NORMAL if shadow else AvatarBody.ShadowMode.OFF)
-		for twin in _body.get_shadow_twins():
-			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow \
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

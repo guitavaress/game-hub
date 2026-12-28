@@ -2,7 +2,7 @@ class_name NamePlate
 extends Node3D
 ## A PLAQUINHA (Fase 25.7): a foto, o nome e o estado de alguém, acima da cabeça.
 ## A foto fica à esquerda, o nome e o estado à direita, numa placa escura, sempre
-## virada para a câmera. Aparece e esmaece pela distância (some a partir de 5 m).
+## virada para a câmera. Aparece e esmaece pela distância (max_distance).
 ## Quando uma cobre a outra na tela, a mais longe esmaece.
 ##
 ## Ela só recebe o que mostrar, pronto: não sabe o que é amigo, Steam nem encontro.
@@ -32,8 +32,7 @@ const LINE_GAP: float = 0.01
 ## A foto ocupa um quadrado a mais na placa (fração da altura dela), com esta folga (m).
 const PHOTO_SIDE: float = 0.8
 const PHOTO_INSET: float = 0.015
-## A placa some a partir desta distância (m), esmaecendo no último trecho.
-const MAX_DISTANCE: float = 5.0
+## O último trecho antes da max_distance (m), em que ela esmaece.
 const FADE_DISTANCE: float = 1.0
 ## Coberta por uma mais perto, a placa fica com esta força (1 = inteira).
 const COVERED_ALPHA: float = 0.12
@@ -47,6 +46,15 @@ const COVERED_BIAS: float = 0.2
 
 const GROUP: StringName = &"name_plate"
 
+## A placa some a partir desta distância da câmera (m).
+var max_distance: float = 5.0:
+	set(value):
+		max_distance = value
+		for piece: GeometryInstance3D in get_children():
+			piece.visibility_range_end = value
+## Falso = ela esmaece e fica apagada, sem cobrir as outras: a pessoa sumiu. (Quem a esconde
+## pelas Configurações é o "visible".)
+var shown: bool = true
 ## O tamanho da placa (m), com a foto.
 var size: Vector2 = Vector2.ZERO
 ## Há outra plaquinha mais perto por cima desta?
@@ -68,6 +76,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	if not shown:
+		_set_alpha(0.0)
 	visible = AppConfig.get_friend_plates()
 	AppConfig.settings_changed.connect(_on_settings_changed)
 
@@ -88,8 +98,8 @@ func set_photo(texture: Texture2D) -> void:
 
 ## O retângulo da placa na tela desta câmera; vazio se ela não aparece para ela.
 func screen_rect(camera: Camera3D) -> Rect2:
-	if not is_visible_in_tree() or camera.is_position_behind(global_position) \
-			or camera.global_position.distance_to(global_position) > MAX_DISTANCE:
+	if not shown or not is_visible_in_tree() or camera.is_position_behind(global_position) \
+			or camera.global_position.distance_to(global_position) > max_distance:
 		return Rect2()
 	var right := camera.global_basis.x
 	var up := camera.global_basis.y
@@ -104,7 +114,7 @@ func _process(delta: float) -> void:
 		return
 	var camera := get_viewport().get_camera_3d()
 	covered = camera != null and _is_covered(camera)
-	var target := COVERED_ALPHA if covered else 1.0
+	var target := 0.0 if not shown else COVERED_ALPHA if covered else 1.0
 	if _alpha != target:
 		_set_alpha(move_toward(_alpha, target, FADE_SPEED * delta))
 
@@ -226,7 +236,7 @@ func _make_label(font: Font, font_size: int, pixel_size: float, color: Color) ->
 
 
 func _add_piece(piece: GeometryInstance3D) -> void:
-	piece.visibility_range_end = MAX_DISTANCE
+	piece.visibility_range_end = max_distance
 	piece.visibility_range_end_margin = FADE_DISTANCE
 	piece.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(piece)
