@@ -28,6 +28,9 @@ const HAT: PackedScene = preload("res://assets/models/light_crew/hat.glb")
 const PARTS: Array[String] = ["body", "belly", "key", "head", "eyes", "arm_left", "arm_right", "forearm_left",
 		"forearm_right", "hand_left", "hand_right", "leg_left", "leg_right", "foot_left", "foot_right"]
 
+## Quem divide a rua com os robôs os acha por aqui (FriendCrowd).
+const GROUP: StringName = &"crew_robot"
+
 const WALK_SPEED: float = 1.0
 const RUN_SPEED: float = 1.7
 const ACCELERATION: float = 3.0
@@ -130,6 +133,7 @@ static func create(new_role: Role) -> CrewRobot:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_rng.seed = 26 + role
 	# Cada um com o seu ritmo: três robôs respirando juntos parecem um só.
 	_clock = role * 1.7

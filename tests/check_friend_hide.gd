@@ -7,6 +7,8 @@ extends SceneTree
 const CONFIG := "user://config.cfg"
 const BALATRO := 2379780
 
+const At := preload("res://tests/friends_at.gd")
+
 var failures := 0
 var app: Node
 var service: Node
@@ -48,6 +50,7 @@ func _check_origin() -> void:
 	var portal: Node = load("res://components/game_portal/game_portal.tscn").instantiate()
 	portal.app_id = BALATRO
 	root.add_child(portal)
+	var crowd := At.lone_crowd(root)
 	var wall: Node = load("res://worlds/home/friends_wall.gd").new()
 	root.add_child(wall)
 	await process_frame
@@ -94,6 +97,7 @@ func _check_origin() -> void:
 			and wall.get_friend_names() == ["Ana", "Bia", "Caio"])
 	_check("e ao rastro, sem pedir nada", recents.phrase(BALATRO) == "Ana e mais 2 jogaram aqui há pouco")
 
+	crowd.queue_free()
 	portal.queue_free()
 	wall.queue_free()
 	recents._recent.clear()
@@ -281,8 +285,8 @@ func _playing() -> Array:
 
 
 func _at_door(portal: Node) -> Array:
-	await process_frame  # os de antes saem com queue_free
-	return portal._friend_npcs.map(func(npc: Node) -> String: return npc.friend.name)
+	await process_frame
+	return At.door(self, portal).map(func(npc: Node) -> String: return npc.friend.name)
 
 
 func _texts(page: Control) -> Array:

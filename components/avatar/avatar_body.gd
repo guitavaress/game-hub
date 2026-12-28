@@ -107,6 +107,9 @@ var height: float = DEFAULT_HEIGHT
 var eyes: float = DEFAULT_EYES
 ## Falso = nasce sem sombra. Para o resto, set_shadow_mode.
 var cast_shadows: bool = true
+## CUMPRIMENTA ANDANDO E SENTADO (Fase 27.5, o amigo): o aceno usa só o braço, por cima do passo
+## ou da pose do banco, e a cabeça olha também de quem está sentado. Nos outros corpos, nada muda.
+var greets_anywhere: bool = false
 
 var _shadow_mode: ShadowMode = ShadowMode.NORMAL
 var _head_hidden: bool = false
@@ -506,6 +509,7 @@ func play_gesture(id: int) -> void:
 	if not AvatarGestures.exists(id) or not _fits(id):
 		return
 	var fresh := _gestures.shown == AvatarGestures.NONE
+	_gestures.arm_only = greets_anywhere and id == AvatarGestures.WAVE
 	_gestures.start(id, _dance_time(id))
 	if AvatarGestures.is_dance(id):
 		add_to_group(AvatarGestures.DANCING)
@@ -555,6 +559,8 @@ func get_gestures() -> AvatarGestures:
 
 ## O corpo, como está agora, pode fazer este gesto?
 func _fits(id: int) -> bool:
+	if greets_anywhere and id == AvatarGestures.WAVE:
+		return get_rest() <= 1.0 and not is_airborne()
 	return (get_rest() <= 0.0 or AvatarGestures.fits_seated(id)) \
 			and (_motion == null or not (_motion.walking or _motion.is_airborne()))
 

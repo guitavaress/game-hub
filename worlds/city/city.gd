@@ -90,10 +90,11 @@ const WEATHER_NAMES: Dictionary = {"limpo": "limpo", "nublado": "nublado",
 ## A porta da rua dá para a praça (a viagem rápida "Praça" do mural de amigos):
 ## quanto à frente da entrada do saguão da torre se chega (m).
 const TOWER_ARRIVAL_AHEAD: float = 2.0
-## Amigos na praça: em círculos em volta do chafariz.
-const PLAZA_FRIEND_RADIUS: float = 4.5
-const PLAZA_FRIEND_RING_STEP: float = 2.0
-const PLAZA_FRIENDS_PER_RING: int = 10
+## Os amigos que não cabem em lugar nenhum ficam em pé na praça, em círculos por fora da volta de
+## quem passeia (PlazaStops): o raio do primeiro, quantos círculos, e o passo entre eles e neles (m).
+const PLAZA_SPARE_RADIUS: float = 7.0
+const PLAZA_SPARE_RINGS: int = 3
+const PLAZA_SPARE_STEP: Vector2 = Vector2(2.0, 1.8)
 ## Distância mínima entre o meio de um amigo da praça e um trecho reservado
 ## (a calçada da estação Central, onde quem sai de casa aparece).
 const PLAZA_FRIEND_CLEARANCE: float = 2.0
@@ -132,8 +133,8 @@ var _home_addresses: Dictionary[String, StringName] = {
 ## A casa está no meio de um escurecer de troca de endereço (_place_home).
 var _home_fading: bool = false
 var _ambience_bed: AudioStreamPlayer
-## Bonequinhos dos amigos que estão na praça.
-var _plaza_friends: Array[FriendNpc] = []
+## O dono dos corpos dos amigos (27.5), criado com a cidade pronta.
+var _friend_crowd: FriendCrowd
 ## Por onde os amigos passeiam (27.4): a praça e os lugares próprios dos bairros.
 var _friend_places: Array[FriendPlace] = [PlazaStops.publish()]
 ## Trechos da praça onde nenhum amigo pode ficar, cada um [de, até]: a calçada
@@ -283,10 +284,13 @@ func _ready() -> void:
 	ScreenFade.splash.complete_stage("bairros")
 	_watch_friends_stage()
 
-	# Amigos jogando algo da cidade aparecem nos portais (o GamePortal cuida
-	# disso); os outros amigos online ficam aqui na praça.
-	FriendsService.friends_changed.connect(_update_plaza_friends)
-	_update_plaza_friends()
+	# Os amigos online: um dono só para todos os corpos, na praça, na vila e nas portas.
+	_friend_crowd = FriendCrowd.new()
+	_friend_crowd.name = "FriendCrowd"
+	_friend_crowd.setup(_friend_places, _plaza_spare_spot)
+	add_child(_friend_crowd)
+	if village != null:
+		village.homes_changed.connect(_friend_crowd.ask_again)
 
 	# Os postes e o néon (grupo "city_night") e as janelas dos prédios (grupo
 	# "city_windows") acendem conforme a hora, cada um com a sua curva.
@@ -723,7 +727,6 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 		var village := Village.new()
 		add_child(village)
 		village.setup(place, half, district["id"], BiomeBuilder.biome_of(district["id"]), AppConfig.get_quality())
-		village.homes_changed.connect(_update_plaza_friends)
 		await _keep_frame_light()
 		village.build_next()  # os moradores: a arte deles é pedida antes de as casas subirem
 		await _keep_frame_light()
@@ -1649,11 +1652,13 @@ func _sync_home_tower() -> void:
 		_home_tower.set_night(_day_night.get_night())
 		_home_tower.set_windows(_day_night.get_windows())
 		_tower_reserved = _home_tower.reserved_segments()
+		var entrance := _home_tower.get_entrance()
+		_tower_reserved.append([entrance.origin, entrance.origin - entrance.basis.z * TOWER_ARRIVAL_AHEAD])
 		_plaza_reserved.append_array(_tower_reserved)
 	_sync_plaza_planter()
 	_refresh_home_locks()
-	if _is_ready:
-		_update_plaza_friends()
+	if _friend_crowd != null:
+		_friend_crowd.ask_again()
 
 
 ## A CABANA POR FORA (23.8) existe só com a casa no endereço "trilha", em volta
@@ -1788,42 +1793,23 @@ func _build_clock_tower() -> void:
 
 # --- Amigos na praça ---------------------------------------------------------
 
-## Amigos online que NÃO têm outro lugar na cidade (sem jogar, ou jogando algo que não está
-## aqui) ficam em volta do chafariz. Quem joga aparece na porta do jogo, mesmo apagada, ou ao
-## lado da estante do castelo.
-func _update_plaza_friends() -> void:
-	var here: Array[SteamFriend] = FriendsService.get_online_friends().filter(func(friend: SteamFriend) -> bool:
-			return friend.game_id <= 0 or not GameLauncher.has_door(friend.game_id))
-	_plaza_friends = FriendNpc.refresh(self, _plaza_friends, here)
-	for i in here.size():
-		var npc := _plaza_friends[i]
-		npc.position = _plaza_friend_position(i, here.size())
-		# Virado para o chafariz, como quem conversa em roda (o personagem olha para +Z).
-		npc.rotation.y = atan2(-npc.position.x, -npc.position.z)
-
-
-## Posição do amigo número "index" em volta do chafariz. O primeiro fica ao
-## norte (de frente para quem nasce na praça) e os seguintes se alternam para
-## os dois lados; o lado sul, perto de onde o jogador nasce, é o último a encher.
-## Se não couber, abre um círculo maior.
-## Um ponto reservado no caminho (veja _plaza_reserved): o amigo anda um pouco
-## pela roda até sair de cima dele.
-func _plaza_friend_position(index: int, total: int) -> Vector3:
-	var ring := floori(index / float(PLAZA_FRIENDS_PER_RING))
-	var in_ring := index % PLAZA_FRIENDS_PER_RING
-	var count_in_ring := mini(PLAZA_FRIENDS_PER_RING, total - ring * PLAZA_FRIENDS_PER_RING)
-	var step := TAU / float(maxi(count_in_ring, 6))
-	# 0, +1, -1, +2, -2... passos a partir do norte.
-	var steps_from_north := ceili(in_ring / 2.0) * (1 if in_ring % 2 == 1 else -1)
-	var angle := steps_from_north * step
-	var radius := PLAZA_FRIEND_RADIUS + ring * PLAZA_FRIEND_RING_STEP
-	var spot := Vector3(sin(angle) * radius, CityDecor.PLAZA_TOP, -cos(angle) * radius)
-	for attempt in 8:
-		if not _is_plaza_reserved(spot):
-			break
-		angle += PLAZA_FRIEND_CLEARANCE / radius  # ~2 m pela roda
-		spot = Vector3(sin(angle) * radius, CityDecor.PLAZA_TOP, -cos(angle) * radius)
-	return spot
+## Onde fica em pé o amigo número "index" dos que não couberam em lugar nenhum: em volta da praça,
+## virado para o chafariz, do norte para os dois lados. O ponto só depende do número: quem chega ou
+## sai não faz os outros mudarem de lugar.
+func _plaza_spare_spot(index: int) -> Transform3D:
+	var spot := Vector3.ZERO
+	for ring: int in PLAZA_SPARE_RINGS:
+		var radius := PLAZA_SPARE_RADIUS + ring * PLAZA_SPARE_STEP.x
+		var count := floori(TAU * radius / PLAZA_SPARE_STEP.y)
+		for i: int in count:
+			var angle := ceili(i / 2.0) * (1 if i % 2 == 1 else -1) * TAU / count
+			spot = Vector3(sin(angle) * radius, CityDecor.PLAZA_TOP, -cos(angle) * radius)
+			if _is_plaza_reserved(spot):
+				continue
+			if index == 0:
+				return Transform3D(Basis(Vector3.UP, atan2(-spot.x, -spot.z)), spot)
+			index -= 1
+	return Transform3D(Basis.IDENTITY, spot)
 
 
 ## Os lugares por onde os amigos passeiam. A praça é sempre o primeiro; a vila só existe com RPGs.
@@ -1834,6 +1820,8 @@ func get_friend_places() -> Array[FriendPlace]:
 
 func _is_plaza_reserved(spot: Vector3) -> bool:
 	var point := Vector2(spot.x, spot.z)
+	if point.distance_to(Vector2(PLAYER_SPAWN.x, PLAYER_SPAWN.z)) < PLAZA_FRIEND_CLEARANCE:
+		return true
 	for reserved in _plaza_reserved:
 		var from := Vector2(reserved[0].x, reserved[0].z)
 		var to := Vector2(reserved[1].x, reserved[1].z)

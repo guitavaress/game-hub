@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##   0 a 2 m      o chafariz e a torre
 ##   3,4 m        quem está parado, entre os quatro holofotes da torre
-##   3,9 a 5,9 m  a volta, com duas mãos
+##   3,8 a 6,2 m  a volta, com duas mãos
 ##   6,6 m        a saída da estação Central e, mais para fora, a torre da casa e as floreiras
 ##
 ## Por isso nada aqui depende do canto da torre da casa, que muda com o tema: a volta cabe por
@@ -15,9 +15,10 @@ extends RefCounted
 
 const COUNT: int = 8
 const RADIUS: float = 3.4
-## O meio da volta, e quanto há de livre para cada lado dele (m).
-const WALK_RADIUS: float = 4.9
-const WALK_HALF: float = 1.0
+## O meio da volta, e quanto há de livre para cada lado dele (m): com você parado bem no meio dela,
+## ainda se passa pelos dois lados.
+const WALK_RADIUS: float = 5.0
+const WALK_HALF: float = 1.2
 
 
 static func publish() -> FriendPlace:

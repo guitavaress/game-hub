@@ -119,6 +119,11 @@ class Route extends RefCounted:
 		var i := _index_of(walked)
 		return lerpf(rooms[i], rooms[i + 1], _share(i, walked))
 
+	## O maior "right" que ainda leva alguém mais para o lado aqui: a beira da largura livre.
+	func side_at(walked: float) -> float:
+		var i := _index_of(walked)
+		return maxf(room_at(walked) - BODY, 0.0) / maxf(lerpf(_bends[i], _bends[i + 1], _share(i, walked)), 0.1)
+
 	func _index_of(walked: float) -> int:
 		return clampi(_marks.bsearch(walked) - 1, 0, points.size() - 2)
 

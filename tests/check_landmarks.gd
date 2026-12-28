@@ -74,8 +74,9 @@ func _run() -> void:
 
 	var clear: float = tower.COLUMN_SIZE
 	var friends_ok := true
-	for i in 12:
-		var spot: Vector3 = city._plaza_friend_position(i, 12)
+	var spots: Array = city.get_friend_places()[0].stops.map(func(stop: FriendPlace.Stop) -> Vector3: return stop.spots[0].origin)
+	spots.append_array(range(56).map(func(i: int) -> Vector3: return city._plaza_spare_spot(i).origin))
+	for spot: Vector3 in spots:
 		friends_ok = friends_ok and Vector2(spot.x, spot.z).length() > clear
 	_check("nenhum amigo da praça encosta na coluna", friends_ok)
 	_check("a estação Central não encosta na coluna",

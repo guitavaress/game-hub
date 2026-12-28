@@ -13,7 +13,8 @@ extends Node3D
 ## Nós filhos (veja game_portal.tscn):
 ##   EntryArea   : a "porta". Ficar dentro dela por enter_time segundos abre o jogo.
 ##   LookArea    : alvo do raio da câmera; olhar para ela mostra o nome no HUD.
-##   FriendSpot  : onde os amigos aparecem (com os pés no piso, floor_top).
+##   FriendSpot  : onde fica o primeiro amigo que joga aqui (com os pés no piso, floor_top).
+##                 O portal só responde o lugar (friend_spot_at): o corpo é do FriendCrowd.
 ##   ReturnPoint : onde o jogador reaparece quando o jogo fecha.
 ##
 ## A PORTA QUE INSTALA (Fase 26.6): com "installable" ligado, a porta também serve a
@@ -90,8 +91,6 @@ var focus_checker: Callable:
 	set(value):
 		_install_hold.focus_checker = value
 
-## Bonequinhos dos amigos jogando este jogo agora.
-var _friend_npcs: Array[FriendNpc] = []
 
 ## Quem está parado na porta agora (null = ninguém).
 var _player: Player = null
@@ -111,13 +110,13 @@ var _enter_sound: AudioStreamPlayer
 func _ready() -> void:
 	# O grupo "game_portal" é como a busca (Tab) acha todos os jogos do mundo.
 	add_to_group("game_portal")
+	# E "friend_door", como quem cuida dos amigos acha onde fica quem joga aqui.
+	add_to_group(&"friend_door")
 	_apply_sizes()
 	_build_sounds()
 	_entry_area.body_entered.connect(_on_entry_body_entered)
 	_entry_area.body_exited.connect(_on_entry_body_exited)
 	GameLauncher.session_ended.connect(_on_session_ended)
-	FriendsService.friends_changed.connect(_update_friends)
-	_update_friends()
 	if installable:
 		_build_install_target()
 		_last_state = get_state()
@@ -226,9 +225,8 @@ func _build_install_target() -> void:
 
 
 ## O alvo do olhar da porta que instala: o LookArea, respondendo ao "segurar E" (o
-## contrato está no Player._update_interact). Fica no LookArea, e não no portal, porque
-## os amigos na porta são filhos do portal: olhar para um deles e segurar E pediria a
-## instalação.
+## contrato está no Player._update_interact). Fica no LookArea, que é só a porta, e não no
+## portal inteiro.
 class InstallTarget extends Area3D:
 	var portal: GamePortal
 
@@ -338,26 +336,29 @@ func _on_entry_body_exited(body: Node3D) -> void:
 		_player = null
 
 
-## Mostra, ao lado da porta, os amigos que estão jogando este jogo agora.
-func _update_friends() -> void:
-	var friends: Array[SteamFriend] = []
-	if app_id > 0:
-		friends = FriendsService.get_friends_playing(app_id)
-	_friend_npcs = FriendNpc.refresh(self, _friend_npcs, friends)
-	for i in _friend_npcs.size():
-		_friend_npcs[i].show_game_name = false  # a placa do prédio já diz qual é o jogo
-		_friend_npcs[i].position = _friend_slot(i)
+## É a porta deste jogo? (O contrato do grupo "friend_door"; veja FriendCrowd.)
+func has_game(id: int) -> bool:
+	return id > 0 and id == app_id
 
 
-## Posição do amigo número "index": o primeiro no FriendSpot, os outros se
-## alternando dos dois lados da porta (sem bloquear a entrada), em fileiras.
-func _friend_slot(index: int) -> Vector3:
+## Onde fica o amigo número "index" de quem joga aqui (no mundo, de costas para a porta): o
+## primeiro no FriendSpot, os outros se alternando dos dois lados da entrada, em fileiras.
+func friend_spot_at(index: int) -> Transform3D:
 	var row := floori(index / float(FRIENDS_PER_ROW))
 	var in_row := index % FRIENDS_PER_ROW
 	var side := 1.0 if in_row % 2 == 0 else -1.0
 	var step := floori(in_row / 2.0)
 	var base := friend_spot.position
-	return Vector3(side * (absf(base.x) + step * FRIEND_SPACING), floor_top, base.z + row * FRIEND_SPACING)
+	var spot := global_transform.orthonormalized() * Transform3D(Basis.IDENTITY,
+			Vector3(side * (absf(base.x) + step * FRIEND_SPACING), floor_top, base.z + row * FRIEND_SPACING))
+	if row > 0:
+		# Da segunda fileira em diante, a calçada pode ter acabado: o piso é o que houver ali.
+		var query := PhysicsRayQueryParameters3D.create(spot.origin + Vector3.UP * 0.4, spot.origin + Vector3.DOWN * 0.6,
+				AvatarFeet.WORLD_MASK | AvatarFeet.surface_mask())
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			spot.origin.y = (hit["position"] as Vector3).y
+	return spot
 
 
 ## Cada portal ganha formas de colisão próprias com os tamanhos exportados.

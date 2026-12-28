@@ -133,6 +133,8 @@ const UPPER_BONES: Array[StringName] = [
 	LEFT_SHOULDER, LEFT_UPPER_ARM, LEFT_LOWER_ARM, LEFT_HAND,
 	RIGHT_SHOULDER, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM, RIGHT_HAND,
 ]
+## O braço que acena no clipe WAVE: quem cumprimenta andando ou sentado só mexe nele.
+const WAVE_BONES: Array[StringName] = [RIGHT_SHOULDER, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM, RIGHT_HAND]
 
 
 ## Quanto (m) o corpo anda numa volta do clipe (0 = não é um passo).

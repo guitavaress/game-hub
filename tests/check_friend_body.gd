@@ -7,6 +7,7 @@ extends SceneTree
 ##   - dois amigos não usam o mesmo personagem;
 ##   - de perto, ele se vira, olha e acena.
 ## Guarda o config.cfg antes e o devolve no fim (troca a qualidade).
+## Roda com --fixed-fps 60 (o run_tests.sh já passa): o peso do PC não muda o que se vê.
 
 const CONFIG := "user://config.cfg"
 const STEP := 0.05
@@ -15,6 +16,8 @@ const SUMMARIES_JSON := """{"response":{"players":[
  {"steamid":"76561190000000001","personaname":"Ana","personastate":1,"gameid":"2379780","avatarmedium":"https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_medium.jpg"},
  {"steamid":"76561190000000009","personaname":"Caio","personastate":1,"avatarmedium":"https://avatars.steamstatic.com/0123456789abcdef0123456789abcdef01234567_medium.jpg"}
 ]}}"""
+
+const At := preload("res://tests/friends_at.gd")
 
 var failures := 0
 ## O script do FriendNpc, carregado só depois dos autoloads (citar a classe aqui pararia a compilação).
@@ -46,6 +49,7 @@ func _run() -> void:
 	var typed: Array[SteamFriend] = []
 	typed.assign(fs.parse_players(JSON.parse_string(SUMMARIES_JSON)))
 	fs._set_friends(typed)
+	At.stand(self, typed[1].steam_id)  # o passeio é do check_friend_walk
 	for i in 10:
 		await process_frame
 
@@ -64,9 +68,11 @@ func _run() -> void:
 		var player: AnimationPlayer = npc._body.get_animation_player()
 		print("   %s: %s | altura %.2f m | animação '%s'" % [npc.friend.name, npc._body._shown.key, height, player.current_animation])
 		_check("%s na altura do personagem" % npc.friend.name, absf(height - npc._body.height) < 0.01)
-		_check("%s respirando (a pose parada dele, em loop)" % npc.friend.name, player.is_playing()
+		# (Quem passeia tem pernas de andar, e parado fica na pose do jeito de andar dele.)
+		var strolls: bool = npc.is_strolling()
+		_check("%s respirando (a pose parada dele, em loop)" % npc.friend.name, strolls == (npc.friend.name == "Caio") and (strolls or player.is_playing()
 			and player.current_animation == _npc_script.idle_for(npc.friend.steam_id)
-			and player.get_animation(player.current_animation).loop_mode == Animation.LOOP_LINEAR)
+			and player.get_animation(player.current_animation).loop_mode == Animation.LOOP_LINEAR))
 		_check("%s: corpo sólido, com sombra e nada por cima" % npc.friend.name, npc._body.is_visible_in_tree() and _is_solid(npc))
 		_check("%s: só o corpo e a plaquinha, sem disco, anel nem zumbido" % npc.friend.name, _only_body_and_plate(npc))
 		var foot: float = _bone(skeleton, AvatarClips.LEFT_TOE_TIP).y - npc.global_position.y
@@ -91,8 +97,9 @@ func _run() -> void:
 	var caio = npcs.filter(func(n) -> bool: return n.friend.name == "Caio")[0]
 	_check("avatar próprio é reconhecido", caio.friend.has_custom_avatar())
 
-	await _check_same_list(city, typed)
-	await _check_life(ana, _npc_of("Caio"))  # o Caio saiu e voltou: é outro corpo
+	await _check_same_list(typed)
+	await _check_life(ana)
+	await _check_strolling()
 	await _check_cold_model()
 	await _check_far()
 	await _check_shadow()
@@ -112,11 +119,9 @@ func _run() -> void:
 
 
 ## Os amigos com vida (24.13): pose parada, olhar e aceno.
-func _check_life(ana: Node3D, caio: Node3D) -> void:
+func _check_life(ana: Node3D) -> void:
 	# A pose parada: varia por amigo e é a mesma a cada abertura (só depende do id).
 	var ana_idle: StringName = ana._body.get_animation_player().current_animation
-	var caio_idle: StringName = caio._body.get_animation_player().current_animation
-	_check("dois amigos com poses paradas diferentes (%s, %s)" % [ana_idle, caio_idle], ana_idle != caio_idle)
 	_check("a pose é a mesma a cada abertura", _npc_script.idle_for(ana.friend.steam_id) == ana_idle
 			and _npc_script.idle_for(ana.friend.steam_id) == _npc_script.idle_for(ana.friend.steam_id))
 	var seen := {}
@@ -124,6 +129,7 @@ func _check_life(ana: Node3D, caio: Node3D) -> void:
 		seen[_npc_script.idle_for("7656119000000%04d" % i)] = true
 	_check("o sorteio usa as quatro poses", seen.size() == _npc_script.IDLES.size())
 
+	var stands: Basis = ana.global_basis
 	# O jogador de verdade (o grupo "player"); a câmera é só uma distração: o amigo olha para ELE.
 	var player: Node3D = root.get_tree().get_first_node_in_group("player")
 	var skeleton: Skeleton3D = ana._body.get_skeleton()
@@ -163,7 +169,7 @@ func _check_life(ana: Node3D, caio: Node3D) -> void:
 	_check("e acena uma vez, já de frente (%.0f° do alvo)" % rad_to_deg(PI - absf(wave_turn)),
 			waves == 1 and PI - absf(wave_turn) < _npc_script.WAVE_ANGLE + deg_to_rad(5.0))
 	_check("a cabeça olha para o jogador, e não para a câmera", ana._gazing and _seen_aim < deg_to_rad(25.0))
-	_check("só a figura gira: o nó, a base e o rótulo ficam", ana.rotation == Vector3.ZERO
+	_check("só a figura gira: o nó, a base e o rótulo ficam", ana.global_basis.is_equal_approx(stands)
 			and is_equal_approx(ana._figure.rotation.y, ana._turn))
 	# Sem IK dos pés: nenhum modificador de pernas no corpo de quem está parado.
 	_check("os pés não usam IK", not ana._body.get_skeleton().get_children().any(func(n: Node) -> bool:
@@ -188,10 +194,12 @@ func _check_life(ana: Node3D, caio: Node3D) -> void:
 	_check("de volta ao começo, a cabeça ainda olha para ele", _seen_aim < deg_to_rad(25.0))
 	_check("sem novo aceno durante a volta", ana._body.get_gesture() != AvatarGestures.WAVE)
 
-	# Afastou-se: ele volta devagar à frente de origem, e o olhar desliga de verdade.
+	# Do lado dele, e depois longe: ele volta devagar à frente de origem, e o olhar desliga de verdade.
+	_put(player, ana, Vector3(2.5, 0.0, 0.0))
+	await _wait(1.0)
 	_put(player, ana, Vector3(0.0, 0.0, 30.0))
-	await _wait(0.5)
-	_check("afastando-se, ele ainda está voltando (devagar)", ana._turn != 0.0 or not ana._gazing)
+	await _wait(0.1)
+	_check("afastando-se, ele ainda está voltando (devagar)", absf(ana._turn) > deg_to_rad(30.0) and ana._gazing)
 	await _wait(3.0)
 	_check("de volta à frente de origem, olhar desligado", ana._turn == 0.0 and not ana._gazing
 			and ana._figure.rotation.y == 0.0)
@@ -201,6 +209,102 @@ func _check_life(ana: Node3D, caio: Node3D) -> void:
 	_check("depois de se afastar, acena de novo", ana._body.get_gesture() == AvatarGestures.WAVE)
 	_put(player, ana, Vector3(0.0, 0.0, 30.0))
 	camera.queue_free()
+
+
+## ANDANDO E SENTADO (27.5): os pés não patinam, ele acena uma vez sem parar nem se virar, e senta.
+func _check_strolling() -> void:
+	print("== andando e sentado ==")
+	var player: Node3D = root.get_tree().get_first_node_in_group("player")
+	var npc := _new_friend("76561190000000031", "human")
+	await _arrive(npc)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.current = true
+	player.set_physics_process(false)
+	const PACE := 1.25
+	var skeleton: Skeleton3D = npc._body.get_skeleton()
+	# Reto por 8 s; você aparece ao lado dele no meio do caminho.
+	var at := npc.global_position
+	var feet: Array[StringName] = [AvatarClips.LEFT_TOES, AvatarClips.RIGHT_TOES, AvatarClips.RIGHT_HAND, AvatarClips.HIPS]
+	# O osso final só existe dentro do aviso do esqueleto.
+	var spots: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var note := func() -> void:
+		for bone: int in feet.size():
+			spots[bone] = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(feet[bone])).origin
+	skeleton.skeleton_updated.connect(note)
+	var last: Array[Vector3] = spots.duplicate()
+	var slides: Array[float] = []
+	var waves := 0
+	var was: int = AvatarGestures.NONE
+	var turned := 0.0
+	var hand := 0.0
+	var felt := 0.0
+	player.global_position = at + Vector3(0.0, 0.0, 60.0)
+	var time := 0.0
+	while time < 8.0:
+		await process_frame
+		var delta: float = npc.get_process_delta_time()
+		time += delta
+		var down := 0 if spots[0].y < spots[1].y else 1
+		if time > 1.0 and time < 4.0 and delta > 0.0 and spots[down].y - at.y < 0.02:
+			slides.append(Vector2(spots[down].x - last[down].x, spots[down].z - last[down].z).length() / delta)
+		last = spots.duplicate()
+		var now: int = npc._body.get_gesture()
+		waves += 1 if now == AvatarGestures.WAVE and was != AvatarGestures.WAVE else 0
+		was = now
+		turned = maxf(turned, absf(npc._turn))
+		at.z += PACE * delta
+		npc.pose(Transform3D(Basis.IDENTITY, at), Vector3(0.0, 0.0, PACE), 0.0, 0.0, true)
+		camera.global_position = at + Vector3(2.5, 1.5, 2.0)
+		if time < 4.0:
+			felt = npc._body._motion.travel().length()
+		if time >= 4.0:
+			player.global_position = at + Vector3(1.6, 0.0, 2.2)
+			hand = maxf(hand, spots[2].y - at.y)
+	slides.sort()
+	var slide: float = slides[slides.size() / 2] if not slides.is_empty() else INF
+	_check("o pé de apoio fica no chão (%.2f m/s, para %.2f de passo, em %d quadros)" % [slide, PACE, slides.size()], slide < PACE * 0.25)
+	_check("e as pernas andam no passo do corpo (%.2f m/s)" % felt, absf(felt - PACE) < 0.1)
+	_check("acena uma vez, com a mão no alto (%d, %.2f m), sem parar nem se virar" % [waves, hand], waves == 1 and hand > 1.2
+			and turned == 0.0)
+	_check("e olha para você", npc._gazing)
+
+	# Longe: ele continua andando, e só a pose descansa.
+	camera.global_position = at + Vector3(0.0, 1.5, 80.0)
+	player.global_position = at + Vector3(0.0, 0.0, 80.0)
+	var limit := Time.get_ticks_msec() + 10000  # ele acaba o aceno e o olhar antes
+	while npc._body.is_processing() and Time.get_ticks_msec() < limit:
+		await process_frame
+		at.z += PACE * npc.get_process_delta_time()
+		camera.global_position = at + Vector3(0.0, 1.5, 80.0)
+		npc.pose(Transform3D(Basis.IDENTITY, at), Vector3(0.0, 0.0, PACE), 0.0, 0.0, true)
+	_check("longe da câmera, a pose descansa e ele segue", not npc._body.is_processing() and npc.global_position.is_equal_approx(at))
+
+	# Sentado: a plaquinha desce com ele, e ele acena dali.
+	camera.global_position = at + Vector3(0.5, 1.5, 3.0)
+	await _wait(0.1)
+	_check("e volta de perto", npc._body.is_processing())
+	var stood: float = npc._plate.position.y
+	npc.pose(Transform3D(Basis.IDENTITY, at), Vector3.ZERO, 1.0, 0.45)
+	await _wait(0.8)
+	var hips: float = spots[3].y - at.y
+	_check("sentado: o quadril no assento (%.2f m) e a plaquinha mais baixa (%.2f)" % [hips, stood - npc._plate.position.y],
+			hips < 0.75 and stood - npc._plate.position.y > 0.2)
+	player.global_position = at + Vector3(0.6, 0.0, 2.2)
+	waves = 0
+	hand = 0.0
+	was = AvatarGestures.NONE
+	for i in 90:
+		await _wait(0.03)
+		var now: int = npc._body.get_gesture()
+		waves += 1 if now == AvatarGestures.WAVE and was != AvatarGestures.WAVE else 0
+		was = now
+		hand = maxf(hand, spots[2].y - at.y)
+	_check("sentado, acena uma vez com a mão no alto (%d, %.2f m) e continua sentado" % [waves, hand],
+			waves == 1 and hand > 0.95 and npc._turn == 0.0 and spots[3].y - at.y < 0.75)
+	player.set_physics_process(true)
+	camera.queue_free()
+	npc.free()
 
 
 ## Põe um nó (o jogador, a câmera) neste ponto do espaço do amigo (que não gira: só a figura gira).
@@ -334,12 +438,11 @@ func _check_far() -> void:
 
 
 ## A CONSULTA DE 60 EM 60 S: quem continua não pisca, e a ficha nova vale na hora.
-func _check_same_list(city: Node, friends: Array[SteamFriend]) -> void:
+func _check_same_list(friends: Array[SteamFriend]) -> void:
 	print("== a lista que chega de novo ==")
 	var fs := root.get_node("FriendsService")
-	var portal: Node = _npc_of("Ana").get_parent()
 	var before := [_npc_of("Ana"), _npc_of("Caio")]
-	_check("a Ana na porta e o Caio na praça", portal.is_in_group("game_portal") and city._plaza_friends == [before[1]])
+	_check("a Ana na porta e o Caio na praça", At.nowhere(self) == [before[1]])
 	# A Steam manda fichas novas (outros objetos) das mesmas pessoas.
 	var again: Array[SteamFriend] = []
 	again.assign(fs.parse_players(JSON.parse_string(SUMMARIES_JSON)))
@@ -357,7 +460,7 @@ func _check_same_list(city: Node, friends: Array[SteamFriend]) -> void:
 			and caio.get_look_label() == "Caio — Ausente" and _npc_of("Caio") == caio and caio._body.get_skeleton() == skeleton)
 	# O Caio sai: some aos poucos e só então deixa a árvore.
 	fs._set_friends(again.filter(func(f: SteamFriend) -> bool: return f.name != "Caio"))
-	_check("saiu: já não é da praça, mas ainda se vê", city._plaza_friends.is_empty() and is_instance_valid(caio) and caio.get_alpha() == 1.0)
+	_check("saiu: já não é da praça, mas ainda se vê", At.nowhere(self).is_empty() and is_instance_valid(caio) and caio.get_alpha() == 1.0)
 	var lowest := 1.0
 	var limit := Time.get_ticks_msec() + 5000
 	while is_instance_valid(caio) and Time.get_ticks_msec() < limit:
@@ -571,20 +674,19 @@ func _check_cast_in_the_world(fs: Node) -> void:
 	for npc: Node3D in npcs:
 		await _arrive(npc)
 	var bodies := {}
-	var doors := {}
 	for npc: Node3D in npcs:
 		bodies[npc._body._shown.key] = true
-		doors[npc.get_parent()] = true
-	_check("na praça e na porta juntas: 16 amigos, 16 personagens", npcs.size() == 16 and bodies.size() == 16 and doors.size() == 2)
+	_check("na praça e na porta juntas: 16 amigos, 16 personagens", npcs.size() == 16 and bodies.size() == 16
+			and At.nowhere(self).size() == 12)
 	# Um deles vai da praça para a porta: é o mesmo personagem.
 	var mover: SteamFriend = friends[1] if friends[1].game_id == 0 else friends[2]
 	var worn: String = npcs.filter(func(n: Node) -> bool: return n.friend == mover)[0].character
 	mover.game_id = 2379780
 	fs._set_friends(friends)
 	var moved: Array = root.find_children("*", "FriendNpc", true, false).filter(func(n: Node) -> bool:
-			return n.friend == mover and n._shown)
+			return n.friend == mover)
 	_check("abriu um jogo: na porta, o mesmo personagem", moved.size() == 1 and moved[0].character == worn
-			and moved[0].get_parent().is_in_group("game_portal"))
+			and not moved[0] in At.nowhere(self))
 	fs._set_friends([] as Array[SteamFriend])
 
 

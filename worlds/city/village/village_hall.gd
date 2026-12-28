@@ -89,7 +89,6 @@ var _batch: VillageKit.Batch = VillageKit.Batch.new()
 var _shelf: LibraryShelf
 var _games: Array[SteamGame] = []
 var _ids: Dictionary[int, bool] = {}
-var _friends: Array[FriendNpc] = []
 var _fires: Array[OmniLight3D] = []
 var _energies: PackedFloat32Array = PackedFloat32Array()
 var _flames: Array[Transform3D] = []
@@ -109,7 +108,6 @@ func steps() -> Array[Callable]:
 
 func _ready() -> void:
 	GameLauncher.session_ended.connect(_on_session_ended)
-	FriendsService.friends_changed.connect(_update_friends)
 
 
 ## A luz do fogo balança. São poucas luzes, e de longe elas já estão apagadas.
@@ -122,7 +120,7 @@ func _process(_delta: float) -> void:
 
 # --- Os jogos ------------------------------------------------------------------
 
-## Os jogos sem casa, de agora. A estante e os amigos se refazem.
+## Os jogos sem casa, de agora. A estante se refaz.
 func set_games(games: Array[SteamGame]) -> void:
 	_games = games
 	_ids.clear()
@@ -130,7 +128,6 @@ func set_games(games: Array[SteamGame]) -> void:
 		_ids[game.app_id] = true
 	if _shelf != null:
 		_shelf.refresh()
-	_update_friends()
 
 
 func has_game(app_id: int) -> bool:
@@ -163,7 +160,7 @@ func _build_shelf() -> void:
 	# As duas luzes de vitrine também se apagam de longe, como as outras da vila.
 	for light: OmniLight3D in _shelf.find_children("*", "OmniLight3D", true, false):
 		_fade(light)
-	_update_friends()
+	add_to_group(&"friend_door")  # a estante está de pé: quem joga algo dela já tem onde ficar
 
 
 ## Um jogo da estante aberto POR FORA do hub fechou: o jogador volta para a frente dela. É o
@@ -178,23 +175,15 @@ func _on_session_ended(app_id: int, source: Node, _success: bool, _message: Stri
 		player.teleport_to(_shelf.get_return_transform())
 
 
-## Quem está jogando um jogo da estante aparece ao lado dela, com o nome do jogo.
-func _update_friends() -> void:
-	if _shelf == null:
-		return
-	var here: Array[SteamFriend] = FriendsService.get_online_friends().filter(func(friend: SteamFriend) -> bool:
-			return friend.game_id > 0 and has_game(friend.game_id))
-	_friends = FriendNpc.refresh(self, _friends, here)
-	for i in _friends.size():
-		_friends[i].transform = _shelf.transform * Transform3D(Basis.IDENTITY, _friend_slot(i))
-
-
-## Um de cada lado, e depois para fora; a estante fica livre. Cheio, abre outra fileira.
-func _friend_slot(index: int) -> Vector3:
+## Onde fica o amigo número "index" de quem joga algo da estante (no mundo): um de cada lado dela,
+## e depois para fora; a estante fica livre. Cheio, abre outra fileira. (O contrato do grupo
+## "friend_door"; veja FriendCrowd.)
+func friend_spot_at(index: int) -> Transform3D:
 	var in_row := index % FRIENDS_PER_ROW
 	var side := 1.0 if in_row % 2 == 0 else -1.0
-	return Vector3(side * (FRIEND_SIDE + floorf(in_row / 2.0) * FRIEND_STEP), 0.0,
-			FRIEND_FROM_WALL + floorf(index / float(FRIENDS_PER_ROW)) * FRIEND_STEP)
+	return _shelf.global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(
+			side * (FRIEND_SIDE + floorf(in_row / 2.0) * FRIEND_STEP), 0.0,
+			FRIEND_FROM_WALL + floorf(index / float(FRIENDS_PER_ROW)) * FRIEND_STEP))
 
 
 # --- A construção --------------------------------------------------------------

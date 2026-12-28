@@ -1,16 +1,19 @@
 class_name FriendNpc
 extends Node3D
 ## Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
-## Leve, sem sombra), parado e "respirando". Em cima, a plaquinha (NamePlate) com a foto, o nome
-## e o status, que some de longe. De perto, ele se vira para o jogador, olha e acena.
+## Leve, sem sombra), que anda, senta e, parado, "respira". Em cima, a plaquinha (NamePlate) com a
+## foto, o nome e o status, que some de longe. De perto, ele se vira para o jogador, olha e acena.
 ##
-## O CONTRATO de quem cuida dos amigos (a praça, a porta e o castelo; na 27.5, o FriendCrowd):
+## O CONTRATO de quem cuida dos amigos (o FriendCrowd, dono de todos os corpos da cidade):
 ##   var npc := FriendNpc.new()
 ##   npc.friend = ficha              # antes do add_child
 ##   npc.character = "astronauta"    # o que o Avatars.cast_friends() deu; vazio = o sorteado dele
 ##   add_child(npc)
-## - A ORIGEM do nó fica no chão, entre os pés, e o amigo olha para +Z. Quem o leva de um lugar
-##   a outro muda este nó: o corpo, a plaquinha e a colisão vão juntos.
+## - A ORIGEM do nó fica no chão, entre os pés, e o amigo olha para +Z. Quem só o põe num lugar
+##   muda este nó: o corpo, a plaquinha e a colisão vão juntos.
+## - QUEM O LEVA A PASSEAR chama pose(lugar, velocidade, sentado, assento), a cada quadro em que
+##   algo muda: os passos seguem a velocidade, e ele senta. Andando ou sentado, ele olha e acena
+##   sem parar e sem se virar. Antes de o fazer andar, take_turn() diz para onde ele está virado.
 ## - ELE NASCE INVISÍVEL e aparece aos poucos assim que o personagem carrega. fade_out() o faz
 ##   sumir, e fade_in(), voltar: também no meio um do outro, e com o personagem ainda carregando.
 ##   Cada pedido termina num sinal faded(shown). Só o que se vê tem colisão e rótulo.
@@ -58,6 +61,8 @@ const TURN_SPEED: float = deg_to_rad(150.0)
 const TURN_ACCEL: float = deg_to_rad(600.0)
 ## Só acena quando já está de frente para o jogador, a menos deste ângulo.
 const WAVE_ANGLE: float = deg_to_rad(60.0)
+## Andando ou sentado, ele não se vira: acena a quem a cabeça alcança.
+const GREET_ANGLE: float = AvatarLook.YAW_MAX
 ## Quão depressa a cabeça vai ao jogador (1/s): ela chega antes do corpo, e volta devagar.
 const GAZE_SPEED: float = 3.0
 ## A distância do ponto de olhar à frente da cabeça (m).
@@ -66,6 +71,8 @@ const GAZE_REACH: float = 2.0
 const GAZE_HOME: float = deg_to_rad(1.5)
 ## Sem jogador na árvore, procura de novo a cada tanto (s). Com um, não procura mais.
 const PLAYER_RETRY: float = 1.0
+## Um lugar mais longe que isto (m) do de antes não foi um passo: a pose recomeça lá.
+const PLACE_JUMP: float = 1.0
 ## A altura dos olhos (m) se o jogador não tiver o nó "Head".
 const EYE_HEIGHT: float = 1.6
 
@@ -114,6 +121,13 @@ var _gaze_yaw: float = 0.0
 var _gaze_pitch: float = 0.0
 ## O olhar do corpo está ligado? (Desliga de verdade quando tudo voltou à frente.)
 var _gazing: bool = false
+## O passeio: ele já andou alguma vez (o corpo tem pernas de andar), está a caminho, a que
+## velocidade (m/s, no mundo), e quanto (0 a 1) e a que altura (m) está sentado.
+var _strolls: bool = false
+var _is_going: bool = false
+var _velocity: Vector3 = Vector3.ZERO
+var _seated: float = 0.0
+var _seat: float = 0.0
 ## O jogador e a cabeça dele, guardados (o grupo "player" é consultado só sem eles).
 var _player: Node3D
 var _player_head: Node3D
@@ -140,6 +154,51 @@ func _process(delta: float) -> void:
 		return  # ninguém o vê: não olha nem acena
 	_update_attention(delta)
 	_rest_when_far()
+	if _strolls and _body.is_processing():
+		_body.move(_body.global_basis.inverse() * _velocity, true)
+
+
+# --- O passeio -----------------------------------------------------------------
+
+## Onde ele está AGORA: o lugar, a velocidade (m/s, no mundo) e quanto está sentado (0 a 1), com
+## o assento a "seat" m do chão. "going" = a caminho: ele não se vira para ninguém.
+func pose(place: Transform3D, velocity: Vector3 = Vector3.ZERO, seated: float = 0.0, seat: float = 0.0, going: bool = false) -> void:
+	var jumped := place.origin.distance_to(global_position) > PLACE_JUMP
+	global_transform = place
+	_velocity = velocity
+	_is_going = going
+	if going or seated > 0.0:
+		_face_ahead()
+	if seated != _seated or seat != _seat:
+		_seated = seated
+		_seat = seat
+		_body.set_rest(seated, seat)
+		_fit_height()
+	if jumped or not _strolls:
+		_strolls = true
+		_body.settle()
+
+
+## Ele já andou, ou sentou, alguma vez: quem o leva continua a chamar pose().
+func is_strolling() -> bool:
+	return _strolls
+
+
+## Para onde (rad, no mundo) a figura está virada. O nó passa a olhar para lá, e quem o leva
+## continua daí: sair andando depois de olhar para alguém não dá um tranco.
+func take_turn() -> float:
+	rotation.y += _turn
+	_gaze_yaw -= _turn
+	_face_ahead()
+	return AvatarMotion.yaw_of(global_basis)
+
+
+## A figura olha para onde o nó olha.
+func _face_ahead() -> void:
+	_turn = 0.0
+	_turn_speed = 0.0
+	_turning = false
+	_figure.rotation.y = 0.0
 
 
 # --- Aparecer e sumir ----------------------------------------------------------
@@ -152,6 +211,17 @@ func fade_in() -> void:
 func fade_out() -> void:
 	_shown = false
 	_told = false
+
+
+## Some já, sem esmaecer: ninguém está olhando (o hub acabou de acordar).
+func vanish() -> void:
+	fade_out()
+	_advance_fade(INF)
+
+
+## O último pedido foi para ele estar aqui?
+func is_shown() -> bool:
+	return _shown
 
 
 ## Quanto dele se vê agora (0 a 1).
@@ -179,57 +249,22 @@ func _on_settings_changed(section: String, key: String) -> void:
 		_fade.shadows = AppConfig.get_quality() != "leve"
 
 
-## A LISTA CHEGOU. Quem cuida de um lugar (a praça, uma porta, o castelo) entrega os amigos de
-## antes e a lista de agora: quem continua fica com o mesmo corpo, quem saiu some aos poucos, e
-## quem chegou nasce em "place". Devolve os de agora, na ordem da lista.
-## Provisório: sai na 27.5, quando o FriendCrowd passa a ser o dono de todos.
-static func refresh(place: Node3D, before: Array[FriendNpc], friends: Array[SteamFriend]) -> Array[FriendNpc]:
-	var staying: Dictionary[String, FriendNpc] = {}
-	for npc in before:
-		staying[npc.friend.steam_id] = npc
-	var now: Array[FriendNpc] = []
-	var cast: Dictionary[String, String] = {}
-	for friend_now in friends:
-		var npc: FriendNpc = staying.get(friend_now.steam_id)
-		if npc != null:
-			staying.erase(friend_now.steam_id)
-			npc.friend = friend_now
-		else:
-			npc = FriendNpc.new()
-			npc.friend = friend_now
-			if cast.is_empty():
-				cast = _cast_of_the_world()
-			npc.character = cast.get(friend_now.steam_id, "")
-			place.add_child(npc)
-		now.append(npc)
-	for npc: FriendNpc in staying.values():
-		npc.faded.connect(func(_here: bool) -> void: npc.queue_free())
-		npc.fade_out()
-	return now
-
-
-## Os personagens de todos os amigos online, contando com quem já está no mundo.
-static func _cast_of_the_world() -> Dictionary[String, String]:
-	var ids: Array[String] = []
-	for online in FriendsService.get_online_friends():
-		ids.append(online.steam_id)
-	var worn: Dictionary[String, String] = {}
-	for npc: FriendNpc in FriendsService.get_tree().get_nodes_in_group(GROUP):
-		if not npc.character.is_empty():
-			worn[npc.friend.steam_id] = npc.character
-	return Avatars.cast_friends(ids, worn)
-
-
 # --- O corpo -------------------------------------------------------------------
 
 ## O CORPO LONGE GASTA POUCO: sem a animação, o esqueleto não muda e a Godot não recalcula a
-## malha. Quem está olhando, girando ou acenando termina antes de parar.
+## malha. Quem está olhando, girando ou acenando termina antes de parar. Quem anda continua
+## mudando de lugar: só a pose descansa.
 func _rest_when_far() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var still := camera != null and not _gazing and _turn == 0.0 \
 			and _body.get_gestures().shown == AvatarGestures.NONE \
 			and camera.global_position.distance_squared_to(global_position) > STILL_BEYOND * STILL_BEYOND
-	_body.get_animation_player().active = not still
+	if not _strolls:
+		_body.get_animation_player().active = not still
+	elif still == _body.is_processing():
+		_body.set_process(not still)
+		if not still:
+			_body.settle()
 
 
 ## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id e do jeito
@@ -264,7 +299,14 @@ func _update_attention(delta: float) -> void:
 	# Para onde o jogador está, a partir da frente de origem (giro) e do chão (altura).
 	var bearing := atan2(way.x, way.z)
 	var off := wrapf(bearing - _turn, -PI, PI)  # quanto falta para a figura olhar para ele
-	if _watching:
+	# Andando ou sentado, o corpo segue para onde ia: só a cabeça e o braço são do jogador.
+	var stays := _is_going or _seated > 0.0
+	if stays and _watching:
+		_turning = false
+		if not _waved and absf(off) < GREET_ANGLE:
+			_waved = true
+			_body.play_gesture(AvatarGestures.WAVE)
+	elif _watching:
 		if absf(off) > TURN_START:
 			_turning = true
 		elif absf(off) < TURN_DONE:
@@ -340,6 +382,7 @@ func _build_figure() -> void:
 	_figure.visible = false
 	add_child(_figure)
 	_body = AvatarBody.new()
+	_body.greets_anywhere = true
 	var recipe := _recipe()
 	var known := AvatarGallery.shared().find(recipe.body)
 	var in_memory := recipe.body == AvatarSpec.CLASSIC or known == null or ResourceLoader.has_cached(known.model)
@@ -372,13 +415,13 @@ func _dress() -> void:
 	_wear_recipe()
 
 
-## A colisão, a plaquinha e o olhar acompanham a altura do personagem.
+## A colisão, a plaquinha e o olhar acompanham a altura do personagem, e descem com quem senta.
 func _fit_height() -> void:
-	var top := _body.height
+	var top := _body.height - _seated * maxf(AvatarRest.HIPS_STANDING - AvatarRest.HIPS_ON_SEAT - _seat, 0.0)
 	(_collision.shape as CapsuleShape3D).height = top
 	_collision.position.y = top / 2.0
 	_plate.position.y = top + PLATE_GAP
-	_gaze_height = top * EYES_AT
+	_gaze_height = top - _body.height * (1.0 - EYES_AT)
 
 
 ## O personagem chegou (ou trocou). O corpo leva a pose, o olhar e a transparência para o esqueleto

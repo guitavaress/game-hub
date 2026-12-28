@@ -48,6 +48,8 @@ const TOGETHER: float = 4.0
 ## O gesto de agora (NONE = nenhum) e há quanto tempo (s).
 var id: int = NONE
 var time: float = 0.0
+## Só o braço é do clipe, e não o corpo todo (AvatarBody.greets_anywhere).
+var arm_only: bool = false
 ## O gesto que ainda se vê: ao sair, é o que acabou.
 var shown: int = NONE
 ## Quanto (0 a 1) o clipe aparece no corpo, e quanto os pés e a cabeça são dele. Cada um vai

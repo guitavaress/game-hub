@@ -120,6 +120,9 @@ GRUPO_MATRIZ=(
 	# Leve, a oclusão e as placas em casa, nas duas vistas e com a torre
 	# virada pela montanha (que cresce com as horas).
 	check_janela_de_verdade      # o vidro, a luz de dentro e o espelho
+	# Os amigos vivos (27.5): quantos andam vem da qualidade, e as portas, as
+	# vagas da vila e os pontos de sobra da praça mudam com as horas.
+	check_friend_crowd           # um corpo por amigo, e cada um no lugar certo
 )
 
 if [ $# -gt 0 ]; then
@@ -182,7 +185,7 @@ rodar_teste() {
 	local t="$1" args=() engine=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
 	# Estes medem quadro a quadro, com o tempo do jogo (veja o _set_rate do check_cabeca).
-	[[ " check_cabeca check_maos check_gestos " == *" $t "* ]] && engine=(--fixed-fps 60)
+	[[ " check_cabeca check_maos check_gestos check_friend_body " == *" $t "* ]] && engine=(--fixed-fps 60)
 	if ! semear_config; then
 		: >"$RODADA/parar"
 		status="FALHOU"

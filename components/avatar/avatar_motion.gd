@@ -110,6 +110,8 @@ var _tree: AnimationTree
 ## O gesto do corpo (24.11), a peça que troca um clipe pelo outro e o clipe de agora.
 var _gestures: AvatarGestures
 var _switch: AnimationNodeTransition
+## A mistura do gesto: no aceno só do braço, ela mexe só nos ossos dele (AvatarClips.WAVE_BONES).
+var _gesturing: AnimationNodeBlend2
 ## O jeito que o corpo mostra, quanto dele (0 a 1), e as peças que tocam os clipes dele.
 var _manner: int = 0
 var _manner_share: float = 0.0
@@ -286,6 +288,7 @@ func _pose_gesture() -> void:
 	if clip != _gesture_clip:
 		# Vindo do parado, nada a trocar: o clipe já entra inteiro na mistura.
 		_switch.xfade_time = GESTURE_SWITCH if _gesture_clip != &"" else 0.0
+		_gesturing.filter_enabled = _gestures.arm_only
 		_gesture_clip = clip
 		_tree.set(&"parameters/gesture/transition_request", String(clip))
 	_tree.set(StringName("parameters/%s_at/seek_request" % clip), _gestures.time)
@@ -563,11 +566,14 @@ func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 	_manner_stand = _clip_node(AvatarClips.IDLE)
 	var upper := AnimationNodeBlend2.new()
 	upper.filter_enabled = true
+	_gesturing = AnimationNodeBlend2.new()
 	var walk_clip := player.get_animation(AvatarClips.WALK)
 	for i in walk_clip.get_track_count():
 		var path := walk_clip.track_get_path(i)
 		if StringName(path.get_concatenated_subnames()) in AvatarClips.UPPER_BONES:
 			upper.set_filter_path(path, true)
+		if StringName(path.get_concatenated_subnames()) in AvatarClips.WAVE_BONES:
+			_gesturing.set_filter_path(path, true)
 	tree.add_node(&"manner_step", _manner_step)
 	tree.add_node(&"manner", upper)
 	tree.add_node(&"manner_stand", _manner_stand)
@@ -592,7 +598,7 @@ func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 		tree.connect_node(&"jump", i, JUMP_PARTS[i])
 	_switch = AnimationNodeTransition.new()
 	tree.add_node(&"gesture", _switch)
-	tree.add_node(&"gesturing", AnimationNodeBlend2.new())
+	tree.add_node(&"gesturing", _gesturing)
 	for id: int in AvatarGestures.TABLE:
 		var clip := AvatarGestures.clip_of(id)
 		if clip == &"":

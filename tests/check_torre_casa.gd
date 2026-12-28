@@ -155,13 +155,16 @@ func _check_tower_place(city: Node, home: Node3D, tower: Node3D) -> void:
 	_check("o núcleo está em _plaza_reserved", all_in and not tower.reserved_segments().is_empty())
 	var friend_gap := INF
 	var inside := 0
-	for total in range(1, 41):
-		for i in total:
-			var spot: Vector3 = city._plaza_friend_position(i, total)
-			friend_gap = minf(friend_gap, _rect_distance(core, Vector2(spot.x, spot.z)))
-			if core.has_point(Vector2(spot.x, spot.z)):
-				inside += 1
-	_check("a roda de amigos (até 40) passa longe do núcleo (%.1f m) e ninguém fica dentro (%d)" % [friend_gap, inside],
+	var spots: Array[Vector3] = []
+	for stop: FriendPlace.Stop in city.get_friend_places()[0].stops:
+		spots.append(stop.spots[0].origin)
+	for i: int in 56:
+		spots.append(city._plaza_spare_spot(i).origin)
+	for spot: Vector3 in spots:
+		friend_gap = minf(friend_gap, _rect_distance(core, Vector2(spot.x, spot.z)))
+		if core.has_point(Vector2(spot.x, spot.z)):
+			inside += 1
+	_check("a roda de amigos (as 8 paradas e os 56 de sobra) passa longe do núcleo (%.1f m) e ninguém fica dentro (%d)" % [friend_gap, inside],
 			friend_gap >= 1.0 and inside == 0)
 	_check("a floreira do canto da torre saiu da praça", city.get_node_or_null(CityDecor.PLAZA_LOOSE_PLANTER) == null)
 	var planters := 0

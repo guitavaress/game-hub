@@ -23,6 +23,8 @@ const FIRST_ID: int = 9600000
 const NOWHERE_ID: int = 999999001
 const EMPTY_TEXT: String = "Por enquanto, todos os seus RPGs têm casa na vila"
 
+const At := preload("res://tests/friends_at.gd")
+
 var failures: int = 0
 var fake: GDScript
 var watch: Node
@@ -400,30 +402,42 @@ func _check_friends() -> void:
 	for i: int in 6:
 		friends.append(_friend(10 + i, hall.get_games()[i % 3].app_id))
 	service._set_friends(friends)
-	_check("quem joga um jogo da estante está no salão, uma vez só (%d)" % hall._friends.size(),
-			hall._friends.map(func(n: Node) -> String: return n.friend.steam_id)
+	var crowd := At.lone_crowd(root)
+	var bodies := At.door(self, hall)
+	var places: Array = bodies.map(func(npc: Node3D) -> Vector3: return hall.to_local(crowd.where_is(npc.friend.steam_id)))
+	_check("quem joga um jogo da estante está no salão, uma vez só (%d)" % bodies.size(),
+			bodies.map(func(n: Node) -> String: return n.friend.steam_id)
 			== ["amigo-10", "amigo-11", "amigo-12", "amigo-13", "amigo-14", "amigo-15"])
 	var on_boxes := 0
 	var outside := 0
 	var crowded := 0
-	for npc: Node3D in hall._friends:
-		var at: Vector3 = shelf.global_transform.affine_inverse() * npc.global_position
+	for i: int in places.size():
+		var spot: Vector3 = places[i]
+		var at: Vector3 = shelf.to_local(hall.to_global(spot))
 		if absf(at.x) < shelf.COLUMNS * shelf.BOX_STEP.x / 2.0 + 0.4:
 			on_boxes += 1
-		if absf(npc.position.z - hall.MIDDLE_Z) > hall.LENGTH / 2.0 - 0.4 or absf(npc.position.x) > hall.WALL_X - 0.4:
+		if absf(spot.z - hall.MIDDLE_Z) > hall.LENGTH / 2.0 - 0.4 or absf(spot.x) > hall.WALL_X - 0.4:
 			outside += 1
-		for other: Node3D in hall._friends:
-			if other != npc and other.position.distance_to(npc.position) < 0.9:
+		for k: int in places.size():
+			if k != i and spot.distance_to(places[k]) < 0.9:
 				crowded += 1
 	_check("ao lado dela: nem na frente das caixas (%d), nem fora do salão (%d), nem uns nos outros (%d)"
 			% [on_boxes, outside, crowded], on_boxes == 0 and outside == 0 and crowded == 0)
-	var in_way: Array = hall._friends.slice(0, hall.FRIENDS_PER_ROW).filter(
-			func(n: Node3D) -> bool: return absf(n.position.x) < free_half + 0.35)
+	var in_way: Array = places.slice(0, hall.FRIENDS_PER_ROW).filter(
+			func(spot: Vector3) -> bool: return absf(spot.x) < free_half + 0.35)
 	_check("e a primeira fileira não tampa o caminho", in_way.is_empty())
+	# Outro jogo da mesma estante: ele já está no lugar certo.
+	for i: int in 300:
+		if bodies.all(func(npc: Node3D) -> bool: return not crowd._people[npc.friend.steam_id].is_moving):
+			break
+		await process_frame
+	friends[3].game_id = hall.get_games()[2].app_id
+	service._set_friends(friends)
+	_check("trocou de jogo na mesma estante: ninguém muda de lugar", At.door(self, hall) == bodies
+			and bodies.all(func(npc: Node3D) -> bool: return not crowd._people[npc.friend.steam_id].is_moving))
 	service._set_friends([] as Array[SteamFriend])
-	await process_frame
-	_check("pararam de jogar: saem", hall._friends.is_empty()
-			and hall.get_children().filter(func(n: Node) -> bool: return "friend" in n).is_empty())
+	_check("pararam de jogar: saem", At.door(self, hall).is_empty())
+	crowd.free()
 	village.free()
 	await process_frame
 
@@ -502,7 +516,8 @@ func _check_wall(city: Node, village: Node3D, shelf: Node3D) -> void:
 	await create_timer(1.5).timeout
 	_check("e leva: na frente dela, na página do jogo", shelf.get_box(last) != null
 			and player.global_position.distance_to(village.find_game(last)["arrival"].origin) < 0.5)
-	_check("o amigo está no salão, e não na praça", _hall(village)._friends.size() == 1 and city._plaza_friends.is_empty())
+	_check("o amigo está no salão, e não na praça", At.door(self, _hall(village)).size() == 1
+			and At.nowhere(self).is_empty())
 	root.get_node("FriendsService")._set_friends([] as Array[SteamFriend])
 
 
