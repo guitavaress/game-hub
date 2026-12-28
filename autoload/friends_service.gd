@@ -15,6 +15,8 @@ extends Node
 
 ## A lista de amigos (ou o status de algum deles) mudou.
 signal friends_changed
+## A chave, a conta ou a opção mudou, e tudo recomeça: o que veio antes não vale mais.
+signal restarted
 ## Algo deu errado (ou falta configurar), com uma mensagem para o HUD
 ## (1ª linha = título do aviso, o resto = o que fazer).
 signal problem(message: String)
@@ -116,6 +118,7 @@ func restart() -> void:
 	var had_friends := not _friends.is_empty()
 	var had_needs_key := _needs_key
 	_friends.clear()
+	restarted.emit()
 	if had_friends:
 		friends_changed.emit()
 	_start()

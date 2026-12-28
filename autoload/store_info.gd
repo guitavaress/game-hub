@@ -13,6 +13,11 @@ extends Node
 ##   StoreInfo.get_tags(app_id)          # tags, da mais votada para a menos votada
 ##   StoreInfo.get_capsule_url(app_id)   # endereço da capa "em pé" (600x900)
 ##   StoreInfo.get_progress()            # (respondidos, pedidos) da busca atual
+##
+## O jogo que só um AMIGO jogou não pode ir para o disco (Fase 27.2). As tags dele têm outro
+## caminho, que não passa pelo cache:
+##   await StoreInfo.fetch_unsaved(lista_de_app_ids)
+##   StoreInfo.get_unsaved_tags(app_id)
 
 ## Terminou de buscar tudo o que foi pedido (success = false se algo falhou).
 signal fetch_finished(success: bool)
@@ -24,10 +29,17 @@ const MAX_AGE_DAYS: int = 30
 const BATCH_SIZE: int = 50
 const REQUEST_TIMEOUT: float = 10.0
 const SECONDS_PER_DAY: int = 24 * 60 * 60
+## Os limites da resposta das tags que não são gravadas.
+const MAX_UNSAVED_BODY_BYTES: int = 1024 * 1024
+const MAX_TAGS: int = 20
+const MAX_TAG_ID: int = 0xFFFFFFFF
 
 ## Informações por jogo. A chave é o app_id em texto (o JSON só aceita texto
 ## como chave). Cada valor: {"fetched": data, "tags": [ids], "capsule": url, "header": url}
 var _cache: Dictionary = {}
+## App ID -> tags dos jogos que só os amigos têm. Só na memória: o _cache é gravado inteiro, e
+## por isso eles nunca entram nele.
+var _unsaved: Dictionary[int, Array] = {}
 ## Endereço da loja. Os testes trocam por um que não responde, para ver o hub
 ## sem internet (tests/check_first_run.gd).
 var api_url: String = API_URL
@@ -146,19 +158,23 @@ func _send_next_batch() -> void:
 	_current_batch = _queue.slice(0, BATCH_SIZE)
 	_queue = _queue.slice(BATCH_SIZE)
 
-	var ids: Array = []
-	for app_id in _current_batch:
-		ids.append({"appid": app_id})
-	var input := {
-		"ids": ids,
-		"context": {"language": "brazilian", "country_code": "BR"},
-		"data_request": {"include_tag_count": 20, "include_assets": true},
-	}
-	var error := _http.request(api_url + JSON.stringify(input).uri_encode())
+	var error := _http.request(_items_url(_current_batch, {"include_tag_count": MAX_TAGS, "include_assets": true}))
 	if error != OK:
 		push_warning("StoreInfo: não consegui fazer o pedido (erro %d)." % error)
 		_had_error = true
 		_send_next_batch.call_deferred()
+
+
+## O endereço do pedido destes jogos. "wanted" = o que a loja deve contar de cada um.
+func _items_url(app_ids: Array[int], wanted: Dictionary) -> String:
+	var ids: Array = []
+	for app_id in app_ids:
+		ids.append({"appid": app_id})
+	return api_url + JSON.stringify({
+		"ids": ids,
+		"context": {"language": "brazilian", "country_code": "BR"},
+		"data_request": wanted,
+	}).uri_encode()
 
 
 func _on_request_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -221,6 +237,69 @@ func _asset_url(item: Dictionary, asset_name: String) -> String:
 	if url_format.is_empty() or file_name.is_empty():
 		return ""
 	return ASSET_BASE_URL + url_format.replace("${FILENAME}", file_name)
+
+
+# --- As tags que não são gravadas ----------------------------------------------------------
+
+## Já temos as tags deste jogo, por um caminho ou pelo outro?
+func knows_tags(app_id: int) -> bool:
+	return has_info(app_id) or _unsaved.has(app_id)
+
+
+## As tags que vieram do fetch_unsaved(), da mais votada para a menos votada ([] se não
+## souber). O get_tags() não as usa: ele decide o bairro dos jogos do dono.
+func get_unsaved_tags(app_id: int) -> Array[int]:
+	return _unsaved.get(app_id, [] as Array[int])
+
+
+## Busca as tags destes jogos sem gravar nada, e volta quando acabar. Não conta no
+## is_fetching(), que a cidade espera. Se a loja falhar ou o hub dormir, para em silêncio: o
+## que faltou se pede de novo depois.
+func fetch_unsaved(app_ids: Array[int]) -> void:
+	if app_ids.is_empty() or (_offline and api_url == API_URL):
+		return
+	var http := HTTPRequest.new()
+	http.timeout = REQUEST_TIMEOUT
+	http.body_size_limit = MAX_UNSAVED_BODY_BYTES
+	add_child(http)
+	for first in range(0, app_ids.size(), BATCH_SIZE):
+		var batch := app_ids.slice(first, first + BATCH_SIZE)
+		if HubWindow.is_sleeping or http.request(_items_url(batch, {"include_tag_count": MAX_TAGS})) != OK:
+			break
+		var answer: Array = await http.request_completed
+		if answer[0] != HTTPRequest.RESULT_SUCCESS or answer[1] != 200 or not _keep_unsaved(answer[3], batch):
+			break
+	http.queue_free()
+
+
+## Confere a resposta campo a campo. O jogo que a loja não conhece fica sem tags, para não
+## perguntar de novo. Devolve false se não dá para entender a resposta.
+func _keep_unsaved(body: PackedByteArray, batch: Array[int]) -> bool:
+	# JSON.new().parse não imprime erro com um texto quebrado (o parse_string sim).
+	var json := JSON.new()
+	if json.parse(body.get_string_from_utf8()) != OK or not json.data is Dictionary \
+			or not json.data.get("response") is Dictionary or not json.data["response"].get("store_items") is Array:
+		return false
+	for app_id in batch:
+		_unsaved[app_id] = [] as Array[int]
+	for item: Variant in json.data["response"]["store_items"]:
+		if not item is Dictionary or not item.get("appid") is float or not item.get("tags") is Array:
+			continue
+		var app_id := int(item["appid"])
+		if app_id in batch:
+			_unsaved[app_id] = _clean_tags(item["tags"])
+	return true
+
+
+static func _clean_tags(list: Array) -> Array[int]:
+	var valid := list.slice(0, MAX_TAGS).filter(func(tag: Variant) -> bool:
+		return tag is Dictionary and tag.get("weight") is float and tag.get("tagid") is float \
+				and tag["tagid"] >= 1.0 and tag["tagid"] <= MAX_TAG_ID)
+	valid.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["weight"] > b["weight"])
+	var ids: Array[int] = []
+	for tag: Dictionary in valid:
+		ids.append(int(tag["tagid"]))
+	return ids
 
 
 func _load_cache(path: String = CACHE_PATH) -> void:
