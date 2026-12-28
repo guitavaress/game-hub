@@ -96,6 +96,9 @@ func _run() -> void:
 	_check("cabem na largura do painel (%.0f de %.0f)" % [last.get_global_rect().end.x, page_edge],
 			last.get_global_rect().end.x <= page_edge and clipped.is_empty() and row.size.x > 0.0)
 	var clock: Node = city._day_night
+	# Parte sempre das 17h30: do relógio de verdade, às 22 h a noite já teria chegado.
+	times["tarde"].pressed.emit()
+	clock._process(clock.PASSAGE_MAX_SECONDS)
 	for mode: Array in [["noite", 22.0], ["dia", 14.0], ["tarde", 17.5]]:
 		times[mode[0]].pressed.emit()
 		_check("%s: o tempo passa, em vez de cortar" % mode[0], clock.is_advancing() and app.get_time_of_day() == mode[0])
