@@ -146,6 +146,7 @@ func _run() -> void:
 	await _frames(2)
 	menu.close()
 
+	_check("SABOTAGEM de propósito: o job final tem que ficar vermelho", false)
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
 

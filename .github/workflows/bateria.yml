@@ -35,6 +35,7 @@ env:
   # As máquinas do GitHub são mais lentas que o desktop (lá os limites são 240 e 300).
   GAME_HUB_LIMITE_TESTE: 600
   GAME_HUB_LIMITE_IMPORTACAO: 1200
+  GAME_HUB_PISTAS: 2
 
 defaults:
   run:
