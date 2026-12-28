@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** os amigos já passeiam, e o rastro está nas portas (27.1 a 27.6). Em andamento: a ida até a porta (27.7) e a ficha (27.8).
+- **Agora:** eles passeiam, vão até a porta do jogo, têm a ficha e aparecem no mapa e na busca (27.1 a 27.8 e 27.10). Em andamento: a dupla (27.9) e os robozinhos (27.11).
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
@@ -135,7 +135,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Skills: `godot-animation`, `game-feel`, `performance-optimization`.
   - Manual: amigos andando pela vila, de dia e à noite.
   - Commit: `Fase 27.5: Os amigos passeiam`
-- [ ] **27.7 A porta, a chegada e a saída** (grande: um estado com muitas entradas · Opus, worker · high · trilha A · revisão de risco)
+- [x] **27.7 A porta, a chegada e a saída** — `e3d6fb6`, 2026-12-28 (grande: um estado com muitas entradas · Opus, worker · high · trilha A · revisão de risco)
   - Faz: as regras da porta, de quem entra, de quem sai e do hub que acorda.
   - Arquivos: `components/friend_walk/friend_crowd.gd`, `components/friend_npc/friend_npc.gd`.
   - Teste: `tests/check_friend_events.gd` (novo): cada mudança do status, a partir de cada estado (andando, sentado, em dupla, na porta, com a ficha aberta, esmaecendo). A porta a 30 m, a 100 m, no castelo, na grade e a de um jogo que não está no hub. Dois avisos seguidos no meio do caminho.
@@ -154,14 +154,14 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Teste: `tests/check_friend_trace.gd` (novo): 0, 1, 3 e 8 amigos; porta acesa e apagada; nas 24 casas e nos prédios, o retrato não bate em sacada, janela, lampião nem quina; o nome comprido cabe; sem foto, fica a inicial.
   - Manual: na porta de um jogo que um amigo jogou, o retrato dele.
   - Commit: `Fase 27.6: O rastro na porta`
-- [ ] **27.8 A ficha do amigo** (grande: interface no mundo · Opus, worker · high · trilha B · revisão de risco)
+- [x] **27.8 A ficha do amigo** — `ec58eaf`, 2026-12-28 (grande: interface no mundo · Opus, worker · high · trilha B · revisão de risco)
   - Faz: o painel ao lado do amigo, com foto, nome, status, até 3 jogos recentes com as horas e as três ações. O amigo para e olha para você, e você fica parado enquanto ela está aberta. "Ir até a porta do jogo" só aparece se o jogo tiver lugar no hub.
   - Arquivos: `ui/friend_sheet.gd` e `components/friend_sheet/friend_sheet_3d.gd` (novos), `components/friend_npc/friend_npc.gd` (o `interact()`), `player/player.gd`, `ui/controls_hint.gd`.
   - Teste: `tests/check_friend_sheet.gd` (novo): teclado e controle; Esc e B fecham; o amigo que sai, abre um jogo ou é escondido com a ficha aberta; o hub que dorme; HUD escondido; `check_theme`. O painel não entra em parede, com o amigo sentado, na porta e no castelo.
   - Prova à mão da coordenadora: a janela da conversa por cima do hub em tela cheia.
   - Skills: `game-ui-ux`, `godot-ui-control`.
   - Commit: `Fase 27.8: A ficha do amigo`
-- [ ] **27.10 O mapa e a busca** (pequena · Sonnet, worker · medium · trilha B)
+- [x] **27.10 O mapa e a busca** — `5b8fcff`, 2026-12-28 (pequena · Sonnet, worker · medium · trilha B)
   - Faz: a foto do amigo no mapa (M) e no minimapa. Na busca, o nome dele, onde está, e a rota até ele. Ele espera por até 2 minutos.
   - Arquivos: `ui/map_view.gd`, `ui/game_search.gd`, `worlds/city/city_map.gd`.
   - Teste: `check_city_map` e `check_search`: o ponto segue quem anda; amigo e jogo com o mesmo nome; o amigo que sai com a busca aberta; de dentro de casa, a busca leva você até perto dele.
@@ -219,6 +219,10 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-28: **anda no máximo um amigo a cada 8 m de rua** (27.5). Na praça dá três de cada vez; com oito dando a volta juntos, eles se trancavam. A volta da praça passou de 2,0 para 2,4 m de largura, para eles passarem por você.
 - 2026-12-28: **quem fica preso tem saída certa** (27.5): aos 5 s tenta outro caminho, e aos 14 s some aos poucos e reaparece na parada dele.
 - 2026-12-28: **os retratos do rastro ficam em coluna,** do lado da tabuleta, em 23 das 24 casas e nos prédios (27.6). O triângulo da foto aprovada só cabe numa casa: nas outras há uma janela a meio metro da porta.
+- 2026-12-28: **a ficha fica mais perto de você do que na foto aprovada** (27.8), para o texto sair do tamanho do resto do hub, e "Conversar na Steam" perdeu o fundo branco, que apagava o próprio texto à noite.
+- 2026-12-28: **a ficha que fecha sozinha não prende o mouse** (27.8.1), depois da revisão de risco. O amigo podia mudar de estado enquanto você escrevia na conversa da Steam, e o hub, atrás, tomava o cursor.
+- 2026-12-28: **a conversa foi provada com a Steam de verdade e o hub em tela cheia** (27.8): a janela certa abre na frente, o hub não minimiza, e o Esc devolve o controle. Nada foi enviado.
+- 2026-12-28: **quem ficou online surge a 4 m ou mais de você,** e quem encontra você parado no lugar dele na porta para no lugar seguinte (27.7).
 
 ## Decisões que esperam você
 Nenhuma.

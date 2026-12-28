@@ -86,6 +86,7 @@
 - `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
 - `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
 - `components/friend_npc/friend_npc.gd` — Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
+- `components/friend_sheet/friend_sheet_3d.gd` — A FICHA DO AMIGO NO MUNDO (Fase 27.8): o painel (FriendSheet) que aparece ao lado dele quando
 - `components/friend_trace/friend_trace.gd` — O RASTRO (Fase 27.6): ao lado da porta de um jogo, os retratos de quem jogou aquilo há pouco.
 - `components/friend_walk/friend_crowd.gd` — O DONO DOS CORPOS DOS AMIGOS (Fase 27.5): onde cada amigo está agora, e para onde vai. A cidade
 - `components/friend_walk/friend_place.gd` — UM LUGAR POR ONDE OS AMIGOS PASSEIAM (Fase 27.4): onde se para e por onde se anda. São só
@@ -128,6 +129,7 @@
 - `ui/door_charge.gd` — O que aparece enquanto o jogador espera na porta de um jogo (1,5 s):
 - `ui/eyelids.gd` — AS PÁLPEBRAS (Fase 23.12): os olhos de quem dorme, por cima da imagem.
 - `ui/feedback_view.gd` — Conteúdo para o menu de pausa. O hospedeiro cuida da pausa e do mouse.
+- `ui/friend_sheet.gd` — A FICHA DE UM AMIGO (Fase 27.8): a foto, o nome, o estado, o que ele jogou há pouco e três
 - `ui/game_screen.gd` — Tela de um jogo, mostrada por cima de tudo (dentro da "cortina" do ScreenFade)
 - `ui/game_search.gd` — Busca de jogos (Tab): um campo de 500 px no alto da tela e, embaixo, os
 - `ui/gesture_wheel.gd` — A RODA DE GESTOS (Fase 24.11): segurar G (↓ no controle) mostra os gestos num círculo; o
