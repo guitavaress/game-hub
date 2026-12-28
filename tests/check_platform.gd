@@ -40,6 +40,8 @@ func _run() -> void:
 	_check("running_app_id é número", state.get("running_app_id") is int)
 	_check("game_process_ids devolve uma lista", client.game_process_ids(0) is Array)
 
+	_check_open_chat(client)
+
 	print("== código de sistema só em autoload/platform/ ==")
 	var offenders: Array[String] = []
 	_scan("res://", offenders)
@@ -49,6 +51,23 @@ func _run() -> void:
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
+
+
+## A conversa na Steam (Fase 27.3). Com o backend de teste no lugar: o pedido só fica anotado, e
+## nada é aberto, também quando este teste roda fora da bateria.
+func _check_open_chat(client: GDScript) -> void:
+	print("== abrir a conversa ==")
+	var real: Variant = client._backend
+	var fake: Variant = load("res://autoload/platform/steam_client_test_library.gd").new("", "")
+	client._backend = fake
+	for bad: String in ["", "7656119000000000", "765611900000000012", "7656119000000000a", "7656119000000001 ",
+			" 7656119000000001", "7656119 000000001", "-7656119000000001", "+7656119000000001", "7656119000000001\n",
+			"76561190000000001&x=1", "abc"]:
+		_check("o SteamID ruim %d é recusado" % bad.length(), not client.open_chat(bad))
+	_check("e nada chegou à Steam", fake.chat_requests.is_empty())
+	_check("o SteamID de 17 números é pedido uma vez", client.open_chat("76561190000000001")
+			and fake.chat_requests == ["76561190000000001"])
+	client._backend = real
 
 
 ## Procura, em todos os .gd do projeto (menos SKIP_DIRS), os pedaços proibidos.

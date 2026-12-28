@@ -15,6 +15,8 @@ extends Node
 
 ## A lista de amigos (ou o status de algum deles) mudou.
 signal friends_changed
+## A chave, a conta ou a opção mudou, e tudo recomeça: o que veio antes não vale mais.
+signal restarted
 ## Algo deu errado (ou falta configurar), com uma mensagem para o HUD
 ## (1ª linha = título do aviso, o resto = o que fazer).
 signal problem(message: String)
@@ -71,6 +73,7 @@ func _ready() -> void:
 	add_child(_timer)
 
 	HubWindow.woke_up.connect(_on_hub_woke_up)
+	AppConfig.settings_changed.connect(_on_setting_changed)
 	_start()
 
 
@@ -116,6 +119,7 @@ func restart() -> void:
 	var had_friends := not _friends.is_empty()
 	var had_needs_key := _needs_key
 	_friends.clear()
+	restarted.emit()
 	if had_friends:
 		friends_changed.emit()
 	_start()
@@ -144,16 +148,19 @@ func get_friend_ids() -> PackedStringArray:
 	return _friend_ids
 
 
-## Amigos online (incluindo ausentes), em ordem alfabética.
-func get_online_friends() -> Array[SteamFriend]:
+## Amigos online (incluindo ausentes), em ordem alfabética. Quem o dono escondeu fica de fora:
+## o filtro mora aqui, e nenhum mundo ou tela pergunta por conta própria. "include_hidden" é só
+## para quem precisa saber o que o amigo fez, e não mostrá-lo (o FriendRecents).
+func get_online_friends(include_hidden: bool = false) -> Array[SteamFriend]:
+	var hidden := PackedStringArray() if include_hidden else AppConfig.get_hidden_friends()
 	var result: Array[SteamFriend] = []
 	for friend in _friends:
-		if friend.is_online():
+		if friend.is_online() and not hidden.has(friend.steam_id):
 			result.append(friend)
 	return result
 
 
-## A ficha de um amigo, também offline ou invisível (null se não está na lista). Não consulta a Steam.
+## A ficha de um amigo, também offline, invisível ou escondido (null se não está na lista). Não consulta a Steam.
 func get_friend(steam_id: String) -> SteamFriend:
 	for friend in _friends:
 		if friend.steam_id == steam_id:
@@ -161,11 +168,11 @@ func get_friend(steam_id: String) -> SteamFriend:
 	return null
 
 
-## Amigos online jogando esse jogo agora.
+## Amigos online jogando esse jogo agora (sem os escondidos).
 func get_friends_playing(app_id: int) -> Array[SteamFriend]:
 	var result: Array[SteamFriend] = []
-	for friend in _friends:
-		if friend.is_online() and friend.game_id == app_id and app_id > 0:
+	for friend in get_online_friends():
+		if friend.game_id == app_id and app_id > 0:
 			result.append(friend)
 	return result
 
@@ -180,6 +187,12 @@ func refresh() -> void:
 		_request("friends", "GetFriendList/v1/?key=%s&steamid=%s&relationship=friend" % [_api_key.uri_encode(), _steam_id])
 	else:
 		_request_summaries()
+
+
+## Esconder ou mostrar um amigo vale na hora, sem consultar a Steam.
+func _on_setting_changed(section: String, key: String) -> void:
+	if section == "steam" and key == AppConfig.HIDDEN_FRIENDS_KEY:
+		friends_changed.emit()
 
 
 func _on_hub_woke_up() -> void:

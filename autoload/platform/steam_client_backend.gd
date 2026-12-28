@@ -51,6 +51,12 @@ func request_install(app_id: int) -> Error:
 	return OS.shell_open("steam://install/%d" % app_id)
 
 
+## Abre a conversa com um amigo. Como o de instalar, o endereço é o mesmo em
+## todos os sistemas. O SteamClient já conferiu o SteamID.
+func open_chat(steam_id: String) -> Error:
+	return OS.shell_open("steam://friends/message/%s" % steam_id)
+
+
 ## Quais jogos a Steam está baixando ou atualizando agora: {app id: true/false}.
 ## Um jogo fora da lista é "não sei". Roda numa thread separada.
 func read_updating() -> Dictionary[int, bool]:
