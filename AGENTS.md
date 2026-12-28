@@ -68,7 +68,8 @@ O gancho `.githooks/pre-commit` recusa sozinho: autor fora do e-mail noreply, `c
 5. **Ao fim da fase:** README e ROADMAP atualizados; o merge na `main` espera o dono pedir (a frase do merge no `/goal` dele já é o pedido). A entrega traz o texto de abertura da próxima fase, preenchido.
 
 ## Testes
-- **Bateria completa:** `bash tests/run_tests.sh`, até `RESULTADO GERAL: TUDO OK`. Roda **uma vez, no fim da fase, antes do merge na `main`** (e de novo só se o código mudar depois dela). No meio da fase, na subetapa grande, na pequena e ao juntar trilhas: `bash tests/run_tests.sh check_<a> check_<b>`, com os testes do que mudou. A `--matriz` roda antes do merge só se a fase mexeu em qualidade, horas de jogo, vista, montanha, casa ou espelho. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.
+- **Bateria completa:** roda **no GitHub**, sozinha, no pull request para a `main`, em uns 10 minutos. Vale o job **resultado**, com `RESULTADO GERAL: TUDO OK`; a `--matriz` entra junto quando a mudança pede ([tests/README.md](tests/README.md#a-bateria-no-github)). **Uma vez, no fim da fase**, e de novo só se o código mudar.
+- **No PC, no meio da fase** (subetapa grande, pequena e ao juntar trilhas): `bash tests/run_tests.sh check_<a> check_<b>`, com os testes do que mudou. Sem argumentos, ele roda a bateria inteira aqui, para quando o GitHub estiver fora do ar. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.
 - A bateria já usa uma Steam de teste (E.9) e um `user://` só dela (E.4). O `--biblioteca-real` serve para quando a mudança mexe na própria leitura da Steam.
 - Recurso novo ganha um `tests/check_<nome>.gd`.
 - Bateria com falha: a triagem `python tools/jev/triar_falhas.py <saída>` (skill `triagem-falhas`) roda de novo só o que falhou e diz a causa. É opcional, só código, e o log inteiro continua sendo lido.

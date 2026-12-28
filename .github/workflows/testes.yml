@@ -1,7 +1,7 @@
 # Testes automáticos de plataforma, no Windows e no Linux (Fase Linux L.7).
 #
-# Roda só os testes que NÃO dependem de jogos instalados (a bateria completa
-# precisa de Balatro, Skyrim, Valheim e Stardew e continua sendo rodada à mão):
+# Roda só os testes de plataforma, a cada push numa fase (a bateria completa é
+# o bateria.yml, no pull request para a main):
 #   check_platform       o backend certo por sistema; nada de SO fora de platform/
 #   check_steam_linux    o backend Linux, com uma home e um /proc de exemplo
 #   check_window_host    a janela no Hyprland, com um hyprctl falso

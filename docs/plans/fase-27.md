@@ -226,6 +226,9 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-28: **a conversa em dupla só acontece na vila,** porque a praça não tem parada para dois. Só é chamado quem está a até 40 m: de mais longe, ele não chegava a tempo (27.9).
 - 2026-12-28: **a equipe da luz dá a volta em quem está parado na porta** (27.11.1), a 0,64 m ou mais nas 24 casas. Limite conhecido: com seis amigos na mesma porta, numa das casas testadas, um robô raspa num caixote.
 - 2026-12-28: **a tabuleta das casas para a câmera de trás e a ficha** (27.11.1). A ficha entrava na madeira quando você falava com um amigo na porta, em 3ª pessoa.
+- 2026-12-28: **a cidade se compara com os mesmos 17 amigos** (27.12), por decisão do dono. A versão de antes também mostrava os 17, como hologramas. Assim a cidade não perde nada (0,9% mais rápida); contra a de antes sem nenhum amigo, perde 5,6%, com margem de 1,9% a 9,2%. Por isso o corte de 12 para 10 andando não foi feito.
+- 2026-12-28: **quem está longe gasta menos conta, sem mudança visível** (27.12): a pose muda mais devagar quanto mais longe ou fora da tela, e além de 35 m o passo junta até 1/30 s. A perda contra a cidade sem amigos caiu de 17% para 5,6%.
+- 2026-12-28: **a bateria completa e a `--matriz` rodam no GitHub,** em 8 máquinas ao mesmo tempo, em uns 10 minutos e de graça, por pedido do dono. No PC ficam a medida, a janela e o exe do Release.
 
 ## Decisões que esperam você
 Nenhuma.
