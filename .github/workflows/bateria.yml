@@ -114,7 +114,6 @@ jobs:
           retention-days: 14
 
   matriz:
-    name: matriz ${{ matrix.qualidade }}/${{ matrix.horas }}/${{ matrix.vista }}
     needs: importar
     if: needs.importar.outputs.matriz == 'true'
     runs-on: windows-latest
