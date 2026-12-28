@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lerCofre, lerGantt, lerInicio, lerPlano, lerRoadmap, textoPuro } from './ler-cofre.js';
+import { lerCofre, lerGantt, ligarGantt, lerInicio, lerPlano, lerRoadmap, textoPuro } from './ler-cofre.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const DOCS = resolve(process.env.DOCS || join(aqui, '..', '..', 'docs'));
@@ -94,6 +94,13 @@ test('Início: o "Agora" traz o plano e os subitens, sem colar listas mais funda
   ]);
   assert.equal(agora[1].texto, '**Feita:** [Fase 8](plans/fase-8.md#x)');
   assert.equal(agora[1].plano, 'plans/fase-8.md');
+});
+
+test('gantt: a fase que começou é achada pelo nome do plano', () => {
+  const g = lerGantt('```mermaid\ngantt\n  section Próximas, sem data\n  Amigos vivos :u27, 2026-01-01, 5d\n  O centro :u28, after u27, 7d\n```');
+  const atual = { numero: '27', nome: 'Amigos vivos' };
+  ligarGantt(g, [atual], atual);
+  assert.deepEqual(g.map((t) => [t.fase, t.estado, t.semData]), [['27', 'andamento', false], ['', 'futura', true]]);
 });
 
 test('gantt: "after" e duração em dias', () => {

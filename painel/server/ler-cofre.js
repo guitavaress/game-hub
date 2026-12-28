@@ -503,6 +503,16 @@ export function lerDocumento(raiz, caminho) {
 
 // ---------- tudo junto ----------
 
+// A linha do tempo é escrita à mão, e a fase que começa costuma continuar lá só com
+// o nome ("Amigos vivos", entre as sem data). O plano de mesmo nome dá o número dela.
+export function ligarGantt(gantt, fases, atual) {
+  for (const g of gantt) {
+    const plano = !g.fase && fases.find((f) => f.nome && f.nome.toLowerCase() === g.nome.toLowerCase());
+    if (plano) g.fase = plano.numero;
+    if (atual && g.fase === atual.numero) Object.assign(g, { estado: 'andamento', semData: false });
+  }
+}
+
 export function lerCofre(raiz) {
   const arquivos = listarMarkdown(raiz);
   const doCofre = (p) => rel(raiz, p);
@@ -525,6 +535,7 @@ export function lerCofre(raiz) {
 
   const roadmap = lerRoadmap(lerTexto(join(raiz, 'ROADMAP.md')));
   const inicio = lerInicio(lerTexto(join(raiz, 'Início.md')));
+  ligarGantt(inicio.gantt, soFases, atual);
   const docs = arquivos.map((p) => lerDocumento(raiz, p));
 
   return {
