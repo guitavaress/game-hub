@@ -220,6 +220,8 @@ func _run_inside() -> void:
 	await _check_sleep()
 	await _check_new_key()
 	await _check_categories()
+	await _check_store_retry()
+	await _check_key_with_store()
 	await _check_store_file()
 
 	print("RESULTADO DE DENTRO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -634,30 +636,125 @@ func _check_categories() -> void:
 	await store.fetch_unsaved(Array(range(8900000, 8900120), TYPE_INT, "", null))
 	_check("de 50 em 50", steam.store_asked.map(func(ids: Array) -> int: return ids.size()) == [50, 50, 20])
 
-	print("== o hub dorme com a loja no meio ==")
-	steam.answers = {_id(1): _games({8800020: 5})}
-	steam.store_answer = _tags({8800020: [[TAG_RPG, 5]]})
+
+## A loja falha ou é interrompida. Só os avisos normais do FriendsService resolvem: ninguém adianta
+## as 3 horas nem mexe no estado por dentro.
+func _check_store_retry() -> void:
+	print("== a loja falha uma vez e volta ==")
+	steam.answers = {_id(1): _games({8800020: 5, 8800021: 5})}
+	steam.usual = _games({})
+	steam.store_answer = {}
+	await _new_wave(2)
+	_check("a loja falhou: os jogos são avisados, sem a categoria", changes == 1 and recents.get_recent(_id(1)).size() == 2
+			and not recents.played_category(_id(1), "rpg"))
+	for i in 3:
+		_set_friends(2)
+		await _quiet()
+	_check("fora do ar, um pedido à loja por aviso (%d), nenhum à Steam e nenhum changed" % steam.store_asked.size(),
+			steam.store_asked.size() == 3 and steam.asked.is_empty() and changes == 1)
+	steam.store_answer = _tags({8800020: [[TAG_RPG, 5]]})  # o outro jogo, a loja não conhece
+	_set_friends(2)
+	await _quiet()
+	_check("quando ela volta, a categoria chega no aviso seguinte, com um changed", recents.played_category(_id(1), "rpg")
+			and steam.store_asked.size() == 4 and changes == 2)
+	for i in 3:
+		_set_friends(2)
+		await _quiet()
+	_check("e não se pergunta mais", steam.store_asked.size() == 4 and changes == 2)
+	steam.answers = {_id(1): _games({8800022: 5})}
+	steam.store_answer = {}
+	await _new_wave(1)
+	changes = 0
+	steam.store_answer = _tags({})
+	_set_friends(1)
+	await _quiet()
+	_check("a loja volta e não conhece o jogo: nada mudou, nenhum changed", store.knows_tags(8800022) and changes == 0)
+
+	print("== mais jogos do que cabem numa leva ==")
+	var many: Array = range(8810000, 8810000 + 12 * recents.MAX_GAMES)
+	steam.answers = {}
+	for i in 12:
+		var minutes := {}
+		for id: int in many.slice(i * recents.MAX_GAMES, (i + 1) * recents.MAX_GAMES):
+			minutes[id] = 5
+		steam.answers[_id(i + 1)] = _games(minutes)
+	var tags := {}
+	for id: int in many:
+		tags[id] = [[TAG_RPG, 5]]
+	steam.store_answer = _tags(tags)
+	await _new_wave(12)
+	var known := func() -> int: return many.filter(func(id: int) -> bool: return store.knows_tags(id)).size()
+	_check("a primeira leva para no limite (%d)" % known.call(), known.call() == recents.MAX_UNKNOWN_GAMES)
+	_set_friends(12)
+	await _quiet()
+	_check("o aviso seguinte completa o resto", known.call() == many.size()
+			and range(1, 13).all(func(i: int) -> bool: return recents.played_category(_id(i), "rpg")))
+
+	print("== o hub dorme com a loja no meio, e a conexão cai ==")
+	steam.answers = {_id(1): _games({8800024: 5})}
+	steam.store_answer = {}
 	steam.hold_store = true
 	_restart(KEY)
-	steam.clear()
 	changes = 0
-	_set_friends(1)
+	_set_friends(2)
 	await _until(func() -> bool: return steam.store_asked.size() == 1)
 	window.sleep(false)
 	steam.hold_store = false
 	await _wait(0.3)
-	_check("nenhum aviso com ele dormindo", changes == 0)
-	recents._asking_tags = false  # como se a loja tivesse acabado no instante em que ele dormiu
-	recents._dirty = true
-	recents._announce()
+	_set_friends(2)
 	await _wait(0.1)
-	_check("nem se a leva acabar nessa hora", changes == 0 and recents._dirty)
+	_check("dormindo, nenhum pedido novo e nenhum aviso", steam.store_asked.size() == 1 and changes == 0)
+	steam.store_answer = _tags({8800024: [[TAG_RPG, 5]]})
+	_wake()
+	await _quiet()
+	_set_friends(2)
+	await _quiet()
+	_check("ao acordar, o aviso seguinte traz a categoria", recents.played_category(_id(1), "rpg") and steam.store_asked.size() == 2)
+	window.sleep(false)
+	changes = 0
+	_set_friends(1)  # um amigo saiu da lista
+	await _wait(0.1)
+	_check("o que muda com ele dormindo espera", changes == 0)
 	_wake()
 	_set_friends(1)
-	await _until(func() -> bool: return changes > 0)
-	_set_friends(1)
 	await _quiet()
-	_check("ao acordar, a categoria chega", recents.played_category(_id(1), "rpg"))
+	_check("e é avisado uma vez quando ele acorda", changes == 1)
+
+
+func _check_key_with_store() -> void:
+	print("== a chave trocada com a loja no meio ==")
+	var seen: Array[bool] = []
+	var look := func() -> void: seen.append(recents.played_category(_id(1), "rpg"))
+	steam.answers = {_id(1): _games({8800025: 5})}
+	steam.store_answer = _tags({8800025: [[TAG_RPG, 5]], 8800026: [[TAG_RPG, 5]]})
+	steam.hold_store = true
+	_restart(KEY)
+	_set_friends(1)
+	await _until(func() -> bool: return steam.store_asked.size() == 1)
+	_restart(NEW_KEY)
+	recents.changed.connect(look)
+	steam.answers = {_id(1): _games({8800026: 5})}
+	_set_friends(1)
+	await _until(func() -> bool: return not recents.get_recent(_id(1)).is_empty())
+	await _wait(0.1)
+	_check("a leva da chave nova chega com a loja ainda na antiga: ninguém é avisado", seen.is_empty() and steam.store_asked.is_empty())
+	steam.hold_store = false
+	await _quiet()
+	_check("um aviso só, já com a categoria certa %s" % [seen], seen == [true] and steam.store_asked == [[8800026]])
+
+	steam.answers = {_id(1): _games({8800027: 5})}
+	steam.store_answer = _tags({8800027: [[TAG_RPG, 5]]})
+	steam.hold_store = true
+	_restart(KEY)
+	_set_friends(1)
+	await _until(func() -> bool: return steam.store_asked.size() == 1)
+	_restart("")
+	seen.clear()
+	steam.hold_store = false
+	await _quiet()
+	_check("a chave esquecida com a loja no meio: a resposta dela não avisa ninguém", seen.is_empty() and recents._recent.is_empty())
+	recents.changed.disconnect(look)
+	config.set_value("steam", "web_api_key", KEY)
 
 
 ## O StoreInfo grava o cache inteiro no fim de cada busca. Aqui ele grava de verdade.

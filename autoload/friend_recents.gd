@@ -53,8 +53,10 @@ var _playing: Dictionary[String, int] = {}
 var _last_read_ms: int = -1            # quando a última leva começou (-1 = nunca)
 ## A chave que a Steam recusou (403): com ela, não pedimos mais.
 var _refused_key: String = ""
-## Há resposta nova que ainda não foi avisada.
+## Algo mudou e ainda não foi avisado.
 var _dirty: bool = false
+## Pode faltar a categoria de algum jogo: falta perguntar à loja.
+var _tags_due: bool = false
 var _asking_tags: bool = false
 
 
@@ -128,6 +130,7 @@ func _on_restarted() -> void:
 	_playing.clear()
 	_last_read_ms = -1
 	_dirty = false
+	_tags_due = false
 	if AppConfig.get_web_api_key() != _refused_key:
 		_refused_key = ""
 	if not _recent.is_empty():
@@ -157,6 +160,7 @@ func _on_friends_changed() -> void:
 			if ids.has(steam_id):
 				_retried.erase(steam_id)
 				_enqueue(steam_id)
+	_tags_due = true  # se a loja falhou da outra vez, este aviso pergunta de novo
 	_advance()
 
 
@@ -194,19 +198,25 @@ func _advance() -> void:
 	_announce()
 
 
-## Com todas as respostas da leva na mão, busca as categorias que faltam e avisa.
+## Com todas as respostas da leva na mão, busca as categorias que faltam e só então avisa. Com a
+## loja fora do ar, sai um pedido por aviso do FriendsService, e nenhum changed à toa.
 func _announce() -> void:
-	if not _dirty or _asking_tags or not _active.is_empty():
+	if _asking_tags or not _active.is_empty() or HubWindow.is_sleeping:
 		return
-	_dirty = false
-	_asking_tags = true
-	await StoreInfo.fetch_unsaved(_unknown_games())
-	_asking_tags = false
-	if HubWindow.is_sleeping:
-		_dirty = true  # a loja não respondeu tudo, e ninguém está olhando: fica para quando ele acordar
-		return
-	changed.emit()
-	_announce()  # alguém pode ter respondido enquanto a loja era consultada
+	if _tags_due:
+		_tags_due = false
+		_asking_tags = true
+		var games := _unknown_games()
+		await StoreInfo.fetch_unsaved(games)
+		_asking_tags = false
+		# Com o _recent vazio, a chave mudou no meio: estas categorias não são de ninguém.
+		if not _recent.is_empty() and games.any(func(app_id: int) -> bool:
+				return not StoreInfo.get_unsaved_tags(app_id).is_empty()):
+			_dirty = true
+		_announce()  # enquanto a loja respondia, pode ter chegado outro jogo
+	elif _dirty:
+		_dirty = false
+		changed.emit()
 
 
 ## Os jogos que o dono não tem: só deles a categoria precisa vir da loja.
@@ -278,6 +288,7 @@ func _keep(steam_id: String, body: PackedByteArray) -> void:
 		return
 	_recent[steam_id] = parse_games(json.data["response"].get("games"))
 	_dirty = true
+	_tags_due = true
 
 
 ## Da lista "games" da resposta, os jogos conferidos campo a campo, do mais jogado para o
