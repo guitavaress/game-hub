@@ -40,6 +40,8 @@ const TOP: float = 72.0
 const MAX_RESULTS: int = 8
 ## Quanto o amigo escolhido espera (s) e, depois que você chega, quanto ainda fica.
 const WAIT_SECONDS: float = 120.0
+## A cor da faixa até ele: o tom do estado, cheio e mais fechado (saturação e brilho).
+const ROUTE_TONE: Vector2 = Vector2(0.92, 0.7)
 const ARRIVED_GRACE: float = 10.0
 ## De quanto em quanto tempo se confere a espera (s).
 const WAIT_TICK: float = 0.25
@@ -573,7 +575,10 @@ func _call_friend(steam_id: String) -> void:
 		target = door["door"]
 		if door["shelf"] != null:
 			(door["shelf"] as LibraryShelf).show_game(FriendsService.get_friend(steam_id).game_id)
-	get_tree().call_group("route_guide", "show_route_to", player, target, friend["color"], WAIT_SECONDS)
+	# A cor do estado é clara, para a letra pequena; no chão, o brilho da faixa a deixava branca.
+	var color: Color = friend["color"]
+	color = Color.from_hsv(color.h, ROUTE_TONE.x, ROUTE_TONE.y)
+	get_tree().call_group("route_guide", "show_route_to", player, target, color, WAIT_SECONDS)
 	_waiting_id = steam_id
 	_waiting_left = WAIT_SECONDS
 	_waiting_spot = friend["spot"]

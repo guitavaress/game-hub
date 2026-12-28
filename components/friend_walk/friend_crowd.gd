@@ -172,6 +172,8 @@ var _turns_in: float = 0.0
 ## Quanto falta (s) para as notícias voltarem a ser encenadas. O hub abre sem saber de ninguém: a
 ## primeira notícia, quando vier, conta o que já era assim.
 var _catch_up: float = INF
+## O tempo (s) que passou desde a última conta, com todos longe.
+var _owed: float = 0.0
 ## A dupla: os dois (vazio = nenhuma), a parada, se já conversam, quanto falta (a espera ou a
 ## conversa), quem fala, quando troca, e quanto falta para a próxima.
 var _pair: Array[Person] = []
@@ -221,8 +223,24 @@ func _ready() -> void:
 		_catch_up = 0.0
 
 
+## COM TODOS LONGE, a conta de todos espera juntar quase um passo inteiro (FriendSteps.LONGEST), como num
+## computador a 30 quadros por segundo. Alguém chegou perto da câmera: já neste quadro, volta a ser a cada um.
 func _process(delta: float) -> void:
-	advance(delta)
+	_owed += delta
+	if _owed + delta <= FriendSteps.LONGEST and _is_far():
+		return
+	advance(_owed)
+	_owed = 0.0
+
+
+## Nenhum amigo perto da câmera?
+func _is_far() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and _people.values().all(func(person: Person) -> bool: return _is_beyond(camera, person))
+
+
+static func _is_beyond(camera: Camera3D, person: Person) -> bool:
+	return camera.global_position.distance_squared_to(person.walker.spot) > FriendNpc.STILL_BEYOND * FriendNpc.STILL_BEYOND
 
 
 # --- O que se pergunta -------------------------------------------------------------
@@ -712,13 +730,16 @@ func advance(delta: float) -> void:
 		_give_turns()
 	var going: Array[FriendSteps.Walker] = []
 	var goers: Array[Person] = []
+	var camera := get_viewport().get_camera_3d()
 	for person: Person in _people.values():
 		if person.is_going() and not person.is_moving and not person.is_leaving:
+			person.walker.is_far = camera != null and _is_beyond(camera, person)
 			goers.append(person)
 			going.append(person.walker)
 	_steps.advance(going, delta)
 	for person: Person in goers:
-		_follow(person)
+		if person.walker.owed == 0.0:  # senão, ele não saiu do lugar neste quadro
+			_follow(person)
 	_update_pair(delta)
 	_play_steps()
 

@@ -610,7 +610,7 @@ func _on_fov_changed(value: float) -> void:
 func _build_friends_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
-	var intro := HubTheme.label("Veja seus amigos na cidade: na porta do jogo que estão jogando, ou na praça. "
+	var intro := HubTheme.label("Veja seus amigos na cidade: na porta do jogo que estão jogando, ou passeando pela vila e pela praça. "
 			+ "É de graça e leva um minuto:", &"HubBodyLight")
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(intro)

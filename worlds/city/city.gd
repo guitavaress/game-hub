@@ -291,6 +291,9 @@ func _ready() -> void:
 	add_child(_friend_crowd)
 	if village != null:
 		village.homes_changed.connect(_friend_crowd.ask_again)
+	var door_light := DoorLight.new()
+	door_light.name = "DoorLight"
+	add_child(door_light)
 
 	# Os postes e o néon (grupo "city_night") e as janelas dos prédios (grupo
 	# "city_windows") acendem conforme a hora, cada um com a sua curva.

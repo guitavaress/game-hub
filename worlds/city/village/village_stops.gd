@@ -33,6 +33,8 @@ const EDGES: Array[float] = [3.7, 4.2, 4.7]
 const PAIR_GAP: float = 1.15
 ## Duas pessoas de paradas diferentes nunca ficam mais perto que isto (m).
 const APART: float = 1.5
+## O que há de livre na frente de quem fica em pé na rua (m).
+const VIEW_AHEAD: float = 1.4
 ## Antes do portão, as paradas vão até aqui dentro do largo (m). Mais para lá fica o metrô.
 const YARD_REACH: float = 16.0
 ## Quantas paradas em pé se escolhem por quadro.
@@ -320,6 +322,11 @@ func _add(stop: FriendPlace.Stop) -> void:
 func _fits(stop: FriendPlace.Stop) -> bool:
 	if stop.kind == FriendPlace.Kind.VIEW and not _sees(stop.place.origin, _plan.castle.place * TOWER_SEEN):
 		return false
+	# Quem fica em pé olhando a rua não encara uma parede.
+	if stop.kind == FriendPlace.Kind.STAND:
+		for block: Array in published.blocks:
+			if FriendPlace._gap(block, stop.place * Vector3(0.0, 0.0, VIEW_AHEAD)) < VIEW_AHEAD / 2.0:
+				return false
 	for i: int in stop.spots.size():
 		var spot := stop.spots[i].origin
 		if not _is_free(spot, FriendPlace.BODY + 0.05):

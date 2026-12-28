@@ -5,7 +5,7 @@ extends SceneTree
 ##   - aparece e some aos poucos: no meio um do outro, e com o personagem ainda carregando;
 ##   - a lista que chega igual não recria ninguém, e a ficha nova muda a plaquinha na hora;
 ##   - dois amigos não usam o mesmo personagem;
-##   - de perto, ele se vira, olha e acena.
+##   - de perto, ele se vira, olha e acena; mais longe, a pose muda num quadro sim, num não.
 ## Guarda o config.cfg antes e o devolve no fim (troca a qualidade).
 ## Roda com --fixed-fps 60 (o run_tests.sh já passa): o peso do PC não muda o que se vê.
 
@@ -268,6 +268,28 @@ func _check_strolling() -> void:
 	_check("acena uma vez, com a mão no alto (%d, %.2f m), sem parar nem se virar" % [waves, hand], waves == 1 and hand > 1.2
 			and turned == 0.0)
 	_check("e olha para você", npc._gazing)
+
+	# A pose em quadros alternados (Fase 27.12): só dos mais longe, e só com quadros de sobra.
+	for case: Array in [[5.0, 1.0 / 144.0, 40], [20.0, 1.0 / 144.0, 20], [20.0, 1.0 / 60.0, 40], [20.0, 0.25, 40]]:
+		player.global_position = at + Vector3(0.0, 0.0, 20.0)
+		camera.global_position = at + Vector3(0.0, 1.5, case[0])
+		await _wait(1.0)  # o aceno e o olhar de antes acabam
+		npc.set_process(false)  # senão ele acorda o corpo de novo
+		npc._body.set_process(false)
+		npc._body._owed = 0.0
+		var poses := 0
+		var passed := 0.0
+		for i in 40:
+			await process_frame
+			var owed: float = npc._body._owed
+			npc._body._process(case[1])
+			if npc._body._owed == 0.0:
+				poses += 1
+				passed += case[1] + owed
+		npc.set_process(true)
+		npc._body.set_process(true)
+		_check("a %.0f m, a %.0f FPS: %d poses em 40 quadros, e nenhum tempo perdido" % [case[0], 1.0 / case[1], poses],
+				poses == case[2] and absf(passed + npc._body._owed - 40.0 * case[1]) < 0.0001)
 
 	# Longe: ele continua andando, e só a pose descansa.
 	camera.global_position = at + Vector3(0.0, 1.5, 80.0)

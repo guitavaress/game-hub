@@ -182,6 +182,8 @@ func _check_friends() -> void:
 	_check("Enter acende a faixa até onde ele está", not search.is_open() and guide.has_route()
 			and guide.get_target_position().distance_to(spot) < 0.2)
 	_check("a faixa dura os 2 minutos", guide._lifetime >= 120.0)
+	_check("a faixa tem cor cheia, no tom do estado dele", guide.get_target_color().s > 0.7
+			and absf(guide.get_target_color().h - crowd.body_of(Pins.id(1)).get_status_color().h) < 0.02)
 	await Pins.pass_time(self, 100.0, 0.5)
 	_check("100 s depois, ele continua lá", crowd.where_is(Pins.id(1)).distance_to(spot) < 0.5)
 	# A ficha, ao fechar, solta o amigo: com a faixa acesa, a busca pede de novo.

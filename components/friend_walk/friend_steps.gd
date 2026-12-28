@@ -25,6 +25,9 @@ extends RefCounted
 ## 1 m. Ir e voltar no mesmo lugar também conta. É com ele que o FriendCrowd desiste do caminho.
 ##
 ## O COMPUTADOR LENTO: um quadro comprido é dividido em passos curtos (LONGEST), como na câmera.
+## O COMPUTADOR RÁPIDO: olhar o caminho à frente é o que custa, e basta uma vez a cada LONGEST. O corpo
+## anda em todo quadro, e em todo quadro vale a regra de cima (_may). Quem está longe da câmera (is_far)
+## junta os quadros num passo só, até LONGEST: os outros o veem onde ele está de verdade.
 
 ## O que ele está fazendo. STILL = chegou (em pé ou sentado).
 enum Act { STILL, RISING, WALKING, TURNING, SITTING }
@@ -79,7 +82,7 @@ class Someone extends RefCounted:
 	var is_firm: bool = false
 
 
-## QUEM PASSEIA. Leia à vontade; escreva só "pace", "rank" e "is_paused".
+## QUEM PASSEIA. Leia à vontade; escreva só "pace", "rank", "is_paused" e "is_far".
 class Walker extends Someone:
 	var yaw: float = 0.0
 	## 0 = em pé, 1 = sentado; e a altura do assento (m).
@@ -92,6 +95,9 @@ class Walker extends Someone:
 	var rank: int = 0
 	## Esperando em pé, onde estiver. Ainda sai da frente da equipe da luz.
 	var is_paused: bool = false
+	## Longe da câmera: o passo dele pode juntar uns quadros. "owed" é o tempo (s) que ele ainda deve.
+	var is_far: bool = false
+	var owed: float = 0.0
 
 	var _route: FriendPlace.Route
 	var _walked: float = 0.0
@@ -99,6 +105,11 @@ class Walker extends Someone:
 	var _right: float = 0.0
 	var _lane: float = FriendPlace.LANE
 	var _choose_in: float = 0.0
+	## A última olhada à frente: quando é a próxima (s), quantos metros estão livres e quem da equipe
+	## da luz vem para cima dele.
+	var _look_in: float = 0.0
+	var _free: float = INF
+	var _threat: Someone
 	var _speed: float = 0.0
 	var _turn_speed: float = 0.0
 	## A parada: o lugar, onde se chega a pé nela, a altura do assento e quanto já recuou (m).
@@ -153,6 +164,7 @@ func go(walker: Walker, route: FriendPlace.Route, goal: Transform3D, seat: float
 	walker._right = 0.0
 	walker._lane = FriendPlace.LANE
 	walker._choose_in = 0.0
+	walker._look_in = 0.0
 	walker._next_goal = goal
 	walker._next_seat = seat
 	if walker._back > 0.0:
@@ -213,9 +225,13 @@ func advance(walkers: Array[Walker], delta: float) -> void:
 					return other != walker and walker.spot.distance_squared_to(other.spot) < NEAR * NEAR \
 							and _same_floor(walker.spot, other))
 	var parts := maxi(ceili(delta / LONGEST), 1)
+	var part := delta / parts
 	for i: int in parts:
 		for walker: Walker in walkers:
-			_step(walker, delta / parts)
+			walker.owed += part
+			if not walker.is_far or walker.owed + part > LONGEST:
+				_step(walker, walker.owed)
+				walker.owed = 0.0
 
 
 func _begin(walker: Walker, act: Act) -> void:
@@ -275,8 +291,14 @@ func _slide_back(walker: Walker, delta: float) -> void:
 
 func _walk(walker: Walker, delta: float) -> void:
 	var way := walker._route.at(walker._walked, walker._right).basis.z
-	var free := _choose_lane(walker, delta)
-	var threat := _threat(walker)
+	walker._choose_in -= delta
+	walker._look_in -= delta
+	if walker._look_in <= 0.0001:
+		walker._look_in = LONGEST
+		walker._free = _choose_lane(walker)
+		walker._threat = _threat(walker)
+	var free := walker._free
+	var threat := walker._threat
 	if threat != null and (walker.is_paused or free < LOOK_STEP * 2.0
 			or _flat(walker.spot, threat.spot) < TOUCH + threat.girth + ROOM * 2.0):
 		walker._speed = 0.0
@@ -306,6 +328,7 @@ func _walk(walker: Walker, delta: float) -> void:
 		_try(walker, walker._walked, right, delta)
 	if walker.spot == before and not walker.is_paused:
 		_get_loose(walker, delta)
+	walker._free -= _flat(walker.spot, before)
 	walker.velocity = (walker.spot - before) / delta
 	# De frente para onde ele vai de verdade.
 	var going := walker.velocity if walker.velocity.length() > 0.3 else way
@@ -398,12 +421,11 @@ func _face(walker: Walker, yaw: float, delta: float) -> bool:
 # --- Quem está na frente ---------------------------------------------------------------
 
 ## Escolhe por onde passar e devolve quantos metros estão livres por onde ele anda agora.
-func _choose_lane(walker: Walker, delta: float) -> float:
+func _choose_lane(walker: Walker) -> float:
 	if walker._near.is_empty():
 		walker._lane = FriendPlace.LANE
 		return INF
 	var now := _free(walker, walker._right)
-	walker._choose_in -= delta
 	if walker.is_paused or walker._choose_in > 0.0:
 		return now
 	walker._choose_in = CHOOSE_EVERY

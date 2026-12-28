@@ -98,6 +98,8 @@ const OPEN_HANDS_SECONDS: float = 0.5
 
 ## Quanto (s) leva a troca da pose parada (set_still_pose).
 const STILL_BLEND: float = 0.4
+## Em quadros alternados, uma pose nunca dura mais que isto (s): abaixo de 90 FPS, todo quadro tem a sua.
+const SLOWEST_TURN: float = 1.0 / 90.0
 
 ## A receita (null = o Clássico, com as cores padrão). Depois do add_child, só o apply_spec a muda.
 var spec: AvatarSpec
@@ -110,6 +112,14 @@ var cast_shadows: bool = true
 ## CUMPRIMENTA ANDANDO E SENTADO (Fase 27.5, o amigo): o aceno usa só o braço, por cima do passo
 ## ou da pose do banco, e a cabeça olha também de quem está sentado. Nos outros corpos, nada muda.
 var greets_anywhere: bool = false
+## A pose só muda num quadro sim, num não (Fase 27.12, os amigos mais longe): ela é quase todo o
+## custo de um corpo. O lugar dele continua a mudar em todo quadro.
+var poses_in_turns: bool = false
+## O tempo (s) que a pose ainda não andou.
+var _owed: float = 0.0
+## Em qual dos dois quadros é a vez deste corpo, para não caírem todos no mesmo.
+var _my_turn: int = 0
+static var _last_turn: int = 0
 
 var _shadow_mode: ShadowMode = ShadowMode.NORMAL
 var _head_hidden: bool = false
@@ -197,6 +207,8 @@ func _ready() -> void:
 	_model.visible = model != null
 	apply_spec(spec)
 	set_process(_motion != null or _look != null or _sway != null)
+	_last_turn = 1 - _last_turn
+	_my_turn = _last_turn
 	AvatarFinish.warm_up()
 	AvatarBuilder.warm_up()
 	_config().connect(&"settings_changed", _on_settings_changed)
@@ -209,7 +221,12 @@ func _enter_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	advance(delta)
+	# Metade dos corpos num quadro, metade no outro. Devagar demais para dobrar, a pose é a de sempre.
+	if poses_in_turns and delta + _owed < SLOWEST_TURN and Engine.get_process_frames() % 2 == _my_turn:
+		_owed += delta
+		return
+	advance(delta + _owed)
+	_owed = 0.0
 
 
 ## Troca a RECEITA, a qualquer hora. No mesmo modelo, as cores mudam já; noutro, tudo muda

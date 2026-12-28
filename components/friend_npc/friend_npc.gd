@@ -38,8 +38,12 @@ const PLATE_DISTANCE: float = 8.0
 const EYES_AT: float = 0.92
 ## Além desta distância da câmera (m), a figura para de se mexer: não se vê, e custa.
 const STILL_BEYOND: float = 35.0
+## Além desta (m), a pose dele muda num quadro sim, num não (AvatarBody.poses_in_turns).
+const TURNS_BEYOND: float = 10.0
 ## Quadros entre um personagem e outro, quando precisam vir do disco.
 const TURN_GAP: int = 3
+## Longe e com a figura parada, a conta dele é só a cada tanto (s).
+const FAR_EVERY: float = 1.0 / 30.0
 const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
 const STATUS_COLOR_AWAY: Color = Color("8a96a8")
@@ -142,6 +146,9 @@ var _sheet_open: bool = false
 var _player: Node3D
 var _player_head: Node3D
 var _retry: float = 0.0
+## A figura descansa, longe? E o tempo (s) desde a última conta.
+var _rests: bool = false
+var _owed: float = 0.0
 
 
 func _ready() -> void:
@@ -157,6 +164,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_owed += delta
+	if _rests and _told and _owed < FAR_EVERY and _is_beyond(STILL_BEYOND):
+		return
+	delta = _owed
+	_owed = 0.0
 	if _dress_at >= 0 and Engine.get_process_frames() >= _dress_at:
 		_dress()
 	_advance_fade(delta)
@@ -288,17 +300,24 @@ func _on_settings_changed(section: String, key: String) -> void:
 ## malha. Quem está olhando, girando ou acenando termina antes de parar. Quem anda continua
 ## mudando de lugar: só a pose descansa.
 func _rest_when_far() -> void:
-	var camera := get_viewport().get_camera_3d()
+	_body.poses_in_turns = _is_beyond(TURNS_BEYOND)
 	# O ausente de cabeça já baixa também descansa: ela não se mexe mais.
-	var still := camera != null and (not _gazing or _is_away() and absf(_gaze_pitch + BOW) < 0.02) and _turn == 0.0 \
+	var still := (not _gazing or _is_away() and absf(_gaze_pitch + BOW) < 0.02) and _turn == 0.0 \
 			and _body.get_gestures().shown == AvatarGestures.NONE \
-			and camera.global_position.distance_squared_to(global_position) > STILL_BEYOND * STILL_BEYOND
+			and _is_beyond(STILL_BEYOND)
+	_rests = still
 	if not _strolls:
 		_body.get_animation_player().active = not still
 	elif still == _body.is_processing():
 		_body.set_process(not still)
 		if not still:
 			_body.settle()
+
+
+## A câmera está a mais que isto (m) dele?
+func _is_beyond(meters: float) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and camera.global_position.distance_squared_to(global_position) > meters * meters
 
 
 ## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id e do jeito

@@ -164,6 +164,16 @@ func _check_stops(village: Node3D, level: String) -> void:
 		if absf(plan.path.get_closest_offset(stop.place.origin) - plan.gate.offset) < 4.0:
 			wrong.append("%s no portão" % Probe.label(place, i))
 	_report("nenhuma na porta, no poste, no portão nem no caminho da equipe da luz", wrong)
+	wrong.clear()
+	for i: int in place.stops.size():
+		var stop := place.stops[i]
+		# No castelo, quem está em pé olha o fogo.
+		if stop.kind != FriendPlace.Kind.STAND or plan.path.get_closest_offset(stop.place.origin) > plan.castle.offset - 8.0:
+			continue
+		var eyes := stop.place.origin + Vector3.UP * 1.3
+		if not root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, eyes + stop.place.basis.z * 2.0, 1)).is_empty():
+			wrong.append("%s de cara para uma parede" % Probe.label(place, i))
+	_report("quem fica em pé na rua tem 2 m livres na frente dos olhos", wrong)
 	_check_benches(village, place, level)
 
 
