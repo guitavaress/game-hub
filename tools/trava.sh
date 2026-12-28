@@ -1,5 +1,5 @@
 #!/bin/bash
-# AS TRAVAS DA FILA DA GODOT, num lugar só (as 4 pistas, 2026-12-24).
+# AS TRAVAS DA FILA DA GODOT, num lugar só (as pistas, 2026-12-24).
 #
 # Não roda sozinho: é lido com "source" pelo tools/com_trava.sh, pelo
 # tests/run_tests.sh e pelo tools/status.sh. Há dois jeitos de rodar uma Godot:
@@ -24,11 +24,13 @@
 
 TRAVA="${GODOT_HUB_TRAVA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/game-hub-godot.lock}"
 
-# Quantas pistas: uma para cada 3 threads do processador, de 1 a 4 (desktop: 4).
+# Quantas pistas: com 12 threads ou mais (o desktop), 6; com menos, uma para cada 3.
 # GAME_HUB_PISTAS troca o número; com 1, os testes voltam a ir um por um.
-PISTAS="${GAME_HUB_PISTAS:-$(($(nproc 2>/dev/null || echo 3) / 3))}"
+MAX_PISTAS=6
+THREADS=$(nproc 2>/dev/null || echo 3)
+PISTAS="${GAME_HUB_PISTAS:-$((THREADS >= 12 ? 6 : THREADS / 3))}"
 [ "$PISTAS" -ge 1 ] 2>/dev/null || PISTAS=1
-[ "$PISTAS" -le 4 ] || PISTAS=4
+[ "$PISTAS" -le $MAX_PISTAS ] || PISTAS=$MAX_PISTAS
 
 # A trava $1 está com alguém vivo? Uma trava velha é apagada no caminho.
 trava_ocupada() {
@@ -76,7 +78,7 @@ tomar_trava() {
 		avisou=1
 		sleep 0.5
 	done
-	for n in 1 2 3 4; do
+	for ((n = 1; n <= MAX_PISTAS; n++)); do
 		while trava_ocupada "$TRAVA.pista$n"; do
 			[ $avisou -eq 0 ] && echo "== esperando os testes das pistas acabarem =="
 			avisou=1

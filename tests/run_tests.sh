@@ -39,7 +39,7 @@
 # O ambiente (Godot, Steam de teste, user://) mora em tests/ambiente_da_bateria.sh;
 # para rodar um teste à mão nele: bash tools/godot_da_bateria.sh.
 #
-# AS PISTAS (2026-12-24): até 4 testes rodam ao mesmo tempo, cada um com o seu
+# AS PISTAS (2026-12-24): até 6 testes rodam ao mesmo tempo, cada um com o seu
 # user:// (tools/trava.sh). Por isso as linhas saem na ordem em que acabam. Quem
 # falha numa pista roda de novo no fim, sozinho, antes de contar como falha: com
 # o PC cheio, um teste sensível ao tempo pode falhar à toa. GAME_HUB_PISTAS=1
@@ -133,8 +133,9 @@ else
 	TESTS=$(ls tests/check_*.gd | xargs -n1 basename | sed 's/\.gd$//')
 fi
 
-# Os que medem o tempo do PC: rodam sozinhos no fim, com as pistas vazias.
-SOZINHOS=" check_perf_tool check_mountain_measure "
+# Os que medem o tempo do PC: rodam sozinhos no fim, com as pistas vazias. (O
+# check_perf_tool só confere o formato das linhas da ferramenta: vai numa pista.)
+SOZINHOS=" check_mountain_measure "
 
 # Roda um trecho com a máquina só para ele (dentro de um com_trava.sh, já está).
 ficar_sozinho() { [ -n "$GODOT_HUB_TRAVA" ] || tomar_trava; }
