@@ -432,6 +432,13 @@ func set_still_pose(clip: StringName) -> void:
 		_animation_player.play(clip, STILL_BLEND)
 
 
+## A pose de quem conversa parado (Fase 27.9, uma das AvatarMotion.CHAT_POSES; vazio = nenhuma).
+## Só no corpo que anda: o passo, quando há, passa por cima.
+func set_chat_pose(clip: StringName) -> void:
+	_make_motion()
+	_motion.chat = clip
+
+
 ## O MOVIMENTO DE AGORA (Fase 24.6), a cada quadro: a velocidade (m/s) no espaço do
 ## corpo (+Z para a frente, +X para a esquerda dele, Y para cima) e se está no chão.
 ## Se o corpo saltou de lugar desde a última vez, a pose vai junto com ele.

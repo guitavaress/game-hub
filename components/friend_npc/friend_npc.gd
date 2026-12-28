@@ -63,6 +63,10 @@ const TURN_ACCEL: float = deg_to_rad(600.0)
 const WAVE_ANGLE: float = deg_to_rad(60.0)
 ## Andando ou sentado, ele não se vira: acena a quem a cabeça alcança.
 const GREET_ANGLE: float = AvatarLook.YAW_MAX
+## Quanto (rad) o ausente baixa a cabeça (Fase 27.9).
+const BOW: float = AvatarLook.DOWN_MAX
+## Na dupla, ele acena a quem chega até de lado: os dois olham um para o outro, e você vem da rua.
+const CHAT_GREET_ANGLE: float = deg_to_rad(100.0)
 ## Quão depressa a cabeça vai ao jogador (1/s): ela chega antes do corpo, e volta devagar.
 const GAZE_SPEED: float = 3.0
 ## A distância do ponto de olhar à frente da cabeça (m).
@@ -128,6 +132,12 @@ var _is_going: bool = false
 var _velocity: Vector3 = Vector3.ZERO
 var _seated: float = 0.0
 var _seat: float = 0.0
+## A dupla (27.9): a pose de agora (vazio = não conversa), se é ele quem acena, e se a ficha dele
+## está aberta (aí ele é todo seu).
+var _chat: StringName = &""
+## Na dupla, é ele quem acena? Quem cuida dela escolhe, antes de você chegar.
+var greets_in_chat: bool = true
+var _sheet_open: bool = false
 ## O jogador e a cabeça dele, guardados (o grupo "player" é consultado só sem eles).
 var _player: Node3D
 var _player_head: Node3D
@@ -201,6 +211,23 @@ func _face_ahead() -> void:
 	_figure.rotation.y = 0.0
 
 
+## CONVERSA EM DUPLA (Fase 27.9): ele faz esta pose (AvatarMotion.CHAT_POSES), de frente para o
+## par; vazio = acabou. Quem passa perto é olhado só com a cabeça, e só um dos dois acena
+## (greets_in_chat).
+func chat(pose_clip: StringName) -> void:
+	_chat = pose_clip
+	_body.set_chat_pose(pose_clip)
+
+
+## Um pé dele tocou o chão desde a última pergunta? (O som do passo, que é de quem cuida dele.)
+func take_step() -> bool:
+	return _body.take_step()
+
+
+func _is_away() -> bool:
+	return not friend.is_playing() and friend.status in [SteamFriend.Status.AWAY, SteamFriend.Status.SNOOZE]
+
+
 # --- Aparecer e sumir ----------------------------------------------------------
 
 func fade_in() -> void:
@@ -257,7 +284,8 @@ func _on_settings_changed(section: String, key: String) -> void:
 ## mudando de lugar: só a pose descansa.
 func _rest_when_far() -> void:
 	var camera := get_viewport().get_camera_3d()
-	var still := camera != null and not _gazing and _turn == 0.0 \
+	# O ausente de cabeça já baixa também descansa: ela não se mexe mais.
+	var still := camera != null and (not _gazing or _is_away() and absf(_gaze_pitch + BOW) < 0.02) and _turn == 0.0 \
 			and _body.get_gestures().shown == AvatarGestures.NONE \
 			and camera.global_position.distance_squared_to(global_position) > STILL_BEYOND * STILL_BEYOND
 	if not _strolls:
@@ -295,19 +323,24 @@ func _update_attention(delta: float) -> void:
 	_watching = away <= (LOOK_OFF if _watching else LOOK_ON)
 	if away > LOOK_OFF:
 		_waved = false  # afastou-se: a próxima aproximação acena de novo
-	if not _watching and not _gazing and _turn == 0.0:
+	# O ausente fica de cabeça baixa (sentado ou parado): não olha, não se vira e não acena. Com a
+	# ficha aberta, ele levanta os olhos para você.
+	var bows := _is_away() and not _is_going and not _sheet_open
+	var sees := _watching and not _is_away() or _watching and _sheet_open
+	if not sees and not bows and not _gazing and _turn == 0.0:
 		return
 	# Para onde o jogador está, a partir da frente de origem (giro) e do chão (altura).
 	var bearing := atan2(way.x, way.z)
 	var off := wrapf(bearing - _turn, -PI, PI)  # quanto falta para a figura olhar para ele
 	# Andando ou sentado, o corpo segue para onde ia: só a cabeça e o braço são do jogador.
-	var stays := _is_going or _seated > 0.0
-	if stays and _watching:
-		_turning = false
-		if not _waved and absf(off) < GREET_ANGLE:
+	var stays := _is_going or _seated > 0.0 or _chat != &"" and not _sheet_open
+	if stays and sees:
+		# Quem conversa volta a ficar de frente para o par; a caminho, ou sentado, não se vira.
+		_turning = _chat != &"" and _turn != 0.0
+		if not _waved and (_chat == &"" or greets_in_chat) and absf(off) < (GREET_ANGLE if _chat == &"" else CHAT_GREET_ANGLE):
 			_waved = true
 			_body.play_gesture(AvatarGestures.WAVE)
-	elif _watching:
+	elif sees:
 		if absf(off) > TURN_START:
 			_turning = true
 		elif absf(off) < TURN_DONE:
@@ -317,13 +350,13 @@ func _update_attention(delta: float) -> void:
 			_body.play_gesture(AvatarGestures.WAVE)
 	else:
 		_turning = true  # voltar à frente de origem
-	_turn_around(bearing if _watching else 0.0, delta)
+	_turn_around(bearing if sees and not (stays and _chat != &"") else 0.0, delta)
 	# A cabeça: vai ao jogador, ou volta para a frente do corpo.
 	var step := 1.0 - exp(-GAZE_SPEED * delta)
-	var pitch := atan2(way.y - _gaze_height, maxf(away, 0.1)) if _watching else 0.0
-	_gaze_yaw += wrapf((bearing if _watching else _turn) - _gaze_yaw, -PI, PI) * step
+	var pitch := atan2(way.y - _gaze_height, maxf(away, 0.1)) if sees else (-BOW if bows else 0.0)
+	_gaze_yaw += wrapf((bearing if sees else _turn) - _gaze_yaw, -PI, PI) * step
 	_gaze_pitch = lerpf(_gaze_pitch, pitch, step)
-	if _watching or absf(wrapf(_gaze_yaw - _turn, -PI, PI)) > GAZE_HOME or _turn != 0.0:
+	if sees or bows or absf(wrapf(_gaze_yaw - _turn, -PI, PI)) > GAZE_HOME or absf(_gaze_pitch) > GAZE_HOME or _turn != 0.0:
 		_gazing = true
 		_body.look_at_point(to_global(Vector3(0.0, _gaze_height, 0.0) + GAZE_REACH * Vector3(
 				sin(_gaze_yaw) * cos(_gaze_pitch), sin(_gaze_pitch), cos(_gaze_yaw) * cos(_gaze_pitch))))
@@ -338,7 +371,7 @@ func _update_attention(delta: float) -> void:
 ## chegada suaves. Sem _turning, fica onde está.
 func _turn_around(goal: float, delta: float) -> void:
 	var left := wrapf(goal - _turn, -PI, PI)
-	if not _watching and absf(left) <= 0.0005:
+	if (not _watching or goal == 0.0) and absf(left) <= 0.0005:
 		_turn = 0.0  # de volta à origem
 		_turn_speed = 0.0
 		_figure.rotation.y = 0.0
@@ -385,6 +418,7 @@ func _can_talk() -> bool:
 
 ## Com a ficha aberta, a plaquinha dá lugar a ela: diz a mesma coisa, e ficaria meio tapada.
 func hide_plate(on: bool) -> void:
+	_sheet_open = on
 	_plate.shown = _shown and not on
 
 

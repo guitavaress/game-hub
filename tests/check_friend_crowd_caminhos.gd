@@ -3,4 +3,4 @@ extends "res://tests/check_friend_crowd.gd"
 
 
 func _parts() -> PackedStringArray:
-	return ["caminhos"]
+	return ["caminhos", "dupla"]

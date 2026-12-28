@@ -215,6 +215,7 @@ func _states() -> Dictionary[String, Callable]:
 		"aparecendo": func() -> bool:
 			_one()
 			return await _until(func() -> bool: return _who().npc.get_alpha() > 0.1) and _who().npc.get_alpha() < 1.0,
+		"em dupla": _be_paired,
 		"segurado em pé": func() -> bool: return await _be_standing() and crowd.hold(_id(0), 6.0),
 		"segurado no caminho": func() -> bool:
 			if not await _be_walking():
@@ -240,6 +241,30 @@ func _be_standing() -> bool:
 	crowd._place_now(_who())
 	_who().rest = 1000.0
 	return _is_settled()
+
+
+## Conversando com outro (o amigo 1, que some da lista na notícia seguinte). Os dois saem de perto
+## de uma parada de dupla: de longe, ninguém é chamado.
+func _be_paired() -> bool:
+	_played_rpg(1)
+	_tell([_friend(0), _friend(1)] as Array[SteamFriend])
+	if not await _until(func() -> bool: return crowd._people.size() == 2 and crowd._people.values().all(
+			func(person: RefCounted) -> bool: return person.npc.get_alpha() == 1.0 and not person.is_going())):
+		return false
+	var spot: Vector3 = place.stops.filter(func(stop: FriendPlace.Stop) -> bool: return stop.kind == FriendPlace.Kind.PAIR)[0].place.origin
+	var near: Array = crowd._berths.filter(func(berth: RefCounted) -> bool:
+			return berth.place == place and berth.stop.kind == FriendPlace.Kind.STAND)
+	near.sort_custom(func(a: RefCounted, b: RefCounted) -> bool: return _flat(a.entry(), spot) < _flat(b.entry(), spot))
+	for person: RefCounted in crowd._people.values():
+		crowd._let_go(person)
+	var i := 0
+	for person: RefCounted in crowd._people.values():
+		crowd._take(person, near[i])
+		crowd._place_now(person)
+		person.rest = 1000.0
+		i += 1
+	crowd._chat_in = 0.0
+	return await _until(func() -> bool: return crowd._chatting and crowd._pair.has(_who()))
 
 
 func _be_walking() -> bool:
@@ -393,8 +418,9 @@ func _is_gone() -> String:
 		return "ainda responde que está"
 	await _until(func() -> bool: return _who() == null, 5.0)
 	await process_frame
-	var bodies := _all_bodies().size()
-	return "" if bodies == 0 and crowd._berths.all(func(berth: RefCounted) -> bool: return berth.held_by.is_empty()) \
+	# (Quem conversava com ele continua aqui: conta só o corpo e o lugar do que saiu.)
+	var bodies := _all_bodies().filter(func(npc: Node) -> bool: return npc.friend.steam_id == _id(0)).size()
+	return "" if bodies == 0 and crowd._berths.all(func(berth: RefCounted) -> bool: return berth.held_by != _id(0)) \
 			else "ficou um corpo (%d) ou um lugar tomado" % bodies
 
 

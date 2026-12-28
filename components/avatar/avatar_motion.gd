@@ -51,6 +51,9 @@ const START_SPEED: float = 0.12
 const STOP_SPEED: float = 0.06
 const BRAKING_STOP_SPEED: float = 0.6
 const WALK_TIME: float = 0.16
+## As duas poses da conversa (Fase 27.9), e quanto (s) leva a passar de uma à outra.
+const CHAT_POSES: Array[StringName] = [AvatarClips.TALK, AvatarClips.IDLE_LISTENING]
+const CHAT_TIME: float = 0.4
 ## Parado, o pé esquerdo fica à frente e à esquerda do direito (m, no clipe Idle).
 const IDLE_STANCE: Vector3 = Vector3(0.2, 0.0, 0.37)
 ## A fase em que se sai andando com o pé esquerdo no chão e o direito já no ar.
@@ -103,6 +106,8 @@ var holds: Array[float] = [1.0, 1.0]
 var cadence: float = 0.0
 ## O jeito de andar pedido (0 = o normal).
 var manner: int = 0
+## A pose de quem conversa parado (Fase 27.9: AvatarClips.TALK ou IDLE_LISTENING); vazio = nenhuma.
+var chat: StringName = &""
 ## Muda a cada recomeço (settle): os pés esquecem onde estavam.
 var restarts: int = 0
 
@@ -117,6 +122,10 @@ var _manner: int = 0
 var _manner_share: float = 0.0
 var _manner_step: AnimationNodeAnimation
 var _manner_stand: AnimationNodeAnimation
+## A conversa: quanto dela aparece (0 a 1), qual pose toca, e a peça que troca uma pela outra.
+var _chat_share: float = 0.0
+var _chat_clip: StringName = &""
+var _chat_switch: AnimationNodeTransition
 ## O afundar do peso, sem o sobe e desce do jeito.
 var _weight_sink: float = 0.0
 var _gesture_clip: StringName = &""
@@ -260,6 +269,7 @@ func advance(delta: float) -> void:
 	_update_heading(delta, front, flat)
 	_update_air(delta)
 	_update_manner(delta)
+	_chat_share = move_toward(_chat_share, 1.0 if chat != &"" else 0.0, delta / CHAT_TIME)
 	_update_weight(delta, flat)
 	sink = _weight_sink + _bounce()
 
@@ -269,6 +279,10 @@ func pose_clips(delta: float) -> void:
 	_tree.set(&"parameters/forward/blend_position", _before.length())
 	_tree.set(&"parameters/manner/blend_amount", _manner_now())
 	_tree.set(&"parameters/stand/blend_amount", smoothstep(0.0, 1.0, _manner_share))
+	if chat != &"" and chat != _chat_clip:
+		_chat_clip = chat
+		_tree.set(&"parameters/chat_pose/transition_request", String(chat))
+	_tree.set(&"parameters/chatting/blend_amount", smoothstep(0.0, 1.0, _chat_share))
 	_tree.set(&"parameters/way/blend_amount", _back)
 	_tree.set(&"parameters/step/seek_request", _phase)
 	_tree.set(&"parameters/walk/blend_amount", smoothstep(0.0, 1.0, walk))
@@ -591,7 +605,17 @@ func _make_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 	tree.connect_node(&"way", 0, &"manner")
 	tree.connect_node(&"way", 1, &"back")
 	tree.connect_node(&"step", 0, &"way")
-	tree.connect_node(&"walk", 0, &"stand")
+	_chat_switch = AnimationNodeTransition.new()
+	_chat_switch.xfade_time = CHAT_TIME
+	tree.add_node(&"chat_pose", _chat_switch)
+	for clip: StringName in CHAT_POSES:
+		tree.add_node(clip + &"_chat", _clip_node(clip))
+		_chat_switch.add_input(clip)
+		tree.connect_node(&"chat_pose", _chat_switch.get_input_count() - 1, clip + &"_chat")
+	tree.add_node(&"chatting", AnimationNodeBlend2.new())
+	tree.connect_node(&"chatting", 0, &"stand")
+	tree.connect_node(&"chatting", 1, &"chat_pose")
+	tree.connect_node(&"walk", 0, &"chatting")
 	tree.connect_node(&"walk", 1, &"step")
 	for i in JUMP_PARTS.size():
 		tree.add_node(JUMP_PARTS[i], _clip_node(JUMP_PARTS[i]))

@@ -14,7 +14,7 @@ extends Node3D
 ## vale a primeira resposta que servir (_ask):
 ##   escondido ou offline      → não tem corpo (o FriendsService já os tira)
 ##   joga algo com porta       → na porta
-##   ausente                   → sentado; sem banco livre, em pé
+##   ausente                   → sentado; sem banco livre, em pé (de cabeça baixa, o FriendNpc)
 ##   jogou uma categoria que um lugar pede (FriendPlace.categories) → passeia lá
 ##   o resto                   → no lugar de todos; se ele encheu, em outro; se tudo encheu,
 ##                               parado num ponto de sobra
@@ -27,6 +27,13 @@ extends Node3D
 ##
 ## Ele não conhece a vila, a praça nem o castelo: só o FriendPlace, e as portas, que são os nós do
 ## grupo "friend_door" (has_game(app_id) e friend_spot_at(n)).
+##
+## A DUPLA (27.9). Uma por vez: dois que passeiam no mesmo lugar, sem jogar e sem estar ausentes,
+## vão andando até uma parada de dupla, se alternam entre falar e ouvir, e depois seguem. Só ela vai
+## a essas paradas. Se um dos dois começa a jogar, sai, fica ausente ou some, o outro segue.
+##
+## OS PASSOS (27.9) são daqui, e não de cada amigo: só os STEP_VOICES que andam mais perto de você
+## soam, com o chão que o jogador ouviria ali (a marca "footstep").
 ##
 ## NINGUÉM FICA PRESO. O FriendSteps conta há quanto tempo alguém quer andar e não sai do lugar.
 ## Aos GIVE_UP segundos ele escolhe outro caminho que esteja livre. Aos LAST_RESORT, esteja como
@@ -48,7 +55,8 @@ const RESTS: Dictionary[FriendPlace.Kind, Vector2] = {FriendPlace.Kind.BENCH: Ve
 		FriendPlace.Kind.VIEW: Vector2(12.0, 28.0), FriendPlace.Kind.PAIR: Vector2(8.0, 20.0),
 		FriendPlace.Kind.STAND: Vector2(6.0, 20.0)}
 const FIRST_REST: Vector2 = Vector2(1.0, 14.0)
-## O gosto por cada parada na hora de escolher. A dupla fica para quando não há outra.
+## O gosto por cada parada na hora de escolher. Quem passeia sozinho não anda até a de dupla: ela só
+## é dada, já pronto, a quem chega e não tem outra.
 const TASTE: Dictionary[FriendPlace.Kind, float] = {FriendPlace.Kind.BENCH: 3.0, FriendPlace.Kind.VIEW: 2.0,
 		FriendPlace.Kind.PAIR: 0.1, FriendPlace.Kind.STAND: 1.0}
 ## Entre quantas paradas livres ele escolhe, e o passeio que vale a pena (m).
@@ -76,6 +84,19 @@ const PLAYER_GIRTH: float = 0.16
 const CATCH_UP: float = 20.0
 ## O passo de cada um: até este tanto mais lento ou mais rápido.
 const PACE_SPREAD: float = 0.08
+## A DUPLA (s): a primeira, quanto dura a conversa, o intervalo até a próxima, a vez de cada um
+## falar, e quanto o primeiro a chegar espera o outro.
+const FIRST_CHAT: Vector2 = Vector2(5.0, 20.0)
+const CHAT_FOR: Vector2 = Vector2(20.0, 45.0)
+const CHAT_AFTER: Vector2 = Vector2(10.0, 30.0)
+const CHAT_TURN: Vector2 = Vector2(3.0, 6.0)
+const CHAT_WAIT: float = 60.0
+## Até onde, a pé (m), se chama alguém para conversar.
+const CHAT_WALK: float = 40.0
+## Os passos: quantos soam juntos, até que distância (m) de você, e o volume (dB; o seu é -8).
+const STEP_VOICES: int = 3
+const STEP_HEAR: float = 9.0
+const STEP_VOLUME: float = -16.0
 
 enum Kind { DOOR, SEAT, STROLL, SPARE }
 
@@ -135,6 +156,8 @@ class Person extends RefCounted:
 
 ## O sorteio do passeio, para os testes repetirem o mesmo.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Quantos passos de amigo já soaram (os testes contam).
+var steps_played: int = 0
 
 var _places: Array[FriendPlace] = []
 var _berths: Array[Berth] = []
@@ -151,6 +174,17 @@ var _turns_in: float = 0.0
 ## Quanto falta (s) para as notícias voltarem a ser encenadas. O hub abre sem saber de ninguém: a
 ## primeira notícia, quando vier, conta o que já era assim.
 var _catch_up: float = INF
+## A dupla: os dois (vazio = nenhuma), a parada, se já conversam, quanto falta (a espera ou a
+## conversa), quem fala, quando troca, e quanto falta para a próxima.
+var _pair: Array[Person] = []
+var _pair_stop: FriendPlace.Stop
+var _chatting: bool = false
+var _chat_left: float = 0.0
+var _talker: int = 0
+var _swap_in: float = 0.0
+var _chat_in: float = 0.0
+var _voices: Array[AudioStreamPlayer3D] = []
+var _next_voice: int = 0
 
 
 ## Chame antes do add_child. O primeiro lugar é o de quem não tem outro.
@@ -170,6 +204,15 @@ func setup(places: Array[FriendPlace], spare: Callable) -> void:
 func _ready() -> void:
 	add_to_group(GROUP)
 	rng.randomize()
+	_chat_in = rng.randf_range(FIRST_CHAT.x, FIRST_CHAT.y)
+	for i: int in STEP_VOICES:
+		var voice := AudioStreamPlayer3D.new()
+		voice.bus = &"Passos"
+		voice.volume_db = STEP_VOLUME
+		voice.unit_size = 3.0
+		voice.max_distance = STEP_HEAR + 3.0
+		add_child(voice)
+		_voices.append(voice)
 	_you.girth = PLAYER_GIRTH
 	FriendsService.friends_changed.connect(_on_news)
 	FriendRecents.changed.connect(ask_again)
@@ -582,12 +625,13 @@ func _take(person: Person, berth: Berth) -> void:
 
 
 ## As paradas livres do lugar dele, na ordem em que as quer. O ausente quer um banco.
-func _free_berths(person: Person, only_clear: bool = true) -> Array[Berth]:
+func _free_berths(person: Person, only_clear: bool = true, with_pairs: bool = true) -> Array[Berth]:
 	var free: Array[Berth] = []
 	var wishes: Dictionary[Berth, float] = {}
 	for berth: Berth in _berths:
 		# Quem está saindo de uma parada ainda a ocupa, e alguém pode estar parado na frente dela.
-		if berth.place != person.answer.place or not berth.held_by.is_empty() or (only_clear
+		if berth.place != person.answer.place or not berth.held_by.is_empty() \
+				or (not with_pairs and berth.stop.kind == FriendPlace.Kind.PAIR) or (only_clear
 				and not (_steps.is_clear(berth.entry(), person.walker) and _steps.is_clear(berth.spot().origin, person.walker)
 				and not _is_in_use(berth, person))):
 			continue
@@ -676,6 +720,8 @@ func advance(delta: float) -> void:
 	_steps.advance(going, delta)
 	for person: Person in goers:
 		_follow(person)
+	_update_pair(delta)
+	_play_steps()
 
 
 ## Quem ocupa lugar agora: você, a equipe da luz e cada amigo que se vê.
@@ -758,7 +804,7 @@ func _give_turns() -> void:
 				walking.append(person)
 			else:
 				_move(person)
-		elif person.rest <= 0.0 and person.berth != null and not (person.answer.kind == Kind.SEAT and person.berth.stop.seat > 0.0):
+		elif person.rest <= 0.0 and person.berth != null and not person in _pair and not (person.answer.kind == Kind.SEAT and person.berth.stop.seat > 0.0):
 			rested.append(person)
 	# Quem vai até uma porta passa na frente. Dos outros, se a qualidade baixou ou alguém abriu um jogo,
 	# os que têm mais caminho pela frente esperam onde estão.
@@ -781,8 +827,150 @@ func _give_turns() -> void:
 			var others := walking.filter(func(other: Person) -> bool: return other.place == place).size()
 			return (others + 1) * STREET_EACH <= place.reach.y - place.reach.x)
 	rested.sort_custom(func(a: Person, b: Person) -> bool: return a.rest < b.rest)
+	if _invite(walking, room):
+		return
 	if room > 0 and not rested.is_empty():
 		_set_out(rested[0])
+
+
+# --- A dupla ---------------------------------------------------------------------------------------
+
+## Passeia, sem jogar, sem estar ausente e sem sumir: pode conversar.
+func _can_chat(person: Person) -> bool:
+	return _people.get(person.steam_id) == person and not person.is_leaving and not person.is_moving \
+			and person.answer.kind == Kind.STROLL and not person.npc.friend.is_playing()
+
+
+## Chama dois para uma parada de dupla livre: os dois mais perto dela, e perto o bastante para
+## chegar antes de a espera acabar.
+func _invite(walking: Array[Person], room: int) -> bool:
+	if _chat_in > 0.0 or not _pair.is_empty() or room < 2:
+		return false
+	var free: Array[Berth] = _berths.filter(func(berth: Berth) -> bool:
+			return berth.stop.kind == FriendPlace.Kind.PAIR and berth.held_by.is_empty() \
+					and _steps.is_clear(berth.entry()))
+	var starts := free.filter(func(berth: Berth) -> bool:
+			return berth.index == 0 and free.any(func(other: Berth) -> bool: return other.stop == berth.stop and other.index == 1))
+	while not starts.is_empty():
+		var first: Berth = starts.pop_at(rng.randi() % starts.size())
+		var second: Berth = free.filter(func(other: Berth) -> bool: return other.stop == first.stop and other.index == 1)[0]
+		var place := first.place
+		var away := func(person: Person) -> float: return FriendPlace._flat(person.walker.spot, first.stop.place.origin)
+		var near: Array = _people.values().filter(func(person: Person) -> bool:
+				return _can_chat(person) and person.place == place and person.berth != null and person.berth.place == place \
+						and not person.is_going() and person.hold <= 0.0 and person.npc.get_alpha() == 1.0 and away.call(person) < CHAT_WALK)
+		var others := walking.filter(func(other: Person) -> bool: return other.place == place).size()
+		if near.size() < 2 or (others + 2) * STREET_EACH > place.reach.y - place.reach.x:
+			continue
+		near.sort_custom(func(a: Person, b: Person) -> bool: return away.call(a) < away.call(b))
+		var berths: Array[Berth] = [first, second]
+		var routes: Array[FriendPlace.Route] = []
+		for i: int in 2:
+			var route := place.route(_steps.start_of(near[i].walker), berths[i].entry())
+			if route == null or route.length > CHAT_WALK or not _steps.is_open(near[i].walker, route):
+				break
+			routes.append(route)
+		if routes.size() < 2:
+			continue
+		for i: int in 2:
+			var person: Person = near[i]
+			_take(person, berths[i])
+			_set_off(person, routes[i])
+			_pair.append(person)
+		_pair_stop = first.stop
+		_chatting = false
+		_chat_left = CHAT_WAIT
+		return true
+	_chat_in = TRY_AGAIN
+	return false
+
+
+## A conversa, ou a espera pelo outro. Quem deixou de poder, ou a parada, desfaz a dupla.
+func _update_pair(delta: float) -> void:
+	if _pair.is_empty():
+		_chat_in -= delta
+		return
+	if not _pair.all(func(person: Person) -> bool:
+			return _can_chat(person) and person.berth != null and person.berth.stop == _pair_stop):
+		_end_pair()
+		return
+	_chat_left -= delta
+	if not _chatting:
+		if _pair.all(func(person: Person) -> bool: return person.is_home()):
+			_chatting = true
+			_chat_left = rng.randf_range(CHAT_FOR.x, CHAT_FOR.y)
+			_talker = rng.randi() % 2
+			_swap_in = 0.0
+		elif _chat_left <= 0.0:
+			_end_pair()
+		return
+	if _chat_left <= 0.0:
+		_end_pair()
+		return
+	# Acena o que está mais longe de você (o outro fica no meio: este é quem olha para o seu lado).
+	# Escolhido só enquanto você não chegou, para nunca acenarem os dois.
+	var away := _pair.map(func(person: Person) -> float: return FriendPlace._flat(person.walker.spot, _you.spot))
+	if away.min() > FriendNpc.LOOK_ON:
+		for i: int in 2:
+			_pair[i].npc.greets_in_chat = away[i] >= away[1 - i] and (i == 0 or away[1] > away[0])
+	_swap_in -= delta
+	if _swap_in <= 0.0:
+		_swap_in = rng.randf_range(CHAT_TURN.x, CHAT_TURN.y)
+		_talker = 1 - _talker
+		for i: int in 2:
+			_pair[i].npc.chat(AvatarClips.TALK if i == _talker else AvatarClips.IDLE_LISTENING)
+
+
+## Acabou: cada um segue o passeio daqui a pouco.
+func _end_pair() -> void:
+	for person: Person in _pair:
+		if is_instance_valid(person.npc):
+			person.npc.chat(&"")
+			person.rest = rng.randf_range(0.5, 3.0)
+	_pair.clear()
+	_chatting = false
+	_chat_in = rng.randf_range(CHAT_AFTER.x, CHAT_AFTER.y)
+
+
+# --- Os passos -------------------------------------------------------------------------------------
+
+## Só os que andam mais perto da câmera soam. O passo dos outros é perdido, e não guardado.
+func _play_steps() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var near: Array[Person] = []
+	var stepped: Array[Person] = []
+	for person: Person in _people.values():
+		if person.npc.take_step():
+			stepped.append(person)
+		if camera != null and person.is_going() and person.npc.get_alpha() > 0.0 \
+				and camera.global_position.distance_to(person.walker.spot) < STEP_HEAR:
+			near.append(person)
+	if stepped.is_empty() or near.is_empty():
+		return
+	var ears := camera.global_position
+	near.sort_custom(func(a: Person, b: Person) -> bool:
+			return ears.distance_squared_to(a.walker.spot) < ears.distance_squared_to(b.walker.spot))
+	for person: Person in near.slice(0, STEP_VOICES):
+		if person not in stepped:
+			continue
+		var voice := _voices[_next_voice]
+		_next_voice = (_next_voice + 1) % STEP_VOICES
+		voice.global_position = person.walker.spot
+		var sounds: Array = Player.FOOTSTEP_SURFACES[_surface_at(person)]
+		voice.stream = sounds.pick_random()
+		voice.pitch_scale = randf_range(0.9, 1.1)
+		voice.play()
+		steps_played += 1
+
+
+## Do que é o chão debaixo dele, pelo critério do Player: a marca "footstep" do corpo de colisão.
+func _surface_at(person: Person) -> String:
+	var at := person.walker.spot
+	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.6, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var collider: Node = hit.get("collider")
+	var surface := str(collider.get_meta("footstep", "")) if collider != null else ""
+	return surface if Player.FOOTSTEP_SURFACES.has(surface) else Player.DEFAULT_SURFACE
 
 
 ## Sai para outra parada. Sem caminho livre, fica mais um pouco.
@@ -820,7 +1008,7 @@ func _choose_way(person: Person) -> bool:
 	var from := _steps.start_of(person.walker)
 	var seeks_bench := person.answer.kind == Kind.SEAT
 	var tries := 0
-	for berth: Berth in _free_berths(person):
+	for berth: Berth in _free_berths(person, true, false):
 		if tries == CHOICES or (seeks_bench and berth.stop.seat == 0.0 and person.berth != null):
 			break  # o ausente que já tem uma parada só a troca por um banco
 		var away := FriendPlace._flat(from, berth.entry())
