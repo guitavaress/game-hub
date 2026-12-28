@@ -75,7 +75,7 @@ bash tests/run_tests.sh --matriz check_trees check_mirror # só estes, nas 8
 A bateria inteira roda também no GitHub Actions, de graça e sem ocupar o PC: [`bateria.yml`](../.github/workflows/bateria.yml), aba **Actions → Bateria**. Uma máquina importa o projeto uma vez; 8 máquinas Windows rodam um pedaço cada, ao mesmo tempo; e o job **resultado** junta tudo.
 
 **Rodar:**
-- **Pull request para a `main`:** roda sozinha. A matriz entra junto quando a mudança mexe em qualidade, horas, vista, montanha, casa ou espelho (a lista de pastas está no job `importar`).
+- **Pull request para a `main`:** roda sozinha. A matriz entra junto quando a mudança mexe nos mundos (`worlds/`), em qualidade, horas, vista, casa ou espelho (a lista de pastas está no job `importar`).
 - **À mão** (depois que o `bateria.yml` estiver na `main`): botão **Run workflow** na aba Actions, ou `gh workflow run bateria.yml --ref fase-N -f matriz=true`.
 - **Push na branch `ci-bateria`:** para mexer na própria bateria. Com `[matriz]` na mensagem do último commit, a matriz entra junto.
 

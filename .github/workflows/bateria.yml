@@ -62,9 +62,9 @@ jobs:
             workflow_dispatch) [ "$PEDIDA" != "true" ] || matriz=true ;;
             push) [[ "$MENSAGEM" != *"[matriz]"* ]] || matriz=true ;;
             pull_request)
-              # Quem mexe em qualidade, horas de jogo, vista, montanha, casa ou espelho.
+              # Quem mexe nos mundos, ou em qualidade, horas de jogo, vista, casa ou espelho.
               mudou="$(git diff --name-only HEAD^1 HEAD)"
-              if grep -E '^(player/|worlds/home/|worlds/city/(biome|village)/|worlds/city/(home_|tree_|day_night)|components/(avatar|camera_|window_view|friend_)|profiles/.*(home|biome|terrain|scatter|weather|day_)|autoload/(graphics_quality|steam_library|app_config)|tests/(ambiente_da_bateria|config_da_bateria|run_tests))' <<<"$mudou"; then
+              if grep -E '^(player/|worlds/|components/(avatar|camera_|window_view|friend_)|profiles/.*(home|biome|terrain|scatter|weather|day_)|autoload/(graphics_quality|steam_library|app_config)|tests/(ambiente_da_bateria|config_da_bateria|run_tests))' <<<"$mudou"; then
                 matriz=true
               fi ;;
           esac
