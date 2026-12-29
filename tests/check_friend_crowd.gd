@@ -270,9 +270,13 @@ func _check_count(count: int, quality: String) -> void:
 	print("  -- %d amigos, %s: %s" % [count, quality, places])
 	_check("%d corpos na árvore, um por amigo" % wanted, _all_bodies().size() == wanted and _one_each())
 	_check("cada um onde a ordem manda", _is_right(friends))
+	await physics_frame
+	var off := _off_ground()
+	_check("na chegada, ninguém no ar nem enterrado %s" % [off], off.is_empty())
 	await _settle()
 	_check("todos à vista, e ninguém colado em ninguém (%.2f m)" % _closest(), _seen_bodies().size() == wanted and _closest() > 0.6)
-	_check("ninguém no ar nem enterrado", _off_ground().is_empty())
+	off = _off_ground()
+	_check("e já passeando, ninguém no ar nem enterrado %s" % [off], off.is_empty())
 
 	var before := _snapshot()
 	service._set_friends(friends)
@@ -332,19 +336,29 @@ func _is_right(friends: Array[SteamFriend]) -> bool:
 	return fine and plaza <= 8 and (spare == 0 or plaza >= 7)
 
 
-## Quem não tem o chão a 1 cm dos pés (sentado, os pés do lugar também ficam no chão).
+## Quem não tem o chão a 1 cm dos pés (sentado, os pés do lugar também ficam no chão). Quem ANDA sobe
+## e desce o meio-fio por uma rampinha de um ponto da rota ao outro (FriendPlace.FINE): só ele pode
+## estar entre os dois pisos, e só onde o piso muda a essa distância dos pés.
 func _off_ground() -> Array[String]:
 	var wrong: Array[String] = []
 	for npc: Node3D in _all_bodies():
-		var gap := npc.global_position.y - _floor_under(npc)
-		if absf(gap) > 0.011:
-			wrong.append("%s: %.3f" % [npc.friend.name, gap])
+		var at := npc.global_position
+		var low := _floor_under(npc, at)
+		var high := low
+		if crowd._people[npc.friend.steam_id].walker.act == crowd._steps.Act.WALKING and low != -INF:
+			for i: int in 16:
+				var side := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * (0.2 if i < 8 else 0.4)
+				var near := _floor_under(npc, at + side)
+				if near != -INF:
+					low = minf(low, near)
+					high = maxf(high, near)
+		if at.y < low - 0.011 or at.y > high + 0.011:
+			wrong.append("%s: %.3f" % [npc.friend.name, at.y - low])
 	return wrong
 
 
-func _floor_under(npc: Node3D) -> float:
+func _floor_under(npc: Node3D, at: Vector3) -> float:
 	var crossed: Array[RID] = []
-	var at := npc.global_position
 	# O banco e a gente ficam por cima do chão: procura até o piso.
 	for i: int in 8:
 		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.25, at + Vector3.DOWN * 0.6, FEET)

@@ -218,6 +218,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-28: **dois postes da Fase 26 saíram de cima do lugar do amigo na porta,** e a vila na Alta ficou com 11 caixotes em vez de 16, porque eles desviam das paradas (27.4).
 - 2026-12-28: **anda no máximo um amigo a cada 8 m de rua** (27.5). Na praça dá três de cada vez; com oito dando a volta juntos, eles se trancavam. A volta da praça passou de 2,0 para 2,4 m de largura, para eles passarem por você.
 - 2026-12-28: **quem fica preso tem saída certa** (27.5): aos 5 s tenta outro caminho, e aos 14 s some aos poucos e reaparece na parada dele.
+- 2026-12-28: **quem fica colado em outro volta um pouco** (27.5, dois testes instáveis): aos 2 s ele se vira e anda até 0,9 m por onde veio. Em 60 rodadas na praça, os que sumiam caíram de 36 para 4. A tentativa dos 5 s agora acontece aos 5 s; antes era aos 6.
 - 2026-12-28: **os retratos do rastro ficam em coluna,** do lado da tabuleta, em 23 das 24 casas e nos prédios (27.6). O triângulo da foto aprovada só cabe numa casa: nas outras há uma janela a meio metro da porta.
 - 2026-12-28: **a ficha fica mais perto de você do que na foto aprovada** (27.8), para o texto sair do tamanho do resto do hub, e "Conversar na Steam" perdeu o fundo branco, que apagava o próprio texto à noite.
 - 2026-12-28: **a ficha que fecha sozinha não prende o mouse** (27.8.1), depois da revisão de risco. O amigo podia mudar de estado enquanto você escrevia na conversa da Steam, e o hub, atrás, tomava o cursor.

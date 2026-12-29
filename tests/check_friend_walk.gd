@@ -64,8 +64,10 @@ func _run() -> void:
 			(part[1] as Callable).call()
 	if "praca" in only:
 		await _bring_friends(8, false)
-		for seed_number: int in [51, 52, 53, 54, 55, 56]:
-			_stroll(30.0, seed_number, false, true)
+		var vanished := 0
+		for seed_number: int in range(51, 63):
+			vanished += _stroll(30.0, seed_number, false, true)
+		_check("e nas doze rodadas juntas, no máximo 3 (%d)" % vanished, vanished <= 3)
 	if "cercado" in only:
 		await _check_surrounded()
 	if "cantos" in only:
@@ -106,10 +108,16 @@ func _bring_friends(count: int, played_rpg: bool) -> void:
 			recents._recent[friend.steam_id] = [game] as Array[RecentGame]
 		else:
 			recents._recent.erase(friend.steam_id)
+	# A chegada é sempre a mesma: com a semente dela, você longe e o passeio parado enquanto os
+	# personagens carregam. (Andando nesse meio-tempo, cada computador começaria de um ponto.)
+	player.global_position = Vector3(0.0, 0.0, 60.0)
+	crowd.rng.seed = 1
+	crowd._chat_in = crowd.FIRST_CHAT.x
 	root.get_node("FriendsService")._set_friends(friends)
 	var limit := Time.get_ticks_msec() + 60000
 	while not _npcs().all(func(npc: Node) -> bool: return npc.get_alpha() == 1.0) and Time.get_ticks_msec() < limit:
-		crowd.advance(0.3)
+		crowd._turns_in = 0.0
+		crowd.advance(0.0)
 		await process_frame
 	_check("os %d estão no lugar deles, à vista" % count, _npcs().size() == count and _npcs().all(func(npc: Node) -> bool:
 			return npc.get_alpha() == 1.0 and place.holds(npc.global_position)))
@@ -127,7 +135,7 @@ func _walkers() -> Array:
 
 
 ## Dez minutos na vila, ou cinco na volta da praça.
-func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = false) -> void:
+func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = false) -> int:
 	print("\n== %s, %d quadros por segundo, %s ==" % ["na praça" if in_plaza else "na vila", fps,
 			"você andando de frente para eles" if you_walk else "você parado na mão direita"])
 	var minutes := MINUTES / 2.0 if in_plaza else MINUTES
@@ -290,6 +298,7 @@ func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = fals
 		_check("no máximo um precisou sumir para sair do lugar (%d)" % rescues, rescues <= 1)
 	else:
 		_check("ninguém precisou sumir para sair do lugar (%d)" % rescues, rescues == 0)
+	return rescues
 
 
 ## Todos os corpos à vista: [quem, onde, é robô, anda].
@@ -353,6 +362,19 @@ func _check_surrounded() -> void:
 	_check("reapareceu no lugar dele, fora da roda", not person.is_moving and person.npc.get_alpha() == 1.0
 			and _flat(person.walker.spot, middle) > 2.0)
 
+	# Com a rua aberta, quem chega aos 5 s preso troca de caminho já, e não aos 6.
+	var asked := 0
+	var changed := 0
+	for other: RefCounted in crowd._people.values():
+		if other.is_going() and other.berth != null and other.walker.act == FriendSteps.Act.WALKING and other.walker.left() > 15.0:
+			var route: FriendPlace.Route = other.walker._route
+			other.walker.stuck = crowd.GIVE_UP + 0.1
+			crowd._give_turns()
+			asked += 1
+			changed += 1 if other.walker._route != route else 0
+			other.walker.stuck = 0.0
+	_check("aos 5 s preso, ele tenta outro caminho (%d de %d trocaram)" % [changed, asked], asked > 0 and changed > 0)
+
 
 ## O passeio com mais gente em volta do que o crowd conhece.
 func _advance_with(extra: Array[FriendSteps.Someone], delta: float) -> void:
@@ -402,6 +424,41 @@ func _check_corners() -> void:
 					closest = minf(closest, _flat(walkers[a].spot, walkers[b].spot))
 		_check("%s: todos chegam (%.0f s, espera de até %.1f s, %.2f m)" % [what, time, worst, closest],
 				time < 40.0 and worst < 10.0 and closest >= CLOSEST)
+
+	# O NÓ DA PRAÇA: você plantado quase no meio da rua estreita, e dois de frente um para o outro ao
+	# seu lado, onde só passa um. Quem não tem a vez se vira e volta por onde veio, de frente para onde
+	# vai. (Que isso solta os dois, quem diz é a soma das rodadas da praça.)
+	for fps: float in [60.0, 4.0]:
+		var least := INF
+		var worst_side := 1.0
+		var nearest_two := INF
+		for late: float in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
+			var steps := FriendSteps.new()
+			var you := FriendSteps.Someone.new()
+			you.spot = Vector3(-0.2, 0, 0)
+			steps.around = [you]
+			var walkers: Array[FriendSteps.Walker] = []
+			for path: Array in [[Vector3(0, 0, -6), Vector3(0, 0, 6)], [Vector3(0, 0, 6 + late), Vector3(0, 0, -6)]]:
+				var walker := FriendSteps.Walker.new()
+				walker.rank = 1 - walkers.size()
+				steps.put(walker, Transform3D(Basis.IDENTITY, path[0]))
+				steps.go(walker, _straight(path[0], path[1], 1.2), Transform3D(Basis.IDENTITY, path[1]))
+				walkers.append(walker)
+				steps.around.append(walker)
+			var farthest := -INF
+			var went_back := 0.0
+			for i: int in int(20.0 * fps):
+				steps.advance(walkers, 1.0 / fps)
+				nearest_two = minf(nearest_two, _flat(walkers[0].spot, walkers[1].spot))
+				# O primeiro anda para +Z, e é ele quem não tem a vez.
+				farthest = maxf(farthest, walkers[0].spot.z)
+				went_back = maxf(went_back, farthest - walkers[0].spot.z)
+				if walkers[0].velocity.z < -0.3:
+					worst_side = minf(worst_side, walkers[0].velocity.normalized().dot(Vector3(sin(walkers[0].yaw), 0.0, cos(walkers[0].yaw))))
+			least = minf(least, went_back)
+		_check("no aperto ao seu lado, a %.0f quadros: quem não tem a vez volta (%.2f m) e abre espaço (%.2f m)" % [fps, least, nearest_two],
+				least > 0.6 and nearest_two >= CLOSEST)
+		_check("e volta de frente para onde vai, e não de costas (%.2f)" % worst_side, worst_side > 0.0)
 
 	# Um robô da equipe vem reto para cima dele, por três pontos da rua, e não desvia: ele sai.
 	var nearest := INF

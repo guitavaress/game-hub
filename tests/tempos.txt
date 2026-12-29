@@ -68,7 +68,7 @@ check_friend_sheet 90
 check_friend_trace 13
 check_friend_walk 92
 check_friend_walk_144 90
-check_friend_walk_praca 41
+check_friend_walk_praca 70
 check_friends_wall 12
 check_gallery 3
 check_gamepad 20

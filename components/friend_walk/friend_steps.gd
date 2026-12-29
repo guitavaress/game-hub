@@ -17,8 +17,8 @@ extends RefCounted
 ## QUEM CEDE:
 ##   - a equipe da luz (is_firm) não sabe desviar: todos saem da frente dela;
 ##   - quem vai atrás segue quem vai na frente;
-##   - dois que se cruzam: passa o de número (rank) menor. O número é fixo, então nunca há dois
-##     esperando um pelo outro;
+##   - dois que se cruzam: passa o de número (rank) menor. O número é fixo. Se
+##     os dois já estão colados e sem espaço, quem não tem a vez recua (_step_back);
 ##   - quem está parado no caminho (você, por exemplo) é contornado, por onde couber.
 ##
 ## NINGUÉM FICA PRESO. "stuck" conta há quanto tempo alguém quer andar e não sai de um círculo de
@@ -70,6 +70,10 @@ const BACK_PACE: float = 0.4
 const SIT_PACE: Vector2 = Vector2(0.14, 0.5)
 ## O círculo de quem está preso (m).
 const STUCK_ROOM: float = 1.0
+## Preso há este tanto (s), ele recua até tantos metros, para abrir passagem ou trocar de lado. Quem tem
+## a vez espera o dobro. O recuo cabe no círculo: a conta de quem está preso não recomeça.
+const YIELD: float = 2.0
+const RETREAT: float = 0.9
 
 
 ## QUEM OCUPA LUGAR: você, um robô, um amigo.
@@ -110,6 +114,8 @@ class Walker extends Someone:
 	var _look_in: float = 0.0
 	var _free: float = INF
 	var _threat: Someone
+	## Quanto ainda pode recuar desta vez (m).
+	var _retreat: float = RETREAT
 	var _speed: float = 0.0
 	var _turn_speed: float = 0.0
 	## A parada: o lugar, onde se chega a pé nela, a altura do assento e quanto já recuou (m).
@@ -164,6 +170,7 @@ func go(walker: Walker, route: FriendPlace.Route, goal: Transform3D, seat: float
 	walker._right = 0.0
 	walker._lane = FriendPlace.LANE
 	walker._choose_in = 0.0
+	walker._retreat = 0.0
 	walker._look_in = 0.0
 	walker._next_goal = goal
 	walker._next_seat = seat
@@ -308,6 +315,9 @@ func _walk(walker: Walker, delta: float) -> void:
 		_face(walker, atan2(way.x, way.z), delta)
 		return
 
+	if _step_back(walker, delta):
+		return
+
 	# Quão depressa: para no fim da rota, antes de quem está na frente e enquanto se vira.
 	var off := absf(wrapf(atan2(way.x, way.z) - walker.yaw, -PI, PI))
 	var wanted := 0.0 if walker.is_paused else walker.pace * (1.0 - smoothstep(FACING.x, FACING.y, off))
@@ -371,15 +381,49 @@ static func _reach(walker: Walker, walked: float, right: float, most: float) -> 
 	return move
 
 
+## DOIS CARA A CARA, ou um espremido contra quem está parado: sem espaço, nenhum passo para a frente
+## resolve. Quem não tem a vez se vira e volta por onde veio. true = é o que ele está fazendo.
+## Em 60 rodadas de 5 minutos na praça, os que precisaram sumir caíram de 36 para 4.
+func _step_back(walker: Walker, delta: float) -> bool:
+	if walker.is_paused or walker.stuck < YIELD:
+		walker._retreat = RETREAT
+	if walker._retreat <= 0.0 or walker.stuck < YIELD:
+		return false
+	if walker._retreat == RETREAT:  # ainda não saiu do lugar: só se houver alguém encostado
+		var other := _nearest(walker)
+		if other == null or _flat(walker.spot, other.spot) > TOUCH + other.girth + ROOM:
+			return false
+		if other is Walker and other.act == Act.WALKING and other.rank > walker.rank and walker.stuck < YIELD * 2.0:
+			return false
+	if walker._walked <= 0.1 or not _may(walker, walker._route.at(walker._walked - 0.1, walker._right).origin):
+		walker._retreat = 0.0  # não há mais para onde voltar
+		return false
+	var back := -walker._route.at(walker._walked, walker._right).basis.z
+	var off := absf(wrapf(atan2(back.x, back.z) - walker.yaw, -PI, PI))
+	var step := SIDE * (1.0 - smoothstep(FACING.x, FACING.y, off)) * delta
+	var before := walker.spot
+	walker._speed = 0.0
+	if _try(walker, walker._walked - step, walker._right, delta):
+		walker._retreat -= step
+	walker.velocity = (walker.spot - before) / delta
+	_face(walker, atan2(back.x, back.z), delta)
+	return true
+
+
+func _nearest(walker: Walker) -> Someone:
+	var nearest: Someone = null
+	for other: Someone in walker._near:
+		if nearest == null or _flat(walker.spot, other.spot) - other.girth < _flat(walker.spot, nearest.spot) - nearest.girth:
+			nearest = other
+	return nearest
+
+
 ## Nenhum passo coube, por causa de quem está mais perto. Se ele vai passar pelo lado em que já está,
 ## escorrega para longe do outro; se vai pelo lado oposto, precisa de espaço: um passo curto para trás.
 func _get_loose(walker: Walker, delta: float) -> void:
 	var tried := walker._speed > 0.0
 	walker._speed = 0.0
-	var nearest: Someone = null
-	for other: Someone in walker._near:
-		if nearest == null or _flat(walker.spot, other.spot) - other.girth < _flat(walker.spot, nearest.spot) - nearest.girth:
-			nearest = other
+	var nearest := _nearest(walker)
 	if nearest == null:
 		return
 	var here := walker._route.at(walker._walked, 0.0)

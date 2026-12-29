@@ -810,7 +810,7 @@ func _give_turns() -> void:
 		if person.npc.show_game_name != says_game:
 			person.npc.show_game_name = says_game
 		if person.is_going():
-			if person.walker.stuck > GIVE_UP and fmod(person.walker.stuck, TRY_AGAIN) < TURNS_EVERY * 1.5:
+			if person.walker.stuck > GIVE_UP and fmod(person.walker.stuck - GIVE_UP, TRY_AGAIN) < TURNS_EVERY * 1.5:
 				_change_mind(person)
 			if person.waits_turn:
 				waiting.append(person)
