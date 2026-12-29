@@ -5,8 +5,15 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Em andamento (desde 2026-12-27):** [Fase 27, Amigos vivos](plans/fase-27.md). Tem o [spec](plans/fase-27-spec.md).
-  - **Agora:** a 27.12, o acabamento e a medida, **pausada** em 2026-12-28 a seu pedido. Depois dela, só o fim da fase (27.13).
+- **Feita (2026-12-28):** [Fase 27, Amigos vivos](plans/fase-27.md), na `main` pelo PR #23, com o [Release 0.27.0](https://github.com/guitavaress/game-hub/releases/tag/v0.27.0). Tem o [spec](plans/fase-27-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-corpo).
+  - **O que muda:** não há mais hologramas. Os amigos têm corpo de verdade e passeiam pela vila e pela praça: andam, sentam, conversam em dupla e acenam para você.
+  - **A Steam no mundo:** quem abre um jogo vai até a porta dele, quem fica online aparece aos poucos e quem sai some.
+  - **O que se lê neles:** os retratos na porta mostram quem jogou ali há pouco. O E num amigo abre a ficha, com a conversa na Steam, a rota até a porta e o esconder.
+  - **Achar um amigo:** a foto dele no mapa e o nome na busca, com a faixa até ele.
+  - **Os robozinhos:** um varre a neve da vila, e o outro limpa os lampiões.
+  - **O vídeo de 30 segundos:** `C:\Projetos\game-hub-referencias\fase-27\release\amigos-30s.mp4`.
+  - **Espera você:** o teste manual, no fim do [plano](plans/fase-27.md#checklist-de-teste-manual-fim-da-fase), com uma noite jogando com amigos de verdade online.
+- **A próxima:** a Fase 28, [o centro](ROADMAP.md#14-o-centro). Ela começa por uma entrevista.
 - **Feita (2026-12-27):** [Fase 26, A vila do RPG](plans/fase-26.md), na `main` pelo PR #22, com o [Release 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0). Tem o [spec](plans/fase-26-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#a-vila).
   - **O que muda:** o RPG vira uma vila na neve, entre a praça e a montanha, com um portão, 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala. Três robozinhos lampiões trabalham na porta enquanto o jogo baixa.
   - **A conta inteira:** a vila mostra também os RPGs que não estão no disco. Os que não têm casa ficam na estante do salão do castelo.
@@ -14,8 +21,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **O vídeo de 30 segundos:** `C:\Projetos\game-hub-referencias\fase-26\release\vila-30s.mp4`.
   - **Espera você:** o teste manual, no fim do [plano](plans/fase-26.md#checklist-de-teste-manual-fim-da-fase), com uma noite jogando pela vila, e a pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
 - **O rumo novo (2026-12-27):** o mundo inteiro no nível da vila, e as pessoas de verdade por último. São seis fases, uma por vez, na [ROADMAP](ROADMAP.md#próximas-fases):
-  - **27, [amigos vivos](plans/fase-27.md): é a de agora, em andamento desde 2026-12-27.** Os amigos ganham corpo de verdade, passeiam pela vila e pela praça, e a porta mostra quem jogou ali há pouco. Tem o [spec](plans/fase-27-spec.md). As fotos que você viu: `C:\Projetos\game-hub-referencias\fase-27\holograma\`.
-  - **28, [o centro](ROADMAP.md#14-o-centro):** uma praça pequena e fechada, com um caminho para cada lugar.
+  - **27, [amigos vivos](plans/fase-27.md): feita em 2026-12-28.** Os amigos ganham corpo de verdade, passeiam pela vila e pela praça, e a porta mostra quem jogou ali há pouco.
+  - **28, [o centro](ROADMAP.md#14-o-centro): é a próxima.** Uma praça pequena e fechada, com um caminho para cada lugar.
   - **29, [galpões e telões](ROADMAP.md#15-galpões-e-telões):** Ação e Esportes, com uma arena no fim.
   - **30, [sobrados coloridos](ROADMAP.md#16-sobrados-coloridos):** Casual, Cartas e Outros, com a roda-gigante.
   - **31, [a cidade tomada pela mata](ROADMAP.md#17-a-cidade-tomada-pela-mata):** Aventura e Sobrevivência, com uma torre em ruínas.

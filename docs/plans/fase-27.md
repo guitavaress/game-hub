@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** eles passeiam, vão até a porta do jogo, têm a ficha, aparecem no mapa e na busca e conversam em dupla, e os dois robozinhos cuidam da vila (27.1 a 27.11). A 27.12 (o acabamento e a medida) está **pausada** desde 2026-12-28, a pedido do dono, com o código pela metade guardado na branch. Falta provar que a caminhada da cidade perde no máximo 5%. Depois dela, só o fim da fase (27.13).
+- **Agora:** está tudo pronto (27.1 a 27.12). A vila faz 153 FPS às 13h e 132 às 22h com 17 amigos, e a cidade está tão rápida quanto antes. Falta o fim da fase (27.13): a bateria, o merge e o Release 0.27.0.
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
@@ -175,7 +175,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Commit: `Fase 27.11: Os robozinhos que cuidam da vila`
 
 **Parte 4: o fim**
-- [ ] **27.12 O acabamento e a medida** (grande: visual e desempenho · Opus, worker · high · trilha A)
+- [x] **27.12 O acabamento e a medida** — `c9c29b0`, 2026-12-28 (grande: visual e desempenho · Opus, worker · high · trilha A)
   - Faz: as fotos de tudo, às 13h, às 17h30 e às 22h, nas três qualidades. A medida do "Pronto quando". Conserta o que as fotos mostrarem.
   - Se faltar FPS, os cortes vêm nesta ordem, um por vez e medidos: a sombra dos amigos a mais de 25 m; a pose de longe em metade dos quadros; 10 andando em vez de 12.
   - Skills: `performance-optimization`, `revisao-do-hub`.

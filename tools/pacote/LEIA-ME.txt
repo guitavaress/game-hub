@@ -131,9 +131,10 @@ O microfone começa sempre fechado. T abre e fecha, e a tela mostra
 
 AMIGOS (OPCIONAL)
 -----------------
-O hub pode mostrar os seus amigos da Steam em pessoa, na porta do jogo
-que eles estão jogando. Para isso ele precisa de uma chave da Steam (é de
-graça). O mural da casa mostra os passos, e o E no mural leva direto para o
+O hub pode mostrar os seus amigos da Steam em pessoa: eles passeiam pela
+vila e pela praça, e vão até a porta do jogo que abrem. Aperte E num amigo
+para ver a ficha dele, conversar na Steam ou escondê-lo do hub. Para isso o
+hub precisa de uma chave da Steam (é de graça). O mural da casa mostra os passos, e o E no mural leva direto para o
 lugar certo:
 1. Abra steamcommunity.com/dev/apikey e peça a sua chave. Em "domínio", pode
    escrever localhost.

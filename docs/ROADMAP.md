@@ -64,7 +64,7 @@ O segundo é o mais importante: se você não usa todo dia, ainda não é hora d
 | De | Para | Passa quando |
 |---|---|---|
 | A Fase 25 (feita) | A vila do RPG (feita) | feito em 2026-12-27 |
-| **Agora:** a vila do RPG está feita (Fase 26), e você joga por ela | O mundo no nível da vila (Fases 27 a 32) | já pode começar. Os seus 4 de 7 dias abrindo jogos pela vila correm junto |
+| A vila do RPG (feita) | O mundo no nível da vila (Fases 27 a 32) | **em andamento:** a 27 está feita (2026-12-28). Os seus 4 de 7 dias abrindo jogos pela vila correm junto |
 | **O mundo no nível da vila** | As pessoas de verdade | os quatro sinais de [Pronto para chamar as pessoas](#pronto-para-chamar-as-pessoas) |
 | **As pessoas de verdade** (a visita pela internet) | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
 
@@ -75,7 +75,7 @@ O segundo é o mais importante: se você não usa todo dia, ainda não é hora d
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
 | **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc--feita-na-fase-19), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo--feita-na-fase-26)); a seguir, o [centro](#14-o-centro) e mais quatro lugares |
-| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) na mesma rede, com voz, feita na Fase 21; a seguir, os [amigos vivos](#6-amigos-vivos), passeando pelo mundo. [Pela internet](#9-visitar-amigos-pela-internet) fica por último |
+| **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) na mesma rede, com voz, feita na Fase 21; os [amigos vivos](#6-amigos-vivos), passeando pela vila e pela praça, na Fase 27. [Pela internet](#9-visitar-amigos-pela-internet) fica por último |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
 
@@ -90,8 +90,8 @@ O hub deve dar a sensação de um jogo de VR, para que a passagem à VR de verda
 Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase começa** (o próximo livre, a partir de 26), com o plano aprovado em `plans/fase-N.md`.
 
 **A ordem de agora** (2026-12-27). A lista abaixo segue o número de cada item, e não a ordem:
-1. o [item 6](#6-amigos-vivos), os amigos vivos: **é a de agora**, a [Fase 27](plans/fase-27.md);
-2. o [item 14](#14-o-centro), o centro: Fase 28;
+1. o [item 6](#6-amigos-vivos), os amigos vivos: a [Fase 27](plans/fase-27.md), **feita em 2026-12-28**;
+2. o [item 14](#14-o-centro), o centro: Fase 28. **É a próxima**;
 3. o [item 15](#15-galpões-e-telões), os galpões e telões: Fase 29;
 4. o [item 16](#16-sobrados-coloridos), os sobrados coloridos: Fase 30;
 5. o [item 17](#17-a-cidade-tomada-pela-mata), a cidade tomada pela mata: Fase 31;
@@ -227,7 +227,9 @@ A foto continua como reserva na qualidade Leve e enquanto a cidade monta.
 As palavras (casa, prédio da casa, endereço, retrato e vidro) estão no [glossário](GLOSSARIO.md).
 
 ### 6. Amigos vivos
-**É a [Fase 27](plans/fase-27.md), com o plano escrito em 2026-12-27.** O tamanho é médio: o corpo já sabe andar, sentar, acenar e conversar com gestos, e a vila já tem caminho. Não depende de nada novo e não pede download.
+**Feita (2026-12-28):** é a [Fase 27](plans/fase-27.md), na `main` (PR #23), com o [Release 0.27.0](https://github.com/guitavaress/game-hub/releases/tag/v0.27.0). As decisões do plano valem mais do que a lista abaixo.
+
+**Falta só o que é do dono:** uma noite jogando com amigos de verdade online.
 
 **Objetivo:** o mundo deixa de estar vazio: os amigos da Steam passeiam pela vila e pela praça, e o que se lê neles é sempre verdade.
 
