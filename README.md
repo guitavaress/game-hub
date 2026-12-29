@@ -335,6 +335,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - O zumbido e o "plim" do elevador (`elevator_hum.wav` e `elevator_chime.wav`, Fase 23.3) são gerados por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), CC0.
 - O som da chuva (`rain_loop.wav`), junto com o resto dos sons gerados, também sai de [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py) (Fase 19.5), CC0. A chuva, os riscos, o respingo e o vidro molhado da janela são shaders e partículas feitos por código (nada baixado).
 - O vento, os passarinhos, o `metro_ride.wav` e o `city_bed.wav` (fundo da cidade) são gerados por [`assets/generated/make_sounds.py`](assets/generated/make_sounds.py), também CC0 (`assets/generated/LICENSE.txt`).
+- Os sons do centro (a água da fonte, a revoada, os arrulhos e o sino da torre, Fase 28.12) são gerados por [`tools/gerar_sons_centro.py`](tools/gerar_sons_centro.py), CC0. Nada baixado.
 
 ## Licença
 
