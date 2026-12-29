@@ -6,7 +6,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 
 ## Agora
 - **Em andamento:** [Fase 28, O centro](plans/fase-28.md). O plano foi aprovado em 2026-12-29. Tem o [spec](plans/fase-28-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-centro).
-  - **Agora:** a planta está pronta (28.1). A 28.3 (os bairros nas pontas) e a 28.9 (os pombos) em andamento; a 28.2 (as peças) espera só as fotos.
+  - **Agora:** a planta está pronta (28.1), e os bairros já moram nas pontas da estrela (28.3). A 28.4 (a faixa, o mapa e o metrô) em andamento. As peças, os pombos, o cachorro e os sons têm o código pronto. As fotos e as medidas esperam o PC livre.
   - **O que vai mudar:** a praça vira um centro pequeno de pedra e tijolo, com cinco arcos, um para cada lugar. A torre do loft vira a torre do relógio, e o vazio em volta vira campo e mata.
   - **A vida:** 12 amigos em volta da fonte, pombos, um cachorro e dois robozinhos.
   - **As fotos que você viu:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.

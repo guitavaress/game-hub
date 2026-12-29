@@ -8,7 +8,7 @@
 - **A sua casa:** a torre do loft vira a torre do relógio, ao sul. Da janela se vê a vila inteira e o castelo.
 - **A cidade antiga:** cada bairro espera na ponta do lugar que vai trocá-lo. O asfalto em volta vira campo e mata, e os letreiros do céu somem.
 - **A vida:** 12 amigos nos bancos e na beira da fonte, um bando de pombos, um cachorro e dois robozinhos.
-- **Agora:** a planta do centro está pronta (28.1). A 28.3 (os bairros nas pontas) e a 28.9 (os pombos) estão em andamento, e as peças (28.2) esperam só as fotos. Nada mudou na tela ainda.
+- **Agora:** a planta do centro (28.1) está pronta. Os bairros já moram nas pontas da estrela (28.3), com a praça antiga ainda no meio. A 28.4 (a faixa de luz, o mapa e o metrô) está em andamento. As peças (28.2), os pombos (28.9), o cachorro (28.10) e os sons (28.12) têm o código pronto. As fotos, os filmes e as medidas esperam o PC ficar livre.
 - **As fotos e os desenhos:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
