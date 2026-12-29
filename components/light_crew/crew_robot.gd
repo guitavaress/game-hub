@@ -56,6 +56,8 @@ const RISE_SECONDS: float = 0.45
 ## Até onde o pescoço gira (rad).
 const NECK: Vector2 = Vector2(0.6, 1.2)
 const BLOCKED_PATIENCE: float = 2.5
+## Até que parte da distância que ele quer dos outros um passo o leva: dali só o empurrão mexe nele.
+const CLOSEST: float = 0.8
 const TOSS_SECONDS: float = 0.95
 const TOSS_HEIGHT: float = 0.7
 const GESTURE_SECONDS: Dictionary[Gesture, float] = {Gesture.HOP: 0.62, Gesture.SPIN: 0.72, Gesture.WAVE: 1.6, Gesture.WOBBLE: 1.1,
@@ -505,17 +507,20 @@ func _advance_at_door(delta: float, avoid: PackedVector3Array) -> void:
 ## Vai em direção a "target", abrindo passagem para quem está perto.
 func _move_to(target: Vector3, speed: float, delta: float, avoid: PackedVector3Array) -> void:
 	var push := Vector3.ZERO
+	var walk := global_position.move_toward(target, speed * delta) - global_position
 	for other: Vector3 in avoid:
 		var away := Vector3(global_position.x - other.x, 0.0, global_position.z - other.z)
 		var gap := away.length()
 		if gap < other.y:
 			# Bem em cima dele: qualquer lado serve, menos ficar.
 			var side := away / gap if gap > 0.02 else Basis(Vector3.UP, _yaw).x
-			# Também um pouco de lado, para ele dar a volta em quem está no meio.
-			push += side.rotated(Vector3.UP, 0.8) * (other.y - gap)
+			# Também um pouco de lado, o do lugar aonde ele vai, para dar a volta em quem está no meio.
+			push += side.rotated(Vector3.UP, 0.8 if side.cross(target - global_position).y >= 0.0 else -0.8) * (other.y - gap)
+			# O passo para antes de encostar: correndo, ele venceria o empurrão.
+			walk -= side * minf(walk.dot(side) + maxf(gap - other.y * CLOSEST, 0.0), 0.0)
 	_push = push.length()
 	var before := global_position
-	var step := global_position.move_toward(target, speed * delta) + push * minf(delta * 12.0, 1.0)
+	var step := global_position + walk + push * minf(delta * 12.0, 1.0)
 	if not on_path:
 		var behind := limit.distance_to(step)
 		if behind < 0.0:

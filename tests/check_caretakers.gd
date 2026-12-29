@@ -3,7 +3,8 @@ extends SceneTree
 ##   tarefas    as que a vila publica: no chão livre, com caminho entre elas, em cidade de todo tamanho;
 ##   4, 60, 144a, 144b  dez minutos simulados a esta taxa de quadros, com amigos andando, a equipe da luz com
 ##              downloads, e você no caminho: ninguém se cruza, e ninguém fica preso;
-##   portas     a equipe da luz não encosta em quem está parado na porta em que trabalha;
+##   portas     a equipe da luz não encosta em quem está parado na porta em que trabalha, nem em você
+##              e no amigo com quem conversa ali;
 ##   espera     quem espera atrás de alguém parado não se encosta nele aos pouquinhos, a 60, 144 e 240;
 ##   festa      a luz que acende faz os dois comemorarem, e só a de perto;
 ##   voce       chegar perto, andar para cima dele, cercar;
@@ -352,11 +353,12 @@ func _others() -> Array[Array]:
 # --- A porta que baixa ---------------------------------------------------------------------------
 
 ## Quatro e seis amigos parados em cada porta da vila, e a equipe chega, trabalha, comemora e vai
-## embora. (Com seis, numa das casas, ao dar a volta ela raspa num caixote: a parede só vale com quatro.)
+## embora.
 func _check_doors() -> bool:
 	await _bring_friends(6)
 	for count: int in [4, 6]:
 		await _check_doors_with(count)
+	await _check_talk_at_doors()
 	return true
 
 
@@ -411,8 +413,57 @@ func _check_doors_with(count: int) -> void:
 			close.append("casa %d: %.2f m" % [number, nearest])
 	print("   %d amigos; o mais perto de cada um: " % count, tight.slice(0, count).map(func(gap: float) -> String: return "%.2f" % gap))
 	_check("em %d portas com %d amigos, a equipe não encosta em ninguém %s" % [number, count, close], number >= 15 and close.is_empty())
-	_check("  nem entra em parede, ao dar a volta %s" % [walls.slice(0, 5)], walls.is_empty() or count > 4)
+	_check("  nem entra em parede, ao dar a volta %s" % [walls.slice(0, 5)], walls.is_empty())
 	_check("  e trabalha, comemora e vai embora do mesmo jeito %s" % [undone], undone.is_empty())
+
+
+## Você conversa com um amigo parado na porta. A 1,2 m dele, entre os dois não cabe um robô, e a
+## equipe dá a volta nos dois; a 2 m, cabe. Na saída ela corre, porque outra casa espera por ela.
+func _check_talk_at_doors() -> void:
+	var houses: Array = village._houses.filter(func(house: Node3D) -> bool: return house.game != null)
+	var close: Array[String] = []
+	var stayed: Array[String] = []
+	var number := 0
+	var tight := INF
+	for friend: Node3D in _friends:
+		friend.pose(Transform3D(Basis.IDENTITY, Vector3(3000.0, 0.0, 0.0)))
+	for i: int in houses.size():
+		var id: int = houses[i].game.app_id
+		var next: int = houses[(i + 1) % houses.size()].game.app_id
+		await physics_frame
+		var side: float = [0.0, 0.8, -0.8][i % 3]  # de frente para ele, ou um pouco de lado
+		var spot: Vector3 = houses[i].portal.friend_spot_at(i % 4).origin
+		var you: Vector3 = spot + houses[i].portal.global_basis.z.normalized().rotated(Vector3.UP, side) * (1.2 if i % 2 == 0 else 2.0)
+		if Probe.solid_at(root.world_3d, you, 0.3) != "":
+			continue
+		number += 1
+		_friends[0].pose(Transform3D(Basis.IDENTITY, spot))
+		player.global_position = you
+		crew._vanish()
+		var nearest := INF
+		var left := false
+		for state: Array in [[watch.State.DOWNLOADING, 25.0], [watch.State.READY, 40.0]]:
+			fake.set_state(root, id, state[0], false)
+			if state[0] == watch.State.READY:
+				fake.set_state(root, next, watch.State.DOWNLOADING, false)
+			for frame: int in int(state[1] * 30.0):
+				crew.advance(1.0 / 30.0)
+				left = state[0] == watch.State.READY and frame > 30 and crew.get_portal() != houses[i].portal
+				if left:
+					break
+				for robot: Node3D in crew._robots:
+					if robot.visible and robot.buried < 1.0 and robot.climbed <= 0.0:
+						nearest = minf(nearest, minf(_flat(robot.global_position, spot), _flat(robot.global_position, you)))
+		fake.set_state(root, id, watch.State.NONE, false)
+		fake.set_state(root, next, watch.State.NONE, false)
+		tight = minf(tight, nearest)
+		if nearest < CLOSEST:
+			close.append("casa %d: %.2f m" % [i + 1, nearest])
+		if not left:
+			stayed.append("casa %d" % (i + 1))
+	crew._vanish()
+	_check("você conversa na porta, %d vezes: a equipe não encosta nos dois, nem correndo (%.2f m) %s" % [number, tight, close], number >= 20 and close.is_empty())
+	_check("  e vai embora do mesmo jeito %s" % [stayed], stayed.is_empty())
 
 
 # --- Quem espera ---------------------------------------------------------------------------------
