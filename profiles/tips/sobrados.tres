@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TipSpec" format=3]
+
+[ext_resource type="Script" path="res://profiles/tip_spec.gd" id="1_57ik1"]
+
+[resource]
+script = ExtResource("1_57ik1")
+id = "sobrados"
+display_name = "Sobrados"
+heading = 288.0
+categories = Array[String](["casual", "cartas", "outros"])
+arch = &"arch_sobrados"
