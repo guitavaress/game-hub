@@ -61,7 +61,7 @@ func _check_kit() -> void:
 		var mesh := VillageKit.mesh(piece)
 		for i: int in mesh.get_surface_count():
 			var material := mesh.surface_get_material(i)
-			var is_ours: bool = material is ShaderMaterial or material == VillageKit.iron_material()
+			var is_ours: bool = material is ShaderMaterial or material in [VillageKit.iron_material(), VillageKit.material(VillageKit.VINE_MATERIAL)]
 			if not is_ours and not String(piece).ends_with("_glass"):
 				foreign.append(piece)
 	_check("as %d peças usam os materiais do hub (fora: %s)" % [names.size(), foreign], names.size() > 30 and foreign.is_empty())

@@ -20,7 +20,10 @@ kit: https://quaternius.com, edição Standard, CC0. O que o script faz:
      respeita. São as faces com menos de THIN metros das peças de ripa fina
      (numa ripa de 2 cm, a neve vira um tracejado branco que pisca) e toda a
      madeira que fica abrigada, embaixo do beiral ou da sacada.
-  4. TEXTURAS: só as seis que o hub não tem (telha, pedra talhada e a madeira
+  4. A FOLHA DA HERA: no kit, ela é um recorte liso, todo do mesmo cinza. Aqui
+     ela ganha a nervura mais clara e um tom por folha (leaf_texture), e fica
+     com a transparência (WEBP). A cor verde é do VillageKit.
+  5. TEXTURAS: só as seis que o hub não tem (telha, pedra talhada e a madeira
      entalhada), reduzidas, em JPG. A madeira vai em cinza: a cor vem
      da Wood049 do hub, e do kit fica só o claro e escuro do entalhe.
      O relevo sai de "Normals Godot-Unity": o da pasta glTF tem o verde
@@ -58,6 +61,16 @@ PIECES = [
     "Roof_Front_Brick4", "Roof_Front_Brick6", "Roof_Front_Brick8", "Prop_Chimney",
     # As miudezas da rua.
     "Prop_Crate", "Prop_Wagon",
+    # O CENTRO (Fase 28.2; quem usa é o CenterKit). Sempre no fim: a vila não muda.
+    # As janelas e portas de lá, e a mansarda.
+    "Wall_UnevenBrick_Window_Wide_Flat", "Wall_UnevenBrick_Door_Flat", "DoorFrame_Flat_Brick",
+    "Wall_Plaster_Window_Wide_Round", "Wall_Plaster_Window_Thin_Round",
+    "Door_1_Round", "Door_2_Round", "WindowShutters_Thin_Round_Open", "Roof_Dormer_RoundTile",
+    # Os telhados que faltavam: o fundo da casa vem primeiro, com o beiral para a praça.
+    "Roof_RoundTiles_4x4", "Roof_RoundTiles_6x4", "Roof_RoundTiles_8x8", "Prop_Chimney2",
+    # A grade de ferro e a hera.
+    "Prop_MetalFence_Simple", "Prop_MetalFence_Ornament",
+    "Prop_Vine1", "Prop_Vine2", "Prop_Vine4", "Prop_Vine5", "Prop_Vine6", "Prop_Vine9",
 ]
 # As peças que perdem a neve nas faces finas, e o que é "fina" (m).
 THIN_PIECES = ("Window", "Door_", "DoorFrame_Flat", "Balcony")
@@ -79,6 +92,7 @@ TEXTURES = [
     ("Textures/Normals Godot-Unity/T_WoodTrim_Normal.png", "wood_trim_normal.jpg", False, 1024),
 ]
 JPG_QUALITY = 88
+LEAF = ("Textures/T_VineLeaf.png", "vine_leaf.webp")
 
 COMPONENT = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -191,6 +205,58 @@ def add_piece(glb, folder, name):
         glb.add(f"{name}_glass", glass)
 
 
+def leaf_texture(source):
+    """A folha da hera com nervura e um tom por folha, em cinza, com a transparência."""
+    alpha = np.asarray(Image.open(source).convert("RGBA"))[:, :, 3]
+    solid = alpha > 127
+    shade = np.zeros(alpha.shape, "f4")
+    left = solid.copy()
+    order = 0
+    ys, xs = np.mgrid[0:alpha.shape[0], 0:alpha.shape[1]]
+    while left.any():
+        # Uma folha por vez: cresce a partir de um ponto até não haver mais vizinho.
+        y, x = np.argwhere(left)[0]
+        leaf = np.zeros_like(solid)
+        leaf[y, x] = True
+        while True:
+            grown = leaf.copy()
+            grown[1:] |= leaf[:-1]
+            grown[:-1] |= leaf[1:]
+            grown[:, 1:] |= leaf[:, :-1]
+            grown[:, :-1] |= leaf[:, 1:]
+            grown &= solid
+            if (grown == leaf).all():
+                break
+            leaf = grown
+        left &= ~leaf
+        points = np.argwhere(leaf)
+        # A nervura do meio é o eixo em que a folha é espelhada: do talo (o alto) à ponta.
+        tip = points[points[:, 0].argmax()]
+        stem = points[points[:, 0] < points[:, 0].min() + 0.35 * np.ptp(points[:, 0])].mean(0)
+        axis = (tip - stem) / max(np.linalg.norm(tip - stem), 1.0)
+        along = (ys - stem[0]) * axis[0] + (xs - stem[1]) * axis[1]
+        across = np.abs((ys - stem[0]) * axis[1] - (xs - stem[1]) * axis[0])
+        side = np.abs((along - across * 0.8) % 17.0 - 8.5)  # as nervuras dos lados, em V
+        vein = 0.30 * np.exp(-((across / 1.8) ** 2)) + 0.10 * np.exp(-((side / 1.6) ** 2))
+        fold = 0.10 * np.clip(across / 40.0, 0.0, 1.0)  # a borda dobra para a luz
+        tone = 0.58 + 0.26 * ((order * 0.618) % 1.0)
+        order += 1
+        shade[leaf] = (tone + vein + fold)[leaf]
+    # A cor vaza para fora do recorte: sem isso, de longe a borda sai preta.
+    known = solid.copy()
+    for _ in range(24):
+        total, count = np.zeros_like(shade), np.zeros_like(shade)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            total += np.roll(np.where(known, shade, 0.0), (dy, dx), (0, 1))
+            count += np.roll(known, (dy, dx), (0, 1))
+        new = ~known & (count > 0)
+        shade[new] = total[new] / count[new]
+        known |= new
+    shade[~known] = 0.7
+    gray = (np.clip(shade, 0.0, 1.0) * 255).astype("u1")
+    return Image.fromarray(np.dstack([gray, gray, gray, alpha]), "RGBA")
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -204,6 +270,7 @@ def main():
         image = Image.open(kit / source).convert("L" if gray else "RGB")
         image = image.resize((size, size), Image.LANCZOS)
         image.save(OUT / target, quality=JPG_QUALITY, optimize=True, subsampling=0)
+    leaf_texture(kit / LEAF[0]).save(OUT / LEAF[1], quality=90, method=6, exact=True)
     for path in sorted(OUT.iterdir()):
         print(f"{path.stat().st_size / 1024:8.0f} KB  {path.name}")
 

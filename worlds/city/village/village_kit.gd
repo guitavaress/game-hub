@@ -57,6 +57,9 @@ const MATERIALS: Dictionary[String, Dictionary] = {
 	"MI_Plaster": {"hub": "Concrete034", "tint": Color(1.0, 0.93, 0.80), "snow": 0.0, "rough": 0.95, "house": 1.0},
 }
 const IRON_MATERIAL: String = "MI_MetalOrnaments"
+## A hera (28.2): o recorte da folha é do kit; a nervura e o tom de cada folha, do nosso script.
+const VINE_MATERIAL: String = "MI_Vine"
+const VINE_TINT: Color = Color(0.36, 0.47, 0.18)
 
 static var _meshes: Dictionary[StringName, Mesh] = {}
 static var _materials: Dictionary[String, Material] = {}
@@ -88,8 +91,29 @@ static func piece_names() -> Array[StringName]:
 ## Um material do kit, pelo nome ("MI_WoodTrim"...).
 static func material(name: String) -> Material:
 	if not _materials.has(name):
-		_materials[name] = iron_material() if name == IRON_MATERIAL else _snow_material(MATERIALS[name])
+		match name:
+			IRON_MATERIAL: _materials[name] = iron_material()
+			VINE_MATERIAL: _materials[name] = leaf_material(VINE_TINT)
+			_: _materials[name] = _snow_material(MATERIALS[name])
 	return _materials[name]
+
+
+## A folhagem de cartões com a folha da hera: recortada, dos dois lados, e clara contra a luz.
+## "vertex_tone": a cor do vértice é o verde de cada folha (as peças do Blender). No kit ela é a
+## máscara da neve, e não entra.
+static func leaf_material(tint: Color, vertex_tone: bool = false) -> StandardMaterial3D:
+	var leaf := StandardMaterial3D.new()
+	leaf.albedo_texture = load(FOLDER + "vine_leaf.webp")
+	leaf.albedo_color = tint
+	leaf.vertex_color_use_as_albedo = vertex_tone
+	leaf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	leaf.alpha_scissor_threshold = 0.4
+	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaf.roughness = 0.75
+	leaf.backlight_enabled = true
+	leaf.backlight = Color(0.16, 0.20, 0.07)
+	leaf.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return leaf
 
 
 ## O ferro das ferragens, do braço da tabuleta e do lampião.
@@ -121,7 +145,7 @@ static func _load_pieces() -> void:
 		var piece := node.mesh
 		for i: int in piece.get_surface_count():
 			var kit_name := piece.surface_get_material(i).resource_name
-			if MATERIALS.has(kit_name) or kit_name == IRON_MATERIAL:
+			if MATERIALS.has(kit_name) or kit_name in [IRON_MATERIAL, VINE_MATERIAL]:
 				piece.surface_set_material(i, material(kit_name))
 		_meshes[StringName(node.name)] = piece
 	scene.free()
