@@ -91,7 +91,7 @@ Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase come�
 
 **A ordem de agora** (2026-12-27). A lista abaixo segue o número de cada item, e não a ordem:
 1. o [item 6](#6-amigos-vivos), os amigos vivos: a [Fase 27](plans/fase-27.md), **feita em 2026-12-28**;
-2. o [item 14](#14-o-centro), o centro: Fase 28. **É a próxima**;
+2. o [item 14](#14-o-centro), o centro: **é a de agora**, a [Fase 28](plans/fase-28.md);
 3. o [item 15](#15-galpões-e-telões), os galpões e telões: Fase 29;
 4. o [item 16](#16-sobrados-coloridos), os sobrados coloridos: Fase 30;
 5. o [item 17](#17-a-cidade-tomada-pela-mata), a cidade tomada pela mata: Fase 31;
@@ -401,25 +401,27 @@ O que a fase tem de resolver (o plano decide):
 **Falta só o que é do dono:** uma noite jogando pela vila e, depois, jogos abertos por ela em 4 de 7 dias.
 
 ### 14. O centro
-**Será a Fase 28.** O tamanho é grande: muda a planta do mundo. Depende do [item 6](#6-amigos-vivos), que diz do que os amigos precisam para andar e sentar.
+**É a [Fase 28](plans/fase-28.md), com o plano escrito em 2026-12-29.** O tamanho é grande: muda a planta do mundo. Depende do [item 6](#6-amigos-vivos), que diz do que os amigos precisam para andar e sentar.
 
 **Objetivo:** a primeira coisa que se vê passa na régua da vila: a praça vira um centro pequeno e fechado, de onde sai um caminho para cada lugar.
 
 **O que você vai ver:**
 - **uma praça aconchegante:** fachadas baixas em volta, fonte, bancos, árvores e lampiões, sem asfalto e sem letreiro no céu;
-- **cinco saídas, como as pontas de uma estrela:** a vila ao norte e as outras quatro com a direção já reservada;
+- **cinco pontas, como uma estrela:** a vila ao norte e, no sentido do relógio, a mata, os galpões, as torres e os sobrados. Cada saída tem um arco com o material do lugar;
 - **os amigos** em volta da fonte, sentados e conversando;
-- **bichos** e robozinhos;
-- **a sua casa:** a torre do loft faz parte das fachadas, e os cantos do loft ficam menos escuros à noite.
+- **bichos** e robozinhos: um bando de pombos, um cachorro, um robozinho que varre e outro que joga milho;
+- **a sua casa:** a torre do loft vira a torre do relógio, de pedra, de frente para o castelo, e os cantos do loft ficam menos escuros à noite.
 
-**Decidido pelo dono em 2026-12-27:** o centro é refeito, e o metrô continua como atalho. Os bairros antigos ficam entre as pontas até a vez deles.
+**Decidido pelo dono em 2026-12-27:** o centro é refeito, e o metrô continua como atalho.
 
-**O que a fase tem de resolver (o plano decide):**
-- **a planta em estrela:** hoje só o norte tem lugar reservado. O mapa, o minimapa, a rota, a busca, o metrô e a volta do jogo na mesma porta precisam conhecer as cinco direções;
-- **o vazio em volta:** de cima e das pontas, não se vê mais o quadrado cinza;
-- **os bichos:** pedem modelos novos. O nome, a origem, o tamanho e a licença vêm no plano, para o seu sim.
+**Decidido pelo dono em 2026-12-29:** cada bairro antigo espera **na ponta do lugar que vai trocá-lo** (antes, ficariam entre as pontas). As pontas não mudam mais de posição. As outras escolhas estão no [plano](plans/fase-28.md#decisões-tomadas-durante-a-fase).
 
-**Pronto quando:** com só 10 jogos instalados, o centro parece completo de dia e de noite; dele se vê o caminho da vila; um lugar novo entra na sua ponta sem mudar os outros de posição; e a meta de desempenho vale.
+**O que a fase resolve:**
+- **a planta em estrela:** hoje só o norte tem lugar reservado. O mapa, o minimapa, a rota, a busca, o metrô e a volta do jogo na mesma porta passam a conhecer as cinco direções;
+- **o vazio em volta:** o quadrado cinza vira campo, colinas e mata;
+- **os bichos:** o pombo é feito no Blender, e o cachorro é um modelo CC0, já aprovado pelo dono.
+
+**Pronto quando:** com só 10 jogos instalados, o centro parece completo de dia e de noite; dele se vê o caminho da vila; um lugar novo entra na sua ponta sem mudar os outros de posição; e a meta de desempenho vale. A lista inteira está no [plano](plans/fase-28.md#pronto-quando).
 
 ### 15. Galpões e telões
 **Será a Fase 29.** O tamanho é grande: é o maior lugar, e dele sai o molde dos seguintes. Depende do [item 14](#14-o-centro), que reserva a direção.
