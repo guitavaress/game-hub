@@ -23,6 +23,7 @@ var _route_signals := 0
 const COUNT: int = 196
 ## Um jogo que não está em nenhuma biblioteca de teste.
 const NOT_INSTALLED_ID: int = 999999001
+const Pins := preload("res://tests/friend_pins.gd")
 
 
 func _initialize() -> void:
@@ -31,6 +32,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	load("res://tests/quiet_friends.gd").install(root)
 	print("== biblioteca de verdade ==")
 	var city: Node = await _new_city()
 	await _check_map(city, true)
@@ -55,6 +57,7 @@ func _run() -> void:
 	city = await _new_city()
 	await _check_map(city, false)
 	_check_growth(city, without_hours)
+	await _check_friends(city)
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
@@ -352,6 +355,47 @@ func _places(games: Array) -> Dictionary:
 		if not games.any(func(game) -> bool: return game.app_id == app_id):
 			result.erase(app_id)  # as portas de quem é para instalar
 	return result
+
+
+## Os amigos na planta (27.10): quem, onde e em que palavras; segue quem anda; o escondido e
+## quem saiu não vêm.
+func _check_friends(city: Node) -> void:
+	print("\n== os amigos na planta ==")
+	var map = get_nodes_in_group("world_map")[0]
+	var crowd := get_first_node_in_group("friend_crowd")
+	var portal: Node3D = get_nodes_in_group("game_portal").filter(
+			func(node: Node) -> bool: return node.app_id > 0 and not city.get_node("RouteGuide").village.holds(node.global_position))[0]
+	var app := root.get_node("AppConfig")
+	var hidden_before = app._config.get_value("steam", "hidden_friends", "")
+	app._config.set_value("steam", "hidden_friends", Pins.id(4))
+	await Pins.set_friends(self, [Pins.friend(1), Pins.friend(2), Pins.friend(3, portal.app_id), Pins.friend(4)], [2])
+	var by_id := func() -> Dictionary:
+		var found := {}
+		for entry: Dictionary in map.get_map_data()["friends"]:
+			found[entry["id"]] = entry
+		return found
+	var now: Dictionary = by_id.call()
+	_check("três na planta: o escondido não vem", now.size() == 3 and not now.has(Pins.id(4)))
+	_check("o lugar de cada um: \"%s\", \"%s\", \"%s\"" % [now[Pins.id(1)]["where"], now[Pins.id(2)]["where"], now[Pins.id(3)]["where"]],
+			now[Pins.id(1)]["where"] == "na praça" and now[Pins.id(2)]["where"] == "na vila"
+			and now[Pins.id(3)]["where"] == "na porta de %s" % portal.get_game_name())
+	_check("no largo antes do portão também é \"na vila\"",
+			map._where_name(Vector3(0.0, 0.0, VillagePlan.PATH_START_Z - 2.0)) == "na vila")
+	_check("só quem está na porta leva a porta", now[Pins.id(1)]["door"].is_empty() and now[Pins.id(2)]["door"].is_empty()
+			and now[Pins.id(3)]["door"]["door"].origin.is_equal_approx(portal.global_position))
+	var exact := true
+	for id: String in now:
+		var spot: Vector3 = crowd.where_is(id)
+		exact = exact and now[id]["spot"].is_equal_approx(spot) and now[id]["pos"].is_equal_approx(Vector2(spot.x, spot.z))
+	_check("o ponto é onde o corpo está", exact)
+	var from: Vector2 = now[Pins.id(1)]["pos"]
+	var walked: bool = await Pins.until_he_moves(self, Pins.id(1))
+	var after: Vector2 = by_id.call()[Pins.id(1)]["pos"]
+	_check("e segue quem anda (%.1f m)" % from.distance_to(after), walked and from.distance_to(after) > 1.0)
+	await Pins.set_friends(self, [Pins.friend(1)])
+	_check("quem saiu não fica na planta", by_id.call().keys() == [Pins.id(1)])
+	await Pins.set_friends(self, [])
+	app._config.set_value("steam", "hidden_friends", hidden_before)
 
 
 ## Quantas zonas (dentro da mureta) cada bairro tem no mapa de agora.

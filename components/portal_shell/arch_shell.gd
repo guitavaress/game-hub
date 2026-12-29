@@ -133,6 +133,12 @@ func portal_look_size() -> Vector3:
 	return Vector3(OPENING.x + 2.0 * PILLAR_WIDTH, OPENING.y + LINTEL_HEIGHT, 1.0)
 
 
+## O rastro vai na frente do pilar da esquerda, na metade junto do vão: na outra, o segundo
+## amigo que joga ficaria na frente dele.
+func portal_trace() -> AABB:
+	return AABB(Vector3(-(OPENING.x + PILLAR_WIDTH) / 2.0, 0.9, 0.0), Vector3(PILLAR_WIDTH / 2.0, 1.45, 0.05))
+
+
 ## 0 = dia, 1 = noite: o néon fica mais forte à noite.
 func set_night(night: float) -> void:
 	_night = clampf(night, 0.0, 1.0)

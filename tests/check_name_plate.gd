@@ -87,7 +87,7 @@ func _check_content() -> void:
 
 ## O FriendNpc: a foto que chega pelo sinal e a opção desligada.
 func _check_friend() -> void:
-	print("\n== no holograma ==")
+	print("\n== no amigo ==")
 	var friend := SteamFriend.new()
 	friend.steam_id = "76561190000000077"
 	friend.name = "Caio"

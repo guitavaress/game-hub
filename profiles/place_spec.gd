@@ -19,6 +19,16 @@ extends Resource
 ## A luz que fica na porta das casas. Por enquanto só existe "lampiao".
 @export var lantern: String = "lampiao"
 
+@export_group("Quem passeia aqui")
+## Os bancos de dois lugares na beira do caminho, um por trecho dele, perto de um lampião.
+@export var bench_count: int = 6
+## Os lugares de onde se olha o castelo.
+@export var view_count: int = 4
+## Os cantos em que dois amigos conversam.
+@export var pair_count: int = 4
+## Os lugares para uma pessoa ficar em pé, além dos dois da lareira do castelo.
+@export var stand_count: int = 26
+
 @export_group("A montanha atrás do lugar")
 ## Do fim do lugar até onde a montanha acaba (m). Ela recua junto quando a cidade
 ## cresce, em vez de sumir: o raio do TerrainSpec vale para quem mora na grade.

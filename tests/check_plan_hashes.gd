@@ -8,6 +8,9 @@ extends SceneTree
 const EXCECOES := {
 	"c8ca17e": "spike da voz (21.7), nunca juntada; a branch spike-voz foi apagada em 2026-12-14",
 	"5c9e6c0": "protótipo descartável da 24.4: só existe na branch local prototipo/fase-24, que nunca entra na main",
+	"d545a3d": "spike da mesa (14.24), descartável; a branch spike-14.24 já não existe",
+	"c896258": "protótipo descartável da 23.1: só existe na branch local prototipo/fase-23, que nunca entra na main",
+	"e1220c9": "protótipo descartável da 25.12: só existe na branch local prototipo/fase-25, que nunca entra na main",
 }
 
 var failures := 0

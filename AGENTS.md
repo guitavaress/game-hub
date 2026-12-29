@@ -1,9 +1,9 @@
 # Game Hub — instruções para agentes
 
-Um launcher em forma de mundo 3D em primeira pessoa, inspirado no PlayStation Home. Cada jogo da Steam é um prédio, e os prédios formam bairros por categoria. Entrar na porta abre o jogo, e o hub volta na mesma porta quando ele fecha. Os amigos aparecem como hologramas na porta do jogo que estão jogando.
+Um launcher em forma de mundo 3D em primeira pessoa, inspirado no PlayStation Home. Cada jogo da Steam é um prédio, e os prédios formam bairros por categoria. Entrar na porta abre o jogo, e o hub volta na mesma porta quando ele fecha. Os amigos aparecem em pessoa na porta do jogo que estão jogando.
 **Norte:** um launcher e um lugar para encontrar os amigos. O hub já é rápido; **o que falta é o "uau"**, e o dono quer ver mudança visível com frequência. A biblioteca decide o mundo, e **sistemas e cenário ficam separados**.
 
-**Sessão orquestradora.** No Orca, a sessão do coordenador planeja e **dispara os workers ela mesma** pelo CLI `orca`, inclusive as subetapas grandes do Opus: a "sessão nova" é o worker. Ela termina cada entrega dizendo qual é a próxima subetapa e espera o "pode disparar" do dono, a menos que ele já tenha aprovado o lote inteiro; com o ok, dispara, nomeia a aba e acompanha até o merge.
+**Sessão orquestradora.** No Orca, a sessão do coordenador planeja e **dispara os workers ela mesma** pelo CLI `orca`, inclusive as subetapas grandes do Opus: a "sessão nova" é o worker. **Com a variável `ORCA_CLI_COMMAND` preenchida, todo trabalho delegado vai para um worker, também onde o hábito seria um subagente,** com o modelo e o esforço da tabela do [docs/FLUXO.md](docs/FLUXO.md). Ela termina cada entrega dizendo qual é a próxima subetapa e espera o "pode disparar" do dono, a menos que ele já tenha aprovado o lote inteiro; com o ok, dispara, nomeia a aba e acompanha até o merge.
 
 ## Onde ler, e quando
 - **Para planejar ou retomar uma fase:** [docs/plans/README.md](docs/plans/README.md) e o `docs/plans/fase-N.md`. Um item só: `bash tools/plano_item.sh <id>`.
@@ -28,7 +28,7 @@ Um launcher em forma de mundo 3D em primeira pessoa, inspirado no PlayStation Ho
 ## As pastas de cima
 ```
 autoload/     sistemas globais (Steam, jogos, amigos, config); platform/ é o único lugar com código de SO
-components/   peças reutilizáveis em qualquer mundo (portal do jogo, holograma, avatar, telas 3D)
+components/   peças reutilizáveis em qualquer mundo (portal do jogo, amigo, avatar, telas 3D)
 worlds/       os mundos: city/ (cidade, bairros, metrô) e home/ (a casa)
 profiles/     os dados dos mundos em .tres (bairros, casa, avatar, biomas)
 player/ ui/   o jogador (1ª e 3ª pessoa) e a interface, com o tema único (ui/hub_theme.gd)
@@ -62,13 +62,14 @@ O gancho `.githooks/pre-commit` recusa sozinho: autor fora do e-mail noreply, `c
 
 ## Fluxo de uma fase
 1. **Plano primeiro**, no modo plano e pelo roteiro ["Como uma fase começa"](docs/plans/README.md#como-uma-fase-começa), aprovado pelo dono e registrado em `docs/plans/fase-N.md`. Uma branch por fase (`fase-N`), subetapas numeradas, um commit por subetapa, e o dono aprova uma a uma.
-2. **O tamanho decide a cerimônia.** **Grande** (geometria, shader, compositor, dado salvo como `config.cfg`/`.tres`/cache, contrato entre sistemas, integração difícil): bateria completa, captura se for visual e revisão de risco se for de risco. **Pequena:** só os testes do que mudou e uma captura se algo visível mudou. **Só de docs:** sem bateria.
+2. **O tamanho decide a cerimônia.** **Grande** (geometria, shader, compositor, dado salvo como `config.cfg`/`.tres`/cache, contrato entre sistemas, integração difícil): os testes de tudo o que a mudança alcança, captura se for visual e revisão de risco se for de risco. **Pequena:** só os testes do que mudou e uma captura se algo visível mudou. **Só de docs:** sem bateria.
 3. **Volte ao modo plano** diante de uma decisão de arquitetura que o plano não previa, ou do mesmo erro duas vezes seguidas.
 4. **Ao fim de cada subetapa:** `bash tools/marcar_subetapa.sh docs/plans/fase-N.md <id>` e as mudanças em `docs/ROADMAP.md` e `docs/Início.md`, no mesmo commit ou num "Docs:" logo depois. Ideia nova vai para `docs/ideias/`.
 5. **Ao fim da fase:** README e ROADMAP atualizados; o merge na `main` espera o dono pedir (a frase do merge no `/goal` dele já é o pedido). A entrega traz o texto de abertura da próxima fase, preenchido.
 
 ## Testes
-- **Bateria completa:** `bash tests/run_tests.sh`, até `RESULTADO GERAL: TUDO OK`. Roda na subetapa grande, antes de cada merge e no fim da fase. Na pequena: `bash tests/run_tests.sh check_<a> check_<b>`. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.
+- **Bateria completa:** roda **no GitHub**, sozinha, no pull request para a `main`, em uns 10 minutos. Vale o job **resultado**, com `RESULTADO GERAL: TUDO OK`; a `--matriz` entra junto quando a mudança pede ([tests/README.md](tests/README.md#a-bateria-no-github)). **Uma vez, no fim da fase**, e de novo só se o código mudar.
+- **No PC, no meio da fase** (subetapa grande, pequena e ao juntar trilhas): `bash tests/run_tests.sh check_<a> check_<b>`, com os testes do que mudou. Sem argumentos, ele roda a bateria inteira aqui, para quando o GitHub estiver fora do ar. No PowerShell, chame `& 'C:\Program Files\Git\bin\bash.exe'`: o `bash` do PATH pode ser o WSL.
 - A bateria já usa uma Steam de teste (E.9) e um `user://` só dela (E.4). O `--biblioteca-real` serve para quando a mudança mexe na própria leitura da Steam.
 - Recurso novo ganha um `tests/check_<nome>.gd`.
 - Bateria com falha: a triagem `python tools/jev/triar_falhas.py <saída>` (skill `triagem-falhas`) roda de novo só o que falhou e diz a causa. É opcional, só código, e o log inteiro continua sendo lido.
@@ -88,7 +89,7 @@ O gancho `.githooks/pre-commit` recusa sozinho: autor fora do e-mail noreply, `c
 - **Antes de basear uma fase num projeto aberto,** conte os commits de código por ano (a data de push engana).
 
 ## Definição de pronto
-1. Os testes do tamanho passaram (bateria completa na grande, os do que mudou na pequena), e recurso novo tem o seu `check_<nome>.gd`.
+1. Os testes do que mudou passaram (a bateria completa fica para antes do merge na `main`), e recurso novo tem o seu `check_<nome>.gd`.
 2. As regras de arquitetura continuam valendo.
 3. A mudança visual foi conferida por captura, fora do repositório.
 4. O dono recebeu o resumo (começando pelo que ele vai ver) e o checklist de teste manual.

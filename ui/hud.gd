@@ -60,6 +60,7 @@ var _look_label: Label
 var _look_title: Label
 var _look_detail: Label
 var _look_friends: Label
+var _look_trace: Label
 var _look_action: Label
 ## A dica como veio do alvo, com os marcadores ({interact}), para refazer o
 ## texto quando o jogador troca de aparelho.
@@ -132,7 +133,13 @@ func _ready() -> void:
 ## opcionais menos "title"): label, label_color, title, detail, friends, accent.
 func set_look_info(info: Dictionary) -> void:
 	var title: String = info.get("title", "")
-	if not title.is_empty() and title != _look_title.text:
+	if title.is_empty():
+		# O cartão some com o texto que tinha: sem ele, o painel encolhia numa caixinha vazia.
+		_show_look_card(false)
+		_crosshair_ring.visible = false
+		_crosshair_dot.visible = true
+		return
+	if not _look_shown or title != _look_title.text:
 		_click.play()  # o alvo mudou
 	_look_title.text = title
 	_set_line(_look_label, str(info.get("label", "")))
@@ -144,14 +151,16 @@ func set_look_info(info: Dictionary) -> void:
 	_set_line(_look_detail, str(info.get("detail", "")))
 	var friends := str(info.get("friends", ""))
 	_set_line(_look_friends, "●  " + friends if not friends.is_empty() else "")
+	# Quem jogou há pouco: sem a bolinha, que quer dizer "agora".
+	_set_line(_look_trace, str(info.get("trace", "")))
 	# Dica de interação ("Segure {interact} para jogar"), só nos alvos que
 	# respondem ao E. O marcador vira a tecla do aparelho de agora.
 	_look_action_raw = str(info.get("action", ""))
 	_set_line(_look_action, InputDevice.fill(_look_action_raw))
-	_show_look_card(not title.is_empty())
+	_show_look_card(true)
 
 	# Mira: anel na cor do alvo (se ele tiver uma), senão o pontinho.
-	var has_accent := info.has("accent") and not title.is_empty()
+	var has_accent := info.has("accent")
 	_crosshair_ring.visible = has_accent
 	_crosshair_dot.visible = not has_accent
 	if has_accent:
@@ -167,13 +176,17 @@ func set_look_text(text: String) -> void:
 			{"title": parts[0], "detail": parts[1] if parts.size() > 1 else ""})
 
 
-## As linhas extras do cartão (rótulo do bairro e amigos) sobre o que se olha.
 func get_look_action() -> String:
-	return _look_action.text
+	return _look_action.text if _look_shown else ""
 
 
+func get_look_trace() -> String:
+	return _look_trace.text if _look_shown else ""
+
+
+## As linhas extras do cartão (rótulo do bairro e amigos) sobre o que se olha.
 func get_look_extras() -> PackedStringArray:
-	return PackedStringArray([_look_label.text, _look_friends.text])
+	return PackedStringArray([_look_label.text, _look_friends.text] if _look_shown else ["", ""])
 
 
 func is_crosshair_ring() -> bool:
@@ -495,6 +508,8 @@ func _build_look_card() -> void:
 	column.add_child(_look_detail)
 	_look_friends = _make_label(&"HubStatusOk")
 	column.add_child(_look_friends)
+	_look_trace = _make_label(&"HubBodyLight")
+	column.add_child(_look_trace)
 	_look_action = _make_label(&"HubValue")
 	column.add_child(_look_action)
 

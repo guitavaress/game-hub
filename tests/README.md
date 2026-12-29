@@ -20,7 +20,7 @@ Primeiro o script importa o projeto (erro de script para tudo). Depois roda cada
 
 **O compositor (Rust, só Linux):** na bateria inteira, depois dos testes da Godot, roda o `cargo test` de `native/compositor/` e a checagem de licenças dos crates (`tools/linux/checar_licencas.sh`). Sem Rust, fora do Linux ou antes da primeira `bash tools/linux/compilar_compositor.sh`, aparece "cargo test: pulado". O `check_compositor` passa com e sem a extensão compilada (sem ela, pula a parte que liga um compositor de verdade).
 
-**Quando rodar:** antes de cada commit. Durante uma subetapa, rode só os testes ligados a ela e deixe a bateria inteira para o fim.
+**Quando rodar:** a bateria inteira roda uma vez, no fim da fase, [no GitHub](#a-bateria-no-github), no pull request para a `main`. Antes de cada commit, rode os testes ligados ao que mudou.
 
 **O `user://` da bateria (Fase Ambiente, E.4).** A bateria **nunca lê nem grava o `config.cfg` de quem roda**. Cada teste roda num `user://` só dela, e antes de cada teste o `config.cfg` desse `user://` volta a ser a cópia fixa `tests/config_da_bateria.cfg`:
 - **a configuração fixa** é a de quem acabou de instalar o hub (o texto que o `AppConfig` escreve), sem chave e sem SteamID, com qualidade Alta, primeira pessoa e a casa padrão (tema, disposição e cores vazios). Só a seção `[ui]` foge disso: o cartão de controles e o aviso de PC fraco já vistos, como para quem volta ao hub (senão eles abririam em todo teste). Teste que precisa de outra coisa a pede (`app.set_view("third")`, `app.set_quality("leve")`...);
@@ -39,7 +39,7 @@ bash tools/godot_da_bateria.sh --headless --path . -s res://tests/check_home.gd
 Um `godot -s` rodado à mão **sem** esse script (inclusive as capturas e medidas com `tools/com_trava.sh`) continua usando o seu `user://`, com o seu `config.cfg` e a Steam do PC.
 
 **A fila da Godot e as pistas.** Vale para todos os worktrees ao mesmo tempo, no Git Bash do Windows e no Linux. Há dois jeitos de rodar, e as travas dos dois moram em `tools/trava.sh`:
-- **numa pista:** os testes da bateria e da matriz, e o `tools/godot_da_bateria.sh` com `--headless`. Cabem uma pista para cada 3 threads do processador, de 1 a 4 (no desktop, 4), cada uma com o seu `user://`. `GAME_HUB_PISTAS=1` volta a rodar um por um. As linhas saem na ordem em que os testes acabam;
+- **numa pista:** os testes da bateria e da matriz, e o `tools/godot_da_bateria.sh` com `--headless`. Cabem 6 pistas num PC de 12 threads ou mais (o desktop) e, nos outros, uma para cada 3 threads, cada uma com o seu `user://`. `GAME_HUB_PISTAS=1` volta a rodar um por um. As linhas saem na ordem em que os testes acabam;
 - **sozinho:** as capturas, as medidas, a importação do projeto e tudo o que passa pelo `tools/com_trava.sh`. Uma série de testes sem janela não entra nele: ela seguraria a fila de todos. Quem quer ficar sozinho fecha o portão e espera só os testes que já começaram. A bateria continua depois.
 
 Os poucos testes que medem o tempo do PC (a lista `SOZINHOS` do `run_tests.sh`) rodam sozinhos, no fim da bateria. Um teste que só falha com o PC cheio entra nessa lista. Quem chega com a vez ocupada avisa uma vez ("outra Godot de teste está rodando; esperando"). A trava se solta no fim, em erro, em Ctrl+C e em kill, e a de um processo que não existe mais é tomada. `bash tools/testar_pistas.sh` prova isso sem abrir a Godot.
@@ -69,6 +69,28 @@ bash tests/run_tests.sh --matriz check_trees check_mirror # só estes, nas 8
 - **Pular uma combinação:** quando ela daria a mesma rodada de outra (o teste força as próprias horas, por exemplo), o `motivo_para_pular` do `run_tests.sh` diz por quê, e a tabela mostra `-`. Hoje, o `check_mountain_trail` e o `check_lookout` pulam o "com horas" (o par `_horas` deles cobre), e os pares `_horas` pulam o "sem horas".
 - **A saída:** cada rodada, depois uma tabela teste × combinação (`ok`, `FALHOU`, `INSTÁVEL` ou `-`), as falhas com as linhas do teste, o tempo e o `RESULTADO GERAL`. A coluna `Ls3` é Leve, sem horas, 3ª pessoa. Os instáveis seguem a regra de cima, com a combinação junto do nome.
 - **Quando rodar:** ela **não** entra na bateria comum (o grupo padrão leva uns 20 minutos no desktop). Roda antes do merge de quem mexe em qualidade, horas, vista, montanha, casa ou espelho.
+
+## A bateria no GitHub
+
+A bateria inteira roda também no GitHub Actions, de graça e sem ocupar o PC: [`bateria.yml`](../.github/workflows/bateria.yml), aba **Actions → Bateria**. Uma máquina importa o projeto uma vez; 8 máquinas Windows rodam um pedaço cada, ao mesmo tempo; e o job **resultado** junta tudo.
+
+**Rodar:**
+- **Pull request para a `main`:** roda sozinha. A matriz entra junto quando a mudança mexe nos mundos (`worlds/`), em qualidade, horas, vista, casa ou espelho (a lista de pastas está no job `importar`).
+- **À mão** (depois que o `bateria.yml` estiver na `main`): botão **Run workflow** na aba Actions, ou `gh workflow run bateria.yml --ref fase-N -f matriz=true`.
+- **Push na branch `ci-bateria`:** para mexer na própria bateria. Com `[matriz]` na mensagem do último commit, a matriz entra junto.
+
+Uma rodada nova na mesma branch cancela a velha.
+
+**Ler:** só o job **resultado** vale como prova. O resumo dele começa por `RESULTADO GERAL: TUDO OK`, ou por quantos testes têm problema, e traz a tabela com teste, resultado e segundos, com os problemas em cima. Ele não acredita nos pedaços: confere que cada `tests/check_*.gd` da branch tem um resultado, e só um (`tests/juntar_pedacos.sh`). Teste que sumiu, pedaço que caiu ou job cancelado é falha.
+
+- `INSTÁVEL (passou na 2ª)`: a mesma regra do PC, mas sem a conta da 3ª vez, porque o registro não passa de uma rodada para a outra.
+- `só no PC`: o teste se pulou inteiro lá. Só o `check_exported_build` pode (ele abre o `.pck` do Release); qualquer outro é falha.
+
+**Um teste caiu lá:** baixe a saída inteira dele, que fica 14 dias guardada: `gh run download <id da rodada> -D <pasta>`, e procure `saidas/<teste>.txt` (a primeira tentativa é a `.primeira.txt`). As máquinas de lá são mais lentas, usam o relógio UTC e não têm placa de vídeo: teste que só cai lá costuma depender da hora, da velocidade ou de algo deste PC. Conserte essa dependência, sem afrouxar a conferência.
+
+**O que ela não prova:** janela, placa de vídeo e desempenho continuam sendo conferidos no PC.
+
+**A divisão** sai de `tests/tempos.txt` (teste e segundos; quem não está lá vale 30 s), com `bash tests/run_tests.sh --pedaco 3/8`. Se um pedaço demorar muito mais que os outros, troque o arquivo pelo `tempos.txt` da rodada (`gh run download <id> -n tempos`). O tempo máximo de cada teste é 240 s no PC e 600 s lá (`GAME_HUB_LIMITE_TESTE`).
 
 ## Escrever um teste novo
 
@@ -148,4 +170,4 @@ func _check(label: String, ok: bool) -> void:
 - **Horas na biblioteca falsa (Fase 19.9):** desde que as horas mudam a planta (o bairro cresce com as horas), `FakeLibrary.install(root, n)` deixa as horas **desconhecidas** (a Steam responde -1), e não lê mais o `localconfig.vdf` de verdade: as horas reais dos App IDs da cache mudariam a cidade de um PC para outro. `install(root, n, true)` dá horas falsas desiguais por bairro (`HOUR_WEIGHTS`: RPG no nível 3, Ação no 2, Aventura no 1, o resto no 0); `set_playtimes` dá casos exatos. As ferramentas `capturar_pontos.gd` e `medir_desempenho.gd` ganharam o argumento `horas` (`-` ou `falsas`).
 - **Build exportado (Fase 18.2):** `check_exported_build` **pula** sem `build/windows/GameHub.pck`. Com o build (de `bash tools/empacotar_windows.sh`), abre outra Godot com `--main-pack` e o próprio script, monta a cidade a partir do pck e confere que `tests/`, `tools/`, `docs/` e as sobras da raiz ficaram de fora. Falha também se a versão do pck não for a do `project.godot` (build velho: refaça). **Armadilha:** com `--main-pack`, o `FileAccess` procura no disco o que não acha no pck; para saber o que está *dentro* do pck, use o `DirAccess`. O `GameHub.exe` de release ignora `-s`: medir o desempenho do conteúdo exportado é com a Godot e `--main-pack`.
 - **Primeira abertura (Fase 18.3):** `check_first_run` faz o "PC limpo" sem mexer na pasta de dados: esvazia o cache da loja só na memória e troca o `StoreInfo.api_url` por `127.0.0.1:9` (o "sem internet"), e guarda e devolve o `config.cfg` e o `store_info.json`. **Armadilhas:** neste Windows, a conexão a `127.0.0.1:9` não é recusada na hora: ela espera o tempo-limite (10 s na loja e 15 s nas capas), e o teste demora uns 30 s por isso. Com `play_intro = true`, a cidade sem jogos fica pronta antes de a abertura sumir: os avisos ficam na fila até o HUD aparecer, então espere o `hud.visible` antes de ler `get_messages()`. Não cite a classe `Hud` no teste (ela compila antes dos autoloads, e dá "Identifier not found: InputDevice"): chame as funções estáticas pela instância. O teste do `.exe` com a pasta de dados vazia de verdade é à mão, com `tools/pc_limpo.ps1` (guardar → abrir → devolver).
-- **GitHub Actions** (`.github/workflows/testes.yml`): a cada push em `fase-*` e em cada Pull Request, roda os testes de plataforma num Windows e num Linux do GitHub. A bateria completa ainda **não** roda lá (a Steam de teste tirou a falta dos jogos, mas ela usa o `user://` e não foi medida no CI).
+- **GitHub Actions** (`.github/workflows/testes.yml`): a cada push em `fase-*` e em cada Pull Request, roda os testes de plataforma num Windows e num Linux do GitHub. A bateria completa é outro arquivo, o `bateria.yml` ([A bateria no GitHub](#a-bateria-no-github)).

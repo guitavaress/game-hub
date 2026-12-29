@@ -21,6 +21,8 @@ const SUMMARIES_JSON := """{"response":{"players":[
  {"steamid":"76561190000000009","personaname":"Iris","personastate":6,"gameid":"489830","gameextrainfo":"The Elder Scrolls V: Skyrim Special Edition"}
 ]}}"""
 
+const At := preload("res://tests/friends_at.gd")
+
 var FS
 var city: Node
 var player
@@ -65,23 +67,27 @@ func _run() -> void:
 	var skyrim := _portal(489830)
 	var at_balatro := _npcs(balatro)
 	var at_skyrim := _npcs(skyrim)
-	var at_plaza: Array = city._plaza_friends
+	var at_plaza := At.nowhere(self)
 	print("   Balatro: ", at_balatro.map(func(n): return "%s@(%.1f,%.1f)" % [n.friend.name, n.position.x, n.position.z]))
 	print("   Skyrim:  ", at_skyrim.map(func(n): return n.friend.name))
 	print("   praça:   ", at_plaza.map(func(n): return "%s@(%.1f,%.1f)" % [n.friend.name, n.position.x, n.position.z]))
 	_check("3 amigos na porta do Balatro", at_balatro.size() == 3)
 	_check("Iris na porta do Skyrim", at_skyrim.size() == 1 and at_skyrim[0].friend.name == "Iris")
 	var plaza_names := at_plaza.map(func(n): return n.friend.name)
+	plaza_names.sort()
 	_check("praça: Duda, Edu, Fer (CS2), Gabi (fora da Steam)", plaza_names == ["Duda", "Edu", "Fer", "Gabi"])
 	_check("Hugo (offline) não aparece", not "Hugo" in plaza_names)
 	var door_clear := true
 	for n in at_balatro:
-		if absf(n.position.x) < 1.9:
+		if absf(balatro.to_local(At.crowd(self).where_is(n.friend.steam_id)).x) < 1.9:
 			door_clear = false
 	_check("ninguém bloqueia a porta (|x| >= 1,9 m)", door_clear)
 
 	print("\n== olhar para um amigo ==")
 	var ana = at_balatro[0]
+	var here_by := Time.get_ticks_msec() + 10000  # o personagem carrega, e ela aparece aos poucos
+	while ana.get_alpha() < 1.0 and Time.get_ticks_msec() < here_by:
+		await process_frame
 	var ana_pos: Vector3 = ana.global_position
 	var portal_forward: Vector3 = balatro.global_transform.basis.z
 	player.global_position = ana_pos + portal_forward * 3.0
@@ -101,7 +107,7 @@ func _run() -> void:
 	FS._set_friends(typed)
 	await process_frame
 	_check("porta do Balatro vazia", _npcs(balatro).size() == 0)
-	_check("praça agora com 7", city._plaza_friends.size() == 7)
+	_check("praça agora com 7", At.nowhere(self).size() == 7)
 
 	print("\n== avatar (baixa o avatar padrão público da Steam) ==")
 	var test_friend = typed[0]
@@ -182,7 +188,7 @@ func _portal(app_id: int) -> Node:
 
 
 func _npcs(portal: Node) -> Array:
-	return portal._friend_npcs.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion())
+	return At.door(self, portal)
 
 
 func _check(label: String, ok: bool) -> void:

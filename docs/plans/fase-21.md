@@ -180,7 +180,7 @@ Um contrato só muda combinado com a trilha A.
 - Avatar próprio (`.vrm`): um spike depois, primeiro só para o avatar do dono.
 - Passear juntos pela cidade (a cidade de cada um é diferente) e a estante do outro na sala.
 - Servidor próprio, eventos, loja e mundos da comunidade ([Horizonte](../ROADMAP.md#horizonte-sem-compromisso)).
-- Os amigos andando inventados pelo hub ([item 6](../ROADMAP.md#6-amigos-andando-pela-cidade)): é outra fase.
+- Os amigos andando inventados pelo hub ([item 6](../ROADMAP.md#6-amigos-vivos)): é outra fase.
 
 ## Decisões tomadas durante a fase
 - 2026-11-16: o item 4 da ROADMAP vira a Fase 21, por escolha do dono. A fase começa pelo estudo, e o resto do plano sai dele.

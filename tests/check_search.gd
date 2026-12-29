@@ -13,6 +13,7 @@ const BALATRO := 2379780
 const PITCH := 38.0  # CityLayout.BLOCK_PITCH
 const CONFIG: String = "user://config.cfg"
 const RouteWalls: GDScript = preload("res://tests/route_walls.gd")
+const Pins := preload("res://tests/friend_pins.gd")
 ## Os jogos inventados da parte da conta: FIRST_ID + número.
 const FIRST_ID: int = 9700000
 ## No castelo e no disco; com casa e no disco; o que perde o disco com a vila de pé.
@@ -37,6 +38,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	load("res://tests/quiet_friends.gd").install(root)
+	if "amigos" in OS.get_cmdline_user_args():  # só a parte dos amigos, para quem mexe nela
+		await _check_friends()
+		print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
+		quit()
+		return
 	var city: Node = load("res://worlds/city/city.tscn").instantiate()
 	root.add_child(city)
 	while not city.is_city_ready():
@@ -120,9 +127,181 @@ func _run() -> void:
 	city.queue_free()
 	await process_frame
 	await _check_account()
+	await _check_friends()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
+
+
+# --- Os amigos (27.10) ---------------------------------------------------------
+
+func _check_friends() -> void:
+	print("\n== os amigos na busca ==")
+	load("res://tests/fake_library.gd").install(root, 60, true, true)
+	var city: Node = load("res://worlds/city/city.tscn").instantiate()
+	city.play_intro = false
+	root.add_child(city)
+	while not city.is_city_ready():
+		await process_frame
+	await create_timer(1.0).timeout
+	var player = city.get_node("Player")
+	var search = player.get_game_search()
+	var guide = city.get_node("RouteGuide")
+	var crowd := get_first_node_in_group("friend_crowd")
+	var map = get_first_node_in_group("world_map")
+	var portal: Node3D = get_nodes_in_group("game_portal").filter(
+			func(node: Node) -> bool: return node.app_id > 0 and not guide.village.holds(node.global_position))[0]
+	var game: String = portal.get_game_name()
+	var square := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 8.0))
+	player.teleport_to(square)
+	# O 3 tem o nome de um jogo que está na cidade.
+	var friends: Array = [Pins.friend(1), Pins.friend(2), Pins.friend(3, 0, game), Pins.friend(4, portal.app_id)]
+	await Pins.set_friends(self, friends, [2])
+
+	await _press("search_game")
+	search.set_query("inventado")
+	_check("os três \"Inventado\", pelo nome", Array(search.get_result_names()).filter(
+			func(found: String) -> bool: return found.begins_with("Inventado")).size() == 3)
+	print("   ", search.get_result_names())
+	for case: Array in [[1, "na praça"], [2, "na vila"], [4, "na porta de %s" % game]]:
+		search.set_query("Inventado %02d" % case[0])
+		_check("Inventado %02d: \"%s\", com a foto e a distância" % case, _row_texts(search, 0).has(case[1])
+				and _row_has_face(search, 0) and _row_texts(search, 0).any(func(text: String) -> bool: return text.ends_with(" m")))
+	search.set_query(game)
+	var same: Array = range(search.get_result_names().size()).filter(
+			func(i: int) -> bool: return search.get_result_names()[i] == game)
+	_check("amigo e jogo de mesmo nome: os dois, e só o amigo tem foto", same.size() == 2
+			and same.filter(func(i: int) -> bool: return _row_has_face(search, i)).size() == 1)
+
+	print("\n== escolher: a faixa até ele, e ele espera ==")
+	search.set_query("Inventado 01")
+	await Pins.until_he_moves(self, Pins.id(1))  # escolhe-se quem está andando
+	search.set_query("Inventado 01")
+	await _key(KEY_ENTER)
+	var spot: Vector3 = crowd.where_is(Pins.id(1))
+	_check("Enter acende a faixa até onde ele está", not search.is_open() and guide.has_route()
+			and guide.get_target_position().distance_to(spot) < 0.2)
+	_check("a faixa dura os 2 minutos", guide._lifetime >= 120.0)
+	_check("a faixa tem cor cheia, no tom do estado dele", guide.get_target_color().s > 0.7
+			and absf(guide.get_target_color().h - crowd.body_of(Pins.id(1)).get_status_color().h) < 0.02)
+	await Pins.pass_time(self, 100.0, 0.5)
+	_check("100 s depois, ele continua lá", crowd.where_is(Pins.id(1)).distance_to(spot) < 0.5)
+	# A ficha, ao fechar, solta o amigo: com a faixa acesa, a busca pede de novo.
+	crowd.hold(Pins.id(1), 0.0)
+	await create_timer(0.6).timeout
+	_check("solto por outro com a faixa acesa, ele é segurado de novo", crowd._people[Pins.id(1)].hold > 0.0)
+	search._process(119.0 - (120.0 - search._waiting_left))
+	_check("aos 119 s ainda se espera", guide.has_route() and search._waiting_id == Pins.id(1))
+	search._process(2.0)
+	await create_timer(0.3).timeout
+	_check("passados os 2 minutos: a faixa apaga e ele é solto", not guide.has_route() and search._waiting_id.is_empty()
+			and crowd._people[Pins.id(1)].hold == 0.0)
+
+	print("\n== chegar até ele ==")
+	await _press("search_game")
+	search.set_query("Inventado 01")
+	await _pad(JOY_BUTTON_A)
+	_check("A, no controle, também acende", guide.has_route())
+	spot = crowd.where_is(Pins.id(1))
+	player.teleport_to(Transform3D(Basis.IDENTITY, spot + Vector3(2.0, 0.1, 0.0)))
+	await create_timer(0.8).timeout
+	_check("você chegou: a faixa apaga, e a espera longa acaba", not guide.has_route() and search._waiting_id.is_empty()
+			and crowd._people[Pins.id(1)].hold <= search.ARRIVED_GRACE)
+
+	print("\n== o ausente ==")
+	player.teleport_to(square)
+	guide.clear_route()
+	friends[1].status = SteamFriend.Status.AWAY
+	await _press("search_game")
+	search.set_query("Inventado 02")
+	await _key(KEY_ENTER)
+	_check("a faixa até o ausente é cinza, como a plaquinha dele (%.2f)" % guide.get_target_color().s, guide.has_route()
+			and guide.get_target_color().s < 0.4)
+	friends[1].status = SteamFriend.Status.ONLINE
+
+	print("\n== na porta ==")
+	player.teleport_to(square)
+	await _press("search_game")
+	search.set_query("Inventado 04")
+	await _key(KEY_ENTER)
+	await create_timer(0.6).timeout
+	_check("quem está na porta: a faixa vai até a porta, e fica", guide.has_route()
+			and guide.get_target_position().is_equal_approx(portal.global_position))
+
+	print("\n== o atalho: perto, e não em cima ==")
+	for case: Array in [[1, "shift"], [2, "controle"], [1, "casa"]]:
+		player.teleport_to(square)
+		guide.clear_route()
+		if case[1] == "casa":
+			player.teleport_to(city.get_home().get_spawn_transform())
+			player.set_indoors(true)
+		await _press("search_game")
+		search.set_query("Inventado %02d" % case[0])
+		spot = crowd.where_is(Pins.id(case[0]))
+		if case[1] == "shift":
+			await _shift_enter()
+		elif case[1] == "controle":
+			await _pad(JOY_BUTTON_X)
+		else:
+			_check("em casa a dica do Enter diz \"ir até perto\"", search._enter_hint.text == "ir até perto")
+			await _key(KEY_ENTER)
+		await create_timer(1.5).timeout
+		var flat := Vector2(player.global_position.x - spot.x, player.global_position.z - spot.z)
+		var ahead: Vector3 = -player.global_basis.z
+		_check("%s: a %.1f m dele, olhando para ele" % [case[1], flat.length()], flat.length() > 1.2 and flat.length() < 2.5
+				and Vector2(ahead.x, ahead.z).normalized().dot(-flat.normalized()) > 0.9)
+		_check("e ele fica", crowd.where_is(Pins.id(case[0])).distance_to(spot) < 0.5)
+		player.set_indoors(false)
+
+	print("\n== quem sai ==")
+	player.teleport_to(square)
+	guide.clear_route()
+	await _press("search_game")
+	search.set_query("inventado")
+	var chosen: String = search.get_result_names()[1]
+	await _key(KEY_DOWN)
+	var other: String = search.get_result_names()[0]
+	friends = friends.filter(func(friend: SteamFriend) -> bool: return friend.name != other)
+	await Pins.set_friends(self, friends, [2])
+	await process_frame
+	_check("sai outro com a busca aberta: some, e a escolha continua", not other in search.get_result_names()
+			and search.get_result_names()[search.get_selected_index()] == chosen)
+	friends = friends.filter(func(friend: SteamFriend) -> bool: return friend.name != chosen)
+	await Pins.set_friends(self, friends, [2])
+	await process_frame
+	_check("sai o escolhido: a escolha continua numa linha que existe", not chosen in search.get_result_names()
+			and search.get_selected_index() < search.get_result_names().size())
+	search.set_query("Inventado")
+	var last: String = search.get_result_names()[0]
+	await _key(KEY_ENTER)
+	_check("a faixa acesa até %s" % last, guide.has_route())
+	await Pins.set_friends(self, friends.filter(func(friend: SteamFriend) -> bool: return friend.name != last), [2])
+	await create_timer(0.6).timeout
+	_check("sai o da faixa: ela apaga", not guide.has_route() and search._waiting_id.is_empty())
+	var app := root.get_node("AppConfig")
+	var hidden_before = app._config.get_value("steam", "hidden_friends", "")
+	app._config.set_value("steam", "hidden_friends", Pins.id(3))
+	await Pins.set_friends(self, [Pins.friend(3, 0, game)])
+	await _press("search_game")
+	search.set_query(game)
+	_check("o escondido não aparece", search.get_result_names().size() == 1 and not _row_has_face(search, 0))
+	await _press("search_game")
+	app._config.set_value("steam", "hidden_friends", hidden_before)
+	await Pins.set_friends(self, [])
+	city.queue_free()
+	await process_frame
+
+
+## Os textos da linha número "index" da janela.
+func _row_texts(search: Node, index: int) -> Array:
+	if index >= search._rows.size():
+		return []
+	return search._rows[index].find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+
+
+func _row_has_face(search: Node, index: int) -> bool:
+	return index < search._rows.size() and search._rows[index].get_child(0).get_children().any(
+			func(child: Node) -> bool: return child.get_class() == "Control")
 
 
 # --- A vila (26.9) -------------------------------------------------------------
@@ -395,6 +574,20 @@ func _check_account() -> void:
 	player.set_indoors(false)
 	_check("nada foi aberto nem pedido à Steam", urls.is_empty() and not launcher.is_busy()
 			and watch.state_of(DARK_CASTLE) == watch.State.NONE and watch.state_of(DARK_HOUSE) == watch.State.NONE)
+
+	print("\n== um amigo no castelo ==")
+	await Pins.set_friends(self, [Pins.friend(5, IN_CASTLE)])
+	player.teleport_to(square)
+	guide.clear_route()
+	_turn_away(shelf, IN_CASTLE)
+	await _press("search_game")
+	search.set_query("Inventado 05")
+	_check("jogando um da estante: \"no castelo\"", _row_texts(search, 0).has("no castelo"))
+	await _key(KEY_ENTER)
+	_check("Enter: a faixa vai até a estante, aberta na página do jogo", guide.has_route()
+			and guide.get_target_position().is_equal_approx(village.find_game(IN_CASTLE)["door"].origin)
+			and shelf.get_box(IN_CASTLE) != null)
+	await Pins.set_friends(self, [])
 
 	print("\n== a conta chega com a busca aberta ==")
 	player.teleport_to(square)

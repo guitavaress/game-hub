@@ -34,6 +34,8 @@ class BrokenSteam extends SteamClientTestLibrary:
 		return ERR_CANT_OPEN
 
 
+const At := preload("res://tests/friends_at.gd")
+
 var failures := 0
 var folder: String
 var now := START
@@ -394,14 +396,18 @@ func _test_ready_opens() -> void:
 func _test_friend() -> void:
 	print("== o amigo na porta apagada ==")
 	_new_portal()
+	var crowd := At.lone_crowd(root)
 	var service := root.get_node("FriendsService")
 	var friends: Array[SteamFriend] = []
 	friends.assign(service.parse_players(JSON.parse_string(SUMMARIES)))
 	service._set_friends(friends)
 	await _stand_in_front()
-	_check("ele aparece, e o cartão diz", portal._friend_npcs.size() == 1
+	_check("ele aparece, e o cartão diz", At.door(self, portal).size() == 1
 			and hud.get_look_extras()[1] == "●  Ana jogando agora" and hud.get_look_action() == HOLD)
-	var npc: Node3D = portal._friend_npcs[0]
+	var npc: Node3D = At.door(self, portal)[0]
+	var limit := Time.get_ticks_msec() + 10000  # o personagem carrega, e ele aparece aos poucos
+	while npc.get_alpha() < 1.0 and Time.get_ticks_msec() < limit:
+		await process_frame
 	player.teleport_to(Transform3D(Basis.IDENTITY, npc.global_position + Vector3(0.0, 0.05, 1.8)))
 	await _frames(6)
 	_check("a mira está no amigo", hud.get_look_text().begins_with("Ana"))
@@ -409,6 +415,7 @@ func _test_friend() -> void:
 	_check("segurar E olhando para ele não pede a instalação", backend.install_requests.is_empty())
 	friends.clear()
 	service._set_friends(friends)
+	crowd.free()
 
 
 func _test_circle_goes_away() -> void:

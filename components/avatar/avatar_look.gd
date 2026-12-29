@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## O OLHAR DO CORPO (Fase 24.9): o tronco e a cabeça viram para um ponto do mundo, ou
 ## para a frente, com limite de ângulo e de velocidade. É a peça "Look" da ordem dos
 ## modificadores: vem depois do quadril e das pernas, que ela não mexe. O AvatarBody cria
-## (look_at_point, look_ahead); serve também ao corpo que nunca anda (o holograma).
+## (look_at_point, look_ahead); serve também ao corpo que nunca anda (o amigo parado).
 ##
 ## As contas (advance) correm mesmo com o corpo escondido; os ossos, só à vista. No corpo
 ## que nunca anda, elas param sozinhas quando a cabeça já voltou para a frente (active).
@@ -24,6 +24,8 @@ const HEAD_TIME: float = 0.05
 const TRUNK_TIME: float = 0.12
 const TRUNK_TURN: float = 0.55
 const TRUNK_BEND: float = 0.2
+## A parte do giro do tronco que sobra a quem está sentado (AvatarBody.greets_anywhere).
+const SEATED_TRUNK: float = 0.3
 ## Quanto da cabeça é o olhar, e não a animação (que parada olha 13° para baixo).
 ## No corpo que nunca anda, isso entra e sai aos poucos (s): sem estalo ao começar a olhar.
 const HEAD_STEADY: float = 0.75
@@ -151,15 +153,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
 	# Sentando e deitando, a pose da cama vence (AvatarRest).
 	# E na dança a cabeça e o tronco são do clipe (AvatarGestures).
-	var weight := (1.0 - smoothstep(AvatarRest.BLEND_FROM, AvatarRest.BLEND_TO, body.get_rest())) \
-			* (1.0 - body.get_gestures().head_share())
+	var rested := smoothstep(AvatarRest.BLEND_FROM, AvatarRest.BLEND_TO, body.get_rest())
+	var weight := (1.0 - (0.0 if body.greets_anywhere else rested)) * (1.0 - body.get_gestures().head_share())
 	if skeleton == null or weight <= 0.0 or _fresh:
 		return
 	# O giro de cada osso parte da pose de agora, e não da que o osso de baixo já virou.
 	var before: Array[Basis] = []
 	for bone in BONES:
 		before.append(_basis_of(skeleton, skeleton.find_bone(bone)))
-	var trunk := Vector2(_relative(_trunk.x), _trunk.y) * weight
+	# Quem cumprimenta sentado vira a cabeça, e quase nada do tronco: as mãos estão nas coxas.
+	var trunk := Vector2(_relative(_trunk.x), _trunk.y) * weight * lerpf(1.0, SEATED_TRUNK, rested)
 	var gaze := Vector2(_relative(_head.x), _head.y) * weight
 	if body.is_head_hidden():
 		trunk.y = 0.0  # olhando para baixo, o peito iria para a frente da câmera

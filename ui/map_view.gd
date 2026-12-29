@@ -33,6 +33,14 @@ const HOUSE_RING: float = 1.8
 const HOUSE_DARK: Color = Color(0.06, 0.07, 0.10)
 ## Um nome que cairia em cima de outro desce esta altura (px).
 const LABEL_STEP: float = 16.0
+## A foto de um amigo (px de diâmetro): no mapa grande e no minimapa. Quem cairia em cima de
+## outro entra no mesmo grupo: até tantos rostos lado a lado, e "+N" para o resto.
+const FACE: float = 26.0
+const FACE_SMALL: float = 14.0
+const FACES: int = 3
+const FACE_OVERLAP: float = 0.7
+const FACE_SIDES: int = 24
+const INITIAL_COLOR: Color = Color("F2F4F7")
 
 ## true = o centro acompanha o jogador, com "pixels_per_meter"; false = o mapa
 ## inteiro cabe no controle.
@@ -54,12 +62,15 @@ var _player_xz: Vector2 = Vector2.ZERO
 ## o mapa escreve "Você está em casa".
 var _indoors: bool = false
 var _target: Dictionary = {"visible": false}
+## Os grupos de amigos a desenhar: {"at": Vector2 (px), "friends": Array[Dictionary]}.
+var _pins: Array[Dictionary] = []
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 	process_mode = Node.PROCESS_MODE_ALWAYS  # o mapa grande desenha com o jogo pausado
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # a foto pequena não serrilha
 
 
 func _process(delta: float) -> void:
@@ -81,6 +92,7 @@ func refresh() -> void:
 		_indoors = player.has_method("is_indoors") and player.is_indoors()
 	_target = _read_target()
 	_layout()
+	_group_friends()
 	queue_redraw()
 	refreshed.emit()
 
@@ -117,6 +129,95 @@ func get_player_pixel() -> Vector2:
 ## O destino da busca: {"visible": bool, "pos": Vector2, "color": Color}.
 func get_target_info() -> Dictionary:
 	return _target
+
+
+## Os grupos de amigos como são desenhados (veja _pins).
+func get_friend_pins() -> Array[Dictionary]:
+	return _pins
+
+
+func get_face_size() -> float:
+	return FACE_SMALL if follow_player else FACE
+
+
+## Quantos rostos um grupo mostra: no minimapa, um só.
+func get_faces_shown() -> int:
+	return 1 if follow_player else FACES
+
+
+## Junta quem ficaria um em cima do outro. O grupo fica onde está o primeiro dele, e quem está
+## fora da vista (o minimapa) não aparece.
+func _group_friends() -> void:
+	_pins = []
+	var face := get_face_size()
+	for friend: Dictionary in _data.get("friends", []):
+		var at := to_pixel(friend["pos"])
+		if not Rect2(Vector2.ZERO, size).has_point(at):
+			continue
+		var near: Array = _pins.filter(func(pin: Dictionary) -> bool:
+				return at.distance_to(pin["at"]) < face * (1.0 + 0.5 * (mini(pin["friends"].size(), get_faces_shown()) - 1)))
+		if near.is_empty():
+			_pins.append({"at": at, "friends": [friend]})
+		else:
+			near[0]["friends"].append(friend)
+
+
+## O retângulo que os rostos de um grupo ocupam.
+func _pin_rect(pin: Dictionary) -> Rect2:
+	var face := get_face_size()
+	var count := mini(pin["friends"].size(), get_faces_shown())
+	var width := face * (1.0 + FACE_OVERLAP * (count - 1))
+	return Rect2(pin["at"] - Vector2(width, face) / 2.0, Vector2(width, face))
+
+
+## Uma foto redonda, com o contorno da cor do status. Sem foto, a cor e a inicial da pessoa
+## (as mesmas do rastro na porta).
+static func draw_face(canvas: CanvasItem, center: Vector2, radius: float, friend: Dictionary) -> void:
+	canvas.draw_circle(center, radius + 1.0, Color.BLACK, true, -1.0, true)
+	var photo: Texture2D = friend["photo"]
+	if photo != null:
+		var points := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for i: int in FACE_SIDES:
+			var spoke := Vector2.from_angle(TAU * i / FACE_SIDES)
+			points.append(center + spoke * radius)
+			uvs.append(Vector2(0.5, 0.5) + spoke * 0.5)
+		canvas.draw_colored_polygon(points, Color.WHITE, uvs, photo)
+	else:
+		canvas.draw_circle(center, radius, FriendTrace.plain_color(friend["id"]), true, -1.0, true)
+		var font := HubFonts.TEXT
+		var letter := FriendTrace.initial(friend["name"])
+		var letter_size := maxi(roundi(radius * 1.25), 9)
+		var width := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, letter_size).x
+		canvas.draw_string(font, center + Vector2(-width / 2.0, letter_size * 0.36), letter,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, letter_size, INITIAL_COLOR)
+	canvas.draw_arc(center, radius, 0.0, TAU, FACE_SIDES + 1, friend["color"], 1.5, true)
+
+
+## O grupo: os rostos (o primeiro por cima), o "+N" e, se a faixa vai até um deles, um anel da
+## cor dela.
+func _draw_pin(pin: Dictionary, font: Font) -> void:
+	var box := _pin_rect(pin)
+	var radius := get_face_size() / 2.0
+	var count := mini(pin["friends"].size(), get_faces_shown())
+	if _is_target(pin):
+		draw_rect(box.grow(3.0), _target["color"], false, 2.5)
+	for i: int in range(count - 1, -1, -1):
+		draw_face(self, Vector2(box.position.x + radius + i * get_face_size() * FACE_OVERLAP, pin["at"].y),
+				radius, pin["friends"][i])
+	var extra: int = pin["friends"].size() - count
+	if extra > 0:
+		var text := "+%d" % extra
+		var text_size := 10 if follow_player else 13
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+		var tag := Rect2(box.end.x - 3.0, box.end.y - text_size, width + 6.0, text_size + 3.0)
+		draw_rect(tag, Color(0, 0, 0, 0.85))
+		draw_string(font, tag.position + Vector2(3.0, text_size), text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, LABEL_COLOR)
+
+
+## A faixa vai até alguém deste grupo? Aí o losango daria em cima do rosto.
+func _is_target(pin: Dictionary) -> bool:
+	return _target.get("visible", false) and to_pixel(_target["pos"]).distance_to(pin["at"]) < get_face_size()
 
 
 func to_pixel(world: Vector2) -> Vector2:
@@ -207,11 +308,14 @@ func _draw() -> void:
 				Vector2(half_width + 4.0, 14.0), size - Vector2(half_width + 4.0, 14.0))
 			labels.append({"text": text, "center": center})
 
-	if _target.get("visible", false):
+	if _target.get("visible", false) and not _pins.any(_is_target):
 		var at := _clamp_to_view(to_pixel(_target["pos"]))
 		var color: Color = _target["color"]
 		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(7, 0), at + Vector2(0, 8), at + Vector2(-7, 0)]), color)
 		draw_polyline(PackedVector2Array([at + Vector2(0, -8), at + Vector2(7, 0), at + Vector2(0, 8), at + Vector2(-7, 0), at + Vector2(0, -8)]), Color.BLACK, 1.5)
+
+	for pin: Dictionary in _pins:
+		_draw_pin(pin, font)
 
 	if _indoors:
 		_draw_home_banner(font)
@@ -227,6 +331,8 @@ func _draw() -> void:
 		draw_string(font, Vector2((size.x - width) / 2.0, size.y - 7.0), _area_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("DDE2EA"))
 	# Os nomes ficam por cima de todas as áreas e símbolos da planta.
 	var taken: Array[Rect2] = []
+	for pin: Dictionary in _pins:
+		taken.append(_pin_rect(pin))
 	for label: Dictionary in labels:
 		var width := font.get_string_size(label["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var box := Rect2(label["center"] - Vector2(width, LABEL_STEP) / 2.0, Vector2(width, LABEL_STEP - 1.0))

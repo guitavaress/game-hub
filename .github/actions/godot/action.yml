@@ -1,0 +1,36 @@
+# Baixa a Godot do GitHub oficial da engine, confere o SHA512 que eles publicam e põe
+# o caminho dela na variável GODOT. É o mesmo passo do testes.yml, para os jobs da
+# bateria.yml. Espera a variável GODOT_VERSION.
+name: Baixar a Godot
+description: Baixa a Godot e confere o SHA512
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
+        tmp="$RUNNER_TEMP"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          tmp="$(cygpath -u "$RUNNER_TEMP")"
+          zip="Godot_v${GODOT_VERSION}_win64.exe.zip"
+          exe="Godot_v${GODOT_VERSION}_win64_console.exe"
+        else
+          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          exe="Godot_v${GODOT_VERSION}_linux.x86_64"
+        fi
+        curl -fsSL --retry 3 -o "$tmp/godot.zip" "$base/$zip"
+        want="$(curl -fsSL --retry 3 "$base/SHA512-SUMS.txt" | awk -v name="$zip" '$2 == name { print $1 }')"
+        got="$(sha512sum "$tmp/godot.zip" | awk '{ print $1 }')"
+        if [ -z "$want" ] || [ "$want" != "$got" ]; then
+          echo "SHA512 diferente do publicado (esperado '$want', veio '$got')"
+          exit 1
+        fi
+        mkdir -p "$tmp/godot"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          7z x -y -o"$tmp/godot" "$tmp/godot.zip" > /dev/null
+        else
+          unzip -q -o "$tmp/godot.zip" -d "$tmp/godot"
+          chmod +x "$tmp/godot/$exe"
+        fi
+        echo "GODOT=$tmp/godot/$exe" >> "$GITHUB_ENV"
+        "$tmp/godot/$exe" --version

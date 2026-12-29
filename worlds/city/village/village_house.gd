@@ -123,6 +123,8 @@ const DOOR_HINGE: float = -0.55
 const HANDLE: Vector3 = Vector3(0.25, 1.0, 0.09)
 ## As duas têm uma argola de ferro à altura da mão (a 1 m do chão).
 const DOORS: Array[StringName] = [&"Door_4_Round", &"Door_8_Round"]
+## A largura do rastro numa parede sem janela (m).
+const TRACE_WIDTH: float = 0.95
 ## Meia largura, altura e meio fundo do monte de neve na porta (m).
 const DOOR_SNOW: Vector3 = Vector3(1.45, 0.62, 0.68)
 const CHIMNEY_SCALE: float = 0.8
@@ -159,6 +161,8 @@ var _woke_ms: int = -CATCH_UP_MS
 ## O meio da porta e da tabuleta, ao longo da frente (x).
 var _door_x: float = 0.0
 var _sign_x: float = 0.0
+## Há uma janela logo ao lado da porta, do lado da tabuleta?
+var _window_by_sign: bool = false
 ## O gancho do lampião da porta.
 var _door_lamp: Vector3 = Vector3.ZERO
 var _tint: Color = Color.WHITE
@@ -314,6 +318,22 @@ func portal_position() -> Vector3:
 ## entra na casa vizinha.
 func portal_look_size() -> Vector3:
 	return Vector3(walls.x - absf(_door_x) * 2.0, floors * VillageKit.FLOOR_HEIGHT, 1.0)
+
+
+## A vila não tem calçada: em frente à porta é a neve das ruas (Village.GROUND_TOP).
+func portal_floor() -> float:
+	return BiomeBuilder.COVER_TOP
+
+
+## O rastro vai sempre do lado da tabuleta, que pende acima da cabeça: do outro ficam o lampião,
+## a escada da equipe da luz e o apoio da sacada. Ele ocupa a parede entre o arco da porta e a
+## janela; sem janela, até TRACE_WIDTH. A pedra fica no zero da peça (o que sai dela é a viga).
+func portal_trace() -> AABB:
+	var from := VillageKit.mesh(&"DoorFrame_Round_Brick").get_aabb().end.x
+	var to := from + TRACE_WIDTH
+	if _window_by_sign:
+		to = VillageKit.MODULE - VillageKit.mesh(&"Window_Wide_Round1").get_aabb().end.x
+	return AABB(Vector3(from if free_side() > 0.0 else -to, 0.9, -PORTAL_FROM_WALL), Vector3(to - from, 1.45, 0.05))
 
 
 func _on_portal_charge(ratio: float) -> void:
@@ -530,6 +550,8 @@ func _build_walls(rng: RandomNumberGenerator, balcony_x: float) -> void:
 					_put(&"Door_1_Flat", place * Transform3D(Basis.IDENTITY, Vector3(DOOR_HINGE, 0.0, 0.0)))
 				elif rng.randf() < (0.85 if side == 0 else 0.55):
 					_build_window(level, place, shutters)
+					if side == 0 and level == 0 and is_equal_approx(x, _door_x + free_side() * VillageKit.MODULE):
+						_window_by_sign = true
 					had_shutters = shutters
 					continue
 				elif level == 0:
@@ -673,6 +695,15 @@ func _build_sign() -> void:
 	var wall := Transform3D(Basis.IDENTITY, Vector3(_sign_x, 0.0, walls.y / 2.0))
 	_own_mesh(_sign_mesh(), wall)
 	var middle := wall * Transform3D(Basis.IDENTITY, _sign_center())
+	# Ela avança sobre a rua: a câmera de trás e a ficha do amigo não entram nela.
+	var block := CameraBlock.make_body("SignCameraBlock")
+	var shape := CollisionShape3D.new()
+	var board := BoxShape3D.new()
+	board.size = Vector3(0.12, COVER_SIZE.y + FRAME * 2.0, COVER_SIZE.x + FRAME * 2.0)
+	shape.shape = board
+	block.add_child(shape)
+	block.transform = middle
+	_own(block)
 	_cover_material = ShaderMaterial.new()
 	_cover_material.shader = SIGN_SHADER
 	_cover = _own_mesh(_cover_mesh(), middle, _cover_material)

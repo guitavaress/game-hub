@@ -59,10 +59,26 @@ export default function AoVivo({ dados, atual, abrir, mudou }) {
     .filter((s) => s.commit)
     .sort((a, b) => b.commit.data.localeCompare(a.commit.data))
     .slice(0, 4);
+  // Sem foto no que está em andamento (subetapa só de dados, ou que acabou de começar),
+  // ficam à vista as da entrega mais recente que tem fotos.
+  const comFotos = !mostrar.some((s) => fotos?.[s.id]) && entregues.find((s) => fotos?.[s.id]);
 
   return (
     <div className="ao-vivo-grade">
-      <div className="obras" data-n={Math.min(mostrar.length, 3)}>
+      <div className="obras" data-n={Math.min(mostrar.length + (comFotos ? 1 : 0), 3)}>
+        {comFotos && (
+          <article className="obra">
+            <Fotos fotos={fotos[comFotos.id]} nome={comFotos.nome} />
+            <h2>
+              <button onClick={() => abrir(atual.arquivo, `${comFotos.id} ${comFotos.nome}`)}>
+                <span className="num">{comFotos.id}</span> {comFotos.nome}
+              </button>
+            </h2>
+            <p className="obra-commit">
+              Pronta {tempoRelativo(comFotos.commit.data)}. As últimas fotos, de {tempoRelativo(fotos[comFotos.id].quando)}.
+            </p>
+          </article>
+        )}
         {mostrar.map((s) => {
           const doTrabalho = fotos?.[s.id];
           const commit = commitDe(ramos, s.id);

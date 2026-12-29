@@ -20,6 +20,10 @@ extends Node3D
 ## onde se chega e quando a luz acendeu. O jogo que baixa sem ter casa é atendido na torre
 ## do castelo, ao lado da passagem.
 ##
+## POR ONDE OS AMIGOS PASSEIAM (27.4) é um FriendPlace, de get_friend_place(): as paradas são
+## conta do VillageStops, e os bancos delas se constroem aqui. Ele nasce com a vila e é sempre o
+## mesmo: moradores, luzes e estante mudam sem mexer em casa, rua ou banco.
+##
 ## Uso:
 ##   var village := Village.new()
 ##   add_child(village)
@@ -76,8 +80,12 @@ const LAMP_FROM_PATH: float = 3.4
 ## No largo eles ficam mais longe: da praça se vê o portão e o castelo entre eles.
 const LAMP_FROM_PATH_YARD: float = 7.5
 const LAMP_HEIGHT: float = 3.0
+## Do poste até o lampião pendurado, para o lado da rua, e a altura do meio do vidro (m).
+const LAMP_REACH: float = 0.55
+const LAMP_GLASS: float = 2.4
 ## Nenhum poste na frente de uma porta de jogo, nem onde se reaparece (m).
 const LAMP_DOOR_GAP: float = 2.2
+const LAMP_FRIEND_GAP: float = 0.6
 const LAMP_ENERGY: float = 3.4
 const LAMP_RANGE: float = 11.0
 const WOOD_TINT: Color = Color(0.55, 0.38, 0.26)
@@ -97,9 +105,16 @@ const YARD_TREE_X: float = 12.8
 const YARD_TREE_STEP: float = 11.0
 const YARD_TREE_ROWS: int = 2
 const YARD_CLEAR: float = 22.0
-## Miudezas na beira do caminho, na Alta.
-const CRATES: int = 26
+## Miudezas na beira do caminho: quantas vezes se tenta um caixote na Alta (uns 16 acham lugar), e
+## as carroças.
+const CRATES: int = 46
 const WAGONS: int = 2
+## Nenhum caixote perto de quem está numa parada, nem no caminho da equipe da luz (m).
+const CRATE_STOP_GAP: float = 1.1
+const CRATE_CREW_GAP: float = 1.25
+## A madeira dos bancos, e a neve que ficou no alto do encosto (metades, m).
+const BENCH_WOOD: Color = Color(0.34, 0.24, 0.17)
+const BENCH_CAP: Vector3 = Vector3(0.93, 0.045, 0.028)
 const LAYOUT_SEED: int = 2026
 ## A equipe da luz brota na neve da beira do caminho, a esta distância do meio dele, e vem
 ## pela rua por esta linha (m).
@@ -119,6 +134,10 @@ const CREW_BOX: float = 1.4
 ## do lampião em que trabalha, a partir dali.
 const CREW_CASTLE: Vector2 = Vector2(8.2, 8.24)
 const CREW_CASTLE_HOOK: Vector3 = Vector3(1.0, 2.62, -0.2)
+## Uma coisa sólida só atrapalha quem anda se passa da altura de um degrau e começa abaixo da
+## cabeça (m).
+const STEP_OVER: float = 0.2
+const HEAD_ROOM: float = 2.2
 ## A pedra das caixas (ameias, mureta), perto do bege das paredes do kit.
 const STONE_TINT: Color = Color(0.80, 0.72, 0.60)
 
@@ -136,6 +155,7 @@ var _held: Array[Resource] = []
 
 var category_id: String = ""
 
+var _spec: PlaceSpec
 var _plan: VillagePlan
 var _half: float = 0.0
 var _biome: BiomeSpec
@@ -171,10 +191,13 @@ var _energies: PackedFloat32Array = PackedFloat32Array()
 var _night: float = 0.0
 var _windows: float = 0.0
 var _crew: LightCrew
-## Por onde a equipe chega a cada casa, e o lugar dela em cada uma que tem morador.
+## Por onde a equipe chega a cada casa e, no fim, ao castelo; e o lugar dela em cada casa que tem
+## morador.
 var _crew_paths: Array[PackedVector3Array] = []
 var _crew_sites: Dictionary[int, LightCrew.Site] = {}
 var _castle_site: LightCrew.Site
+var _stops: VillageStops
+var _caretakers: Caretakers
 
 
 ## Pede à outra thread o que a vila lê do disco, para nenhum quadro parar esperando por ele.
@@ -220,6 +243,7 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	add_to_group("city_night")
 	add_to_group("city_windows")
 	add_to_group(DistrictLandmark.KEEP_OUT_GROUP)
+	_spec = place
 	_half = half
 	_biome = biome
 	_level = level
@@ -245,10 +269,12 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 		_steps.append(_build_back_house.bind(i))
 	_steps.append(_build_curve_tower)
 	_steps.append_array(_castle.steps())
-	_steps.append_array([_build_lamps, _build_props] as Array[Callable])
+	# A ordem importa: a equipe da luz desvia do que é sólido, as paradas desviam dela, e os
+	# caixotes, que mudam com a qualidade, desviam de todos.
+	_steps.append_array([_build_lamps, _build_wagons] as Array[Callable])
 	for i: int in _plan.houses.size():
 		_steps.append(_find_crew_path.bind(i))
-	_steps.append_array([_build_crew, _build_batches] as Array[Callable])
+	_steps.append_array([_choose_stops, _put_stops, _build_benches, _build_crates, _build_crew, _build_batches] as Array[Callable])
 	var row := -_half + YARD_CLEAR
 	while row > _plan.trail_start.z:
 		_steps.append(_build_forest.bind(row))
@@ -293,6 +319,11 @@ func get_trees() -> TreeModel:
 
 func get_castle() -> VillageCastle:
 	return _castle
+
+
+## Por onde os amigos passeiam aqui, com a vila já construída.
+func get_friend_place() -> FriendPlace:
+	return _stops.published
 
 
 ## 0 = dia, 1 = noite.
@@ -561,7 +592,9 @@ func add_solid(place: Transform3D, size: Vector3) -> void:
 	shape.shape = box
 	shape.transform = place
 	_solids().add_child(shape)
-	_block(place, Vector2(size.x, size.z))
+	# O piso do salão e o que fica por cima das cabeças não atrapalham quem anda.
+	if place.origin.y + size.y / 2.0 > STEP_OVER and place.origin.y - size.y / 2.0 < HEAD_ROOM:
+		_block(place, Vector2(size.x, size.z))
 
 
 ## Um lampião pendurado em "hook", com a luz dele.
@@ -760,7 +793,7 @@ func _build_path() -> void:
 	for i: int in rows + 1:
 		var along := length * i / rows
 		var at := _plan.path.sample_baked(along)
-		var out := _heading(along).cross(Vector3.UP)
+		var out := _plan.heading(along).cross(Vector3.UP)
 		var width := lerpf(PATH_END, PATH_DRAWN, smoothstep(0.0, PATH_TAPER, length - along))
 		for side: int in 2:
 			tool.set_normal(Vector3.UP)
@@ -785,18 +818,6 @@ func _build_path() -> void:
 	path.material_override = material
 	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(path)
-
-
-## Para onde o caminho vai, a "along" metros do começo.
-func _heading(along: float) -> Vector3:
-	var length := _plan.path.get_baked_length()
-	return (_plan.path.sample_baked(minf(along + 0.5, length)) - _plan.path.sample_baked(maxf(along - 0.5, 0.0))).normalized()
-
-
-## Um lugar ao lado do caminho, com a frente (+Z) virada para ele. "side" 1 = leste.
-func _beside(along: float, side: float, distance: float) -> Transform3D:
-	var away := _heading(along).cross(Vector3.UP) * side
-	return Transform3D(Basis(Vector3.UP, atan2(-away.x, -away.z)), _plan.path.sample_baked(along) + away * distance)
 
 
 # --- O portão e os limites ---------------------------------------------------
@@ -892,16 +913,22 @@ func _build_lamps() -> void:
 	var side := 1.0
 	# Na Leve, metade dos postes dá luz; os outros só brilham.
 	var lit_step := 2 if _level == "leve" else 1
+	# Nem na porta, nem onde ficam os dois primeiros amigos de quem mora ali, um de cada lado (27.4).
+	var friends: Array[Vector3] = []
+	for house: VillageHouse in _houses:
+		for spot: Vector3 in VillageStops.DOOR_FRIENDS.slice(0, 2):
+			friends.append(house.transform * (house.portal_position() + spot))
 	var index := 0
 	while along < _plan.castle.offset - VillagePlan.CASTLE_SIZE.y / 2.0 - 2.0:
-		var foot := _beside(along, side, LAMP_FROM_PATH_YARD if along < _plan.gate.offset - 8.0 else LAMP_FROM_PATH)
-		if absf(along - _plan.gate.offset) < VillagePlan.GATE_SIZE.y or _near_any(foot.origin, _doors, LAMP_DOOR_GAP):
+		var foot := _plan.beside(along, side, LAMP_FROM_PATH_YARD if along < _plan.gate.offset - 8.0 else LAMP_FROM_PATH)
+		if absf(along - _plan.gate.offset) < VillagePlan.GATE_SIZE.y or _near_any(foot.origin, _doors, LAMP_DOOR_GAP) \
+				or _near_any(foot.origin, friends, LAMP_FRIEND_GAP):
 			along += 1.0
 			continue
 		_lamp_spots.append(foot.origin)
 		add_block(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT / 2.0, 0.0)), Vector3(0.15, LAMP_HEIGHT, 0.15), wood())
 		add_block(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.12, 0.3)), Vector3(0.10, 0.10, 0.75), wood())
-		add_lantern(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.17, 0.55)),
+		add_lantern(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT - 0.17, LAMP_REACH)),
 				LAMP_ENERGY if index % lit_step == 0 else 0.0, LAMP_RANGE)
 		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, LAMP_HEIGHT / 2.0, 0.0)), Vector3(0.2, LAMP_HEIGHT, 0.2))
 		along += LAMP_SPACING
@@ -913,9 +940,53 @@ static func _near_any(point: Vector3, others: Array[Vector3], distance: float) -
 	return others.any(func(other: Vector3) -> bool: return point.distance_to(other) < distance)
 
 
-## Caixotes encostados na frente das casas, longe da porta, e uma carroça ou outra na
-## beira do caminho. Menos na Média e na Leve.
-func _build_props() -> void:
+## Uma carroça ou outra na beira do caminho, em toda qualidade.
+func _build_wagons() -> void:
+	var along := _plan.gate.offset + 12.0
+	while _props.size() < WAGONS and along < _plan.castle.offset - 14.0:
+		var foot := _plan.beside(along, 1.0 if _props.size() % 2 == 0 else -1.0, VillagePlan.PATH_WIDTH / 2.0 + 1.3)
+		along += 1.5
+		if _is_busy(foot * Vector3(1.1, 0.0, 0.0), 3.9) or _is_taken(Vector2(foot.origin.x, foot.origin.z), 1.8):
+			continue
+		_props.append(foot.origin)
+		foot.basis = foot.basis * Basis(Vector3.UP, PI / 2.0)
+		_batch.add(&"Prop_Wagon", foot)
+		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, -1.1)), Vector3(1.9, 1.0, 4.0))
+		along += 30.0
+
+
+## As portas, os postes e a equipe já têm lugar: agora, onde os amigos param. O que vier depois
+## (os caixotes) entra na mesma lista do que ninguém atravessa, longe das paradas.
+func _choose_stops() -> void:
+	_crew_paths.append(_crew_path(_crew_castle_place()))
+	var doors: Array[Transform3D] = []
+	for house: VillageHouse in _houses:
+		doors.append(house.transform * Transform3D(Basis.IDENTITY, house.portal_position()))
+	_stops = VillageStops.create(_plan, _spec, category_id, _blocks, doors, _lamp_spots, _crew_paths)
+
+
+## Uma parte das paradas por vez. true = tem mais.
+func _put_stops() -> bool:
+	return _stops.put_next()
+
+
+## Os bancos das paradas: o modelo da trilha, com a neve no encosto. O assento está limpo: alguém
+## senta nele. Iguais em toda qualidade.
+func _build_benches() -> void:
+	var wood_mesh := TrailModels.mesh("benches", VillageStops.BENCH).duplicate() as Mesh
+	wood_mesh.surface_set_material(0, TrailModels.wood(BENCH_WOOD))
+	var size := VillageStops.BENCH_SIZE
+	for stop: FriendPlace.Stop in _stops.published.stops:
+		if stop.kind != FriendPlace.Kind.BENCH:
+			continue
+		_batch.add_mesh(wood_mesh, stop.place)
+		_batch.add_mesh(VillageKit.mound(), stop.place * Transform3D(Basis.from_scale(BENCH_CAP), Vector3(0.0, size.y - 0.025, -0.065)))
+		add_solid(stop.place * Transform3D(Basis.IDENTITY, Vector3(0.0, stop.seat / 2.0, 0.0)), Vector3(size.x, stop.seat, size.z))
+		add_solid(stop.place * Transform3D(Basis.IDENTITY, Vector3(0.0, size.y / 2.0, -0.11)), Vector3(size.x, size.y, 0.12))
+
+
+## Caixotes encostados na frente das casas, longe da porta e das paradas. Menos na Média e na Leve.
+func _build_crates() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = LAYOUT_SEED
 	for i: int in roundi(CRATES * _amount):
@@ -924,24 +995,21 @@ func _build_props() -> void:
 		var size := rng.randf_range(0.6, 0.85)
 		var foot := lot.place * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)),
 				Vector3((1.0 if i % 2 == 0 else -1.0) * (walls.x / 2.0 - 0.5), 0.0, walls.y / 2.0 + 0.75))
-		if _is_busy(foot.origin, 1.6):
+		if _is_busy(foot.origin, 1.6) or _is_in_the_way(foot.origin):
 			continue
 		_props.append(foot.origin)
 		_batch.add(&"Prop_Crate", foot * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO))
 		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, size * 0.53, 0.0)), Vector3.ONE * size * 1.08)
-	var wagons := 0
-	var along := _plan.gate.offset + 12.0
-	while wagons < WAGONS and along < _plan.castle.offset - 14.0:
-		var foot := _beside(along, 1.0 if wagons % 2 == 0 else -1.0, VillagePlan.PATH_WIDTH / 2.0 + 1.3)
-		along += 1.5
-		if _is_busy(foot * Vector3(1.1, 0.0, 0.0), 3.9) or _is_taken(Vector2(foot.origin.x, foot.origin.z), 1.8):
-			continue
-		_props.append(foot.origin)
-		foot.basis = foot.basis * Basis(Vector3.UP, PI / 2.0)
-		_batch.add(&"Prop_Wagon", foot)
-		add_solid(foot * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, -1.1)), Vector3(1.9, 1.0, 4.0))
-		wagons += 1
-		along += 30.0
+
+
+## Um caixote aqui atrapalharia quem para, ou a equipe da luz?
+func _is_in_the_way(point: Vector3) -> bool:
+	for stop: FriendPlace.Stop in _stops.published.stops:
+		for spot: Transform3D in stop.spots:
+			if point.distance_to(spot.origin) < CRATE_STOP_GAP:
+				return true
+	return _crew_paths.any(func(way: PackedVector3Array) -> bool:
+			return Array(way).any(func(step: Vector3) -> bool: return point.distance_to(step) < CRATE_CREW_GAP))
 
 
 ## Tem porta, lampião ou enfeite a menos de "distance" m?
@@ -958,9 +1026,15 @@ func _build_crew() -> void:
 	_crew.name = "LightCrew"
 	add_child(_crew)
 	_crew.set_night(_night)  # o aviso da hora só sai quando ela muda
+	_caretakers = Caretakers.new()
+	_caretakers.name = "Caretakers"
+	_caretakers.setup(_stops.published, _stops.chores, VillageKit.mound())
+	add_child(_caretakers)
 	for i: int in _houses.size():
 		var house := _houses[i]
-		house.light_came_on.connect(func() -> void: _crew.celebrate(house.portal))
+		house.light_came_on.connect(func() -> void:
+				_crew.celebrate(house.portal)
+				_caretakers.cheer(house.global_position))
 		_place_crew(i)
 
 	var place := _crew_castle_place()
@@ -971,7 +1045,7 @@ func _build_crew() -> void:
 	var hook := place * Transform3D(Basis.IDENTITY, CREW_CASTLE_HOOK)
 	add_block(hook * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.04, -0.2)), Vector3(0.08, 0.08, 0.5), wood())
 	add_lantern(hook, LAMP_ENERGY, LAMP_RANGE)
-	_castle_site = _crew.add_site(spot, _crew_path(place))
+	_castle_site = _crew.add_site(spot, _crew_paths[-1])
 	_castle_site.lamp = CREW_CASTLE_HOOK + Vector3.UP * VillageKit.lantern().get_aabb().position.y * VillageHouse.LAMP_SCALE
 	_castle_site.box_x = -CREW_BOX
 	_pick_castle_game()
@@ -1029,12 +1103,12 @@ func _find_crew_path(index: int) -> void:
 func _crew_path(door: Transform3D) -> PackedVector3Array:
 	var near := _blocks.filter(func(lot: Array) -> bool: return _is_on(lot, door.origin, CREW_FROM.y + PATH_DRAWN))
 	var at := _plan.path.get_closest_offset(door.origin)
-	var side := signf((_beside(at, 1.0, 1.0).affine_inverse() * door.origin).z) * -1.0
+	var side := signf((_plan.beside(at, 1.0, 1.0).affine_inverse() * door.origin).z) * -1.0
 	for edge: float in [side, -side]:
 		var reach := CREW_FROM.x
 		while reach <= CREW_FROM.y:
 			for way: float in [-1.0, 1.0]:
-				var start := _beside(at + reach * way, edge, CREW_EDGE).origin
+				var start := _plan.beside(at + reach * way, edge, CREW_EDGE).origin
 				if _near_any(start, _doors, CREW_DOOR_GAP):
 					continue
 				var points := _crew_curve(door, start, at + reach * way * 0.5, side)
@@ -1047,9 +1121,9 @@ func _crew_path(door: Transform3D) -> PackedVector3Array:
 
 ## Da neve ("start") para a rua, na altura "along" do caminho, e dali para a frente da porta.
 func _crew_curve(door: Transform3D, start: Vector3, along: float, side: float) -> PackedVector3Array:
-	var lane := _beside(along, side, CREW_LANE).origin
+	var lane := _plan.beside(along, side, CREW_LANE).origin
 	var stop := door * Vector3(signf((door.affine_inverse() * start).x) * CREW_STOP.x, 0.0, CREW_STOP.y)
-	var onward := _heading(along) * signf(_heading(along).dot(stop - start))
+	var onward := _plan.heading(along) * signf(_plan.heading(along).dot(stop - start))
 	var pull := lane.distance_to(stop) * 0.4
 	var curve := Curve3D.new()
 	curve.add_point(start)

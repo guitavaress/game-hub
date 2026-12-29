@@ -16,11 +16,12 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 | Planejar uma fase, arquitetura | Opus, no modo plano | high | sessão nova |
 | Coordenar a fase | Opus | medium | uma sessão por fase; nova quando ficar longa |
 | Subetapa grande | Opus | high | worker próprio |
-| Subetapa pequena | Sonnet | medium | worker ou subagente da coordenadora |
+| Subetapa pequena | Sonnet | medium | worker |
 | Revisão de risco (só nas grandes de risco) | um segundo Opus, só de leitura, sem o contexto de quem escreveu | high | worker próprio, depois da entrega |
+| Pesquisa de escopo fechado | Sonnet | medium | worker só de leitura |
 | Revisão visual com capturas | Opus | medium | a da coordenadora |
-| Explorar e ler | subagente Explore, com o Haiku | low | a da coordenadora |
-| Rodar e relatar testes, texto mecânico | Haiku, como subagente | low | a da coordenadora |
+| Explorar e ler | Haiku | low | worker só de leitura (fora do Orca, o subagente Explore) |
+| Rodar e relatar testes, texto mecânico | Haiku | low | worker (fora do Orca, um subagente) |
 
 - O Haiku fica com o que não pede julgamento: shader, geometria, integração, revisão visual, arquitetura, `.tres` e revisão de risco vão para o Opus. Ele edita só texto que nenhum outro agente esteja mexendo, e quem o chamou confere o que ele entrega.
 - `xhigh`/`max` servem só a um bloqueio isolado, com hipótese e reprodução. Dois erros iguais pedem replanejamento, e não mais esforço.
@@ -31,7 +32,7 @@ O projeto usa o **Claude Code (assinatura Claude Pro)**. Os nomes são os modelo
 - **A, a principal:** o checkout na branch da fase (`C:\Projetos\game-hub` no desktop; `~/git/game-hub` no notebook). É dona do mundo (`city.gd`, builders, `.tres`), do plano e do status, e faz os merges.
 - **B, a paralela:** um worktree e uma sessão próprios (branch `worktree/<nome>`), só com os arquivos que o plano dá a ela. Ela entrega à A o hash-base, os arquivos, a API, o comando e o resultado dos testes, e as pendências. Um contrato compartilhado só muda combinado com a A.
 - Subagente sozinho não isola arquivos: quem edita confere a base antes.
-- **A bateria nas trilhas:** quem trabalha num worktree roda só os testes do que mudou, mesmo numa grande, e faz as próprias capturas e medidas. A **bateria completa roda uma vez por merge**, feita pela coordenadora no checkout principal. No checkout principal, a subetapa grande roda a bateria completa antes do commit.
+- **A bateria nas trilhas:** quem trabalha num worktree roda só os testes do que mudou, mesmo numa grande, e faz as próprias capturas e medidas. Ao juntar trilhas, a coordenadora roda os testes do que mudou dos dois lados. A **bateria completa roda uma vez, no GitHub, no pull request para a `main`**, sem ocupar o PC: vale o job "resultado", com `RESULTADO GERAL: TUDO OK` ([tests/README.md](../tests/README.md#a-bateria-no-github)). Rodada no PC junto com uma medida, ela já levou 118 minutos. O PC fica com o que precisa de placa de vídeo ou de janela: as capturas, a medida, a troca de casa e o exe do Release.
 - A **trilha grátis do OpenCode está parada:** a 19.11 reprovou o modelo e não houve uso depois. O período OpenCode/OpenAI é histórico, em [OPENCODE.md](OPENCODE.md). Sem ela, a trilha paralela é um segundo worker do Claude num worktree.
 
 ## O Orca
@@ -59,7 +60,7 @@ orca agent launch --agent claude --worktree path:C:/Projetos/game-hub \
 - **Sobras em `C:/Users/gui_t/orca/workspaces/.orca-preparing/`** (travadas, com HEAD solto) saem só se o processo do Orca que as travou não existe mais (o número depois de `orca-create-preparation:v1:` em `.git/worktrees/*/locked`) e se estão limpas: `git worktree unlock <pasta>`, `git worktree remove <pasta>`, `git worktree prune`.
 
 ## A fila da Godot
-Os testes da bateria rodam em **até 4 pistas ao mesmo tempo**, somando todos os worktrees, cada uma com o seu `user://`; o `run_tests.sh` e o `godot_da_bateria.sh --headless` entram nelas sozinhos. Capturas, medidas e todo `godot -s` à mão rodam por `bash tools/com_trava.sh <comando...>`, com a máquina só para eles: esperam só os testes que já começaram, e não a bateria inteira. Quem chega com a vez ocupada avisa e espera. Quem mexe na fila roda `bash tools/testar_pistas.sh`. Detalhes em [tests/README.md](../tests/README.md).
+Os testes da bateria rodam em **até 6 pistas ao mesmo tempo** (4 até a Fase 27), somando todos os worktrees, cada uma com o seu `user://`; o `run_tests.sh` e o `godot_da_bateria.sh --headless` entram nelas sozinhos. Capturas, medidas e todo `godot -s` à mão rodam por `bash tools/com_trava.sh <comando...>`, com a máquina só para eles: esperam só os testes que já começaram, e não a bateria inteira. Quem chega com a vez ocupada avisa e espera. Quem mexe na fila roda `bash tools/testar_pistas.sh`. Detalhes em [tests/README.md](../tests/README.md).
 
 **A prova com janela da troca de casa (Fase 24.1).** A bateria roda sem janela, e sem janela a Godot não acusa o defeito de camada e luz que fecha o hub ao trocar a casa. Por isso, **no desktop, antes de cada merge que mexe em corpo (`AvatarBody`, `PlayerAvatar`), luz da casa ou camada de desenho**, rode `bash tools/provar_troca_de_casa.sh` (com janela, ~1 minuto, na fila, sempre às 22h do hub: de dia as luzes da praça estão apagadas e o defeito não aparece). Ela termina com `PROVA OK` ou com `FALHOU` e o motivo (aviso "did not unpair", queda, praça sem luz acesa ou falta da linha final).
 

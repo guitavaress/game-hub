@@ -4,6 +4,18 @@ As palavras do mundo do hub, como o dono e os agentes as usam. Cada palavra tem 
 
 ## A cidade
 
+**Centro**:
+A praça do meio do mundo, fechada por fachadas, de onde sai um caminho para cada **Lugar**.
+_Evite_: cidade, praça central
+
+**Lugar**:
+Um pedaço do mundo com caminho, casas de jogos e clima próprios, que junta uma ou mais categorias da Steam. A **Vila** é um deles.
+_Evite_: bioma, setor, bairro (é a parte da cidade em grade, uma categoria por bairro)
+
+**Marco**:
+A maior construção de um **Lugar**, no fim do caminho e visível de longe. Os jogos da **Conta** que não têm casa ficam na estante dele.
+_Evite_: prédio gigante, torre
+
 **Conta**:
 Todos os jogos que o jogador tem na Steam, instalados ou não.
 _Evite_: biblioteca (serve para os dois sentidos), catálogo
@@ -24,22 +36,12 @@ _Evite_: terreno, tapume, canteiro de obra
 Os três robozinhos que instalam a luz numa **Porta apagada** enquanto o jogo baixa. Quando terminam, ela vira **Porta acesa**. Há uma equipe só.
 _Evite_: obra, andaime, NPC
 
-**Prédio gigante**:
-A maior construção de um bairro, visível de longe, onde ficam os jogos da **Conta** que não têm casa própria.
-_Evite_: castelo (é só o da **Vila**), marco (o marco é outra peça, e cresce com as horas)
-
-## A vila
-
-**Vila**:
-O bairro do RPG: um lugar próprio na neve, fora das ruas da cidade, entre a mureta e a montanha.
-_Evite_: bairro medieval, aldeia
-
-**Largo do portão**:
-O espaço aberto ao norte da praça, sem prédios, de onde se entra na **Vila**.
-_Evite_: praça (é só a do meio da cidade), entrada
+**Robozinho**:
+Um robô pequeno que cuida de um **Lugar** e anda por ele: varre, rega, conserta. Os três da **Equipe da luz** também são robozinhos.
+_Evite_: NPC, funcionário
 
 **Casa do jogo**:
-A construção da **Vila** com a porta de um jogo da **Conta**. A porta dela é uma **Porta acesa** ou uma **Porta apagada**.
+A construção de um **Lugar** com a porta de um jogo da **Conta**. A porta dela é uma **Porta acesa** ou uma **Porta apagada**.
 _Evite_: casa (sozinha, é a do jogador), prédio
 
 **Morador**:
@@ -47,15 +49,25 @@ O jogo que tem uma **Casa do jogo**. Ele fica na mesma casa mesmo quando as hora
 _Evite_: endereço (é o da casa do jogador), dono
 
 **Casa de cenário**:
-Uma casa da **Vila** sem **Morador**: tem luz na janela, mas não tem **Tabuleta** nem porta que abre.
+Uma casa de um **Lugar** sem **Morador**: tem luz na janela, mas não tem placa nem porta que abre.
 _Evite_: casa vazia, casa falsa
+
+## A vila
+
+**Vila**:
+O **Lugar** do RPG, na neve, entre a mureta e a montanha.
+_Evite_: bairro medieval, aldeia
+
+**Largo do portão**:
+O espaço aberto ao norte da praça, sem prédios, de onde se entra na **Vila**.
+_Evite_: praça (é só a do meio da cidade), entrada
 
 **Tabuleta**:
 A placa de madeira com a capa do jogo, pendurada ao lado da porta. Colorida na **Porta acesa**, com geada na **Porta apagada**.
 _Evite_: letreiro (é o de néon, da cidade), estandarte
 
 **Castelo**:
-O **Prédio gigante** da **Vila**, no fim do caminho. O caminho passa por dentro dele, e a **Estante do castelo** fica ali.
+O **Marco** da **Vila**. O caminho passa por dentro dele, e a **Estante do castelo** fica ali.
 _Evite_: portão (é o da entrada), fortaleza
 
 **Estante do castelo**:
@@ -109,12 +121,28 @@ _Evite_: nicho, buraco
 ## O corpo
 
 **Corpo**:
-A pessoa que se vê andar no hub: a sua, a de uma visita ou a de um **Holograma**. Os três se movem do mesmo jeito.
+A pessoa que se vê andar no hub: a sua, a de uma visita ou a de um **Amigo**. Os três se movem do mesmo jeito.
 _Evite_: boneco, personagem, avatar (o avatar é a aparência escolhida, e não o corpo que anda)
 
-**Holograma**:
-O **Corpo** translúcido de um amigo da Steam, na praça ou na porta do jogo que ele está jogando. Não é um amigo no encontro: ninguém controla o holograma.
-_Evite_: NPC, amigo virtual
+**Amigo**:
+O **Corpo** de um amigo da Steam que está online. Mostra a pessoa, mas ninguém o controla: quem vem de verdade é a visita.
+_Evite_: holograma, NPC, amigo virtual, visita
+
+**Passeio**:
+O que o **Amigo** faz por conta do hub: andar, sentar, olhar, acenar. Nunca diz nada sobre a pessoa.
+_Evite_: rotina, comportamento
+
+**Parada**:
+Um ponto de um **Lugar** onde o **Amigo** para durante o **Passeio**: um banco, uma vista ou um canto para conversar em dupla.
+_Evite_: ponto, waypoint, estação (é a do metrô)
+
+**Rastro**:
+Os retratos ao lado da porta de um jogo, que contam quem jogou ali há pouco. Vem da Steam, e aparece mesmo com o amigo offline.
+_Evite_: histórico, atividade, plaquinha (é a de cima da cabeça)
+
+**Ficha do amigo**:
+O que se abre ao falar com um **Amigo**: quem é, o que está jogando e o que jogou há pouco.
+_Evite_: perfil (é o da Steam), plaquinha (é a de cima da cabeça)
 
 **Peso**:
 A sensação de que o **Corpo** tem massa: ele demora um pouco para acelerar e para frear, se inclina na curva e afunda ao pousar. Peso não é atraso: a resposta ao comando começa na hora.

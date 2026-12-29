@@ -17,11 +17,13 @@ extends SteamClientBackend
 ##   game_process_ids:  nenhum processo;
 ##   request_install:   só ANOTA o pedido. O steam:// nunca é aberto daqui, então
 ##                      nenhum teste pede um download de verdade;
+##   open_chat:         só ANOTA o pedido, como o de instalar;
 ##   read_updating:     o que o teste puser em "updating" (vazio = "não sei").
 ## O registro do Windows e o /proc nunca são lidos.
 
-## Só os testes usam: os pedidos de instalação recebidos e quem está baixando.
+## Só os testes usam: os pedidos de instalação e de conversa recebidos, e quem está baixando.
 var install_requests: Array[int] = []
+var chat_requests: Array[String] = []
 var updating: Dictionary[int, bool] = {}
 
 var _root: String
@@ -64,6 +66,11 @@ func read_state(_app_id: int, _check_steam: bool) -> Dictionary:
 
 func request_install(app_id: int) -> Error:
 	install_requests.append(app_id)
+	return OK
+
+
+func open_chat(steam_id: String) -> Error:
+	chat_requests.append(steam_id)
 	return OK
 
 

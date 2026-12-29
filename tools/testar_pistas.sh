@@ -8,7 +8,7 @@
 cd "$(dirname "$0")/.." || exit 1
 PASTA=$(mktemp -d)
 trap 'rm -rf "$PASTA"' EXIT
-export GODOT_HUB_TRAVA_DIR="$PASTA/fila.lock" GAME_HUB_PISTAS=4
+export GODOT_HUB_TRAVA_DIR="$PASTA/fila.lock" GAME_HUB_PISTAS=6
 unset GODOT_HUB_TRAVA
 DIARIO="$PASTA/diario"
 falhas=0
@@ -29,7 +29,7 @@ for ((i = 0; i < $1; i++)); do
 		trap 'soltar_trava "$TRAVA.pista$PISTA" $BASHPID' EXIT
 		echo $BASHPID >"$TRAVA.pista$PISTA/pid"
 		echo "+ pista$PISTA" >>"$2"
-		sleep 0.$((RANDOM % 5 + 3))
+		sleep 1.$((RANDOM % 5))
 		echo "- pista$PISTA" >>"$2"
 	) &
 done
@@ -47,17 +47,17 @@ ler_diario() {
 }
 
 echo "== duas baterias e três capturas ao mesmo tempo =="
-bash "$PASTA/bateria.sh" 14 "$DIARIO" &
-bash "$PASTA/bateria.sh" 14 "$DIARIO" &
+bash "$PASTA/bateria.sh" 20 "$DIARIO" &
+bash "$PASTA/bateria.sh" 20 "$DIARIO" &
 for i in 1 2 3; do
 	sleep 0.7
 	bash tools/com_trava.sh bash -c "echo 'S x' >>'$DIARIO'; sleep 0.4; echo 'F x' >>'$DIARIO'" >/dev/null &
 done
 wait
 read -r max dupla invasao <<<"$(ler_diario)"
-conferir "todos os testes rodaram" 28 "$(grep -c '^+' "$DIARIO")"
+conferir "todos os testes rodaram" 40 "$(grep -c '^+' "$DIARIO")"
 conferir "as três capturas rodaram" 3 "$(grep -c '^S' "$DIARIO")"
-conferir "as 4 pistas foram usadas, e nunca mais que isso" 4 "$max"
+conferir "as 6 pistas foram usadas, e nunca mais que isso" 6 "$max"
 conferir "uma pista nunca teve dois donos" 0 "$dupla"
 conferir "ninguém rodou junto com uma captura" 0 "$invasao"
 ultima=$(grep -n '^S' "$DIARIO" | tail -1 | cut -d: -f1)
@@ -67,7 +67,7 @@ conferir "nenhuma trava sobrou" 0 "$(ls -d "$GODOT_HUB_TRAVA_DIR"* 2>/dev/null |
 echo "== travas de quem morreu =="
 bash -c 'exit 0' & morto=$!
 wait $morto
-for t in "$GODOT_HUB_TRAVA_DIR" "$GODOT_HUB_TRAVA_DIR".pista{1,2,3,4}; do mkdir "$t"; echo $morto >"$t/pid"; done
+for t in "$GODOT_HUB_TRAVA_DIR" "$GODOT_HUB_TRAVA_DIR".pista{1..6}; do mkdir "$t"; echo $morto >"$t/pid"; done
 : >"$DIARIO"
 timeout 20 bash "$PASTA/bateria.sh" 5 "$DIARIO"
 conferir "as pistas velhas são tomadas" 5 "$(grep -c '^-' "$DIARIO")"

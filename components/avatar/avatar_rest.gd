@@ -79,7 +79,7 @@ const AIMS: Dictionary[StringName, Array] = {
 }
 
 ## O corpo dono do esqueleto (o AvatarBody).
-var body: Node3D
+var body: AvatarBody
 ## O quanto já deitou (0 em pé, 1 sentado, 2 deitado).
 var amount: float = 0.0
 ## A altura do tampo do colchão, acima do chão (m).
@@ -149,6 +149,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var pose := angles(amount)
 	var lie := clampf(amount - 1.0, 0.0, 1.0)
 	var done: Dictionary[int, Basis] = {}
+	var waving := body.get_gestures().clip_share() if body.get_gestures().arm_only else 0.0
 	for entry in BONES:
 		var bone_name: StringName = entry[0]
 		var rest: Dictionary = _rest[bone_name]
@@ -166,8 +167,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var bone: int = rest["bone"]
 		var parent: int = skeleton.get_bone_parent(bone)
 		done[bone] = target
+		var share := weight
+		if waving > 0.0 and bone_name in AvatarClips.WAVE_BONES:
+			share *= 1.0 - waving  # o braço que acena é do clipe
 		var local := (done[parent].inverse() * target if done.has(parent) else target).get_rotation_quaternion()
-		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(local, weight))
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(local, share))
 	var hips: int = _rest[AvatarClips.HIPS]["bone"]
 	var spot := to_skeleton * Vector3(0.0, float(pose["hips"]), 0.0)
 	skeleton.set_bone_pose_position(hips, skeleton.get_bone_pose_position(hips).lerp(spot, weight))

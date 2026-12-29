@@ -219,6 +219,23 @@ func _check_panels(theme: Theme) -> void:
 	_check_clean("o provador", fitting)
 	fitting.queue_free()
 
+	# A ficha do amigo (27.8), com jogos e com a pergunta de esconder. A cor do estado é dado.
+	var sheet = load("res://ui/friend_sheet.gd").new()
+	root.add_child(sheet)
+	var friend := SteamFriend.new()
+	friend.steam_id = "76561190000000001"
+	friend.name = "Inventado"
+	friend.status = SteamFriend.Status.ONLINE
+	var game := RecentGame.new()
+	game.name = "Jogo Falso"
+	game.minutes = 90
+	sheet.show_friend(friend, Color.GREEN, [game] as Array[RecentGame], true)
+	sheet.show_problem("Um aviso")
+	await process_frame
+	_check_clean("a ficha do amigo", sheet)
+	_check("a ficha usa o tema", sheet.theme == theme)
+	sheet.queue_free()
+
 	var toast_script: GDScript = load("res://ui/toast.gd")
 	var colors := {}
 	for kind in 3:

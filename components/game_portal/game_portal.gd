@@ -13,7 +13,8 @@ extends Node3D
 ## Nós filhos (veja game_portal.tscn):
 ##   EntryArea   : a "porta". Ficar dentro dela por enter_time segundos abre o jogo.
 ##   LookArea    : alvo do raio da câmera; olhar para ela mostra o nome no HUD.
-##   FriendSpot  : onde NPCs de amigos vão aparecer (fase 5).
+##   FriendSpot  : onde fica o primeiro amigo que joga aqui (com os pés no piso, floor_top).
+##                 O portal só responde o lugar (friend_spot_at): o corpo é do FriendCrowd.
 ##   ReturnPoint : onde o jogador reaparece quando o jogo fecha.
 ##
 ## A PORTA QUE INSTALA (Fase 26.6): com "installable" ligado, a porta também serve a
@@ -46,8 +47,13 @@ enum State {
 @export var entry_size: Vector3 = Vector3(2.0, 2.6, 1.2)
 ## Tamanho da área "olhável" (largura, altura, profundidade), em metros.
 @export var look_size: Vector3 = Vector3(3.0, 3.5, 1.0)
+## A altura do piso em frente à porta (m): é onde pisam os amigos.
+@export var floor_top: float = 0.0
 ## Esta porta aceita um jogo que não está no disco? Escolha antes de pôr na árvore.
 @export var installable: bool = false
+## A parede livre para os retratos de quem jogou há pouco (veja PortalShell.portal_trace).
+## Sem tamanho = esta porta não tem rastro. Escolha antes de pôr na árvore.
+@export var trace_room: AABB = AABB()
 
 ## Ao sair da porta antes da hora, a tela clareia X vezes mais rápido do que escureceu.
 const CANCEL_SPEED: float = 3.0
@@ -56,12 +62,14 @@ const RETURN_FADE_TIME: float = 0.8
 ## Distância entre amigos lado a lado, e quantos cabem por fileira.
 const FRIEND_SPACING: float = 1.5
 const FRIENDS_PER_ROW: int = 6
+## Até onde se procura lugar para eles: mais longe que isto já não é a porta.
+const FRIEND_ROWS: int = 6
 ## Segundos segurando E até pedir a instalação.
 const INSTALL_HOLD_SECONDS: float = InstallHold.SECONDS
 ## Onde a mão alcança a porta que instala: a altura de uma maçaneta (m).
 const HAND_SPOT: Vector3 = Vector3(0.0, 1.05, 0.0)
 
-## Sons (Kenney, CC0): rumor grave (diferente do zumbido dos hologramas) enquanto a tela escurece e "whoosh" ao entrar.
+## Sons (Kenney, CC0): rumor grave enquanto a tela escurece e "whoosh" ao entrar.
 const CHARGE_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/spaceEngineLow_000.ogg")
 const ENTER_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/doorOpen_000.ogg")
 ## Tom e volume do zumbido: do começo ao fim da espera na porta.
@@ -88,8 +96,6 @@ var focus_checker: Callable:
 	set(value):
 		_install_hold.focus_checker = value
 
-## Bonequinhos dos amigos jogando este jogo agora.
-var _friend_npcs: Array[FriendNpc] = []
 
 ## Quem está parado na porta agora (null = ninguém).
 var _player: Player = null
@@ -109,13 +115,14 @@ var _enter_sound: AudioStreamPlayer
 func _ready() -> void:
 	# O grupo "game_portal" é como a busca (Tab) acha todos os jogos do mundo.
 	add_to_group("game_portal")
+	# E "friend_door", como quem cuida dos amigos acha onde fica quem joga aqui.
+	add_to_group(&"friend_door")
 	_apply_sizes()
 	_build_sounds()
+	_build_trace()
 	_entry_area.body_entered.connect(_on_entry_body_entered)
 	_entry_area.body_exited.connect(_on_entry_body_exited)
 	GameLauncher.session_ended.connect(_on_session_ended)
-	FriendsService.friends_changed.connect(_update_friends)
-	_update_friends()
 	if installable:
 		_build_install_target()
 		_last_state = get_state()
@@ -211,6 +218,28 @@ func _on_install_state_changed(_app_id: int, _state: InstallWatch.State) -> void
 	state_changed.emit(_last_state)
 
 
+# --- O rastro ----------------------------------------------------------------
+
+## Os retratos de quem jogou há pouco. Olhar para eles é olhar para a porta: o cartão é o
+## mesmo, com a frase. Se eles ficam ao lado do alvo do olhar, o alvo cresce até lá.
+func _build_trace() -> void:
+	if not trace_room.has_volume():
+		return
+	var trace := FriendTrace.new()
+	trace.name = "FriendTrace"
+	trace.app_id = app_id
+	trace.room = trace_room
+	add_child(trace)
+	if maxf(-trace_room.position.x, trace_room.end.x) <= look_size.x / 2.0:
+		return
+	var box := BoxShape3D.new()
+	box.size = Vector3(trace_room.size.x, trace_room.size.y, look_size.z)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = Vector3(trace_room.get_center().x, trace_room.get_center().y, 0.0)
+	$LookArea.add_child(shape)
+
+
 # --- Pedir a instalação ------------------------------------------------------
 
 func _build_install_target() -> void:
@@ -224,9 +253,8 @@ func _build_install_target() -> void:
 
 
 ## O alvo do olhar da porta que instala: o LookArea, respondendo ao "segurar E" (o
-## contrato está no Player._update_interact). Fica no LookArea, e não no portal, porque
-## os amigos na porta são filhos do portal: olhar para um deles e segurar E pediria a
-## instalação.
+## contrato está no Player._update_interact). Fica no LookArea, que é só a porta, e não no
+## portal inteiro.
 class InstallTarget extends Area3D:
 	var portal: GamePortal
 
@@ -262,6 +290,7 @@ func get_look_label() -> String:
 ##   label/label_color: a categoria do jogo ("CARTAS E TABULEIRO", na cor néon);
 ##   title/detail: o nome e "24 h jogadas · jogado ontem";
 ##   friends: "Ana e Bruno jogando agora" ("" = ninguém);
+##   trace: "Ana e mais 2 jogaram aqui há pouco" ("" = ninguém);
 ##   accent: cor da mira enquanto olha para cá;
 ##   action: como entrar ("Entre pela porta para jogar"). O texto é genérico
 ##   (vale para prédio, arco ou o que for a casca). Fica aqui, e não no
@@ -336,33 +365,55 @@ func _on_entry_body_exited(body: Node3D) -> void:
 		_player = null
 
 
-## Mostra, ao lado da porta, os amigos que estão jogando este jogo agora.
-func _update_friends() -> void:
-	for npc in _friend_npcs:
-		npc.queue_free()
-	_friend_npcs.clear()
-	if app_id <= 0:
-		return
-
-	var friends := FriendsService.get_friends_playing(app_id)
-	for i in friends.size():
-		var npc := FriendNpc.new()
-		npc.friend = friends[i]
-		npc.show_game_name = false  # a placa do prédio já diz qual é o jogo
-		npc.position = _friend_slot(i)
-		add_child(npc)
-		_friend_npcs.append(npc)
+## É a porta deste jogo? (O contrato do grupo "friend_door"; veja FriendCrowd.)
+func has_game(id: int) -> bool:
+	return id > 0 and id == app_id
 
 
-## Posição do amigo número "index": o primeiro no FriendSpot, os outros se
-## alternando dos dois lados da porta (sem bloquear a entrada), em fileiras.
-func _friend_slot(index: int) -> Vector3:
+## Onde fica o amigo número "index" de quem joga aqui (no mundo, de costas para a porta): o
+## primeiro no FriendSpot, os outros se alternando dos dois lados da entrada, em fileiras. O ponto
+## em que não cabe um corpo (um poste, o portão do bairro) é pulado.
+func friend_spot_at(index: int) -> Transform3D:
+	var left := index
+	for i: int in FRIENDS_PER_ROW * FRIEND_ROWS:
+		var spot := _friend_slot(i)
+		if _fits_friend(spot.origin):
+			if left == 0:
+				return spot
+			left -= 1
+	return _friend_slot(index)
+
+
+## Cabe um corpo em pé neste ponto? Gente não conta: ela sai, e o ponto é o mesmo.
+func _fits_friend(point: Vector3) -> bool:
+	var body := CylinderShape3D.new()
+	body.radius = FriendPlace.BODY
+	body.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = AvatarFeet.WORLD_MASK
+	query.transform.origin = point + Vector3.UP * (0.3 + body.height / 2.0)
+	return get_world_3d().direct_space_state.intersect_shape(query).all(func(hit: Dictionary) -> bool:
+			var it: Node = hit["collider"]
+			return it is CharacterBody3D or it.get_parent() is FriendNpc)
+
+
+func _friend_slot(index: int) -> Transform3D:
 	var row := floori(index / float(FRIENDS_PER_ROW))
 	var in_row := index % FRIENDS_PER_ROW
 	var side := 1.0 if in_row % 2 == 0 else -1.0
 	var step := floori(in_row / 2.0)
 	var base := friend_spot.position
-	return Vector3(side * (absf(base.x) + step * FRIEND_SPACING), base.y, base.z + row * FRIEND_SPACING)
+	var spot := global_transform.orthonormalized() * Transform3D(Basis.IDENTITY,
+			Vector3(side * (absf(base.x) + step * FRIEND_SPACING), floor_top, base.z + row * FRIEND_SPACING))
+	if row > 0:
+		# Da segunda fileira em diante, a calçada pode ter acabado: o piso é o que houver ali.
+		var query := PhysicsRayQueryParameters3D.create(spot.origin + Vector3.UP * 0.4, spot.origin + Vector3.DOWN * 0.6,
+				AvatarFeet.WORLD_MASK | AvatarFeet.surface_mask())
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			spot.origin.y = (hit["position"] as Vector3).y
+	return spot
 
 
 ## Cada portal ganha formas de colisão próprias com os tamanhos exportados.

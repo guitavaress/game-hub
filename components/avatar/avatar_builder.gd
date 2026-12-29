@@ -576,8 +576,8 @@ func _hair_layer(body: PackedVector3Array, at: int) -> Layer:
 		layer.above[i] = Vector2(heights[mesh.source[i]], 0.0)
 	if heights.is_empty():
 		return layer
-	# O triângulo que o shader cortaria inteiro (hair.gdshader) sai da malha: o holograma, que não
-	# conhece o corte, mostrava uma faixa por cima do chapéu. Sobram duas pontas na aba do "fedora".
+	# O triângulo que o shader cortaria inteiro (hair.gdshader) sai da malha: um
+	# material que não conhece o corte mostraria uma faixa por cima do chapéu. Sobram duas pontas na aba do "fedora".
 	return _cut(layer, func(a: int, b: int, c: int) -> bool: return minf(layer.above[a].x, minf(layer.above[b].x, layer.above[c].x)) < 0.004)
 
 

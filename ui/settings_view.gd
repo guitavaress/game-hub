@@ -16,6 +16,8 @@ extends VBoxContainer
 const API_KEY_URL: String = "https://steamcommunity.com/dev/apikey"
 ## Espera (s) depois de mexer num volume antes de gravar no arquivo.
 const VOLUME_SAVE_DELAY: float = 0.4
+## O nome de um escondido que já não está na lista de amigos (o ID nunca aparece).
+const UNKNOWN_FRIEND_NAME: String = "Amigo da Steam"
 ## Folga (px) à direita de cada página, para a barra de rolagem.
 const SCROLL_GAP: int = 14
 
@@ -108,6 +110,12 @@ var _key_field: LineEdit
 var _steam_id_field: LineEdit
 var _forget_key_button: Button
 var _friends_status: Label
+## A lista "Escondidos" (Fase 27.3): o que está na tela, [SteamID, nome] de cada um, e as
+## linhas dela. São filhas diretas da página, para o foco andar de uma em uma.
+var _friends_page: VBoxContainer
+var _hidden_shown: Array = []
+var _hidden_rows: Array[Control] = []
+var _hidden_buttons: Array[Button] = []
 ## true enquanto os controles estão sendo preenchidos (não é o usuário mexendo).
 var _refreshing: bool = false
 
@@ -135,6 +143,7 @@ func _ready() -> void:
 	add_child(_volume_save_timer)
 
 	FriendsService.friends_changed.connect(_update_friends_status)
+	FriendsService.friends_changed.connect(_update_hidden_list)
 	FriendsService.problem.connect(_on_friends_problem)
 	_show_page(0)
 
@@ -601,7 +610,7 @@ func _on_fov_changed(value: float) -> void:
 func _build_friends_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
-	var intro := HubTheme.label("Veja seus amigos na cidade: na porta do jogo que estão jogando, ou na praça. "
+	var intro := HubTheme.label("Veja seus amigos na cidade: na porta do jogo que estão jogando, ou passeando pela vila e pela praça. "
 			+ "É de graça e leva um minuto:", &"HubBodyLight")
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(intro)
@@ -655,6 +664,7 @@ func _build_friends_page() -> Control:
 	_friends_status = HubTheme.label("", &"HubCaption")
 	_friends_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(_friends_status)
+	_friends_page = page
 	return page
 
 
@@ -719,6 +729,52 @@ func _set_friends_status(text: String, variation: StringName) -> void:
 	_friends_status.theme_type_variation = variation
 
 
+## Refaz a lista "Escondidos", que só aparece com alguém nela. Os amigos chegam a cada minuto:
+## se nada mudou, as linhas ficam como estão e o foco não se perde.
+func _update_hidden_list() -> void:
+	var entries: Array = []
+	for steam_id in AppConfig.get_hidden_friends():
+		var friend := FriendsService.get_friend(steam_id)
+		entries.append([steam_id, friend.name if friend != null else UNKNOWN_FRIEND_NAME])
+	if entries == _hidden_shown:
+		return
+	_hidden_shown = entries
+
+	var with_focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var focused := _hidden_buttons.find(with_focus)
+	for row in _hidden_rows:
+		_friends_page.remove_child(row)
+		row.queue_free()
+	_hidden_rows.clear()
+	_hidden_buttons.clear()
+
+	if not entries.is_empty():
+		_hidden_rows.append(HubTheme.spacer(4))
+		_hidden_rows.append(_section("ESCONDIDOS"))
+	for entry in entries:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var name_label := HubTheme.label(entry[1])
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(name_label)
+		var button := HubTheme.button("Mostrar de novo")
+		button.pressed.connect(AppConfig.show_friend.bind(entry[0]))
+		row.add_child(button)
+		_hidden_buttons.append(button)
+		_hidden_rows.append(row)
+	for row in _hidden_rows:
+		_friends_page.add_child(row)
+	_link_focus()
+
+	# O foco estava num botão que saiu: vai para o do mesmo lugar, ou para a aba.
+	if focused >= 0:
+		if _hidden_buttons.is_empty():
+			grab_tab_focus()
+		else:
+			_hidden_buttons[mini(focused, _hidden_buttons.size() - 1)].grab_focus()
+
+
 # --- Preencher com os valores atuais -----------------------------------------------
 
 func refresh() -> void:
@@ -744,6 +800,7 @@ func refresh() -> void:
 	_plates_check.button_pressed = AppConfig.get_friend_plates()
 	_refresh_friends_fields()
 	_update_friends_status()
+	_update_hidden_list()
 	for i in range(TAB_NAMES.size(), _pages.size()):
 		if _contents[i].has_method("refresh"):
 			_contents[i].call("refresh")

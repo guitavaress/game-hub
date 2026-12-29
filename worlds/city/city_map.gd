@@ -23,10 +23,20 @@ extends Node
 ##    "gap": float,                         largura das ruas (quem desenha encolhe os retângulos)
 ##    "landmarks": [{"kind", "name", "pos": Vector2, "color"}]}   marcos: "metro" (estações), "home" (porta de casa), "marco" (torre do relógio),
 ##                                                                 "trilha" (a entrada da trilha da montanha, 15.9.3)
+##    "friends": o get_map_friends()}
+##
+## get_map_friends() (27.10), os amigos que estão no mundo AGORA (o mapa e a busca leem só isto):
+##   [{"id": String, "name": String, "pos": Vector2, "spot": Vector3,
+##     "where": "na vila", "na praça", "na porta de X"...,
+##     "color": Color (a do status), "photo": Texture2D (null = sem foto própria),
+##     "door": {} ou, quando ele está na porta do jogo, {"door", "arrival", "shelf"}}]
 
 const PLAZA_NAME: String = "Praça"
 ## O caminho da vila vai para o mapa em pontos de tantos em tantos metros.
 const PATH_STEP: float = 3.0
+## Até esta distância (m) do primeiro lugar da porta, o amigo está "na porta". Mais longe, ele
+## ainda está a caminho, e vale o bairro.
+const DOOR_REACH: float = 12.0
 
 var _bounds: Rect2 = Rect2()
 var _plaza: Rect2 = Rect2()
@@ -185,7 +195,60 @@ func get_map_data() -> Dictionary:
 		extent = extent.merge(_plans[id].area)
 		_area(id)["place"]["houses"] = _house_marks(_plans[id])
 	return {"bounds": _bounds, "extent": extent, "plaza": _plaza, "areas": _areas, "landmarks": _landmarks,
-			"gap": CityLayout.STREET_WIDTH}
+			"gap": CityLayout.STREET_WIDTH, "friends": get_map_friends()}
+
+
+## Os amigos com corpo no mundo. O escondido e o offline não vêm na lista do FriendsService.
+func get_map_friends() -> Array[Dictionary]:
+	var friends: Array[Dictionary] = []
+	if not is_inside_tree():
+		return friends
+	var crowd := get_tree().get_first_node_in_group(FriendCrowd.GROUP) as FriendCrowd
+	if crowd == null:
+		return friends
+	for friend: SteamFriend in FriendsService.get_online_friends():
+		var body := crowd.body_of(friend.steam_id)
+		if body == null:
+			continue
+		var spot := crowd.where_is(friend.steam_id)
+		var door := _door_at(friend, spot)
+		friends.append({"id": friend.steam_id, "name": friend.name, "pos": _flat(spot), "spot": spot,
+				"where": door.get("where", _where_name(spot)), "color": body.get_status_color(),
+				"photo": FriendsService.get_avatar(friend) if friend.has_custom_avatar() else null, "door": door})
+	return friends
+
+
+## A porta (ou o castelo) do jogo dele, se é nela que ele está. {} = não.
+func _door_at(friend: SteamFriend, spot: Vector3) -> Dictionary:
+	if friend.game_id <= 0:
+		return {}
+	for node: Node in get_tree().get_nodes_in_group(FriendCrowd.DOORS):
+		if not node.call(&"has_game", friend.game_id) \
+				or spot.distance_to((node.call(&"friend_spot_at", 0) as Transform3D).origin) > DOOR_REACH:
+			continue
+		var portal := node as GamePortal
+		if portal != null:
+			return {"door": portal.global_transform, "arrival": portal.get_arrival_transform(), "shelf": null,
+					"where": "na porta de %s" % portal.get_game_name()}
+		for place: Node in get_tree().get_nodes_in_group(&"game_place"):
+			var found: Dictionary = place.call("find_game", friend.game_id)
+			if not found.is_empty():
+				found["where"] = "no castelo"
+				return found
+	return {}
+
+
+## O nome do lugar para se dizer ao lado de um amigo.
+func _where_name(spot: Vector3) -> String:
+	for id: String in _plans:
+		# A vila e o largo antes do portão: o passeio dela vai até lá (VillageStops).
+		if _plans[id].area.has_point(_flat(spot)) \
+				or (absf(spot.x) < CityLayout.BLOCK_PITCH / 2.0 and spot.z < VillagePlan.PATH_START_Z):
+			return "na vila"
+	var area := area_name_at(spot)
+	if area == PLAZA_NAME:
+		return "na praça"
+	return "na cidade" if area.is_empty() else "no bairro %s" % area.split(" e ")[0]
 
 
 ## Quantos jogos o bairro tem (0 = não existe, ou só tem jogos para instalar).

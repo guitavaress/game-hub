@@ -44,6 +44,10 @@ friends_enabled=true
 ; Foto e nome acima da cabeça dos amigos: true ou false. Desligado, ainda dá
 ; para ver quem é olhando para o amigo.
 friend_plates=true
+
+; Amigos que o hub não mostra (SteamIDs separados por vírgula). O hub escreve
+; aqui; para desfazer, use Configurações > Amigos.
+hidden_friends=""
 """
 
 ## Seção de áudio (fase 6), acrescentada do mesmo jeito.
@@ -637,6 +641,45 @@ func get_friend_plates() -> bool:
 
 func set_friend_plates(on: bool) -> void:
 	_set_option("steam", "friend_plates", on)
+
+
+## A linha da seção [steam] com os amigos escondidos (Fase 27.3).
+const HIDDEN_FRIENDS_KEY: String = "hidden_friends"
+const MAX_HIDDEN_FRIENDS: int = 300
+
+
+## Os SteamIDs de quem o hub não mostra. O que não for um SteamID é ignorado.
+func get_hidden_friends() -> PackedStringArray:
+	var result := PackedStringArray()
+	var value: Variant = _config.get_value("steam", HIDDEN_FRIENDS_KEY, "")
+	if not value is String:
+		return result
+	for item in (value as String).split(",", false):
+		var steam_id := item.strip_edges()
+		if SteamClient.is_steam_id(steam_id) and not result.has(steam_id):
+			result.append(steam_id)
+			if result.size() == MAX_HIDDEN_FRIENDS:
+				break
+	return result
+
+
+## Esconde um amigo. Com a lista cheia, o escondido há mais tempo volta a aparecer.
+func hide_friend(steam_id: String) -> void:
+	var ids := get_hidden_friends()
+	if not SteamClient.is_steam_id(steam_id) or ids.has(steam_id):
+		return
+	ids.append(steam_id)
+	_set_option("steam", HIDDEN_FRIENDS_KEY, ",".join(ids.slice(maxi(ids.size() - MAX_HIDDEN_FRIENDS, 0))))
+
+
+## Volta a mostrar um amigo escondido.
+func show_friend(steam_id: String) -> void:
+	var ids := get_hidden_friends()
+	var index := ids.find(steam_id)
+	if index == -1:
+		return
+	ids.remove_at(index)
+	_set_option("steam", HIDDEN_FRIENDS_KEY, ",".join(ids))
 
 
 ## Grava as opções de amigos (pelo menu de pausa). A chave é SEGREDO: vai só

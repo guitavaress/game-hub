@@ -1,7 +1,7 @@
 // Tampo holográfico da mesa do bairro Estratégia: uma grade fina (uma linha a
 // cada 25 m do mundo), a moldura da mesa, o contorno do quarteirão e uma faixa
 // de luz que varre a mesa de um lado ao outro. Soma luz ao que está atrás
-// (blend_add), no mesmo estilo do holograma dos amigos (hologram.gdshader).
+// (blend_add), no mesmo estilo das caixinhas (estrategia_holograma.gdshader).
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 

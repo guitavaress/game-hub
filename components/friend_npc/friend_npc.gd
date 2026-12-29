@@ -1,32 +1,53 @@
 class_name FriendNpc
 extends Node3D
-## Um amigo da Steam "em pessoa", como HOLOGRAMA: o personagem dele (25.8), com as
-## cores à mostra e o brilho do holograma na cor do status por cima, parado e
-## "respirando" (animação Idle), flutuando 4 cm sobre um pequeno projetor. Em
-## cima, a plaquinha (NamePlate) com a foto, o nome e o status (some de longe).
-## O projetor faz um zumbido baixinho, que só se ouve de perto.
+## Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
+## Leve, sem sombra), que anda, senta e, parado, "respira". Em cima, a plaquinha (NamePlate) com a
+## foto, o nome e o status, que some de longe. De perto, ele se vira para o jogador, olha e acena.
 ##
-## Uso:  var npc := FriendNpc.new();  npc.friend = ficha;  add_child(npc)
-## Qual personagem é o dele, quem sabe é o Avatars. O modelo carrega em segundo
-## plano: até chegar, só o projetor e a plaquinha aparecem.
-## A origem deste nó fica no chão, no centro do projetor; o amigo olha para +Z.
+## O CONTRATO de quem cuida dos amigos (o FriendCrowd, dono de todos os corpos da cidade):
+##   var npc := FriendNpc.new()
+##   npc.friend = ficha              # antes do add_child
+##   npc.character = "astronauta"    # o que o Avatars.cast_friends() deu; vazio = o sorteado dele
+##   add_child(npc)
+## - A ORIGEM do nó fica no chão, entre os pés, e o amigo olha para +Z. Quem só o põe num lugar
+##   muda este nó: o corpo, a plaquinha e a colisão vão juntos.
+## - QUEM O LEVA A PASSEAR chama pose(lugar, velocidade, sentado, assento), a cada quadro em que
+##   algo muda: os passos seguem a velocidade, e ele senta. Andando ou sentado, ele olha e acena
+##   sem parar e sem se virar. Antes de o fazer andar, take_turn() diz para onde ele está virado.
+## - ELE NASCE INVISÍVEL e aparece aos poucos assim que o personagem carrega. fade_out() o faz
+##   sumir, e fade_in(), voltar: também no meio um do outro, e com o personagem ainda carregando.
+##   Cada pedido termina num sinal faded(shown). Só o que se vê tem colisão e rótulo.
+## - A FICHA pode ser trocada a qualquer hora (npc.friend = nova), por outra da MESMA pessoa: a
+##   plaquinha e o rótulo mudam na hora, e o corpo é o mesmo.
 ##
+## O modelo carrega em segundo plano, um amigo por vez. O avatar que vem de um encontro
+## (Avatars.friend_changed) entra sozinho.
 ## Olhar para ele (raio da câmera) mostra "Nome — status" no HUD, pelo mesmo
 ## "contrato" dos portais: o método get_look_label().
 
-const HOLOGRAM_SHADER: Shader = preload("res://components/friend_npc/hologram.gdshader")
-const HUM_SOUND: AudioStream = preload("res://assets/kenney/sci-fi-sounds/forceField_000.ogg")
-## Quanto o corpo flutua acima do projetor (m).
-const FIGURE_BASE: float = 0.105  # topo do projetor (0,065) + 4 cm
+## O fade_in() ou o fade_out() terminou: ele está aqui de vez (true), ou sumiu (false).
+signal faded(shown: bool)
+
+const GROUP: StringName = &"friend_npc"
 const COLLISION_RADIUS: float = 0.35
 ## Quanto a plaquinha fica acima do topo da cabeça (m).
 const PLATE_GAP: float = 0.1
+## A até que distância se lê a plaquinha (m): mais longe que a da visita, porque ele anda por aí.
+const PLATE_DISTANCE: float = 8.0
 ## Onde ficam os olhos, em fração da altura do personagem.
 const EYES_AT: float = 0.92
 ## Além desta distância da câmera (m), a figura para de se mexer: não se vê, e custa.
 const STILL_BEYOND: float = 35.0
+## Além desta (m), a pose dele muda mais devagar quanto mais longe (AvatarBody.pose_every): a cada metro,
+## mais este tanto (s), até FAR_EVERY. Na tela, o corpo anda sempre um pixel, mais ou menos, entre duas poses.
+const POSES_BEYOND: float = 10.0
+const POSE_PER_METER: float = 1.0 / 900.0
+## O corpo inteiro cabe a isto (m) do meio dele: fora da tela com esta folga, não se vê nada dele.
+const BODY_REACH: float = 1.0
 ## Quadros entre um personagem e outro, quando precisam vir do disco.
 const TURN_GAP: int = 3
+## Longe e com a figura parada, a conta dele é só a cada tanto (s). Fora da tela, a pose também.
+const FAR_EVERY: float = 1.0 / 30.0
 const STATUS_COLOR_PLAYING: Color = Color("5fe3a1")
 const STATUS_COLOR_ONLINE: Color = Color("6fb7ff")
 const STATUS_COLOR_AWAY: Color = Color("8a96a8")
@@ -48,6 +69,12 @@ const TURN_SPEED: float = deg_to_rad(150.0)
 const TURN_ACCEL: float = deg_to_rad(600.0)
 ## Só acena quando já está de frente para o jogador, a menos deste ângulo.
 const WAVE_ANGLE: float = deg_to_rad(60.0)
+## Andando ou sentado, ele não se vira: acena a quem a cabeça alcança.
+const GREET_ANGLE: float = AvatarLook.YAW_MAX
+## Quanto (rad) o ausente baixa a cabeça (Fase 27.9).
+const BOW: float = AvatarLook.DOWN_MAX
+## Na dupla, ele acena a quem chega até de lado: os dois olham um para o outro, e você vem da rua.
+const CHAT_GREET_ANGLE: float = deg_to_rad(100.0)
 ## Quão depressa a cabeça vai ao jogador (1/s): ela chega antes do corpo, e volta devagar.
 const GAZE_SPEED: float = 3.0
 ## A distância do ponto de olhar à frente da cabeça (m).
@@ -56,21 +83,37 @@ const GAZE_REACH: float = 2.0
 const GAZE_HOME: float = deg_to_rad(1.5)
 ## Sem jogador na árvore, procura de novo a cada tanto (s). Com um, não procura mais.
 const PLAYER_RETRY: float = 1.0
+## Um lugar mais longe que isto (m) do de antes não foi um passo: a pose recomeça lá.
+const PLACE_JUMP: float = 1.0
 ## A altura dos olhos (m) se o jogador não tiver o nó "Head".
 const EYE_HEIGHT: float = 1.6
 
 ## O quadro da vez do próximo personagem, para todos os amigos.
 static var _next_turn: int = 0
 
-var friend: SteamFriend
+var friend: SteamFriend:
+	set(value):
+		friend = value
+		_update_plate()
 ## Mostrar o nome do jogo no rótulo? Na porta do próprio jogo é redundante
 ## (o letreiro do prédio já diz), então lá o rótulo fica só "Jogando agora".
-var show_game_name: bool = true
+var show_game_name: bool = true:
+	set(value):
+		show_game_name = value
+		_update_plate()
+## O personagem (o id na galeria) enquanto não há avatar de um encontro. Vale o de antes do add_child.
+var character: String = ""
 
 var _plate: NamePlate
 var _figure: Node3D
 var _body: AvatarBody
 var _collision: CollisionShape3D
+var _fade: AvatarFade
+## Ele deve estar aqui (fade_in) ou ir embora (fade_out)? E o sinal deste pedido já saiu?
+var _shown: bool = true
+var _told: bool = false
+## O personagem dele já chegou alguma vez (antes, o corpo só tem um esqueleto emprestado).
+var _arrived: bool = false
 ## O quadro em que chega a vez deste personagem (-1 = não espera).
 var _dress_at: int = -1
 ## A altura dos olhos deste personagem (m, no espaço do amigo).
@@ -90,43 +133,211 @@ var _gaze_yaw: float = 0.0
 var _gaze_pitch: float = 0.0
 ## O olhar do corpo está ligado? (Desliga de verdade quando tudo voltou à frente.)
 var _gazing: bool = false
+## O passeio: ele já andou alguma vez (o corpo tem pernas de andar), está a caminho, a que
+## velocidade (m/s, no mundo), e quanto (0 a 1) e a que altura (m) está sentado.
+var _strolls: bool = false
+var _is_going: bool = false
+var _velocity: Vector3 = Vector3.ZERO
+var _seated: float = 0.0
+var _seat: float = 0.0
+## A dupla (27.9): a pose de agora (vazio = não conversa), se é ele quem acena, e se a ficha dele
+## está aberta (aí ele é todo seu).
+var _chat: StringName = &""
+## Na dupla, é ele quem acena? Quem cuida dela escolhe, antes de você chegar.
+var greets_in_chat: bool = true
+var _sheet_open: bool = false
 ## O jogador e a cabeça dele, guardados (o grupo "player" é consultado só sem eles).
 var _player: Node3D
 var _player_head: Node3D
 var _retry: float = 0.0
+## A figura descansa, longe? E o tempo (s) desde a última conta.
+var _rests: bool = false
+var _owed: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_phase = float(posmod(hash(friend.steam_id), 1000)) / 1000.0 * TAU
 	_build_collision()
-	_build_projector()
 	_build_figure()
 	_build_plate()
-	_build_hum()
 	_fit_height()
 	Avatars.friend_changed.connect(_on_friend_changed)
+	AppConfig.settings_changed.connect(_on_settings_changed)
+	FriendsService.avatar_ready.connect(_on_avatar_ready)
 
 
 func _process(delta: float) -> void:
+	_owed += delta
+	if _rests and _told and _owed < FAR_EVERY and _is_beyond(STILL_BEYOND):
+		return
+	delta = _owed
+	_owed = 0.0
 	if _dress_at >= 0 and Engine.get_process_frames() >= _dress_at:
 		_dress()
+	_advance_fade(delta)
+	if _fade.alpha == 0.0:
+		return  # ninguém o vê: não olha nem acena
 	_update_attention(delta)
-	if _rest_when_far():
-		return
-	# Flutua bem pouquinho (cada amigo num ritmo diferente); a respiração vem
-	# da animação.
-	_figure.position.y = FIGURE_BASE + 0.015 * sin(Time.get_ticks_msec() / 1000.0 * 1.2 + _phase)
+	_rest_when_far()
+	if _strolls and _body.is_processing():
+		_body.move(_body.global_basis.inverse() * _velocity, true)
 
+
+# --- O passeio -----------------------------------------------------------------
+
+## A que velocidade ele anda (m/s, no mundo). Pergunte aqui, e não pela diferença entre dois quadros: de
+## longe, ele junta uns quadros num passo só, e a diferença diria "parado, parado, parado, disparado".
+func get_velocity() -> Vector3:
+	return _velocity
+
+
+## Onde ele está AGORA: o lugar, a velocidade (m/s, no mundo) e quanto está sentado (0 a 1), com
+## o assento a "seat" m do chão. "going" = a caminho: ele não se vira para ninguém.
+func pose(place: Transform3D, velocity: Vector3 = Vector3.ZERO, seated: float = 0.0, seat: float = 0.0, going: bool = false) -> void:
+	var jumped := place.origin.distance_to(global_position) > PLACE_JUMP
+	global_transform = place
+	_velocity = velocity
+	_is_going = going
+	if going or seated > 0.0:
+		_face_ahead()
+	if seated != _seated or seat != _seat:
+		_seated = seated
+		_seat = seat
+		_body.set_rest(seated, seat)
+		_fit_height()
+	if jumped or not _strolls:
+		_strolls = true
+		_body.settle()
+
+
+## Ele já andou, ou sentou, alguma vez: quem o leva continua a chamar pose().
+func is_strolling() -> bool:
+	return _strolls
+
+
+## Para onde (rad, no mundo) a figura está virada. O nó passa a olhar para lá, e quem o leva
+## continua daí: sair andando depois de olhar para alguém não dá um tranco.
+func take_turn() -> float:
+	rotation.y += _turn
+	_gaze_yaw -= _turn
+	_face_ahead()
+	return AvatarMotion.yaw_of(global_basis)
+
+
+## A figura olha para onde o nó olha.
+func _face_ahead() -> void:
+	_turn = 0.0
+	_turn_speed = 0.0
+	_turning = false
+	_figure.rotation.y = 0.0
+
+
+## CONVERSA EM DUPLA (Fase 27.9): ele faz esta pose (AvatarMotion.CHAT_POSES), de frente para o
+## par; vazio = acabou. Quem passa perto é olhado só com a cabeça, e só um dos dois acena
+## (greets_in_chat).
+func chat(pose_clip: StringName) -> void:
+	_chat = pose_clip
+	_body.set_chat_pose(pose_clip)
+
+
+## Um pé dele tocou o chão desde a última pergunta? (O som do passo, que é de quem cuida dele.)
+func take_step() -> bool:
+	return _body.take_step()
+
+
+func _is_away() -> bool:
+	return not friend.is_playing() and friend.status in [SteamFriend.Status.AWAY, SteamFriend.Status.SNOOZE]
+
+
+# --- Aparecer e sumir ----------------------------------------------------------
+
+func fade_in() -> void:
+	_shown = true
+	_told = false
+
+
+func fade_out() -> void:
+	_velocity = Vector3.ZERO  # ele some parado: as pernas também
+	_shown = false
+	_told = false
+	_plate.set_process(true)  # ela também se apaga, mesmo longe: senão, surgiria acesa noutro lugar
+
+
+## Some já, sem esmaecer: ninguém está olhando (o hub acabou de acordar).
+func vanish() -> void:
+	fade_out()
+	_advance_fade(INF)
+
+
+## O último pedido foi para ele estar aqui?
+func is_shown() -> bool:
+	return _shown
+
+
+## Quanto dele se vê agora (0 a 1).
+func get_alpha() -> float:
+	return _fade.alpha if _fade != null else 0.0
+
+
+## Pergunta a cada quadro como ele deve estar. Enquanto o personagem não chega, não há o que ver.
+func _advance_fade(delta: float) -> void:
+	_arrived = _arrived or (_dress_at < 0 and not _body.is_loading())
+	var here := _shown and _arrived
+	if _fade.alpha != (1.0 if here else 0.0):
+		_plate.shown = here
+		_fade.advance(here, delta)
+		_figure.visible = _fade.alpha > 0.0
+		_collision.disabled = _fade.alpha == 0.0
+	elif here == _shown and not _told:
+		_told = true
+		faded.emit(_shown)
+
+
+## Na Leve, sem sombra (o critério é o da equipe da luz).
+func _on_settings_changed(section: String, key: String) -> void:
+	if section == "video" and key == "quality":
+		_fade.shadows = AppConfig.get_quality() != "leve"
+
+
+# --- O corpo -------------------------------------------------------------------
 
 ## O CORPO LONGE GASTA POUCO: sem a animação, o esqueleto não muda e a Godot não recalcula a
-## malha. Quem está olhando, girando ou acenando termina antes de parar.
-func _rest_when_far() -> bool:
-	var camera := get_viewport().get_camera_3d()
-	var still := camera != null and not _gazing and _turn == 0.0 \
+## malha. Quem está olhando, girando ou acenando termina antes de parar. Quem anda continua
+## mudando de lugar: só a pose descansa.
+func _rest_when_far() -> void:
+	_body.pose_every = _pose_every()
+	# O ausente de cabeça já baixa também descansa: ela não se mexe mais.
+	var still := (not _gazing or _is_away() and absf(_gaze_pitch + BOW) < 0.02) and _turn == 0.0 \
 			and _body.get_gestures().shown == AvatarGestures.NONE \
-			and camera.global_position.distance_squared_to(global_position) > STILL_BEYOND * STILL_BEYOND
-	_body.get_animation_player().active = not still
-	return still
+			and _is_beyond(STILL_BEYOND)
+	_rests = still
+	_plate.set_process(not (still and _told))  # de longe ela nem se vê
+	if not _strolls:
+		_body.get_animation_player().active = not still
+	elif still == _body.is_processing():
+		_body.set_process(not still)
+		if not still:
+			_body.settle()
+
+
+## De quanto em quanto tempo (s) a pose muda, visto daqui. Fora da tela, só a sombra dele pode aparecer.
+func _pose_every() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 0.0
+	var middle := to_global(Vector3(0.0, _gaze_height / 2.0, 0.0))
+	var away := camera.global_position.distance_to(middle)
+	var ahead := camera.global_position - camera.global_basis.z * away
+	if away > AvatarFace.BESIDE and not camera.is_position_in_frustum(middle.move_toward(ahead, BODY_REACH)):
+		return FAR_EVERY
+	return minf(away * POSE_PER_METER, FAR_EVERY) if away > POSES_BEYOND else 0.0
+
+
+## A câmera está a mais que isto (m) dele?
+func _is_beyond(meters: float) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and camera.global_position.distance_squared_to(global_position) > meters * meters
 
 
 ## Qual das poses paradas é a deste amigo (a mesma a cada abertura: só depende do id e do jeito
@@ -156,12 +367,24 @@ func _update_attention(delta: float) -> void:
 	_watching = away <= (LOOK_OFF if _watching else LOOK_ON)
 	if away > LOOK_OFF:
 		_waved = false  # afastou-se: a próxima aproximação acena de novo
-	if not _watching and not _gazing and _turn == 0.0:
+	# O ausente fica de cabeça baixa (sentado ou parado): não olha, não se vira e não acena. Com a
+	# ficha aberta, ele levanta os olhos para você.
+	var bows := _is_away() and not _is_going and not _sheet_open
+	var sees := _watching and not _is_away() or _watching and _sheet_open
+	if not sees and not bows and not _gazing and _turn == 0.0:
 		return
 	# Para onde o jogador está, a partir da frente de origem (giro) e do chão (altura).
 	var bearing := atan2(way.x, way.z)
 	var off := wrapf(bearing - _turn, -PI, PI)  # quanto falta para a figura olhar para ele
-	if _watching:
+	# Andando ou sentado, o corpo segue para onde ia: só a cabeça e o braço são do jogador.
+	var stays := _is_going or _seated > 0.0 or _chat != &"" and not _sheet_open
+	if stays and sees:
+		# Quem conversa volta a ficar de frente para o par; a caminho, ou sentado, não se vira.
+		_turning = _chat != &"" and _turn != 0.0
+		if not _waved and (_chat == &"" or greets_in_chat) and absf(off) < (GREET_ANGLE if _chat == &"" else CHAT_GREET_ANGLE):
+			_waved = true
+			_body.play_gesture(AvatarGestures.WAVE)
+	elif sees:
 		if absf(off) > TURN_START:
 			_turning = true
 		elif absf(off) < TURN_DONE:
@@ -171,13 +394,13 @@ func _update_attention(delta: float) -> void:
 			_body.play_gesture(AvatarGestures.WAVE)
 	else:
 		_turning = true  # voltar à frente de origem
-	_turn_around(bearing if _watching else 0.0, delta)
+	_turn_around(bearing if sees and not (stays and _chat != &"") else 0.0, delta)
 	# A cabeça: vai ao jogador, ou volta para a frente do corpo.
 	var step := 1.0 - exp(-GAZE_SPEED * delta)
-	var pitch := atan2(way.y - _gaze_height, maxf(away, 0.1)) if _watching else 0.0
-	_gaze_yaw += wrapf((bearing if _watching else _turn) - _gaze_yaw, -PI, PI) * step
+	var pitch := atan2(way.y - _gaze_height, maxf(away, 0.1)) if sees else (-BOW if bows else 0.0)
+	_gaze_yaw += wrapf((bearing if sees else _turn) - _gaze_yaw, -PI, PI) * step
 	_gaze_pitch = lerpf(_gaze_pitch, pitch, step)
-	if _watching or absf(wrapf(_gaze_yaw - _turn, -PI, PI)) > GAZE_HOME or _turn != 0.0:
+	if sees or bows or absf(wrapf(_gaze_yaw - _turn, -PI, PI)) > GAZE_HOME or absf(_gaze_pitch) > GAZE_HOME or _turn != 0.0:
 		_gazing = true
 		_body.look_at_point(to_global(Vector3(0.0, _gaze_height, 0.0) + GAZE_REACH * Vector3(
 				sin(_gaze_yaw) * cos(_gaze_pitch), sin(_gaze_pitch), cos(_gaze_yaw) * cos(_gaze_pitch))))
@@ -192,7 +415,7 @@ func _update_attention(delta: float) -> void:
 ## chegada suaves. Sem _turning, fica onde está.
 func _turn_around(goal: float, delta: float) -> void:
 	var left := wrapf(goal - _turn, -PI, PI)
-	if not _watching and absf(left) <= 0.0005:
+	if (not _watching or goal == 0.0) and absf(left) <= 0.0005:
 		_turn = 0.0  # de volta à origem
 		_turn_speed = 0.0
 		_figure.rotation.y = 0.0
@@ -216,6 +439,38 @@ func get_look_label() -> String:
 	return "%s — %s" % [friend.name, friend.status_text()]
 
 
+# --- A ficha (Fase 27.8) ---------------------------------------------------------
+
+## O cartão do HUD. A ação só aparece quando dá para falar com ele.
+func get_look_info() -> Dictionary:
+	var info := {"title": friend.name, "detail": friend.status_text()}
+	if _can_talk():
+		info["action"] = "{interact} para falar"
+	return info
+
+
+## Abre a ficha dele (o Player chama, pelo contrato do E).
+func interact(player: Node) -> void:
+	if _can_talk():
+		FriendSheet3D.open(player as Player, self)
+
+
+## Perto (ele já olha para você), e aqui de vez, sem estar aparecendo nem sumindo.
+func _can_talk() -> bool:
+	return _watching and _shown and get_alpha() == 1.0
+
+
+## Com a ficha aberta, a plaquinha dá lugar a ela: diz a mesma coisa, e ficaria meio tapada.
+func hide_plate(on: bool) -> void:
+	_sheet_open = on
+	_plate.shown = _shown and not on
+
+
+## A cor do estado, a mesma da plaquinha.
+func get_status_color() -> Color:
+	return _status_color()
+
+
 func _build_collision() -> void:
 	# Colisão: o jogador não atravessa o amigo (camada 1 = mundo; o raio da
 	# câmera também enxerga essa camada, então dá para "olhar" para ele).
@@ -226,60 +481,27 @@ func _build_collision() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = COLLISION_RADIUS
 	_collision.shape = capsule  # a altura vem do personagem (_fit_height)
+	_collision.disabled = true  # até ele aparecer
 	body.add_child(_collision)
 	add_child(body)
 
 
-## Projetor no chão: um disco de metal escuro com um anel de luz.
-func _build_projector() -> void:
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color("1A1D22")
-	metal.metallic = 0.8
-	metal.roughness = 0.35
-	var disc := MeshInstance3D.new()
-	var disc_mesh := CylinderMesh.new()
-	disc_mesh.top_radius = 0.42
-	disc_mesh.bottom_radius = 0.46
-	disc_mesh.height = 0.06
-	disc.mesh = disc_mesh
-	disc.position = Vector3(0.0, 0.03, 0.0)
-	disc.material_override = metal
-	add_child(disc)
-
-	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = _status_color()
-	ring_material.emission_enabled = true
-	ring_material.emission = _status_color()
-	ring_material.emission_energy_multiplier = 3.0
-	var ring := MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.33
-	ring_mesh.outer_radius = 0.37
-	ring.mesh = ring_mesh
-	ring.position = Vector3(0.0, 0.065, 0.0)
-	ring.material_override = ring_material
-	add_child(ring)
-
-
-## O corpo do holograma: o personagem do amigo, com o holograma por cima.
+## O corpo: o personagem do amigo, que nasce transparente.
 func _build_figure() -> void:
 	_figure = Node3D.new()
-	_figure.position.y = FIGURE_BASE
+	_figure.visible = false
 	add_child(_figure)
-
-	var hologram := ShaderMaterial.new()
-	hologram.shader = HOLOGRAM_SHADER
-	hologram.set_shader_parameter("color", _status_color())
 	_body = AvatarBody.new()
-	_body.cast_shadows = false
-	var recipe := Avatars.recipe_for_friend(friend.steam_id)
-	var character := AvatarGallery.shared().find(recipe.body)
-	var in_memory := recipe.body == AvatarSpec.CLASSIC or character == null or ResourceLoader.has_cached(character.model)
+	_body.greets_anywhere = true
+	var recipe := _recipe()
+	var known := AvatarGallery.shared().find(recipe.body)
+	var in_memory := recipe.body == AvatarSpec.CLASSIC or known == null or ResourceLoader.has_cached(known.model)
 	if in_memory:
 		_body.spec = recipe
-	_body.overlay_material = hologram
 	_body.model_changed.connect(_on_model_changed)
 	_figure.add_child(_body)
+	_fade = AvatarFade.new(_body)
+	_fade.shadows = AppConfig.get_quality() != "leve"
 
 	# Parado, respirando: cada amigo tem a sua pose (pelo id), começando num ponto.
 	# O corpo volta a ela sozinho depois do aceno.
@@ -291,9 +513,8 @@ func _build_figure() -> void:
 
 
 ## UM POR VEZ: dez personagens novos no mesmo quadro travavam a tela (~60 ms) quando a lista de
-## amigos chegava. Cada um espera a sua vez (no _process), com a figura escondida.
+## amigos chegava. Cada um espera a sua vez (no _process), sem aparecer.
 func _dress_in_turn() -> void:
-	_figure.visible = false
 	_dress_at = maxi(Engine.get_process_frames() + 1, _next_turn)
 	_next_turn = _dress_at + TURN_GAP
 
@@ -302,27 +523,24 @@ func _dress_in_turn() -> void:
 func _dress() -> void:
 	_dress_at = -1
 	_wear_recipe()
-	if AvatarModel.key_of(_body.spec) == AvatarSpec.CLASSIC:
-		_figure.visible = true  # o Clássico já estava aqui: não há modelo para esperar
 
 
-## A colisão, a plaquinha e o olhar acompanham a altura do personagem.
+## A colisão, a plaquinha e o olhar acompanham a altura do personagem, e descem com quem senta.
 func _fit_height() -> void:
-	var top := FIGURE_BASE + _body.height
+	var top := _body.height - _seated * maxf(AvatarRest.HIPS_STANDING - AvatarRest.HIPS_ON_SEAT - _seat, 0.0)
 	(_collision.shape as CapsuleShape3D).height = top
 	_collision.position.y = top / 2.0
 	_plate.position.y = top + PLATE_GAP
-	_gaze_height = FIGURE_BASE + _body.height * EYES_AT
+	_gaze_height = top - _body.height * (1.0 - EYES_AT)
 
 
-## O personagem chegou (ou trocou). O corpo leva a pose, o olhar e o holograma para o esqueleto
+## O personagem chegou (ou trocou). O corpo leva a pose, o olhar e a transparência para o esqueleto
 ## novo; aqui sobra a altura. A figura parada de longe precisa ser posta na pose uma vez, senão
 ## fica de braços abertos.
 func _on_model_changed() -> void:
 	var player := _body.get_animation_player()
 	player.active = true
 	player.advance(0.0)
-	_figure.visible = true
 	_fit_height()
 
 
@@ -332,49 +550,40 @@ func _on_friend_changed(steam_id: String) -> void:
 		_wear_recipe()
 
 
+func _recipe() -> AvatarSpec:
+	return Avatars.recipe_for_friend(friend.steam_id, character)
+
+
 ## Veste a receita de agora do amigo, com a pose parada dela.
 func _wear_recipe() -> void:
-	var recipe := Avatars.recipe_for_friend(friend.steam_id)
+	var recipe := _recipe()
 	_body.apply_spec(recipe)
 	_body.set_still_pose(idle_for(friend.steam_id, recipe.walk))
 
 
-## A foto, o nome e o estado acima da cabeça (NamePlate). Quem não tem avatar
-## próprio na Steam fica sem foto (nada de "?").
 func _build_plate() -> void:
+	_plate = NamePlate.new()
+	_plate.max_distance = PLATE_DISTANCE
+	_plate.shown = false
+	add_child(_plate)
+	_update_plate()
+
+
+## A foto, o nome e o estado acima da cabeça (NamePlate). Quem não tem avatar
+## próprio na Steam fica sem foto (nada de "?"). A que falta chega pelo _on_avatar_ready.
+func _update_plate() -> void:
+	if _plate == null:
+		return
 	var status := friend.status_text()
 	if friend.is_playing() and not show_game_name:
 		status = "Jogando agora"
-	_plate = NamePlate.new()
 	_plate.set_text(friend.name, status, _status_color())
-	add_child(_plate)
-	if not friend.has_custom_avatar():
-		return
-	var texture := FriendsService.get_avatar(friend)
-	if texture != null:
-		_plate.set_photo(texture)
-	else:
-		FriendsService.avatar_ready.connect(_on_avatar_ready)
-
-
-## Zumbido do projetor: bem baixo (-24 dB) e só de perto (até 4 m).
-func _build_hum() -> void:
-	var hum := AudioStreamPlayer3D.new()
-	hum.stream = AmbientEmitter.looping(HUM_SOUND)
-	hum.bus = &"Ambiente"
-	hum.volume_db = -24.0
-	hum.pitch_scale = 0.55
-	hum.max_distance = 4.0
-	hum.unit_size = 1.0
-	hum.autoplay = true
-	hum.position = Vector3(0.0, 0.1, 0.0)
-	add_child(hum)
+	_plate.set_photo(FriendsService.get_avatar(friend) if friend.has_custom_avatar() else null)
 
 
 func _on_avatar_ready(steam_id: String, texture: Texture2D) -> void:
-	if steam_id == friend.steam_id:
+	if steam_id == friend.steam_id and friend.has_custom_avatar():
 		_plate.set_photo(texture)
-		FriendsService.avatar_ready.disconnect(_on_avatar_ready)
 
 
 func _status_color() -> Color:

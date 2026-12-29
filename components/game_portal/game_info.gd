@@ -23,6 +23,7 @@ static func game_name(app_id: int) -> String:
 ##   label/label_color: a categoria do jogo ("CARTAS E TABULEIRO", na cor néon);
 ##   title/detail: o nome e "24 h jogadas · jogado ontem";
 ##   friends: "Ana e Bruno jogando agora" ("" = ninguém);
+##   trace: "Ana e mais 2 jogaram aqui há pouco" ("" = ninguém);
 ##   accent: cor da mira enquanto olha para o jogo.
 ## "title" opcional: quem tem um nome próprio (display_name do portal) passa aqui.
 static func look_info(app_id: int, title: String = "") -> Dictionary:
@@ -38,6 +39,7 @@ static func look_info(app_id: int, title: String = "") -> Dictionary:
 		"title": title if not title.is_empty() else game_name(app_id),
 		"detail": play_info(app_id),
 		"friends": friends_text,
+		"trace": FriendRecents.phrase(app_id),
 		"accent": neon,
 	}
 

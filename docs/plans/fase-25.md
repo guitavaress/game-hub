@@ -311,7 +311,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - **Peças soltas de roupa** (blusa e calça separadas): elas se atravessam, e cada par pediria conserto.
 - **Mais personagens na galeria:** cada um é uma linha de dado; entram depois, com a licença conferida.
 - **Os corpos da Quaternius:** ficaram fora do Montar (só roupa de fantasia, sem piscar).
-- **Os prédios e os biomas novos:** são a [fase seguinte](../ROADMAP.md#13-o-mundo-novo).
+- **Os prédios e os biomas novos:** são a [fase seguinte](../ROADMAP.md#13-o-mundo-novo--feita-na-fase-26).
 
 ## Decisões tomadas durante a fase
 - 2026-12-23: **o grilling, em quatro rodadas.** O dono respondeu "sim" às recomendações, com três pedidos próprios (marcados).

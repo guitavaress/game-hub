@@ -42,6 +42,8 @@ const FIRST_ID: int = 9500000
 const NOWHERE_ID: int = 999999001
 const RESIDENTS_FILE: String = "user://village_falsa.json"
 
+const At := preload("res://tests/friends_at.gd")
+
 var failures: int = 0
 var fake: GDScript
 
@@ -912,14 +914,23 @@ func _check_friends(city: Node, village: Node3D) -> void:
 		friends.append(friend)
 	service._set_friends(friends)
 	var spots := func() -> Array:
-		var plaza: Array = city._plaza_friends.map(func(npc: Node) -> int: return npc.friend.game_id)
+		var plaza: Array = At.nowhere(self).map(func(npc: Node) -> int: return npc.friend.game_id)
 		var doors: Array = []
 		for portal: Node in get_nodes_in_group("game_portal"):
-			doors.append_array(portal._friend_npcs.map(func(npc: Node) -> int: return npc.friend.game_id))
-		var hall: Array = village.get_castle().get_hall()._friends.map(func(npc: Node) -> int: return npc.friend.game_id)
+			doors.append_array(At.door(self, portal).map(func(npc: Node) -> int: return npc.friend.game_id))
+		var hall: Array = At.door(self, village.get_castle().get_hall()).map(func(npc: Node) -> int: return npc.friend.game_id)
 		return [plaza, doors, hall]
 	_check("o que joga o da porta apagada está nela; o do castelo, no salão; o outro, na praça (%s)" % [spots.call()],
 			spots.call() == [[NOWHERE_ID], [dark.game.app_id], [homeless[0].app_id]])
+	# A consulta de 60 em 60 s traz a mesma lista: ninguém pisca (Fase 27.1).
+	var here: Array = get_nodes_in_group(&"friend_npc").filter(func(npc: Node) -> bool: return npc.friend in friends)
+	service._set_friends(friends)
+	_check("a mesma lista de novo: os mesmos três corpos, também no castelo", here.size() == 3
+			and get_nodes_in_group(&"friend_npc").filter(func(npc: Node) -> bool: return npc.friend in friends) == here)
+	var salon: Node = village.get_castle().get_hall()
+	_check("na porta da vila e no castelo, os pés no piso", is_equal_approx(_height_of(At.door(self, salon)[0]), salon.FLOOR_TOP)
+			and is_equal_approx(_height_of(At.door(self, dark.portal)[0]), village.GROUND_TOP)
+			and is_equal_approx(_height_of(At.nowhere(self)[0]), 0.045))
 	_set_state(homeless[0].app_id, "DOWNLOADING")
 	_check("o jogo ganhou casa: o amigo sai do salão e vai para a porta (%s)" % [spots.call()],
 			spots.call()[0] == [NOWHERE_ID] and spots.call()[1].count(homeless[0].app_id) == 1
@@ -932,6 +943,11 @@ func _check_friends(city: Node, village: Node3D) -> void:
 			launcher._is_city_game(dark.game.app_id) and launcher._is_city_game(homeless[0].app_id)
 			and not launcher._is_city_game(NOWHERE_ID))
 	service._set_friends(saved)
+
+
+## A que altura (m) ficam os pés dele.
+func _height_of(npc: Node) -> float:
+	return At.home_of(self, npc.friend.steam_id).y
 
 
 func _check_return(city: Node, village: Node3D) -> void:

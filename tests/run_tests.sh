@@ -39,17 +39,29 @@
 # O ambiente (Godot, Steam de teste, user://) mora em tests/ambiente_da_bateria.sh;
 # para rodar um teste à mão nele: bash tools/godot_da_bateria.sh.
 #
-# AS PISTAS (2026-12-24): até 4 testes rodam ao mesmo tempo, cada um com o seu
+# AS PISTAS (2026-12-24): até 6 testes rodam ao mesmo tempo, cada um com o seu
 # user:// (tools/trava.sh). Por isso as linhas saem na ordem em que acabam. Quem
 # falha numa pista roda de novo no fim, sozinho, antes de contar como falha: com
 # o PC cheio, um teste sensível ao tempo pode falhar à toa. GAME_HUB_PISTAS=1
 # volta a rodar um por um.
+#
+# NO GITHUB (2026-12-28): a bateria roda também no GitHub Actions, dividida em
+# pedaços (.github/workflows/bateria.yml; como ler: tests/README.md). Só ele usa:
+#   --so-importar        importa o projeto e para (só como PRIMEIRO argumento)
+#   --pedaco 3/8         o 3º de 8 pedaços, divididos por tests/tempos.txt
+#   --matriz --combinacao leve/sem/first   uma combinação só
+#   --matriz --listar    o que a matriz roda ("teste combinação roda|pulado")
+#   GAME_HUB_RESULTADOS=<pasta>  guarda ali o resultado e a saída de cada teste
+#   GAME_HUB_LIMITE_TESTE / GAME_HUB_LIMITE_IMPORTACAO  os limites, em segundos
 
 cd "$(dirname "$0")/.." || exit 1
 source tests/ambiente_da_bateria.sh
-achar_godot || exit 1
+[[ " $* " == *" --listar "* ]] || achar_godot || exit 1
 
 source tools/trava.sh
+
+LIMITE_TESTE="${GAME_HUB_LIMITE_TESTE:-240}"
+LIMITE_IMPORTACAO="${GAME_HUB_LIMITE_IMPORTACAO:-300}"
 
 # A pasta desta rodada (os resultados e as cópias da matriz), fora do repositório.
 # As que sobraram de uma rodada derrubada saem depois de um dia.
@@ -65,16 +77,39 @@ trap 'exit 143' TERM
 # A Steam da bateria: a de mentira (padrão) ou a deste PC (--biblioteca-real).
 # A matriz troca a Steam de cada combinação mais abaixo.
 MATRIZ=0
+SO_IMPORTAR=0
+SO_COMBINACAO=""
+LISTAR=0
+PEDACO=""
 if [ "$1" = "--matriz" ]; then
 	shift
 	MATRIZ=1
+	if [ "$1" = "--combinacao" ]; then
+		SO_COMBINACAO="$2"
+		[[ "$SO_COMBINACAO" =~ ^(leve|alta)/(sem|com)/(first|third)$ ]] || { echo "Combinação desconhecida: '$2'."; exit 2; }
+		shift 2
+	elif [ "$1" = "--listar" ]; then
+		LISTAR=1
+		shift
+	fi
 	ligar_steam || exit 1
-	echo "== matriz: qualidade x horas x vista (a Steam de teste, com e sem horas) =="
+	[ $LISTAR -eq 1 ] || echo "== matriz: qualidade x horas x vista (a Steam de teste, com e sem horas) =="
 elif [ "$1" = "--biblioteca-real" ]; then
 	shift
 	ligar_steam real
 	echo "== biblioteca: a Steam deste PC (--biblioteca-real) =="
 else
+	if [ "$1" = "--so-importar" ]; then
+		SO_IMPORTAR=1
+		shift
+	elif [ "$1" = "--pedaco" ]; then
+		PEDACO="$2"
+		if ! [[ "$PEDACO" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${PEDACO%/*}" -gt "${PEDACO#*/}" ]; then
+			echo "Uso: --pedaco i/n, com i de 1 a n (veio '$2')."
+			exit 2
+		fi
+		shift 2
+	fi
 	ligar_steam || exit 1
 	echo "== biblioteca: a de teste (tests/fixtures/steam_bateria) =="
 fi
@@ -120,6 +155,9 @@ GRUPO_MATRIZ=(
 	# Leve, a oclusão e as placas em casa, nas duas vistas e com a torre
 	# virada pela montanha (que cresce com as horas).
 	check_janela_de_verdade      # o vidro, a luz de dentro e o espelho
+	# Os amigos vivos (27.5): as portas e os pontos de sobra da praça mudam com
+	# as horas. (As contas do check_friend_crowd já passam pelas três qualidades.)
+	check_friend_crowd_portas    # as fileiras nas portas, o sono e a casa que troca
 )
 
 if [ $# -gt 0 ]; then
@@ -130,8 +168,22 @@ else
 	TESTS=$(ls tests/check_*.gd | xargs -n1 basename | sed 's/\.gd$//')
 fi
 
-# Os que medem o tempo do PC: rodam sozinhos no fim, com as pistas vazias.
-SOZINHOS=" check_perf_tool check_mountain_measure "
+# O pedaço i de n: do teste mais lento ao mais rápido, cada um vai para o pedaço
+# mais leve até ali. A mesma conta em toda máquina dá a mesma divisão.
+if [ -n "$PEDACO" ]; then
+	TESTS=$(printf '%s\n' $TESTS | LC_ALL=C awk '
+		NR == FNR { if ($1 !~ /^#/) tempo[$1] = $2; next }
+		{ print (($1 in tempo) ? tempo[$1] : 30), $1 }' tests/tempos.txt - |
+		LC_ALL=C sort -k1,1nr -k2,2 |
+		LC_ALL=C awk -v i="${PEDACO%/*}" -v n="${PEDACO#*/}" '
+			{ m = 1; for (k = 2; k <= n; k++) if (soma[k] + 0 < soma[m] + 0) m = k
+			  soma[m] += $1; if (m == i) print $2 }')
+	echo "== pedaço $PEDACO: $(echo $TESTS | wc -w) teste(s) =="
+fi
+
+# Os que medem o tempo do PC: rodam sozinhos no fim, com as pistas vazias. (O
+# check_perf_tool só confere o formato das linhas da ferramenta: vai numa pista.)
+SOZINHOS=" check_mountain_measure "
 
 # Roda um trecho com a máquina só para ele (dentro de um com_trava.sh, já está).
 ficar_sozinho() { [ -n "$GODOT_HUB_TRAVA" ] || tomar_trava; }
@@ -139,15 +191,28 @@ deixar_de_ficar_sozinho() { [ -n "$GODOT_HUB_TRAVA" ] || soltar_trava "$TRAVA" $
 
 # 1. Importa o projeto e procura erros de script. (A importação é do editor:
 #    roda com o ambiente de sempre, sem o user:// da bateria, e sozinha.)
-ficar_sozinho
-echo "== importando o projeto =="
-errors=$(timeout 300 "$GODOT" --headless --path . --import 2>&1 | grep -iE "script error|parse error" | head -5)
-deixar_de_ficar_sozinho
-if [ -n "$errors" ]; then
-	echo "$errors"
-	echo "RESULTADO GERAL: erro de script ao importar"
-	exit 1
-fi
+importar_projeto() {
+	local saida codigo errors antes=$SECONDS
+	ficar_sozinho
+	echo "== importando o projeto =="
+	saida=$(timeout "$LIMITE_IMPORTACAO" "$GODOT" --headless --path . --import 2>&1)
+	codigo=$?
+	deixar_de_ficar_sozinho
+	errors=$(echo "$saida" | grep -iE "script error|parse error" | head -5)
+	if [ -n "$errors" ]; then
+		echo "$errors"
+		echo "RESULTADO GERAL: erro de script ao importar"
+		exit 1
+	fi
+	if [ $codigo -eq 124 ]; then
+		echo "RESULTADO GERAL: a importação passou do limite de $LIMITE_IMPORTACAO s"
+		exit 1
+	fi
+	echo "== importado em $((SECONDS - antes)) s ($(echo "$saida" | grep -c 'reimport') linha(s) de reimportação) =="
+	[ -z "$GAME_HUB_RESULTADOS" ] || { mkdir -p "$GAME_HUB_RESULTADOS" && echo "$saida" >"$GAME_HUB_RESULTADOS/importacao.txt"; }
+}
+[ $LISTAR -eq 1 ] || importar_projeto
+[ $SO_IMPORTAR -eq 0 ] || exit 0
 
 # 2. O user:// de uma pista ($1), com a conferência do ambiente_da_bateria.sh uma
 #    vez por rodada. Se a troca não pegar, a bateria para: a marca "parar" avisa.
@@ -162,7 +227,7 @@ usar_pista() {
 	fi
 	source "$pronta"
 }
-echo "== $PISTAS pista(s) =="
+[ $LISTAR -eq 1 ] || echo "== $PISTAS pista(s) =="
 
 # 3. Roda cada teste. Cada um imprime "RESULTADO: TUDO OK" (ou as falhas).
 #
@@ -182,14 +247,15 @@ rodar_teste() {
 	local t="$1" args=() engine=()
 	[ "$t" = "check_phase3_cache" ] && args=(-- --mode=cached)
 	# Estes medem quadro a quadro, com o tempo do jogo (veja o _set_rate do check_cabeca).
-	[[ " check_cabeca check_maos check_gestos " == *" $t "* ]] && engine=(--fixed-fps 60)
+	[[ " check_cabeca check_maos check_gestos check_friend_body " == *" $t "* ]] && engine=(--fixed-fps 60)
 	if ! semear_config; then
 		: >"$RODADA/parar"
 		status="FALHOU"
 		out="RESULTADO: o config.cfg da bateria não foi copiado"
 		return
 	fi
-	out=$(timeout 240 "${GODOT_BATERIA[@]}" --headless "${engine[@]}" --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
+	out=$(timeout "$LIMITE_TESTE" "${GODOT_BATERIA[@]}" --headless "${engine[@]}" --path . -s "res://tests/$t.gd" "${args[@]}" 2>&1)
+	[ $? -ne 124 ] || out+=$'\n'"RESULTADO: passou do limite de $LIMITE_TESTE s"
 	if echo "$out" | grep -q "SCRIPT ERROR"; then
 		status="ERRO DE SCRIPT"
 	elif echo "$out" | grep -q "RESULTADO: TUDO OK"; then
@@ -255,7 +321,25 @@ anotar() {
 		detalhe=$'\n'"$(echo "$out" | grep -E "FALHOU|SCRIPT ERROR|RESULTADO|config.cfg" | head -8 | sed 's/^/    /')"
 		printf '%s%s: %s%s%s\n' "$t" "$ROTULO" "$status" "$mudou" "$detalhe" >"$nota.detalhe"
 	fi
+	guardar_resultado "$t" "$status$mudou" "$((SECONDS - T0))"
 	printf '%s: %s%s%s (%s s)%s\n' "$t" "$status" "$mudou" "$ROTULO" "$((SECONDS - T0))" "$detalhe"
+}
+
+# Para o job final do GitHub (GAME_HUB_RESULTADOS): uma linha "teste, combinação,
+# resultado, segundos" assim que o teste acaba, e a saída inteira dele. $1 = o teste,
+# $2 = o resultado, $3 = os segundos. O teste que se pulou inteiro (disse "pulado" e não
+# conferiu mais nada) não é um "ok": o resultado dele é "só no PC".
+guardar_resultado() {
+	local nome="$1${ROTULO//\//-}" combo="${ROTULO# [}" resultado="$2"
+	[ -n "$GAME_HUB_RESULTADOS" ] || return 0
+	combo="${combo%]}"
+	if [ "$resultado" = "ok" ] && grep -q "pulado" <<<"$out" && ! grep -F "[ok]" <<<"$out" | grep -qv "pulado"; then
+		resultado="só no PC"
+	fi
+	mkdir -p "$GAME_HUB_RESULTADOS/saidas"
+	printf '%s\n' "$out" >"$GAME_HUB_RESULTADOS/saidas/$nome.txt"
+	[ ! -f "$RODADA/$nome.primeira" ] || cp "$RODADA/$nome.primeira" "$GAME_HUB_RESULTADOS/saidas/$nome.primeira.txt"
+	printf '%s\t%s\t%s\t%s\n' "$1" "${combo:--}" "$resultado" "$3" >>"$GAME_HUB_RESULTADOS/resultados.tsv"
 }
 
 # Lança um teste na primeira pista livre. $ROTULO (a combinação da matriz, ou nada)
@@ -354,6 +438,13 @@ else
 		for h in sem com; do
 			for v in first third; do
 				combo="$q/$h/$v"
+				[ -z "$SO_COMBINACAO" ] || [ "$combo" = "$SO_COMBINACAO" ] || continue
+				if [ $LISTAR -eq 1 ]; then
+					for t in $TESTS; do
+						[ -n "$(motivo_para_pular "$t" "$q" "$h" "$v")" ] && echo "$t $combo pulado" || echo "$t $combo roda"
+					done
+					continue
+				fi
 				COMBOS+=("$combo")
 				[ "$h" = "sem" ] && GAME_HUB_STEAM_ROOT="$steam_sem" || GAME_HUB_STEAM_ROOT="$steam_com"
 				export GAME_HUB_MATRIZ_HORAS="$h"
@@ -364,6 +455,8 @@ else
 					if [ -n "$motivo" ]; then
 						echo "pulado" >"$RODADA/$t${ROTULO//\//-}.status"
 						MOTIVO["$t"]="pulado $h horas: $motivo"
+						out="$motivo"
+						guardar_resultado "$t" pulado 0
 						continue
 					fi
 					por_na_fila "$t"
@@ -371,6 +464,7 @@ else
 			done
 		done
 	done
+	[ $LISTAR -eq 0 ] || exit 0
 	fechar_rodada
 	CONFIG_BATERIA="tests/config_da_bateria.cfg"
 	unset GAME_HUB_MATRIZ_HORAS
@@ -409,7 +503,7 @@ failed=$(compgen -G "$RODADA/*.detalhe" | wc -l)
 # 4. O compositor nativo (Fase 14, parte 2): os testes do Rust e as licenças
 #    dos crates. Só na bateria inteira, no Linux, com o Rust instalado e depois
 #    de compilar uma vez (o --offline garante que a bateria nunca baixa nada).
-if [ $# -eq 0 ] && [ $MATRIZ -eq 0 ]; then
+if [ $# -eq 0 ] && [ $MATRIZ -eq 0 ] && [ -z "$PEDACO" ]; then
 	if [ "$(uname -s)" != "Linux" ] || ! command -v cargo >/dev/null 2>&1; then
 		echo "cargo test: pulado (sem Rust ou fora do Linux)"
 	elif [ ! -d native/compositor/target ]; then

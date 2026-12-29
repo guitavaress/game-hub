@@ -1,13 +1,14 @@
 extends Node
 ## Avatars: QUEM USA QUAL AVATAR (Fase 25.1, autoload). O jogador, o Provador, o encontro e
-## os hologramas perguntam aqui; ninguém mais lê a receita de outro lugar.
+## os amigos perguntam aqui; ninguém mais lê a receita de outro lugar.
 ##   - o seu: get_mine(), set_mine() e o sinal mine_changed. Mora no config.cfg, e só o
 ##     AppConfig toca nele;
 ##   - a última pessoa MONTADA que você vestiu: last_built() (25.15). Vestir outro avatar não a
 ##     apaga: a aba Montar volta a ela;
 ##   - o que o amigo recebe num encontro: network_recipe();
 ##   - o dos amigos: recipe_for_friend(), remember_friend() e o sinal friend_changed. Sem
-##     encontro, o amigo é um personagem da galeria, sorteado pelo steam_id (25.8);
+##     encontro, o amigo é um personagem da galeria, sorteado pelo steam_id (25.8). Com vários
+##     ao mesmo tempo, o cast_friends() dá um a cada um, sem repetir (27.1);
 ##   - a fila "Meus avatares", com SLOTS lugares: get_saved(), save_to(), erase_saved(),
 ##     is_mine() e o sinal saved_changed. O retrato de cada um mora em portrait_path().
 ##   - o avatar TRAZIDO (Fase 25.18): import_file() copia o VRM para a pasta, com um nome
@@ -217,27 +218,58 @@ func _drop_partial_copies() -> void:
 
 # --- Os amigos -----------------------------------------------------------------------------
 
-## O avatar deste amigo: o do último encontro ou, sem ele, um personagem sorteado.
-func recipe_for_friend(steam_id: String) -> AvatarSpec:
+## O avatar deste amigo: o do último encontro ou, sem ele, um personagem da galeria. Qual, é o
+## cast_friends() que diz; vazio, é a primeira opção do sorteio dele.
+func recipe_for_friend(steam_id: String, character: String = "") -> AvatarSpec:
 	if _friends.has(steam_id):
 		return AvatarSpec.from_dict(_friends[steam_id])
 	var spec := AvatarSpec.new()
-	spec.body = _drawn_body(steam_id)
+	spec.body = character if not character.is_empty() else _drawn_body(steam_id)
 	return spec
+
+
+## QUEM É QUEM: o personagem (o "body" da receita) de cada um destes amigos, sem repetir. "before"
+## é a resposta anterior, e quem a guarda é quem chama: a mesma entrada dá sempre a mesma saída.
+##   - o avatar de um encontro nunca é trocado, nem que outro já o use;
+##   - quem está no "before" fica com o seu até sair da lista;
+##   - quem chega ganha a primeira opção do sorteio dele que ninguém usa. Assim, quem ficou com a
+##     segunda e saiu volta com a primeira, se ela vagou. Sem nenhuma livre, repete-se a menos usada.
+func cast_friends(steam_ids: Array[String], before: Dictionary[String, String] = {}) -> Dictionary[String, String]:
+	var cast: Dictionary[String, String] = {}
+	var uses: Dictionary[String, int] = {}
+	var arriving: Array[String] = []
+	for id in steam_ids:
+		if _friends.has(id):
+			cast[id] = _friends[id]["body"]
+		elif before.has(id):
+			cast[id] = before[id]
+		else:
+			arriving.append(id)
+			continue
+		uses[cast[id]] = uses.get(cast[id], 0) + 1
+	arriving.sort()  # a ordem em que a Steam os lista não muda quem é quem
+	for id in arriving:
+		cast[id] = _drawn_body(id, uses)
+		uses[cast[id]] = uses.get(cast[id], 0) + 1
+	return cast
 
 
 ## O SORTEIO (25.8): cada personagem tira uma nota que só depende do amigo e dele, e a maior
 ## ganha. Por isso o resultado é o mesmo em toda abertura, e um personagem novo na galeria só
 ## muda os amigos em que a nota dele é a maior. O Clássico fica de fora.
-func _drawn_body(steam_id: String) -> String:
+## "uses" diz quantos já usam cada personagem: os menos usados passam na frente da nota.
+func _drawn_body(steam_id: String, uses: Dictionary[String, int] = {}) -> String:
 	var drawn := AvatarSpec.CLASSIC
 	var best := ""
+	var fewest := 0
 	for character in AvatarGallery.shared().characters:
 		if character.id == AvatarSpec.CLASSIC:
 			continue
 		var score := (steam_id + "/" + character.id).sha256_text()
-		if score > best:
+		var used: int = uses.get(character.id, 0)
+		if best.is_empty() or used < fewest or (used == fewest and score > best):
 			best = score
+			fewest = used
 			drawn = character.id
 	return drawn
 

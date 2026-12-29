@@ -92,7 +92,7 @@ steam_sem_horas() {
 }
 
 # Prepara o user:// da bateria (depois de achar_godot e ligar_steam). $1 = a
-# pista ("" para quem roda sozinho, ou de 1 a 4). Define
+# pista ("" para quem roda sozinho, ou de 1 a 6). Define
 # DADOS_BATERIA (a pasta trocada), GODOT_BATERIA (o comando da Godot com a
 # troca) e USER_BATERIA (o user:// de verdade, que a própria Godot informa).
 # Para se a troca não pegou: aí o user:// seria o do dono, e a bateria não roda.

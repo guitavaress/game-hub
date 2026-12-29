@@ -14,9 +14,13 @@ extends Node3D
 ##
 ## Onde ele está: no CAMINHO ("along" metros do começo) ou NA PORTA (solto, indo ao
 ## lugar que set_post pediu). Sem corpo de colisão: quem sai da frente é ele.
+##
+## Ou LEVADO por outro (27.11): quem cuida de um lugar faz a própria conta do passo, e chama
+## act_as() e lead(delta) no lugar de tudo isso. Ele só acompanha, com a vassoura ou o espanador.
 
-enum Role { CLIMBER, BULB, BOX }
-enum Act { STAND, CARRY_LADDER, CARRY_BOX, HOLD_BULB, FIX, RUMMAGE, NAP, WAIT, SAD }
+## Os três primeiros são os da equipe da luz; os outros, os que cuidam de um lugar (Caretakers).
+enum Role { CLIMBER, BULB, BOX, SWEEPER, DUSTER }
+enum Act { STAND, CARRY_LADDER, CARRY_BOX, HOLD_BULB, FIX, RUMMAGE, NAP, WAIT, SAD, SWEEP, DUST, ADMIRE }
 ## Gestos curtos, por cima da pose.
 enum Gesture { NONE, HOP, SPIN, WAVE, WOBBLE, DUCK, FLINCH, LOOK_BACK }
 
@@ -25,8 +29,14 @@ const SHOVEL: PackedScene = preload("res://assets/models/light_crew/shovel.glb")
 const SCARF: PackedScene = preload("res://assets/models/light_crew/scarf.glb")
 const BULB: PackedScene = preload("res://assets/models/light_crew/bulb.glb")
 const HAT: PackedScene = preload("res://assets/models/light_crew/hat.glb")
+const WOOD: Material = preload("res://assets/models/light_crew/wood_material.tres")
+const WOOL: Material = preload("res://assets/models/light_crew/wool_material.tres")
+const BRASS: Material = preload("res://assets/models/light_crew/brass_material.tres")
 const PARTS: Array[String] = ["body", "belly", "key", "head", "eyes", "arm_left", "arm_right", "forearm_left",
 		"forearm_right", "hand_left", "hand_right", "leg_left", "leg_right", "foot_left", "foot_right"]
+
+## Quem divide a rua com os robôs os acha por aqui (FriendCrowd).
+const GROUP: StringName = &"crew_robot"
 
 const WALK_SPEED: float = 1.0
 const RUN_SPEED: float = 1.7
@@ -46,11 +56,32 @@ const RISE_SECONDS: float = 0.45
 ## Até onde o pescoço gira (rad).
 const NECK: Vector2 = Vector2(0.6, 1.2)
 const BLOCKED_PATIENCE: float = 2.5
+## Até que parte da distância que ele quer dos outros um passo o leva: dali só o empurrão mexe nele.
+const CLOSEST: float = 0.8
 const TOSS_SECONDS: float = 0.95
 const TOSS_HEIGHT: float = 0.7
 const GESTURE_SECONDS: Dictionary[Gesture, float] = {Gesture.HOP: 0.62, Gesture.SPIN: 0.72, Gesture.WAVE: 1.6, Gesture.WOBBLE: 1.1,
 		Gesture.DUCK: 0.9, Gesture.FLINCH: 0.5, Gesture.LOOK_BACK: 1.5}
 const HOP_HEIGHT: float = 0.3
+## A vassoura e o espanador, no espaço do modelo (m): por onde o cabo passa na frente da barriga, a
+## que altura cada mão o segura (direita e esquerda), e o comprimento do cabo.
+const BROOM_GRIP: Vector3 = Vector3(-0.04, 0.46, 0.27)
+const BROOM_HANDS: Vector2 = Vector2(0.48, 0.35)
+const BROOM_LENGTH: float = 0.62
+const DUSTER_GRIP: Vector3 = Vector3(-0.05, 0.55, 0.24)
+const DUSTER_HANDS: Vector2 = Vector2(0.47, 0.60)
+const DUSTER_LENGTH: float = 2.1
+## Andando, só a direita o segura, a esta altura (m).
+const CARRY_HAND: float = 0.40
+## Onde a vassoura começa e acaba cada passada (x, z), e quantas passadas e voltas por segundo.
+const BROOM_FROM: Vector2 = Vector2(-0.26, 0.36)
+const BROOM_TO: Vector2 = Vector2(0.14, 0.66)
+const BROOM_RATE: float = 0.75
+const DUSTER_RATE: float = 0.55
+const DUSTER_CIRCLE: Vector2 = Vector2(0.13, 0.17)
+## O braço e o antebraço, e quanto o ombro cede para a mão chegar ao cabo (m).
+const ARM: Vector2 = Vector2(0.130, 0.135)
+const SHRUG: float = 0.07
 
 ## As juntas de uma pose. Tudo em rad, menos o que diz (m).
 enum { BODY_Y, PITCH, TWIST, ROLL, HEAD_X, HEAD_Y, HEAD_Z, ARM_LX, ARM_LZ, ELBOW_L, ARM_RX, ARM_RZ, ELBOW_R,
@@ -58,6 +89,8 @@ enum { BODY_Y, PITCH, TWIST, ROLL, HEAD_X, HEAD_Y, HEAD_Z, ARM_LX, ARM_LZ, ELBOW
 
 ## Um pé tocou o chão, ou os dois, na queda de um pulo.
 signal stepped(landed: bool)
+## Acabou uma passada da vassoura, ou uma volta do espanador, neste ponto (global).
+signal brushed(at: Vector3)
 
 var role: Role = Role.CLIMBER
 ## A altura da luz na barriga (0 a 1); ela sobe devagar até aqui.
@@ -121,6 +154,12 @@ var _blocked: float = 0.0
 var _toss: float = -1.0
 var _hat: Node3D
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## A vassoura ou o espanador: a origem é a ponta que limpa, e o +Y vai para a outra ponta do cabo.
+var _tool: Node3D
+var _tool_at: Transform3D = Transform3D.IDENTITY
+## Quanto a mão esquerda também segura o cabo (0 a 1), e o que ele limpa (global).
+var _both_hands: float = 0.0
+var _work_at: Vector3 = Vector3.INF
 
 
 static func create(new_role: Role) -> CrewRobot:
@@ -130,6 +169,7 @@ static func create(new_role: Role) -> CrewRobot:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_rng.seed = 26 + role
 	# Cada um com o seu ritmo: três robôs respirando juntos parecem um só.
 	_clock = role * 1.7
@@ -148,9 +188,64 @@ func _ready() -> void:
 			_bulb = _wear(BULB, _parts["hand_right"])
 		Role.BOX:
 			_hat = _wear(HAT, _parts["head"])
+		Role.SWEEPER, Role.DUSTER:
+			_tool = _make_tool()
+			_model.add_child(_tool)
+			_tool_at = _wanted_tool()
 	_pose.resize(JOINTS)
 	_pose[EYES] = 1.0
 	_apply_pose()
+
+
+## O cabo é a madeira da escada; a palha e a pluma, a lã do cachecol, com outra cor.
+func _make_tool() -> Node3D:
+	var made := Node3D.new()
+	made.name = "Tool"
+	var is_broom := role == Role.SWEEPER
+	var length := BROOM_LENGTH if is_broom else DUSTER_LENGTH
+	var pole := CylinderMesh.new()
+	pole.height = length
+	pole.top_radius = 0.013
+	pole.bottom_radius = 0.013
+	pole.radial_segments = 8
+	pole.rings = 1
+	_add_piece(made, pole, WOOD, length / 2.0)
+	var straw := WOOL.duplicate() as StandardMaterial3D
+	if is_broom:
+		straw.albedo_color = Color(0.86, 0.62, 0.26)
+		var brush := CylinderMesh.new()
+		brush.height = 0.17
+		brush.top_radius = 0.035
+		brush.bottom_radius = 0.1
+		brush.radial_segments = 14
+		brush.rings = 1
+		_add_piece(made, brush, straw, 0.085).scale.z = 0.55
+		var band := CylinderMesh.new()
+		band.height = 0.03
+		band.top_radius = 0.032
+		band.bottom_radius = 0.042
+		band.radial_segments = 14
+		_add_piece(made, band, BRASS, 0.175).scale.z = 0.62
+	else:
+		straw.albedo_color = Color(0.93, 0.36, 0.22)
+		# A pluma: gomos que se encostam, da ponta para o cabo.
+		for i: int in 4:
+			var tuft := SphereMesh.new()
+			tuft.radius = [0.06, 0.085, 0.07, 0.042][i]
+			tuft.height = tuft.radius * 2.0
+			tuft.radial_segments = 12
+			tuft.rings = 6
+			_add_piece(made, tuft, straw, [0.0, 0.055, 0.125, 0.185][i])
+	return made
+
+
+static func _add_piece(to: Node3D, mesh: Mesh, material: Material, along: float) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.material_override = material
+	piece.position.y = along
+	to.add_child(piece)
+	return piece
 
 
 func _wear(scene: PackedScene, where: Node3D) -> Node3D:
@@ -253,6 +348,22 @@ func snap() -> void:
 	_apply_pose()
 
 
+## Brota da neve aqui, levado por outro.
+func rise_at(at: Vector3, yaw: float) -> void:
+	buried = 1.0
+	_speed = 0.0
+	_gesture = Gesture.NONE
+	global_position = at
+	_yaw = yaw
+	_place_model()
+
+
+## O que faz enquanto é levado, e o ponto em que trabalha (global; INF = nenhum).
+func act_as(act: Act, work_at: Vector3 = Vector3.INF) -> void:
+	_act = act
+	_work_at = work_at
+
+
 func play(gesture: Gesture) -> void:
 	_gesture = gesture
 	_gesture_time = 0.0
@@ -292,6 +403,26 @@ func advance(delta: float, avoid: PackedVector3Array) -> void:
 		_advance_on_path(delta, avoid)
 	else:
 		_advance_at_door(delta, avoid)
+	_advance_body(delta)
+
+
+## O outro jeito de adiantar: "at" e "yaw" vêm de quem o leva. "sinks" = some na neve ali mesmo.
+func lead(at: Vector3, yaw: float, sinks: bool, delta: float) -> void:
+	var strokes := _clock * _rate()
+	_clock += delta
+	buried = move_toward(buried, 1.0 if sinks else 0.0, delta / RISE_SECONDS)
+	var walked := _flat_distance(at)
+	_speed = move_toward(_speed, walked / delta, ACCELERATION * 2.0 * delta)
+	global_position = at
+	_walk(walked)
+	_turn_to(yaw, delta)
+	_advance_body(delta)
+	if _act in [Act.SWEEP, Act.DUST] and floori(strokes) != floori(_clock * _rate()):
+		brushed.emit(_tool.global_position)
+
+
+## A parte que não depende de quem decide aonde ele vai.
+func _advance_body(delta: float) -> void:
 	_advance_gesture(delta)
 	_advance_gaze(delta)
 	_shown_fill = move_toward(_shown_fill, fill, delta * maxf(0.12, absf(fill - _shown_fill)))
@@ -299,6 +430,9 @@ func advance(delta: float, avoid: PackedVector3Array) -> void:
 	var blend := 1.0 - exp(-13.0 * delta)
 	for joint: int in JOINTS:
 		_pose[joint] = lerpf(_pose[joint], wanted[joint], blend)
+	if _tool != null:
+		_tool_at = _tool_at.interpolate_with(_wanted_tool(), blend)
+		_both_hands = lerpf(_both_hands, 1.0 if _act in [Act.SWEEP, Act.DUST] and _gesture == Gesture.NONE else 0.0, blend)
 	_advance_blink(delta)
 	# A corda das costas gira com o trabalho; no cochilo, quase para.
 	_wind = fposmod(_wind + delta * (0.25 if _act == Act.NAP else (14.0 if _hop > 0.0 else 2.0)), TAU)
@@ -373,17 +507,20 @@ func _advance_at_door(delta: float, avoid: PackedVector3Array) -> void:
 ## Vai em direção a "target", abrindo passagem para quem está perto.
 func _move_to(target: Vector3, speed: float, delta: float, avoid: PackedVector3Array) -> void:
 	var push := Vector3.ZERO
+	var walk := global_position.move_toward(target, speed * delta) - global_position
 	for other: Vector3 in avoid:
 		var away := Vector3(global_position.x - other.x, 0.0, global_position.z - other.z)
 		var gap := away.length()
 		if gap < other.y:
 			# Bem em cima dele: qualquer lado serve, menos ficar.
 			var side := away / gap if gap > 0.02 else Basis(Vector3.UP, _yaw).x
-			# Também um pouco de lado, para ele dar a volta em quem está no meio.
-			push += side.rotated(Vector3.UP, 0.8) * (other.y - gap)
+			# Também um pouco de lado, o do lugar aonde ele vai, para dar a volta em quem está no meio.
+			push += side.rotated(Vector3.UP, 0.8 if side.cross(target - global_position).y >= 0.0 else -0.8) * (other.y - gap)
+			# O passo para antes de encostar: correndo, ele venceria o empurrão.
+			walk -= side * minf(walk.dot(side) + maxf(gap - other.y * CLOSEST, 0.0), 0.0)
 	_push = push.length()
 	var before := global_position
-	var step := global_position.move_toward(target, speed * delta) + push * minf(delta * 9.0, 1.0)
+	var step := global_position + walk + push * minf(delta * 12.0, 1.0)
 	if not on_path:
 		var behind := limit.distance_to(step)
 		if behind < 0.0:
@@ -557,6 +694,30 @@ func _add_act(p: PackedFloat32Array, moving: float) -> void:
 			p[HEAD_X] = 0.38
 			p[PITCH] = 0.08
 			p[EYES] = 0.55
+		Act.SWEEP:
+			# O corpo vai com a vassoura, e a cabeça olha para o chão que ela limpa.
+			var stroke := sin(_clock * BROOM_RATE * TAU)
+			p[PITCH] = 0.10 + 0.06 * stroke
+			p[TWIST] = -0.10 + 0.20 * stroke
+			p[ROLL] = 0.04 * stroke
+			p[HEAD_X] += 0.30
+			p[HEAD_Y] += 0.12 * stroke
+		Act.DUST:
+			# Na ponta dos pés, acompanhando a volta do espanador lá em cima.
+			var turn := _clock * DUSTER_RATE * TAU
+			p[BODY_Y] = 0.018 + 0.008 * sin(turn * 2.0)
+			p[PITCH] = -0.08
+			p[ROLL] = 0.05 * sin(turn)
+			p[TWIST] = 0.06 * cos(turn)
+		Act.ADMIRE:
+			# Mão na cintura, a cabeça de um lado para o outro: ficou bom?
+			var look := sin(_clock * 2.4)
+			p[ARM_LX] = 0.25
+			p[ARM_LZ] = 0.75
+			p[ELBOW_L] = -1.7
+			p[HEAD_Z] = 0.2 * look
+			p[HEAD_X] += 0.10
+			p[PITCH] = -0.05
 
 
 func _add_climb(p: PackedFloat32Array) -> void:
@@ -597,7 +758,7 @@ func _add_walk(p: PackedFloat32Array, moving: float) -> void:
 	p[ROLL] += 0.075 * cos(phase) * moving
 	p[TWIST] += 0.08 * sin(phase) * moving
 	p[PITCH] += 0.05 * moving
-	if _act == Act.STAND or _act == Act.SAD or _act == Act.RUMMAGE or _act == Act.NAP or _act == Act.FIX:
+	if _act == Act.STAND or _act == Act.ADMIRE or _act == Act.SWEEP or _act == Act.DUST or _act == Act.SAD or _act == Act.RUMMAGE or _act == Act.NAP or _act == Act.FIX:
 		p[ARM_LX] = -0.6 * sin(phase) * moving
 		p[ARM_RX] = 0.6 * sin(phase) * moving
 		p[ELBOW_L] = -0.5
@@ -655,6 +816,73 @@ func _add_gesture(p: PackedFloat32Array) -> void:
 			p[EYES] = 1.25
 
 
+# --- A vassoura e o espanador -------------------------------------------------
+
+func _rate() -> float:
+	return BROOM_RATE if role == Role.SWEEPER else DUSTER_RATE
+
+
+## Onde a ferramenta deveria estar agora, no espaço do modelo. Trabalhando, a ponta vai aonde é
+## preciso e o cabo passa pelas mãos; senão, ela vai em pé, na mão direita.
+func _wanted_tool() -> Transform3D:
+	var turn := _clock * _rate() * TAU
+	if _act == Act.SWEEP:
+		var share := 0.5 + 0.5 * sin(turn)
+		var spot := BROOM_FROM.lerp(BROOM_TO, share)
+		# Na volta, a palha sai do chão.
+		var tip := Vector3(spot.x, 0.06 * maxf(-cos(turn), 0.0), spot.y)
+		return _tool_from(tip, BROOM_GRIP - tip)
+	if _act == Act.DUST and _work_at.is_finite():
+		var around := Vector3(DUSTER_CIRCLE.x * cos(turn), DUSTER_CIRCLE.y * sin(turn), 0.0)
+		var tip := global_transform.affine_inverse() * _work_at + around
+		return _tool_from(tip, DUSTER_GRIP - tip)
+	if role == Role.SWEEPER:
+		return _tool_from(Vector3(-0.29, 0.05, 0.13), Vector3(0.03, 1.0, -0.10))
+	return _tool_from(Vector3(-0.29, 2.18, 0.0), Vector3(0.0, -1.0, 0.07))
+
+
+static func _tool_from(tip: Vector3, to_handle: Vector3) -> Transform3D:
+	var up := to_handle.normalized()
+	var side := up.cross(Vector3.BACK).normalized()
+	return Transform3D(Basis(side, up, side.cross(up)), tip)
+
+
+## As mãos vão ao cabo, onde quer que ele esteja.
+func _hold_tool() -> void:
+	_tool.transform = _tool_at
+	var hands := BROOM_HANDS if role == Role.SWEEPER else DUSTER_HANDS
+	_reach("right", _point_on_tool(lerpf(CARRY_HAND, hands.x, _both_hands)), 1.0)
+	_reach("left", _point_on_tool(hands.y), _both_hands)
+
+
+## O ponto do cabo a esta altura.
+func _point_on_tool(height: float) -> Vector3:
+	var along := _tool_at.basis.y
+	return _tool_at.origin + along * ((height - _tool_at.origin.y) / along.y)
+
+
+## Dobra o ombro e o cotovelo até a mão chegar a este ponto (no espaço do modelo). "amount" é
+## quanto isso vale contra a pose. Se o braço não alcança, o ombro cede um pouco.
+func _reach(side: String, point: Vector3, amount: float) -> void:
+	var arm: Node3D = _parts["arm_" + side]
+	arm.position = _rest["arm_" + side]
+	if amount < 0.01:
+		return
+	var to := body.transform.affine_inverse() * point - arm.position
+	var far := to.length()
+	arm.position += to / far * clampf(far - (ARM.x + ARM.y - 0.002), 0.0, SHRUG) * amount
+	far = minf(far, ARM.x + ARM.y - 0.002)
+	to = to.normalized() * far
+	var elbow := -(PI - acos(clampf((ARM.x * ARM.x + ARM.y * ARM.y - far * far) / (2.0 * ARM.x * ARM.y), -1.0, 1.0)))
+	var down := ARM.x + ARM.y * cos(elbow)
+	var ahead := -ARM.y * sin(elbow)
+	var out := asin(clampf(to.x / maxf(down, 0.001), -1.0, 1.0))
+	var lift := atan2(to.z, to.y) - atan2(ahead, -down * cos(out))
+	arm.rotation = arm.rotation.lerp(Vector3(wrapf(lift, -PI, PI), 0.0, out), amount)
+	var forearm: Node3D = _parts["forearm_" + side]
+	forearm.rotation.x = lerpf(forearm.rotation.x, elbow, amount)
+
+
 # --- Do número ao nó ---------------------------------------------------------
 
 func _place_model() -> void:
@@ -705,6 +933,8 @@ func _apply_pose() -> void:
 		_hat.rotation = Vector3(0.0, air * TAU * 2.0, 0.0)
 	if _scarf_tail != null:
 		_scarf_tail.rotation = Vector3(-0.35 * minf(_speed, 1.5) - 0.05 * sin(_clock * 2.6), 0.0, 0.08 * sin(_clock * 1.9))
+	if _tool != null:
+		_hold_tool()
 	_belly.set_instance_shader_parameter("fill", _shown_fill)
 
 

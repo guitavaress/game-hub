@@ -48,6 +48,11 @@ func get_category_id(app_id: int) -> String:
 	var tags := StoreInfo.get_tags(app_id)
 	if tags.is_empty():
 		tags = OwnedGames.get_tags(app_id)
+	return category_of_tags(tags)
+
+
+## A categoria destas tags, da mais votada para a menos votada ("outros" se nenhuma servir).
+func category_of_tags(tags: Array[int]) -> String:
 	for tag in tags:
 		if _category_by_tag.has(tag):
 			return _category_by_tag[tag]

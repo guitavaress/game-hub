@@ -431,7 +431,7 @@ Esta fase troca a base do movimento numa peça só (`components/avatar/`), que s
 ## Fora do escopo
 - **O corpo semi-realista e o editor de avatar:** é o [item 12](../ROADMAP.md#12-avatares-sem-limite). O corpo de hoje fica; o dono quer melhorar os modelos em massa numa fase própria.
 - **O jeito de andar por avatar** (relaxado, formal, feliz): fica para o item 12. Os clipes já estão baixados.
-- **Amigos andando pela cidade:** é o [item 6](../ROADMAP.md#6-amigos-andando-pela-cidade), que usa este corpo.
+- **Amigos andando pela cidade:** é o [item 6](../ROADMAP.md#6-amigos-vivos), que usa este corpo.
 - **A altura do olhar pela rede:** o amigo não vê você olhar para cima. Pediria mais um campo na pose, e o combinado foi só o número do gesto.
 - **Mais mãos** (sentar no sofá, pegar objetos, cumprimentar) e abrir a porta dos jogos.
 - **Expressão no rosto e boca com a voz:** o modelo de hoje não tem.

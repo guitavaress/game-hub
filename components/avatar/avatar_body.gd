@@ -2,9 +2,9 @@ class_name AvatarBody
 extends Node3D
 ## O CORPO de um avatar (Fase 13.6): carrega o modelo, deixa com a altura certa,
 ## em pé na origem deste nó e olhando para +Z, pinta cada parte com a cor do
-## AvatarSpec e toca os movimentos da tabela (AvatarClips). Os hologramas dos amigos
-## (FriendNpc) usam este corpo com o material de holograma por cima, e o seu
-## corpo (PlayerAvatar, Fase 20.3: a primeira pessoa e o espelho) usa com as cores.
+## AvatarSpec e toca os movimentos da tabela (AvatarClips). É o mesmo corpo para os
+## amigos (FriendNpc), as visitas (RemoteAvatar) e você (PlayerAvatar, Fase 20.3: a
+## primeira pessoa e o espelho).
 ##
 ## Fase 20.1: o corpo esconde a cabeça (set_head_hidden, para a primeira pessoa) e
 ## escolhe como faz sombra (set_shadow_mode).
@@ -13,7 +13,7 @@ extends Node3D
 ## velocidade, e o corpo escolhe os passos, se inclina, gira parado com os pés, pula e
 ## afunda ao pousar (AvatarMotion e AvatarLegs, que ninguém de fora conhece). A frente
 ## do nó é para onde se OLHA; o quadril acompanha no tempo dele. Quem nunca chama
-## move() (o holograma) só toca o play_idle() e não paga nada disto.
+## move() (o amigo parado) só toca o play_idle() e não paga nada disto.
 ##
 ## Fase 24.9: o corpo OLHA (AvatarLook). look_at_point() vira a cabeça e o tronco para um
 ## ponto do mundo, até o limite do pescoço; look_ahead() volta para a frente. Vale para
@@ -105,10 +105,16 @@ var spec: AvatarSpec
 var height: float = DEFAULT_HEIGHT
 ## E a dos olhos, em pé e parado: não muda com o passo nem com o gesto.
 var eyes: float = DEFAULT_EYES
-## Se tiver, é desenhado por cima da pintura (o holograma de um amigo).
-var overlay_material: Material
-## Falso = sem sombra (o FriendNpc). Para o resto, set_shadow_mode.
+## Falso = nasce sem sombra. Para o resto, set_shadow_mode.
 var cast_shadows: bool = true
+## CUMPRIMENTA ANDANDO E SENTADO (Fase 27.5, o amigo): o aceno usa só o braço, por cima do passo
+## ou da pose do banco, e a cabeça olha também de quem está sentado. Nos outros corpos, nada muda.
+var greets_anywhere: bool = false
+## De quanto em quanto tempo (s) a pose muda; 0 = em todo quadro (Fase 27.12, os amigos mais longe). Ela é
+## quase todo o custo de um corpo. O lugar dele continua a mudar em todo quadro.
+var pose_every: float = 0.0
+## O tempo (s) que a pose ainda não andou.
+var _owed: float = 0.0
 
 var _shadow_mode: ShadowMode = ShadowMode.NORMAL
 var _head_hidden: bool = false
@@ -208,7 +214,11 @@ func _enter_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	advance(delta)
+	_owed += delta
+	if _owed + delta / 2.0 < pose_every:  # senão, este é o quadro mais perto da hora
+		return
+	advance(_owed)
+	_owed = 0.0
 
 
 ## Troca a RECEITA, a qualquer hora. No mesmo modelo, as cores mudam já; noutro, tudo muda
@@ -244,7 +254,7 @@ func _on_model_ready(key: String) -> void:
 
 
 ## VESTE UM MODELO: ele entra no lugar do de antes, com a mesma aparência (camadas, sombra,
-## transparência, holograma), e as peças do corpo mudam para o esqueleto dele.
+## transparência), e as peças do corpo mudam para o esqueleto dele.
 func _wear(model: AvatarModel) -> void:
 	var old_model := _model
 	var old_mesh: MeshInstance3D = _meshes[0] if not _meshes.is_empty() else null
@@ -264,12 +274,10 @@ func _wear(model: AvatarModel) -> void:
 	_cut_head()
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for mesh in _meshes:
-		mesh.material_overlay = overlay_material
-		if overlay_material != null and model.front != null:
-			overlay_material.render_priority = 1  # por cima do cabelo, que também é transparente
 		if old_mesh != null:
 			mesh.transparency = old_mesh.transparency
 			_swap(mesh, old_mesh.layers)
+	_mark_front()
 	_paint()
 	_setup_face()
 	AvatarHand.relax(_skeleton, _open_hands)
@@ -349,7 +357,6 @@ func _paint() -> void:
 
 ## O ACABAMENTO da receita (Fase 25.10, AvatarFinish), em cada superfície da malha de agora.
 ## Quem muda a receita, o modelo ou a malha (a sem cabeça tem outras superfícies) chama isto.
-## O que se desenha por cima (overlay_material) não é tocado.
 func _apply_finish() -> void:
 	var finish := spec.finish if spec != null else AvatarFinish.NONE
 	var simple := finish != AvatarFinish.NONE and not GraphicsQuality.cinema_light(_config().call(&"get_quality"))
@@ -417,7 +424,7 @@ func set_render_layers(layers: int) -> void:
 		_swap(mesh, layers)
 
 
-## Parado, respirando, para o corpo que nunca anda (o holograma; quem anda usa o
+## Parado, respirando, para o corpo que nunca anda (quem anda usa o
 ## settle). start = de onde começar (0 a 1), para dois corpos lado a lado não
 ## respirarem juntos.
 func play_idle(start: float = 0.0) -> void:
@@ -432,6 +439,13 @@ func set_still_pose(clip: StringName) -> void:
 	_still_clip = clip
 	if _gestures.shown == AvatarGestures.NONE and _animation_player.current_animation != clip:
 		_animation_player.play(clip, STILL_BLEND)
+
+
+## A pose de quem conversa parado (Fase 27.9, uma das AvatarMotion.CHAT_POSES; vazio = nenhuma).
+## Só no corpo que anda: o passo, quando há, passa por cima.
+func set_chat_pose(clip: StringName) -> void:
+	_make_motion()
+	_motion.chat = clip
 
 
 ## O MOVIMENTO DE AGORA (Fase 24.6), a cada quadro: a velocidade (m/s) no espaço do
@@ -511,12 +525,13 @@ func play_gesture(id: int) -> void:
 	if not AvatarGestures.exists(id) or not _fits(id):
 		return
 	var fresh := _gestures.shown == AvatarGestures.NONE
+	_gestures.arm_only = greets_anywhere and id == AvatarGestures.WAVE
 	_gestures.start(id, _dance_time(id))
 	if AvatarGestures.is_dance(id):
 		add_to_group(AvatarGestures.DANCING)
 	if _motion != null:
 		return
-	# O corpo que nunca anda (o holograma): o clipe toca no AnimationPlayer dele.
+	# O corpo que nunca anda: o clipe toca no AnimationPlayer dele.
 	set_process(true)
 	if AvatarGestures.clip_of(id) == &"":
 		return
@@ -560,6 +575,8 @@ func get_gestures() -> AvatarGestures:
 
 ## O corpo, como está agora, pode fazer este gesto?
 func _fits(id: int) -> bool:
+	if greets_anywhere and id == AvatarGestures.WAVE:
+		return get_rest() <= 1.0 and not is_airborne()
 	return (get_rest() <= 0.0 or AvatarGestures.fits_seated(id)) \
 			and (_motion == null or not (_motion.walking or _motion.is_airborne()))
 
@@ -648,7 +665,6 @@ func advance(delta: float) -> void:
 			set_process(false)
 		return
 	if is_visible_in_tree():
-		_mark_front()
 		_motion.pose_clips(delta)
 		_look.read_walk()
 		_skeleton.advance(delta)
@@ -657,10 +673,18 @@ func advance(delta: float) -> void:
 		_look.walk_head = Vector3.INF
 
 
-## Um montado transparente (a visita que chega ou sai) marca primeiro o que está na frente. Opaco,
+## A transparência do corpo inteiro (0 = opaco; a GeometryInstance3D.transparency vira o ALPHA da
+## pintura). O modelo que entra no lugar deste a herda.
+func set_transparency(amount: float) -> void:
+	for mesh in _meshes:
+		mesh.transparency = amount
+	_mark_front()
+
+
+## Um montado transparente (quem chega ou sai) marca primeiro o que está na frente. Opaco,
 ## ou noutro modelo, nada muda.
 func _mark_front() -> void:
-	if _shown.front == null or overlay_material != null:
+	if _shown.front == null:
 		return
 	var front := _shown.front if _meshes[0].transparency > 0.0 else null
 	if _meshes[0].material_overlay != front:

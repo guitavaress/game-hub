@@ -123,7 +123,7 @@ func _build() -> void:
 	_pool.normal_fade = 0.9
 	_pool.texture_emission = _pool_texture()
 	_pool.modulate = LANTERN_COLOR if lantern else LIGHT_COLOR
-	_pool.cull_mask = 1  # só o mundo (não os hologramas)
+	_pool.cull_mask = 1  # só o mundo (camada 1)
 	_pool.position = pool_position
 	_add_part(_pool)
 	set_night(_last_night)

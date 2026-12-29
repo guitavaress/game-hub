@@ -11,7 +11,8 @@ cd "$(dirname "$0")/.." || exit 1
 SAIDA=$(mktemp)
 trap 'rm -f "$SAIDA"' EXIT
 
-timeout 240 bash tools/godot_da_bateria.sh --path . -s res://tools/provar_troca_de_casa.gd >"$SAIDA" 2>&1
+# Sem a sincronia vertical: com o monitor dormindo, ela segura a Godot em uns 4 FPS, e o tempo acaba.
+timeout 240 bash tools/godot_da_bateria.sh --disable-vsync --path . -s res://tools/provar_troca_de_casa.gd >"$SAIDA" 2>&1
 CODIGO=$?
 
 grep -E '^\[PROVA\]|did not unpair|SCRIPT ERROR|^ERROR' "$SAIDA" | sort | uniq -c | sort -rn | head -20

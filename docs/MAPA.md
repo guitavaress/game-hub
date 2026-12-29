@@ -12,6 +12,7 @@
 - `autoload/desk_layout.gd` — O ARRANJO DAS JANELAS nos monitores da mesa (Fase 14.29). GDScript puro, sem
 - `autoload/desktop_app.gd` — Ficha de um programa instalado (um app comum, não um jogo da Steam).
 - `autoload/feedback_report.gd` — Resumo local: só lê os campos permitidos; nunca envia nem grava dados.
+- `autoload/friend_recents.gd` — FriendRecents: o que cada amigo da Steam jogou nas duas últimas semanas (autoload).
 - `autoload/friends_service.gd` — FriendsService: descobre quais amigos da Steam estão online e o que jogam (autoload).
 - `autoload/game_art.gd` — GameArt: arranja a imagem de capa de cada jogo (autoload).
 - `autoload/game_categories.gd` — GameCategories: decide a CATEGORIA de cada jogo (autoload).
@@ -44,6 +45,7 @@
 - `autoload/platform/win_registry.gd` — Ajudante para ler valores do Registro do Windows.
 - `autoload/platform/window_host.gd` — Quem esconde e mostra a JANELA do hub quando um jogo abre e fecha.
 - `autoload/platform/window_host_hyprland.gd` — A janela do hub no Hyprland (Linux), usando workspaces pelo "hyprctl":
+- `autoload/recent_game.gd` — Um jogo que um amigo jogou nas duas últimas semanas (veja o FriendRecents).
 - `autoload/steam_friend.gd` — Ficha de um amigo da Steam, como a Web API descreve (GetPlayerSummaries).
 - `autoload/steam_game.gd` — Ficha de um jogo instalado, lida do appmanifest_<appid>.acf.
 - `autoload/steam_library.gd` — SteamLibrary: lê os jogos instalados neste PC (autoload).
@@ -63,6 +65,7 @@
 - `components/avatar/avatar_builder.gd` — O MONTADOR (Fase 25.14): a receita de uma pessoa (o corpo e os números do AvatarSpec.PARTS)
 - `components/avatar/avatar_clips.gd` — A TABELA DOS MOVIMENTOS DO AVATAR e os NOMES DOS OSSOS (Fase 24.5). Quem precisa
 - `components/avatar/avatar_face.gd` — O ROSTO (Fase 25.5): pisca sozinho e mexe a boca com a voz (set_voice_level). As formas de
+- `components/avatar/avatar_fade.gd` — APARECER E SUMIR AOS POUCOS: a opacidade de um corpo inteiro. A visita (RemoteAvatar) e o
 - `components/avatar/avatar_feet.gd` — OS PÉS NO CHÃO (Fase 24.8): onde cada pé fica no mundo. O AvatarLegs pergunta a cada
 - `components/avatar/avatar_finish.gd` — OS ACABAMENTOS de um avatar (Fase 25.10): neon, ouro, argila e contorno de desenho, por
 - `components/avatar/avatar_gestures.gd` — OS GESTOS (Fase 24.11): a tabela, que a roda, o corpo e a rede leem, e o gesto que UM
@@ -77,12 +80,18 @@
 - `components/avatar/vrm_reader.gd` — LER UM VRM (Fase 25.17): o avatar que a pessoa traz de fora, em VRM 0.x ou 1.0, vira um corpo
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
+- `components/caretakers/caretakers.gd` — OS ROBOZINHOS QUE CUIDAM DE UM LUGAR (Fase 27.11): um para cada tipo de tarefa que o lugar tem.
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do
 - `components/desk_monitor_3d/desk_monitor_source.gd` — FONTE DE MONITOR (Fase 14.28): o que um monitor da mesa (DeskMonitor3D)
 - `components/desk_monitor_3d/desk_monitor_view.gd` — O CONTEÚDO de um monitor da mesa (Fase 14.19, 14.28): desenha a imagem da
 - `components/elevator/elevator.gd` — O ELEVADOR (Fase 23.3): uma peça genérica, com duas cabines iguais. Ele não
 - `components/elevator/elevator_cab.gd` — UMA CABINE DO ELEVADOR (Fase 23.3): a caixa onde o jogador entra, com as
-- `components/friend_npc/friend_npc.gd` — Um amigo da Steam "em pessoa", como HOLOGRAMA: o personagem dele (25.8), com as
+- `components/friend_npc/friend_npc.gd` — Um AMIGO da Steam em pessoa: o personagem dele, com o acabamento e a sombra de sempre (na
+- `components/friend_sheet/friend_sheet_3d.gd` — A FICHA DO AMIGO NO MUNDO (Fase 27.8): o painel (FriendSheet) que aparece ao lado dele quando
+- `components/friend_trace/friend_trace.gd` — O RASTRO (Fase 27.6): ao lado da porta de um jogo, os retratos de quem jogou aquilo há pouco.
+- `components/friend_walk/friend_crowd.gd` — O DONO DOS CORPOS DOS AMIGOS (Fase 27.5): onde cada amigo está agora, e para onde vai. A cidade
+- `components/friend_walk/friend_place.gd` — UM LUGAR POR ONDE OS AMIGOS PASSEIAM (Fase 27.4): onde se para e por onde se anda. São só
+- `components/friend_walk/friend_steps.gd` — A CONTA DO PASSO (Fase 27.5): qual é o próximo passo de quem passeia, sem bater em ninguém.
 - `components/game_portal/game_info.gd` — O CARTÃO de um jogo (Fase 9.4): nome, bairro, horas, última vez e amigos.
 - `components/game_portal/game_portal.gd` — GamePortal: qualquer lugar do mundo que "é" um jogo.
 - `components/game_portal/install_hold.gd` — SEGURAR E PARA INSTALAR (Fase 26.6; fora do portal desde a 26.10): a regra que a
@@ -121,6 +130,7 @@
 - `ui/door_charge.gd` — O que aparece enquanto o jogador espera na porta de um jogo (1,5 s):
 - `ui/eyelids.gd` — AS PÁLPEBRAS (Fase 23.12): os olhos de quem dorme, por cima da imagem.
 - `ui/feedback_view.gd` — Conteúdo para o menu de pausa. O hospedeiro cuida da pausa e do mouse.
+- `ui/friend_sheet.gd` — A FICHA DE UM AMIGO (Fase 27.8): a foto, o nome, o estado, o que ele jogou há pouco e três
 - `ui/game_screen.gd` — Tela de um jogo, mostrada por cima de tudo (dentro da "cortina" do ScreenFade)
 - `ui/game_search.gd` — Busca de jogos (Tab): um campo de 500 px no alto da tela e, embaixo, os
 - `ui/gesture_wheel.gd` — A RODA DE GESTOS (Fase 24.11): segurar G (↓ no controle) mostra os gestos num círculo; o
@@ -189,10 +199,12 @@
 - `worlds/city/district_sector.gd` — Plano espacial de um bairro. O primeiro bloco recebe o pórtico.
 - `worlds/city/district_sign.gd` — Letreiro de um bairro: o nome em néon sobre uma PLACA grafite, com um filete
 - `worlds/city/district_weather.gd` — O que CAI num lugar quando o mundo chove (Fase 7.6; chuva refeita na 19.5;
+- `worlds/city/door_light.gd` — A LUZ DA PORTA MAIS PERTO (Fase 27.12): à noite, a fachada dos prédios da grade é preta, e o
 - `worlds/city/home_cabin.gd` — A CABANA POR FORA (Fase 23.8): o prédio da casa da cabana, visto de fora, no
 - `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
 - `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.
+- `worlds/city/plaza_stops.gd` — AS PARADAS DA PRAÇA (Fase 27.4): oito, em volta do chafariz e da torre do relógio, viradas para
 - `worlds/city/sector_layout.gd` — Planta da cidade em SETORES (Fase 15.3): cada bairro ganha uma fatia que vai
 - `worlds/city/skyline.gd` — O horizonte da cidade: um anel de silhuetas de prédios a 400 m, que cobre
 - `worlds/city/street_light.gd` — Poste de rua moderno, feito por código: haste fina de metal escuro, braço
@@ -207,6 +219,7 @@
 - `worlds/city/village/village_plan.gd` — A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
 - `worlds/city/village/village_residents.gd` — OS MORADORES da vila (Fase 26.7): que jogo mora em cada casa, e quem fica na estante do
 - `worlds/city/village/village_route.gd` — POR ONDE SE ANDA NA VILA (Fase 26.9): só contas, nenhum nó. O fio da rota é uma
+- `worlds/city/village/village_stops.gd` — AS PARADAS DA VILA (Fase 27.4): onde os amigos sentam, olham o castelo, conversam em dupla e
 - `worlds/city/weather_director.gd` — O TEMPO da cidade (Fase 19.6): um só para o mundo todo. Ele decide se está
 - `worlds/home/computer_desk.gd` — A MESA DO COMPUTADOR da casa: uma mesa larga com TRÊS MONITORES (Fase 14.25),
 - `worlds/home/friends_wall.gd` — O MURAL DOS AMIGOS (Fase 9.5): um cartão por amigo online (foto, nome,

@@ -1,0 +1,166 @@
+# A bateria inteira (tests/run_tests.sh) no GitHub Actions, dividida em pedaços ao
+# mesmo tempo. Como rodar e como ler: tests/README.md, "A bateria no GitHub".
+#
+# 1. importar:  importa o projeto uma vez e guarda a pasta .godot no cache;
+# 2. pedaco:    cada um pega a .godot pronta e roda a sua parte dos testes;
+#    matriz:    as 8 combinações do --matriz, só quando pedida (veja o job importar);
+# 3. resultado: confere que TODO tests/check_*.gd rodou e passou, e termina com a
+#    linha "RESULTADO GERAL". É esse job que vale como prova.
+#
+# Nenhum segredo é usado, e o workflow só pode ler o repositório.
+
+name: Bateria
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      matriz:
+        description: Rodar também a matriz (qualidade x horas x vista)
+        type: boolean
+        default: false
+  push:
+    branches: ["ci-bateria"]  # para mexer na própria bateria; "[matriz]" no commit pede a matriz
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bateria-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  # As máquinas do GitHub são mais lentas que o desktop (lá os limites são 240 e 300).
+  GAME_HUB_LIMITE_TESTE: 600
+  GAME_HUB_LIMITE_IMPORTACAO: 1200
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  importar:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      chave: ${{ steps.chave.outputs.chave }}
+      matriz: ${{ steps.matriz.outputs.matriz }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # num pull request, o commit de antes é a main
+      - name: A matriz entra nesta rodada?
+        id: matriz
+        env:
+          PEDIDA: ${{ inputs.matriz }}
+          MENSAGEM: ${{ github.event.head_commit.message }}
+        run: |
+          matriz=false
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) [ "$PEDIDA" != "true" ] || matriz=true ;;
+            push) [[ "$MENSAGEM" != *"[matriz]"* ]] || matriz=true ;;
+            pull_request)
+              # Quem mexe nos mundos, ou em qualidade, horas de jogo, vista, casa ou espelho.
+              mudou="$(git diff --name-only HEAD^1 HEAD)"
+              if grep -E '^(player/|worlds/|components/(avatar|camera_|window_view|friend_)|profiles/.*(home|biome|terrain|scatter|weather|day_)|autoload/(graphics_quality|steam_library|app_config)|tests/(ambiente_da_bateria|config_da_bateria|run_tests))' <<<"$mudou"; then
+                matriz=true
+              fi ;;
+          esac
+          echo "matriz=$matriz" | tee -a "$GITHUB_OUTPUT"
+      - name: A chave do cache
+        id: chave
+        run: echo "chave=godot-$RUNNER_OS-$GODOT_VERSION-${{ hashFiles('project.godot', 'assets/**', 'addons/**', '**/*.gd', '**/*.uid', '**/*.import', '**/*.tscn', '**/*.tres', '**/*.gdshader') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: importado
+        with:
+          path: .godot
+          key: ${{ steps.chave.outputs.chave }}
+          restore-keys: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}-
+      - uses: ./.github/actions/godot
+        if: steps.importado.outputs.cache-hit != 'true'
+      - name: Importar o projeto
+        if: steps.importado.outputs.cache-hit != 'true'
+        run: bash tests/run_tests.sh --so-importar
+
+  pedaco:
+    name: pedaço ${{ matrix.i }}/8
+    needs: importar
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # o check_plan_hashes confere hashes do histórico inteiro
+      - uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: ${{ needs.importar.outputs.chave }}
+          fail-on-cache-miss: true
+      - uses: ./.github/actions/godot
+      - name: Rodar o pedaço
+        run: GAME_HUB_RESULTADOS="$RUNNER_TEMP/resultados" bash tests/run_tests.sh --pedaco ${{ matrix.i }}/8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-pedaco-${{ matrix.i }}
+          path: ${{ runner.temp }}/resultados
+          overwrite: true
+          retention-days: 14
+
+  matriz:
+    needs: importar
+    if: needs.importar.outputs.matriz == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        qualidade: [leve, alta]
+        horas: [sem, com]
+        vista: [first, third]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: ${{ needs.importar.outputs.chave }}
+          fail-on-cache-miss: true
+      - uses: ./.github/actions/godot
+      - name: Rodar a combinação
+        run: GAME_HUB_RESULTADOS="$RUNNER_TEMP/resultados" bash tests/run_tests.sh --matriz --combinacao ${{ matrix.qualidade }}/${{ matrix.horas }}/${{ matrix.vista }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-matriz-${{ matrix.qualidade }}-${{ matrix.horas }}-${{ matrix.vista }}
+          path: ${{ runner.temp }}/resultados
+          overwrite: true
+          retention-days: 14
+
+  resultado:
+    needs: [importar, pedaco, matriz]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: resultados-*
+          path: pedacos
+      - name: RESULTADO GERAL
+        env:
+          MODO: ${{ needs.importar.outputs.matriz == 'true' && 'bateria+matriz' || 'bateria' }}
+          JOBS: ${{ needs.importar.result }} ${{ needs.pedaco.result }} ${{ needs.importar.outputs.matriz == 'true' && needs.matriz.result || '' }}
+        run: bash tests/juntar_pedacos.sh pedacos "$MODO"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tempos
+          path: pedacos/tempos.txt
+          overwrite: true

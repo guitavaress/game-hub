@@ -7,7 +7,9 @@ data: "2026-12-23"
 
 <!-- status: crua | madura | virou-fase | descartada · versao: V1 a V6 · custo: P | M | G -->
 
-**Virou fase em 2026-12-26:** a vila do RPG é a [Fase 26](../plans/fase-26.md), que responde às dúvidas de baixo. Os outros bairros vêm depois.
+**Virou fase em 2026-12-26:** a vila do RPG é a [Fase 26](../plans/fase-26.md), que responde às dúvidas de baixo.
+
+**Em 2026-12-27** os outros bairros viraram quatro lugares e um centro, das Fases 28 a 32 da [ROADMAP](../ROADMAP.md#próximas-fases). As ruínas na mata e a cidade abandonada ficam num lugar só. Onde esta nota diz outra coisa, vale a ROADMAP.
 
 ## O que é
 O mundo do hub refeito em duas frentes:

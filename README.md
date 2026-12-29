@@ -6,7 +6,7 @@
 
 **Sua biblioteca Steam é um lugar. Entre para jogar.**
 
-Um launcher em forma de **mundo 3D em primeira ou terceira pessoa**, inspirado no PlayStation Home e feito em Godot. Você começa em casa, sai para uma cidade construída com os seus jogos e encontra os amigos como hologramas pelo caminho.
+Um launcher em forma de **mundo 3D em primeira ou terceira pessoa**, inspirado no PlayStation Home e feito em Godot. Você começa em casa, sai para uma cidade construída com os seus jogos e encontra os amigos pelo caminho.
 
 Cada jogo instalado tem uma porta, e os RPGs da sua conta têm uma vila inteira, instalados ou não. Entre, espere o anel da mira encher e o jogo abre pela Steam. O hub se minimiza; quando você fecha o jogo, volta ao mesmo lugar, com um resumo da sessão.
 
@@ -69,7 +69,15 @@ Esse foi o primeiro bioma do projeto: o começo da ideia de que **o que você jo
 
 ### Veja onde os amigos estão
 
-Com a integração opcional da Steam, amigos aparecem como **hologramas**, cada um com o seu personagem, na porta do jogo que estão jogando. Acima da cabeça vai uma plaquinha com a foto e o nome (dá para desligar em **Esc › Configurações › Amigos**). Depois de um encontro, o hub lembra o avatar que o amigo escolheu, e é com ele que o amigo aparece na praça. Quem está online sem jogar, ou num jogo que você não tem, fica na praça. Cada um tem o seu jeito de ficar parado, e, quando você chega perto, ele **se vira, olha e acena**.
+Com a integração opcional da Steam, os amigos online aparecem **em pessoa**, cada um com o seu personagem, de corpo sólido e com sombra. Quem jogou algum RPG há pouco passeia pela **vila**; os outros ficam na **praça**. Eles andam, sentam nos bancos, param para olhar, conversam em dupla e desviam de você. Chegue perto, e o amigo **se vira, olha e acena**.
+
+- **O que acontece na Steam acontece no mundo.** Quem fica online aparece aos poucos. Quem abre um jogo vai até a porta dele. Quem sai, some do mesmo jeito.
+- **A porta mostra quem jogou ali há pouco:** até três retratos ao lado dela, mesmo com os amigos offline.
+- **Aperte E num amigo e a ficha dele abre,** com o status e o que ele jogou nas últimas duas semanas. Dali você abre a **conversa na Steam**, segue a faixa até a porta do jogo ou esconde aquele amigo do hub (para desfazer, **Esc › Configurações › Amigos**).
+- **Ache um amigo** pelo mapa (**M**), que mostra a foto dele, ou pela busca (**Tab**), que leva até ele. Ele espera você.
+- **Dois robozinhos cuidam da vila,** com ou sem amigos: um varre a neve, e o outro limpa os lampiões.
+
+O hub nunca inventa nada sobre eles: a plaquinha acima da cabeça e a ficha só dizem o que a Steam diz, e o corpo só passeia. O que os amigos jogaram não vai para o disco. A plaquinha dá para desligar em **Esc › Configurações › Amigos**. Depois de um encontro, o hub lembra o avatar que o amigo escolheu.
 
 ### Receba um amigo em casa
 
@@ -81,9 +89,9 @@ Por enquanto, o encontro é só na mesma rede (casa, república, LAN). **Visitar
 
 ## Experimentar
 
-**Projeto pessoal em desenvolvimento · versão 0.26.0 · atualizado em 27/12/2026.**
+**Projeto pessoal em desenvolvimento · versão 0.27.0 · atualizado em 28/12/2026.**
 
-A **Fase 26, A vila do RPG**, é a mais nova: o bairro RPG vira uma vila na neve, com 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala, com três robozinhos trabalhando enquanto ele baixa. Antes dela, a **Fase 25, Avatares sem limite**, mudou quem você é no hub: o espelho vira um Provador, com 16 personagens prontos, uma pessoa montada do seu jeito ou um arquivo `.vrm` seu, e os amigos da praça viram personagens. Antes dela, a **Fase 24, O corpo com peso**, mudou o andar: o corpo arranca, freia e pisa em cada degrau, a mão abre a porta, a tecla G abre a roda de gestos e os amigos da praça acenam. A luz também mudou: o fim de tarde ganhou cor, e o dia inteiro pode passar em 1 hora. Antes dela, a **Fase 23, A janela de verdade**, mudou a casa de lugar: ela passou a morar na cidade, com o vidro transparente, a torre com elevador, a cabana na neve e a cama que fecha o hub. Antes dela, a **Fase 22, Luz de cinema**, mudou a luz da rua: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 22, a **Fase 21, Visitar amigos**, abriu a casa para um amigo na mesma rede, com o avatar dele na sua sala e voz por proximidade. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.26.0](https://github.com/guitavaress/game-hub/releases/tag/v0.26.0).** Ele traz a vila do RPG. Para um visitar o outro, os dois precisam da 0.25.0 ou de uma mais nova: elas não conversam com as versões antigas.
+A **Fase 27, Amigos vivos**, é a mais nova: os amigos da Steam ganham corpo de verdade e passeiam pela vila e pela praça, vão até a porta do jogo que abrem, e a porta mostra o retrato de quem jogou ali há pouco. Antes dela, a **Fase 26, A vila do RPG**, mudou o primeiro bairro: o RPG vira uma vila na neve, com 24 casas e um castelo. A porta acesa abre o jogo, e a apagada instala, com três robozinhos trabalhando enquanto ele baixa. Antes dela, a **Fase 25, Avatares sem limite**, mudou quem você é no hub: o espelho vira um Provador, com 16 personagens prontos, uma pessoa montada do seu jeito ou um arquivo `.vrm` seu, e os amigos da praça viram personagens. Antes dela, a **Fase 24, O corpo com peso**, mudou o andar: o corpo arranca, freia e pisa em cada degrau, a mão abre a porta, a tecla G abre a roda de gestos e os amigos da praça acenam. A luz também mudou: o fim de tarde ganhou cor, e o dia inteiro pode passar em 1 hora. Antes dela, a **Fase 23, A janela de verdade**, mudou a casa de lugar: ela passou a morar na cidade, com o vidro transparente, a torre com elevador, a cabana na neve e a cama que fecha o hub. Antes dela, a **Fase 22, Luz de cinema**, mudou a luz da rua: na Alta e na Média, a cidade ganha halo largo à noite, exposição automática, cores de filme e vinheta com grão. Antes da 22, a **Fase 21, Visitar amigos**, abriu a casa para um amigo na mesma rede, com o avatar dele na sua sala e voz por proximidade. Antes da 21, a **Fase 20, Primeira e terceira pessoa**, deu corpo a você no mundo: a tecla V passa à terceira pessoa, com a câmera atrás do ombro. A **Fase 19** trouxe as árvores em modelo, o dia em gradiente, o clima dinâmico, a floresta, o deserto e os bairros que crescem com as horas. A **Fase 18, Mostrar para amigos**, segue em teste com amigos: o pacote do Windows traz instruções, licenças e um botão de feedback. **O Release mais novo: [baixar o Game Hub 0.27.0](https://github.com/guitavaress/game-hub/releases/tag/v0.27.0).** Ele traz os amigos vivos. Para um visitar o outro, os dois precisam da 0.25.0 ou de uma mais nova: elas não conversam com as versões antigas.
 
 ### Pacote do Windows
 
@@ -107,7 +115,7 @@ O `LEIA-ME.txt` do pacote explica o primeiro uso e como apagar os dados. Em **Co
 | **Linux** | Testado no Omarchy, com Hyprland e Wayland, rodando pelo código. A Steam nativa é a opção testada; Flatpak ainda não foi conferido. |
 | **Mesa com apps dentro do mundo** | Recurso experimental só do Linux, com extensão nativa compilada à parte. O desenvolvimento do desktop virtual está em pausa. |
 
-O foco atual é **abrir jogos e encontrar os amigos**. Depois do teste com amigos, vêm o estudo de visitas com V-Sekai e novos biomas. O [roadmap](docs/ROADMAP.md) reúne o histórico, as próximas fases e as pendências de validação.
+O foco atual é **levar o mundo inteiro ao nível da vila do RPG**: um centro novo e mais quatro lugares. As visitas pela internet vêm depois. O [roadmap](docs/ROADMAP.md) reúne o histórico, as próximas fases e as pendências de validação.
 
 ## Controles
 
@@ -159,7 +167,7 @@ Sem chave, o mural da casa mostra os passos para conectar. Aperte **E** nele par
 
 **Guarde a chave em segredo.** Ela fica apenas no `config.cfg`, na pasta de dados do usuário, fora do repositório. Não cole a chave em chats, relatos de problema ou commits. No menu, ela aparece mascarada.
 
-Os hologramas dependem da privacidade da Steam: **Lista de amigos** precisa estar pública para a consulta, e **Detalhes do jogo** para mostrar o que cada amigo joga. Amigos offline não aparecem.
+Os amigos no hub dependem da privacidade da Steam: **Lista de amigos** precisa estar pública para a consulta, e **Detalhes do jogo** para mostrar o que cada amigo joga. Amigos offline não aparecem.
 
 ## Rodar pelo código
 
@@ -188,7 +196,7 @@ A separação principal é simples: **os sistemas abrem jogos e acompanham sess�
 | `autoload/` | Biblioteca, capas, launcher, amigos e configurações |
 | `autoload/platform/` | Tudo o que depende de Windows ou Linux |
 | `profiles/` | Dados dos bairros, biomas, casas e avatares |
-| `components/` | Peças reutilizáveis: portais, hologramas, telas e portas de viagem |
+| `components/` | Peças reutilizáveis: portais, amigos, telas e portas de viagem |
 | `worlds/` | Casa, cidade e bioma da montanha |
 | `player/` e `ui/` | Primeira pessoa, HUD, mapas, busca e menus |
 | `tests/` e `tools/` | Testes, geração de assets, medição e empacotamento |
@@ -309,7 +317,7 @@ No Linux, o hub é também um **compositor Wayland** (Rust + [Smithay](https://g
 - **Ícone (Fase 18):** o símbolo casa-portal do estudo de marca do próprio Game Hub (versão flat), em `assets/brand/icone.svg`. É arte do projeto, sob a mesma licença **MIT** (`assets/brand/LICENSE.txt`).
 - **Fonte:** Barlow e Barlow Condensed, de Jeremy Tribby ([Google Fonts](https://github.com/google/fonts)), licença **SIL Open Font License 1.1**. O texto da licença está em `assets/fonts/barlow/OFL.txt`.
 - **Árvores (Fase 19.3; 19.7):** a árvore de rua, o pinheiro e a árvore da floresta são modelos do próprio projeto, feitos por script no Blender ([`tools/blender/gerar_arvore.py`](tools/blender/gerar_arvore.py)), em `assets/models/trees/` (**MIT**, como o resto do repositório). As fotos de longe saem desses modelos, por [`tools/make_tree_impostor.gd`](tools/make_tree_impostor.gd). Até a 19.2, as árvores eram fotos da `jacaranda_tree` e da `fir_sapling_medium` da [Poly Haven](https://polyhaven.com) (**CC0**).
-- **Avatar e hologramas dos amigos:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk) e regravado com o descanso em T (Fase 24.5). Detalhes em `assets/quaternius/LICENSE.txt`.
+- **O avatar Clássico:** "Animated Human", da [Quaternius](https://quaternius.com) (**CC0**), baixado do [Poly Pizza](https://poly.pizza/m/c3Ibh9I3udk) e regravado com o descanso em T (Fase 24.5). Detalhes em `assets/quaternius/LICENSE.txt`.
 - **Personagens da galeria (Fase 25.3):** o "[Astronaut White Suit](https://stuffin3d.com/product/astronaut-white-suit)", da Stuffin3D, e 15 personagens da coleção [100Avatars](https://github.com/ToxSam/open-source-avatars) (Polygonal Mind e opensourceavatars.com): Astro Nacho, Cool Tiger, Bot Bunny, Good Knight, Urban TV, Mushroom Fairy, Yeti Dude, Megan The Fox, Cyberpal, Sport Mecha, Ghost Pumpking, Cute Saurus, Chill Penguin, Avocado e Skelly. Todos **CC0**, adaptados por [`tools/blender/avatar_vrm.py`](tools/blender/avatar_vrm.py). A ficha de cada um está em `assets/models/avatar/personagens/LICENSE.txt`.
 - **Peças do avatar montado (Fase 25.13):** o corpo, os rostos, os cabelos, as roupas e quase todos os calçados são do [MakeHuman](http://www.makehumancommunity.org) (Data Collection AB, Joel Palmius e Jonas Hauquier); a bota, a sapatilha e o sapato de pano são de MRT (toigo), da comunidade dele. O boné e o gorro são deste projeto. Todos **CC0**, adaptados por [`tools/blender/avatar_montar.py`](tools/blender/avatar_montar.py). A ficha de cada peça está em `assets/models/avatar/montar/LICENSE.txt`.
 - **Casas da vila (Fase 26.3):** [Medieval Village MegaKit](https://quaternius.com), edição Standard, da Quaternius (**CC0**): 39 peças e seis texturas reduzidas por [`tools/gerar_pecas_vila.py`](tools/gerar_pecas_vila.py). Detalhes em `assets/quaternius/medieval_village/LICENSE`.

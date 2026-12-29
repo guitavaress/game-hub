@@ -8,7 +8,7 @@ extends SceneTree
 ##     memória volta quando ninguém usa;
 ##   - trocar dez vezes seguidas, sair da árvore ou ser apagado no meio, e fechar o hub no meio;
 ##   - o rosto, o acabamento, as cores e a sombra pela porta de todos;
-##   - a peça que não abre, de cada tipo, a visita transparente e o holograma (Fase 25.14.1).
+##   - a peça que não abre, de cada tipo, e o corpo transparente de quem chega ou sai (Fase 25.14.1).
 ## Fecha a si mesmo, em outros processos, para a prova do fim no meio (CLOSE_FLAG).
 
 const Protocol := preload("res://autoload/meeting/meeting_protocol.gd")
@@ -648,10 +648,10 @@ func _check_broken_pieces() -> void:
 	DirAccess.remove_absolute(torn)
 
 
-## A VISITA QUE CHEGA E SAI, e o holograma. Sem janela não há foto: aqui se confere quem se desenha
+## QUEM CHEGA E SAI (a visita, o amigo). Sem janela não há foto: aqui se confere quem se desenha
 ## primeiro. Quem marca a frente vem antes de tudo, e o que é opaco, antes dos fios.
 func _check_see_through() -> void:
-	print("== transparente e em holograma ==")
+	print("== transparente ==")
 	var spec := _person("woman", [1, 14, 8, 0, 0, 0, 0, 0, 0, 1, 7, 2, 1, 4])
 	var body := await _new_body(spec)
 	body.set_process(false)
@@ -660,9 +660,7 @@ func _check_see_through() -> void:
 	var overlays := func() -> Array: return body.get_meshes().map(func(m: MeshInstance3D) -> Material: return m.material_overlay)
 	body.advance(0.02)
 	_check("opaca, ela não tem nada a mais", overlays.call().all(func(m: Material) -> bool: return m == null))
-	for mesh in body.get_meshes():
-		mesh.transparency = 0.5
-	body.advance(0.02)
+	body.set_transparency(0.5)
 	var front: Material = overlays.call()[0]
 	_check("transparente, as cinco malhas marcam a frente", front != null and overlays.call().all(func(m: Material) -> bool: return m == front))
 	var wrong: Array[String] = []
@@ -674,9 +672,7 @@ func _check_see_through() -> void:
 			if front == null or front.render_priority >= worn.render_priority or worn.render_priority != (0 if is_strand else -1):
 				wrong.append(piece)
 	_check("antes de tudo a frente, depois o opaco, depois os fios %s" % [wrong], wrong.is_empty())
-	for mesh in body.get_meshes():
-		mesh.transparency = 0.0
-	body.advance(0.02)
+	body.set_transparency(0.0)
 	_check("e, ao chegar de vez, ela some", overlays.call().all(func(m: Material) -> bool: return m == null))
 	# O corte do hair.gdshader: um triângulo inteiro acima dele não se vê nunca.
 	var hidden := 0
@@ -691,14 +687,15 @@ func _check_see_through() -> void:
 				hidden += int(range(3).all(func(k: int) -> bool: return arrays[Mesh.ARRAY_TEX_UV2][list[i + k]].x > 0.0045))
 	_check("o cabelo que o chapéu esconde não está na malha (%d triângulos)" % hidden, hidden == 0)
 	body.free()
-	var ghost := AvatarBody.new()
-	ghost.spec = spec
-	ghost.overlay_material = ShaderMaterial.new()
-	root.add_child(ghost)
-	await _arrive(ghost)
-	_check("o holograma se desenha por cima do cabelo", ghost.get_meshes().all(func(m: MeshInstance3D) -> bool:
-			return m.material_overlay == ghost.overlay_material) and ghost.overlay_material.render_priority > 0)
-	ghost.free()
+	# O modelo que só chega no meio do esmaecer, num corpo que nunca anda (o amigo).
+	var late := AvatarBody.new()
+	root.add_child(late)
+	late.set_transparency(0.5)
+	late.apply_spec(spec)
+	await _arrive(late)
+	_check("quem chega já transparente nasce marcando a frente", late._shown.front != null and late.get_meshes().all(
+			func(m: MeshInstance3D) -> bool: return m.material_overlay == late._shown.front and m.transparency == 0.5))
+	late.free()
 
 
 func _check(label: String, ok: bool) -> void:
