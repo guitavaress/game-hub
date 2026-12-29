@@ -5,8 +5,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Em andamento:** [Fase 28, O centro](plans/fase-28.md). O plano está escrito e espera o seu sim. Tem o [spec](plans/fase-28-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-centro).
-  - **Agora:** o plano pronto, com a 28.1 (a planta e as cinco pontas) e a 28.2 (as peças) para começar.
+- **Em andamento:** [Fase 28, O centro](plans/fase-28.md). O plano foi aprovado em 2026-12-29. Tem o [spec](plans/fase-28-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-centro).
+  - **Agora:** a 28.1 (a planta e as cinco pontas) e a 28.2 (as peças) em andamento.
   - **O que vai mudar:** a praça vira um centro pequeno de pedra e tijolo, com cinco arcos, um para cada lugar. A torre do loft vira a torre do relógio, e o vazio em volta vira campo e mata.
   - **A vida:** 12 amigos em volta da fonte, pombos, um cachorro e dois robozinhos.
   - **As fotos que você viu:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.
@@ -26,7 +26,7 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **Espera você:** o teste manual, no fim do [plano](plans/fase-26.md#checklist-de-teste-manual-fim-da-fase), com uma noite jogando pela vila, e a pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
 - **O rumo novo (2026-12-27):** o mundo inteiro no nível da vila, e as pessoas de verdade por último. São seis fases, uma por vez, na [ROADMAP](ROADMAP.md#próximas-fases):
   - **27, [amigos vivos](plans/fase-27.md): feita em 2026-12-28.** Os amigos ganham corpo de verdade, passeiam pela vila e pela praça, e a porta mostra quem jogou ali há pouco.
-  - **28, [o centro](plans/fase-28.md): é a de agora, com o plano pronto.** Uma praça pequena e fechada, com um caminho para cada lugar.
+  - **28, [o centro](plans/fase-28.md): é a de agora, em andamento.** Uma praça pequena e fechada, com um caminho para cada lugar.
   - **29, [galpões e telões](ROADMAP.md#15-galpões-e-telões):** Ação e Esportes, com uma arena no fim.
   - **30, [sobrados coloridos](ROADMAP.md#16-sobrados-coloridos):** Casual, Cartas e Outros, com a roda-gigante.
   - **31, [a cidade tomada pela mata](ROADMAP.md#17-a-cidade-tomada-pela-mata):** Aventura e Sobrevivência, com uma torre em ruínas.

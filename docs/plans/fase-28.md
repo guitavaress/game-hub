@@ -1,6 +1,6 @@
 # Fase 28: O centro
 
-**Status:** em planejamento. As decisões saíram da entrevista de 2026-12-29 (duas rodadas, "sim para todas").
+**Status:** em andamento, com o plano aprovado pelo dono em 2026-12-29 (o `/goal`). As decisões saíram da entrevista de 2026-12-29 (duas rodadas, "sim para todas").
 **Branch:** `fase-28`, criada da `main` em `3806e87`.
 
 ## Para o dono (até 10 linhas)
@@ -8,7 +8,7 @@
 - **A sua casa:** a torre do loft vira a torre do relógio, ao sul. Da janela se vê a vila inteira e o castelo.
 - **A cidade antiga:** cada bairro espera na ponta do lugar que vai trocá-lo. O asfalto em volta vira campo e mata, e os letreiros do céu somem.
 - **A vida:** 12 amigos nos bancos e na beira da fonte, um bando de pombos, um cachorro e dois robozinhos.
-- **Agora:** o plano espera o seu sim. Nenhum código do hub foi escrito.
+- **Agora:** a 28.1 (a planta e as cinco pontas) e a 28.2 (as peças de pedra) em andamento. Nada mudou na tela ainda.
 - **As fotos e os desenhos:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
