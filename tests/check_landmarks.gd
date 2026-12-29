@@ -80,7 +80,7 @@ func _run() -> void:
 		friends_ok = friends_ok and Vector2(spot.x, spot.z).length() > clear
 	_check("nenhum amigo da praça encosta na coluna", friends_ok)
 	_check("a estação Central não encosta na coluna",
-			Vector2(city.METRO_CENTRAL_SPOT.x, city.METRO_CENTRAL_SPOT.z).length() > clear)
+			city._center.metro.place.origin.length() > clear)
 
 	var bushes := 0
 	var plaza_half: float = CityLayout.BLOCK_SIZE / 2.0

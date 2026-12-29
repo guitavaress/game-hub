@@ -8,7 +8,7 @@ extends RefCounted
 ##   0 a 2 m      o chafariz e a torre
 ##   3,4 m        quem está parado, entre os quatro holofotes da torre
 ##   3,8 a 6,2 m  a volta, com duas mãos
-##   6,6 m        a saída da estação Central e, mais para fora, a torre da casa e as floreiras
+##   8 m ou mais  a torre da casa, as floreiras e a saída da estação Central
 ##
 ## Por isso nada aqui depende do canto da torre da casa, que muda com o tema: a volta cabe por
 ## dentro de tudo o que a praça reserva (City._plaza_reserved).

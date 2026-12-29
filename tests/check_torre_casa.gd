@@ -22,7 +22,7 @@ extends SceneTree
 ##     a roda de amigos fica livre; com o loft, a torre volta. A troca com o
 ##     jogador no patamar o leva para dentro da casa, no escuro;
 ##   - o canto da estação Central nunca é o da torre (City.tower_corner).
-## Sem nenhum jogo de RPG (sem montanha): a torre no canto sudoeste, e a cabana
+## Sem nenhum jogo de RPG (sem montanha): a torre no canto sudeste, e a cabana
 ## também mora nela.
 ## Guarda o config.cfg no começo e devolve no fim.
 
@@ -96,15 +96,18 @@ func _build_city() -> Node:
 	return city
 
 
-## O canto oposto à montanha, menos o da estação Central (noroeste).
+## O canto oposto à montanha, menos o da estação Central.
 func _check_corner_rule() -> void:
 	var city_script: GDScript = load("res://worlds/city/city.gd")
-	_check("montanha a noroeste: a torre a sudeste", city_script.tower_corner(Vector2(-0.6, -0.8)) == Vector2(1, 1))
-	_check("sem montanha (o norte): a torre a sudoeste", city_script.tower_corner(Vector2(0.0, -1.0)) == Vector2(-1, 1))
-	var se: Vector2 = city_script.tower_corner(Vector2(0.8, 0.6))
+	var metro := Vector3(-6.0, 0.0, -6.0)
+	_check("montanha a noroeste: a torre a sudeste", city_script.tower_corner(Vector2(-0.6, -0.8), metro) == Vector2(1, 1))
+	_check("sem montanha (o norte): a torre a sudoeste", city_script.tower_corner(Vector2(0.0, -1.0), metro) == Vector2(-1, 1))
+	_check("com a estação a sudoeste (28.4): a torre a sudeste",
+			city_script.tower_corner(Vector2(0.0, -1.0), CenterPlan.facing(CenterPlan.METRO_HEADING, CenterPlan.METRO_RADIUS).origin) == Vector2(1, 1))
+	var se: Vector2 = city_script.tower_corner(Vector2(0.8, 0.6), metro)
 	_check("montanha a sudeste: não no canto da estação (%s), no vizinho mais longe dela" % se,
 			se == Vector2(-1, 1))
-	_check("e do outro lado também", city_script.tower_corner(Vector2(0.6, 0.8)) == Vector2(1, -1))
+	_check("e do outro lado também", city_script.tower_corner(Vector2(0.6, 0.8), metro) == Vector2(1, -1))
 
 
 # --- Com montanha ------------------------------------------------------------
@@ -396,7 +399,7 @@ func _check_without_mountain(city: Node, app: Node) -> void:
 	print("== sem montanha (nenhum jogo de RPG) ==")
 	var tower: Node3D = city.get_home_tower()
 	var core: Rect2 = tower.core_rect() if tower != null else Rect2()
-	_check("a torre no canto sudoeste %s" % core, tower != null and core.get_center().is_equal_approx(Vector2(-9.0, 9.0)))
+	_check("a torre no canto sudeste, longe da estação %s" % core, tower != null and core.get_center().is_equal_approx(Vector2(9.0, 9.0)))
 	app.set_home_theme("cabana")
 	_check("a cabana também mora na torre", city.get_home_tower() != null)
 

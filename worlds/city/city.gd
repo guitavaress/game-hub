@@ -45,10 +45,6 @@ const BUILDING_FOOTPRINT: float = 10.0
 ## Distância (m) da quina do quarteirão até o pórtico, andando pela rua do
 ## próprio quarteirão (fica antes do cruzamento, longe do pórtico vizinho).
 const GATE_SETBACK: float = 3.5
-## Estação da praça: a noroeste do chafariz, de frente para o sul (a escada
-## desce para o norte). Fica fora do eixo de quem nasce e anda reto para o
-## norte: ninguém cai no painel do metrô sem querer.
-const METRO_CENTRAL_SPOT: Vector3 = Vector3(-6.0, 0.0, -6.0)
 ## Nenhuma porta fica a mais disto (m, pelas ruas) da estação do seu bairro:
 ## 20 s correndo (9 m/s).
 const METRO_MAX_WALK: float = 180.0
@@ -61,11 +57,11 @@ const METRO_YARD_SIDE: float = 9.0
 ## O ENDEREÇO DA CASA (Fase 23.2; os números do protótipo, a 23.1). O tema
 ## diz o tipo (HomeProfile.address) e a cidade diz onde fica (_home_addresses).
 ## A TORRE: o núcleo fica num canto da praça, HOME_TOWER_CORNER m do centro em
-## x e em z, no canto oposto à montanha (sem montanha, o sudoeste), e o chão da
+## x e em z, no canto oposto à montanha (sem montanha, o sudeste), e o chão da
 ## sala fica a HOME_TOWER_FLOOR m, com a janela olhando a montanha (sem ela, o
 ## norte). Tipo desconhecido, ou sem lugar nesta cidade, vai para a torre. O
 ## prédio por fora (o núcleo, o saguão, o elevador e o patamar) é a HomeTower
-## (23.4). O canto da estação Central (METRO_CENTRAL_SPOT) nunca é o da torre:
+## (23.4). O canto da estação Central (CenterPlan.metro) nunca é o da torre:
 ## lá, a torre vai para o canto vizinho mais longe da montanha.
 const HOME_TOWER_CORNER: float = 9.0
 const HOME_TOWER_FLOOR: float = 30.0
@@ -171,6 +167,10 @@ var _is_ready: bool = false
 var _gate_spots: Dictionary[Vector2, bool] = {}
 ## A planta da cidade (quem ocupa cada quarteirão), para os mapas.
 var _map: CityMap
+## A planta do centro, a do campo com as ruas, e a rede de caminhos que junta as duas.
+var _center: CenterPlan = CenterPlan.create(Profiles.world())
+var _field_plan: FieldPlan
+var _streets: CenterWays
 ## Quarteirões de cada bairro, na ordem em que foram montados.
 var _district_cells: Dictionary[String, Array] = {}
 ## Os bairros desta biblioteca, na ordem do mundo.
@@ -221,6 +221,7 @@ func _ready() -> void:
 	var districts := _group_into_districts(games)
 	await _build_districts(districts, games.size())
 	var village := await _build_village(districts)
+	_plan_field(districts)
 	await _build_metro(districts, village)
 	# A porta da casa vira um marco nos mapas (depois das estações: fica por
 	# cima). Ele anda com a casa (_publish_home_place).
@@ -253,6 +254,7 @@ func _ready() -> void:
 	# Faixa de luz até a porta de um jogo (busca com Tab).
 	var route_guide := CityRouteGuide.new()
 	route_guide.name = "RouteGuide"
+	route_guide.streets = _streets
 	if village != null:
 		route_guide.village = VillageRoute.new(village.get_plan())
 		route_guide.ways = _ways_behind_village
@@ -772,28 +774,40 @@ func _build_backdrop(districts: Array[Dictionary]) -> void:
 		return
 
 
-## O campo em volta de tudo (28.3), um pedaço por vez: depois da montanha, que ele contorna.
-func _build_field(districts: Array[Dictionary]) -> void:
-	var center := CenterPlan.create(Profiles.world())
-	var tips: Array[Array] = []
-	for exit: CenterPlan.Exit in center.exits:
-		var cells: Array[Vector2i] = []
-		for id: String in exit.tip.categories:
-			cells.append_array(_district_cells.get(id, []))
-		tips.append(cells)
+## As ruas do campo e a rede de caminhos (28.4): antes do metrô, que mede por elas.
+func _plan_field(districts: Array[Dictionary]) -> void:
 	var places: Array[Rect2] = []
 	var yards: Array[Rect2] = []
-	var snow: BiomeSpec = null
 	for district in districts:
 		if _place_of(district["id"]) != null:
 			places.append(SectorLayout.reserved_by(_place_of(district["id"]))[0])
 			yards.append(VillagePlan.yard())
+	_field_plan = FieldPlan.create(_center, _tip_blocks(_district_cells.keys()), places, yards)
+	_streets = CenterWays.create(_center, _field_plan)
+
+
+## Os quarteirões destes bairros, por saída do centro, como o FieldPlan pede.
+func _tip_blocks(ids: Array[String]) -> Array[Array]:
+	var tips: Array[Array] = []
+	for exit: CenterPlan.Exit in _center.exits:
+		tips.append(exit.tip.categories.filter(func(id: String) -> bool: return id in ids).map(
+				func(id: String) -> Array: return _district_cells.get(id, [])))
+	return tips
+
+
+## O campo em volta de tudo (28.3), um pedaço por vez: depois da montanha, que ele contorna.
+func _build_field(districts: Array[Dictionary]) -> void:
+	var snow: BiomeSpec = null
+	for district in districts:
+		if _place_of(district["id"]) != null:
 			snow = BiomeBuilder.biome_of(district["id"])
 	var terrain := _backdrop_terrain()
+	if terrain != null:
+		_field_plan.set_mountain(terrain.field)
+	_map.set_field(_field_plan)
 	var field := Field.new()
 	add_child(field)
-	field.setup(FieldPlan.create(center, tips, places, yards, terrain.field if terrain != null else null),
-			snow, AppConfig.get_quality())
+	field.setup(_field_plan, snow, AppConfig.get_quality())
 	await _keep_frame_light()
 	while field.build_next():
 		await _keep_frame_light()
@@ -837,7 +851,7 @@ func _add_weather(node_name: String, spec: WeatherSpec, areas: Array[Rect2], exc
 ## ruas) da estação mais perto, o bairro ganha outra estação, no quarteirão
 ## dessa porta, até todas ficarem perto.
 func _build_metro(districts: Array[Dictionary], village: Village) -> void:
-	var central := _add_metro_stop("Central", Color("F2F4F7"), 0, "Praça", METRO_CENTRAL_SPOT, Vector3(0.0, 0.0, 1.0))
+	var central := _add_metro_stop("Central", Color("F2F4F7"), 0, "Praça", _center.metro.place.origin, _center.metro.place.basis.z)
 	# Quem chega pelo metrô sai da boca e aparece na saída: nenhum amigo da
 	# praça fica nesse caminho.
 	_plaza_reserved.append([central.global_position, central.get_exit_transform().origin])
@@ -866,11 +880,14 @@ func _build_metro(districts: Array[Dictionary], village: Village) -> void:
 			first[0].x += METRO_YARD_SIDE
 		stops.append(_add_metro_stop(stop_name, neon, (i + 1) * 10, "", first[0], first[1]))
 		var portals: Array = portals_by_district.get(id, [])
+		# A conta anda só pelas ruas do próprio bairro: as estações dele não mudam de lugar com
+		# o primeiro jogo de outro (28.3.1). Uma rua a mais só encurta o caminho de verdade.
+		var ways := CenterWays.create(_center, FieldPlan.create(_center, _tip_blocks([id] as Array[String])))
 		while stops.size() < METRO_MAX_PER_DISTRICT and not in_yard:
 			var farthest: GamePortal = null
 			var farthest_length := METRO_MAX_WALK
 			for portal: GamePortal in portals:
-				var length := _nearest_stop_walk(stops, portal)
+				var length := _nearest_stop_walk(stops, portal, ways)
 				if length > farthest_length:
 					farthest_length = length
 					farthest = portal
@@ -887,7 +904,7 @@ func _build_metro(districts: Array[Dictionary], village: Village) -> void:
 			InstallWatch.state_changed.connect(
 					func(_app_id: int, _state: InstallWatch.State) -> void: _describe_yard_stop(stops[0], village))
 		else:
-			_describe_metro_stops(stops, portals)
+			_describe_metro_stops(stops, portals, ways)
 		await _keep_frame_light()  # com 200 jogos, as contas do metrô pesam: um bairro por vez
 
 
@@ -906,8 +923,8 @@ func _sort_metro_stops(stops: Array[TransitStop], first_order: int) -> void:
 
 
 ## Distância em linha reta (plano XZ) da estação até a Central.
-static func _metro_plaza_distance(stop: TransitStop) -> float:
-	return Vector2(stop.position.x - METRO_CENTRAL_SPOT.x, stop.position.z - METRO_CENTRAL_SPOT.z).length()
+func _metro_plaza_distance(stop: TransitStop) -> float:
+	return stop.position.distance_to(_center.metro.place.origin)
 
 
 ## A estação do largo da vila: os jogos prontos, nas casas e na estante do castelo. A porta
@@ -928,7 +945,7 @@ static func _games_near(count: int) -> String:
 ## Como o nome é o mesmo em todas, é o detail que diferencia uma da outra.
 ## As estações já vêm em ordem de distância: a primeira é a "perto da praça".
 ## A distância da praça é em linha reta (plano XZ) até a Central, de 10 em 10 m.
-func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
+func _describe_metro_stops(stops: Array[TransitStop], portals: Array, ways: CenterWays) -> void:
 	var served: Array[int] = []
 	served.resize(stops.size())
 	served.fill(0)
@@ -938,7 +955,7 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 		var best := INF
 		var best_index := 0
 		for k in stops.size():
-			var length := _nearest_stop_walk([stops[k]] as Array[TransitStop], portal)
+			var length := _nearest_stop_walk([stops[k]] as Array[TransitStop], portal, ways)
 			if length < best:
 				best = length
 				best_index = k
@@ -952,15 +969,11 @@ func _describe_metro_stops(stops: Array[TransitStop], portals: Array) -> void:
 			stops[k].detail = "a ~%d m da praça · %s" % [roundi(from_plaza / 10.0) * 10, near]
 
 
-## Quanto se anda pelas ruas da estação mais perto (das dadas) até a porta.
-static func _nearest_stop_walk(stops: Array[TransitStop], portal: GamePortal) -> float:
+## Quanto se anda por "ways" da estação mais perto (das dadas) até a porta.
+static func _nearest_stop_walk(stops: Array[TransitStop], portal: GamePortal, ways: CenterWays) -> float:
 	var best := INF
 	for stop in stops:
-		var points := CityRouteGuide.street_points(stop.get_exit_transform().origin, portal.global_transform)
-		var length := 0.0
-		for k in points.size() - 1:
-			length += points[k].distance_to(points[k + 1])
-		best = minf(best, length)
+		best = minf(best, ways.walk(stop.get_exit_transform().origin, portal.global_transform))
 	return best
 
 
@@ -1431,10 +1444,10 @@ func home_address(kind: String) -> Transform3D:
 
 
 ## A torre: o canto da praça oposto à montanha, com a janela olhando para ela.
-## Sem montanha, o canto sudoeste, olhando o norte.
+## Sem montanha, o canto sudeste, olhando o norte.
 func _tower_home_address() -> Variant:
 	var toward := _toward_mountain()
-	var corner := tower_corner(toward)
+	var corner := tower_corner(toward, _center.metro.place.origin)
 	var spot := Vector3(corner.x * HOME_TOWER_CORNER, HOME_TOWER_FLOOR, corner.y * HOME_TOWER_CORNER)
 	# Girar em Y leva o -Z (a janela) para "toward".
 	return Transform3D(Basis(Vector3.UP, atan2(-toward.x, -toward.y)), spot)
@@ -1442,12 +1455,12 @@ func _tower_home_address() -> Variant:
 
 ## O canto da torre (os sinais de x e z), visto de "toward" (a direção da
 ## montanha no chão, Vector2(x, z)): o canto oposto a ela. O canto da estação
-## Central (o quadrante de METRO_CENTRAL_SPOT) fica para a estação; nesse caso,
+## Central (o quadrante de "metro_spot") fica para a estação; nesse caso,
 ## a torre vai para o canto vizinho mais longe da montanha.
-static func tower_corner(toward: Vector2) -> Vector2:
+static func tower_corner(toward: Vector2, metro_spot: Vector3) -> Vector2:
 	var corner := Vector2(-signf(toward.x) if absf(toward.x) > 0.01 else -1.0,
 			-signf(toward.y) if absf(toward.y) > 0.01 else 1.0)
-	var metro := Vector2(signf(METRO_CENTRAL_SPOT.x), signf(METRO_CENTRAL_SPOT.z))
+	var metro := Vector2(signf(metro_spot.x), signf(metro_spot.z))
 	if corner != metro:
 		return corner
 	var turn_x := Vector2(-corner.x, corner.y)
@@ -1457,7 +1470,7 @@ static func tower_corner(toward: Vector2) -> Vector2:
 
 ## O canto da torre nesta cidade, agora (com ou sem a torre).
 func _tower_corner() -> Vector2:
-	return tower_corner(_toward_mountain())
+	return tower_corner(_toward_mountain(), _center.metro.place.origin)
 
 
 ## A trilha: o pé da trilha da montanha (a montanha oferece o lugar). Sem

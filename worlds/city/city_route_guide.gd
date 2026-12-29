@@ -2,14 +2,13 @@ class_name CityRouteGuide
 extends Node3D
 ## Faixa de luz no chão até a porta de um jogo (busca com Tab).
 ##
-## A rota segue as RUAS da grade (CityLayout): do jogador até a rua mais
-## perto, pelas ruas até a rua da porta, e dali até a porta. No caminho, uma
-## mancha de luz de 1 x 2 m a cada 2 m, na cor do bairro, projetada no chão
-## (Decal). As manchas acendem em onda, a partir do jogador. A faixa some
-## quando o jogador chega na porta, quando ele volta de um jogo ou depois de 60 s (mais,
-## se a rota for longa).
+## A rota segue os CAMINHOS da estrela (CenterWays): do jogador até o mais perto, por eles
+## até a rua da porta, e dali até a porta. No caminho, uma mancha de luz de 1 x 2 m a cada
+## 2 m, na cor do bairro, projetada no chão (Decal). As manchas acendem em onda, a partir do
+## jogador. A faixa some quando o jogador chega na porta, quando ele volta de um jogo ou
+## depois de 60 s (mais, se a rota for longa).
 ##
-## O bairro que mora fora da grade (26.9) tem um caminho próprio: a cidade entrega o
+## O bairro com lugar próprio (26.9) tem um caminho dele: a cidade entrega o
 ## VillageRoute em "village" e os caminhos da montanha em "ways".
 ##
 ## A busca não conhece a cidade: ela chama show_route() em quem estiver no
@@ -30,16 +29,23 @@ const LIFETIME_SECONDS: float = 60.0
 const LIFETIME_SLACK: float = 1.5
 ## Chegou: a faixa some quando o jogador fica a menos disto (m) da porta.
 const ARRIVAL_DISTANCE: float = 3.0
-## O desvio de um obstáculo: quanto para o lado se tenta (m), quantos por trecho, o
-## menor trecho que se confere (m) e o corpo que precisa passar.
-const DODGE_REACHES: Array[float] = [1.5, 3.0, 4.5, 6.0, 8.0]
-const DODGE_MAX: int = 4
+## O desvio de um obstáculo: quanto para o lado se tenta (m), quanto se anda ao lado dele
+## (m; 0 = é fino), quantos por trecho, o menor trecho que se confere (m) e o corpo que
+## precisa passar.
+const DODGE_REACHES: Array[float] = [1.0, 1.5, 2.2, 3.0, 4.5, 6.0, 8.0]
+const DODGE_DEPTHS: Array[float] = [0.0, 3.0, 6.0, 9.0]
+const DODGE_MAX: int = 10
 const DODGE_MIN_LENGTH: float = 3.0
 const BODY_RADIUS: float = 0.4
+## Quem sai encostado em alguma coisa: até onde, e de quanto em quanto, se procura o chão livre (m).
+const LEAN_MAX: float = 1.0
+const LEAN_STEP: float = 0.25
 const BODY_HEIGHT: float = 1.4
 const BODY_MIDDLE: float = 0.95
 
-## O caminho da vila (null = nenhum bairro mora fora da grade).
+## A rede de caminhos da cidade.
+var streets: CenterWays
+## O caminho da vila (null = nenhum bairro tem lugar próprio).
 var village: VillageRoute
 ## Quem diz os caminhos depois da vila, a cada rota (a montanha se refaz e a casa muda
 ## de endereço): devolve [a trilha, o caminho da cabana], vazios se não existem.
@@ -146,105 +152,36 @@ func route_points(from: Vector3, portal: GamePortal) -> PackedVector3Array:
 
 
 ## Os pontos da rota de "from" até uma porta (a origem no chão, o +Z para fora). Na
-## cidade, pelas ruas. Na vila, pelo caminho dela (VillageRoute); de uma para a outra,
-## pelas ruas até o largo do portão e dali pela curva.
+## cidade, pela rede (CenterWays). Na vila e no largo do portão, pelo caminho deles
+## (VillageRoute); de uma para a outra, pela rede até o largo e dali pela curva.
 func points_to(from: Vector3, door: Transform3D) -> PackedVector3Array:
-	# Os dois na praça (um amigo, 27.10): reto, sem ir até a rua e voltar. O ponto repetido faz o
-	# _dodge contornar o chafariz.
-	if _in_plaza(from) and _in_plaza(door.origin):
-		return _dodge(PackedVector3Array([Vector3(from.x, 0.0, from.z), door.origin, door.origin]))
-	if village == null or not (village.holds(from) or village.holds(door.origin)):
-		return _dodge(street_points(from, door))
+	var starts_there := _is_village(from)
+	if not starts_there and not _is_village(door.origin):
+		return _dodge(streets.between(from, door))
 	if ways.is_valid():
 		var found: Array[PackedVector3Array] = ways.call()
 		village.set_ways(found[0], found[1])
-	if not village.holds(door.origin):
-		# Sai da vila: a volta mais curta entre as duas pontas do largo.
-		var best := PackedVector3Array()
-		for entrance: Vector3 in _yard_ends():
-			var points := village.between(from, Transform3D(Basis.IDENTITY, entrance))
-			points.append_array(street_points(entrance, door))
-			best = _shorter(best, points)
-		return _dodge(best)
-	if village.holds(from) or village.holds_yard(from):
+	if starts_there and _is_village(door.origin):
 		return _dodge(village.between(from, door))
-	var shortest := PackedVector3Array()
-	if _in_plaza(from):
-		# Da praça se vai direto ao largo, em volta do chafariz.
-		var plaza_end: Vector3 = _yard_ends()[0]
-		shortest = PackedVector3Array([from])
-		shortest.append_array(village.between(plaza_end, door))
-		if not _blocked(_dodge(shortest).slice(0, 5)):
-			return _dodge(shortest)
-		shortest.clear()
-	for entrance: Vector3 in _yard_ends():
-		var points := _along_streets(from, entrance, true)
-		points.append_array(village.between(entrance, door))
-		shortest = _shorter(shortest, points)
-	return _dodge(shortest)
+	# O começo do caminho da vila, de frente para a praça.
+	var mouth := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, VillagePlan.PATH_START_Z))
+	if starts_there:
+		var way_out := village.between(from, mouth)
+		way_out.append_array(streets.between(mouth.origin, door).slice(1))
+		return _dodge(way_out)
+	var points := streets.between(from, mouth)
+	# Quem vem do campo pode chegar ao largo antes do começo dele.
+	var last := 0
+	while last < points.size() - 1 and not village.holds_yard(points[last]):
+		last += 1
+	var way_in := points.slice(0, last)
+	way_in.append_array(village.between(points[last], door))
+	return _dodge(way_in)
 
 
-## Onde as ruas encontram o largo do portão: a do lado da praça e a da mureta.
-func _yard_ends() -> Array[Vector3]:
-	return [Vector3(0.0, 0.0, street_line(VillagePlan.PATH_START_Z)),
-			Vector3(0.0, 0.0, street_line(village.plan.gate.place.origin.z))]
-
-
-static func _in_plaza(point: Vector3) -> bool:
-	return maxf(absf(point.x), absf(point.z)) < CityLayout.BLOCK_PITCH / 2.0
-
-
-static func _shorter(a: PackedVector3Array, b: PackedVector3Array) -> PackedVector3Array:
-	return b if a.is_empty() or _polyline_length(b) < _polyline_length(a) else a
-
-
-## Os pontos pelas ruas da grade: jogador, rua mais perto, esquinas, rua da porta e a
-## porta.
-static func street_points(from: Vector3, door_place: Transform3D) -> PackedVector3Array:
-	var door := door_place.origin
-	var outward := door_place.basis.z
-	outward.y = 0.0
-	outward = outward.normalized()
-	# A rua da porta: o meio dela fica meia rua à frente da porta.
-	var approach := door + outward * (CityLayout.STREET_WIDTH / 2.0)
-	var door_on_horizontal := absf(outward.z) >= absf(outward.x)  # rua "leste-oeste" (z fixo)
-	if door_on_horizontal:
-		approach.z = street_line(approach.z)
-	else:
-		approach.x = street_line(approach.x)
-	var points := _along_streets(from, approach, door_on_horizontal)
-	points.append(Vector3(door.x, 0.0, door.z))
-	return points
-
-
-## Do jogador até um ponto no meio de uma rua ("on_horizontal": a rua leste-oeste).
-static func _along_streets(from: Vector3, approach: Vector3, on_horizontal: bool) -> PackedVector3Array:
-	# Entrada na rua mais perto do jogador.
-	var line_x := street_line(from.x)
-	var line_z := street_line(from.z)
-	var start_on_horizontal := absf(from.z - line_z) <= absf(from.x - line_x)
-	var start := Vector3(from.x, 0.0, line_z) if start_on_horizontal else Vector3(line_x, 0.0, from.z)
-
-	var points := PackedVector3Array([Vector3(from.x, 0.0, from.z), start])
-	if on_horizontal:
-		if start_on_horizontal:
-			if not is_equal_approx(start.z, approach.z):
-				# Pela rua atual até uma rua "norte-sul" no meio do caminho.
-				var cross_x := street_line((start.x + approach.x) / 2.0)
-				points.append(Vector3(cross_x, 0.0, start.z))
-				points.append(Vector3(cross_x, 0.0, approach.z))
-		else:
-			points.append(Vector3(start.x, 0.0, approach.z))
-	else:
-		if not start_on_horizontal:
-			if not is_equal_approx(start.x, approach.x):
-				var cross_z := street_line((start.z + approach.z) / 2.0)
-				points.append(Vector3(start.x, 0.0, cross_z))
-				points.append(Vector3(approach.x, 0.0, cross_z))
-		else:
-			points.append(Vector3(approach.x, 0.0, start.z))
-	points.append(approach)
-	return points
+## O ponto fica na vila, no largo dela ou na montanha?
+func _is_village(point: Vector3) -> bool:
+	return village != null and (village.holds(point) or village.holds_yard(point))
 
 
 # --- O que está no meio das ruas e do largo ------------------------------------
@@ -266,7 +203,7 @@ func _dodge(points: PackedVector3Array) -> PackedVector3Array:
 	return result
 
 
-## Os três pontos que contornam a primeira coisa entre "a" e "b" (vazio = nada no
+## Os quatro pontos que contornam a primeira coisa entre "a" e "b" (vazio = nada no
 ## caminho, trecho curto ou sem jeito).
 func _way_around(a: Vector3, b: Vector3) -> PackedVector3Array:
 	var length := a.distance_to(b)
@@ -279,42 +216,48 @@ func _way_around(a: Vector3, b: Vector3) -> PackedVector3Array:
 	var side := ahead.cross(Vector3.UP)
 	var hit := length * free
 	for reach: float in DODGE_REACHES:
-		for turn: float in [1.0, -1.0]:
-			var before := a + ahead * maxf(hit - reach, 0.0)
-			var beside := a + ahead * hit + side * turn * reach
-			var after := a + ahead * minf(hit + reach + 1.0, length)
-			if _free_share(before, beside) >= 1.0 and _free_share(beside, after) >= 1.0:
-				return PackedVector3Array([before, beside, after])
+		for depth: float in DODGE_DEPTHS:
+			for turn: float in [1.0, -1.0]:
+				var before := a + ahead * maxf(hit - reach, 0.0)
+				var beside := a + ahead * hit + side * turn * reach
+				var beyond := beside + ahead * minf(depth, length - hit)
+				var after := a + ahead * minf(hit + depth + reach + 1.0, length)
+				if _free_share(before, beside) >= 1.0 and _free_share(beside, beyond) >= 1.0 and _free_share(beyond, after) >= 1.0:
+					return PackedVector3Array([before, beside, beyond, after])
 	return PackedVector3Array()
-
-
-func _blocked(points: PackedVector3Array) -> bool:
-	for i: int in points.size() - 1:
-		if _free_share(points[i], points[i + 1]) < 1.0:
-			return true
-	return false
 
 
 ## Que parte do trecho (0 a 1) um corpo anda antes de bater em alguma coisa.
 func _free_share(a: Vector3, b: Vector3) -> float:
 	if a.is_equal_approx(b):
 		return 1.0
+	# Quem está encostado num tronco ou numa parede: a física não vê nada a partir de um corpo
+	# que já toca em algo. Conta-se do primeiro passo livre.
+	var from := a
+	while _is_solid(from):
+		if from.distance_to(a) >= LEAN_MAX or from.is_equal_approx(b):
+			return 0.0
+		from = from.move_toward(b, LEAN_STEP)
+	var query := _body_at(from)
+	query.motion = b - from
+	var free: float = get_world_3d().direct_space_state.cast_motion(query)[0]
+	return 1.0 if free >= 1.0 else a.distance_to(from.lerp(b, free)) / a.distance_to(b)
+
+
+func _is_solid(point: Vector3) -> bool:
+	return not get_world_3d().direct_space_state.intersect_shape(_body_at(point), 1).is_empty()
+
+
+## O corpo de quem anda, em pé neste ponto.
+func _body_at(point: Vector3) -> PhysicsShapeQueryParameters3D:
 	var body := CylinderShape3D.new()
 	body.radius = BODY_RADIUS
 	body.height = BODY_HEIGHT
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = body
 	query.collision_mask = 1  # só o mundo
-	query.transform.origin = a + Vector3.UP * BODY_MIDDLE
-	query.motion = b - a
-	return get_world_3d().direct_space_state.cast_motion(query)[0]
-
-
-## O meio de rua mais perto de uma coordenada (as ruas ficam entre os
-## quarteirões: meio passo da grade para cada lado).
-static func street_line(value: float) -> float:
-	var pitch := CityLayout.BLOCK_PITCH
-	return (floorf(value / pitch) + 0.5) * pitch
+	query.transform.origin = point + Vector3.UP * BODY_MIDDLE
+	return query
 
 
 static func _polyline_length(points: PackedVector3Array) -> float:

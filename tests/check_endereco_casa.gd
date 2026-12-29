@@ -24,7 +24,7 @@ extends SceneTree
 ##     existe só com a casa nela, e a cabana por fora (23.8) só com a casa no
 ##     pé da trilha (o resto da cabana: check_cabana_trilha).
 ## Sem nenhum jogo de RPG (sem montanha; até a 26.5 eram 1000 jogos falsos, mas agora
-## a montanha recua e cabe em qualquer cidade): o loft na torre do canto sudoeste,
+## a montanha recua e cabe em qualquer cidade): o loft na torre do canto sudeste,
 ## virado para o norte, e a cabana também na torre.
 ## Guarda o config.cfg no começo e devolve no fim.
 
@@ -452,8 +452,8 @@ func _check_without_mountain(city: Node, app: Node) -> void:
 	_check("a cidade não tem montanha", city._backdrop_terrain() == null)
 	var corner: float = city.HOME_TOWER_CORNER
 	var origin := home.global_position
-	_check("o loft fica na torre do canto sudoeste (%.1f, %.1f, %.1f)" % [origin.x, origin.y, origin.z],
-			origin.is_equal_approx(Vector3(-corner, city.HOME_TOWER_FLOOR, corner)))
+	_check("o loft fica na torre do canto sudeste (%.1f, %.1f, %.1f)" % [origin.x, origin.y, origin.z],
+			origin.is_equal_approx(Vector3(corner, city.HOME_TOWER_FLOOR, corner)))
 	_check("a janela olha o norte", _window(home).dot(Vector2(0.0, -1.0)) > 0.9999)
 	_check_door_and_landmark(city, home, "loft sem montanha")
 	var tower: Transform3D = home.global_transform

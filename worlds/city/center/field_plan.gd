@@ -47,6 +47,11 @@ const SNOW_REACH: float = 38.0
 ## A volta de asfalto de um quarteirão, do meio dele até fora da rua (m).
 const SQUARE_HALF: float = CityLayout.BLOCK_SIZE / 2.0 + CityLayout.STREET_WIDTH
 const ROAD_HALF: float = CenterPlan.STREET_HALF
+## Quem anda na beira do jardim do centro passa a este tanto da fonte (m): por fora dos
+## muros dele, que acabam antes do portão.
+const GARDEN_WALK: float = CenterPlan.GATE_RADIUS + 0.8
+## Em quantos trechos se divide o meio de uma rua que contorna o jardim.
+const GARDEN_STEPS: int = 8
 
 
 ## UMA RUA reta entre a praça, um portão e os quarteirões.
@@ -61,6 +66,11 @@ class Road extends RefCounted:
 ## Os quarteirões, com a praça em (0, 0).
 var blocks: Dictionary[Vector2i, bool] = {Vector2i.ZERO: true}
 var roads: Array[Road] = []
+## O asfalto em volta dos quarteirões, em polígonos. A chave é o pedaço, numa grade de meio em
+## meio quarteirão (par = o quarteirão, ímpar = a rua): dois vizinhos dividem a rua do meio, e
+## ela entra uma vez só. A menos de 62 m da fonte é o jardim do centro: nenhuma rua de
+## quarteirão entra nele (28.4), e o polígono acaba na volta dele.
+var streets: Dictionary[Vector2i, Array] = {}
 ## O chão que outro nó desenha: os lugares próprios.
 var places: Array[Rect2] = []
 ## O chão livre em frente a eles, até a praça.
@@ -75,35 +85,47 @@ var _hill: PackedFloat32Array
 var _wall_line: PackedVector2Array
 
 
-## "tips": as células dos quarteirões de cada saída de "for_center", na mesma ordem.
+## "tips": para cada saída de "for_center", na mesma ordem, os bairros dela: as células dos
+## quarteirões de cada um. Cada bairro tem as ligações dele até o portão, sem olhar os outros:
+## o primeiro jogo de um não tira a rua que já servia o vizinho (28.3.1).
 static func create(for_center: CenterPlan, tips: Array[Array], own_places: Array[Rect2] = [],
 		own_yards: Array[Rect2] = [], behind: Heightfield = null) -> FieldPlan:
 	var plan := FieldPlan.new()
 	plan.center = for_center
 	plan.places = own_places
 	plan.yards = own_yards
-	plan.mountain = behind
 	for i: int in for_center.exits.size():
 		var gate := Vector2(for_center.exits[i].gate.origin.x, for_center.exits[i].gate.origin.z)
 		# O caminho até um lugar próprio é dele.
 		if own_places.any(func(place: Rect2) -> bool: return place.grow(1.0).has_point(gate)):
 			continue
 		plan._open_road(gate * (SQUARE_HALF - 2.0) / maxf(absf(gate.x), absf(gate.y)), gate)
-		plan._reach_blocks(gate, tips[i])
-	plan._draw_edge()
+		for cells: Array in tips[i]:
+			plan._reach_blocks(gate, cells)
+	plan._cut_roads()
+	plan._lay_streets()
+	plan.set_mountain(behind)
 	return plan
+
+
+## A montanha atrás dos lugares: a borda do mundo se refaz com ela. As ruas não mudam.
+func set_mountain(behind: Heightfield) -> void:
+	mountain = behind
+	_draw_edge()
 
 
 # --- As ruas -----------------------------------------------------------------
 
 func _open_road(from: Vector2, to: Vector2) -> void:
+	if roads.any(func(other: Road) -> bool: return other.from == from and other.to == to):
+		return  # dois bairros com a mesma ligação
 	var road := Road.new()
 	road.from = from
 	road.to = to
 	roads.append(road)
 
 
-## Liga o portão a todos os quarteirões da ponta, sempre pelo trecho mais curto que falta.
+## Liga o portão a todos os quarteirões de um bairro, sempre pelo trecho mais curto que falta.
 func _reach_blocks(gate: Vector2, cells: Array) -> void:
 	var nearest: Dictionary[Vector2i, Rect2] = {}
 	for cell: Vector2i in cells:
@@ -124,6 +146,81 @@ func _reach_blocks(gate: Vector2, cells: Array) -> void:
 		for cell: Vector2i in nearest:
 			if _gap(square(cell), here) < _gap(square(cell), nearest[cell]):
 				nearest[cell] = here
+
+
+## Uma ligação que passaria por dentro do quarteirão de outro bairro para na rua dele, que
+## já dá a volta.
+func _cut_roads() -> void:
+	var whole := roads.duplicate()
+	roads.clear()
+	for road: Road in whole:
+		var lines: Array[PackedVector2Array] = [PackedVector2Array([road.from, road.to])]
+		var ahead := (road.to - road.from).normalized()
+		for cell: Vector2i in blocks:
+			if cell == Vector2i.ZERO or Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([road.from, road.to]),
+					_corners(square(cell).grow(-CityLayout.STREET_WIDTH))).is_empty():
+				continue
+			var left: Array[PackedVector2Array] = []
+			for line: PackedVector2Array in lines:
+				left.append_array(Geometry2D.clip_polyline_with_polygon(line, _corners(square(cell).grow(-1.0))))
+			lines = left
+		for line: PackedVector2Array in lines:
+			if line[0].distance_to(line[-1]) > 2.0:
+				_open_road(line[0] if (line[-1] - line[0]).dot(ahead) > 0.0 else line[-1],
+						line[-1] if (line[-1] - line[0]).dot(ahead) > 0.0 else line[0])
+
+
+static func _corners(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+
+
+func _lay_streets() -> void:
+	var garden := PackedVector2Array()
+	for i: int in STEPS:
+		garden.append(Heightfield.direction_of(TAU * i / STEPS) * CenterPlan.GATE_RADIUS)
+	for cell: Vector2i in blocks:
+		for x: int in range(-1, 2):
+			for z: int in range(-1, 2):
+				var part := cell * 2 + Vector2i(x, z)
+				if (x == 0 and z == 0) or streets.has(part):
+					continue
+				var half := Vector2(CityLayout.BLOCK_SIZE if x == 0 else CityLayout.STREET_WIDTH,
+						CityLayout.BLOCK_SIZE if z == 0 else CityLayout.STREET_WIDTH) / 2.0
+				var middle := Vector2(part) * CityLayout.BLOCK_PITCH / 2.0
+				var whole := PackedVector2Array([middle - half, middle + Vector2(half.x, -half.y),
+						middle + half, middle + Vector2(-half.x, half.y)])
+				# A praça de hoje fica no meio do jardim, com a rua dela inteira.
+				if cell == Vector2i.ZERO or middle.length() - half.length() > CenterPlan.GATE_RADIUS:
+					streets[part] = [whole]
+					continue
+				streets[part] = Geometry2D.clip_polygons(whole, garden).map(func(shape: PackedVector2Array) -> PackedVector2Array:
+					# Sempre na mesma volta: quem desenha sabe que lado é o de fora.
+					if Geometry2D.is_polygon_clockwise(shape) != Geometry2D.is_polygon_clockwise(whole):
+						shape.reverse()
+					return shape)
+
+
+## O meio das ruas em volta dos quarteirões, uma linha por lado, sem as da praça. Onde a rua
+## entraria no jardim do centro, a linha passa pela beira dele.
+func street_lines() -> Array[PackedVector2Array]:
+	var lines: Dictionary[Vector2i, PackedVector2Array] = {}
+	for cell: Vector2i in blocks:
+		if cell == Vector2i.ZERO:
+			continue
+		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+			var part := cell * 2 + side
+			if lines.has(part):
+				continue
+			var middle := Vector2(part) * CityLayout.BLOCK_PITCH / 2.0
+			var ahead := Vector2(side).orthogonal().abs() * CityLayout.BLOCK_PITCH / 2.0
+			var nearest := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, middle - ahead, middle + ahead)
+			var count := GARDEN_STEPS if nearest.length() < GARDEN_WALK else 1
+			var line := PackedVector2Array()
+			for i: int in count + 1:
+				var p := middle + ahead * (2.0 * i / count - 1.0)
+				line.append(p if p.length() >= GARDEN_WALK else p.normalized() * GARDEN_WALK)
+			lines[part] = line
+	return lines.values()
 
 
 ## O quarteirão com a rua inteira em volta.
@@ -159,7 +256,9 @@ func block_gap(p: Vector2) -> float:
 
 ## Quanto falta até o asfalto mais perto (0 = em cima dele).
 func street_gap(p: Vector2) -> float:
-	var nearest := maxf(block_gap(p) - CityLayout.STREET_WIDTH, 0.0)
+	# O asfalto dos quarteirões não entra no jardim do centro; o da praça de hoje é à parte.
+	var nearest := maxf(maxf(block_gap(p) - CityLayout.STREET_WIDTH, CenterPlan.GATE_RADIUS - p.length()), 0.0)
+	nearest = minf(nearest, (p.abs() - Vector2.ONE * SQUARE_HALF).max(Vector2.ZERO).length())
 	for road: Road in roads:
 		nearest = minf(nearest, maxf(road.distance_to(p) - ROAD_HALF, 0.0))
 	return nearest
@@ -168,6 +267,7 @@ func street_gap(p: Vector2) -> float:
 # --- A borda -----------------------------------------------------------------
 
 func _draw_edge() -> void:
+	_wall_line.clear()
 	# Cada quarteirão pede um círculo em volta dele: da quina, mais a folga.
 	var reach := CityLayout.BLOCK_SIZE / sqrt(2.0) + WALL_GAP + 3.0
 	var needed := PackedFloat32Array()
@@ -223,6 +323,11 @@ static func _around(table: PackedFloat32Array, p: Vector2) -> float:
 ## A que distância da fonte a parede fica, no rumo de "p".
 func wall_at(p: Vector2) -> float:
 	return _around(_wall, p)
+
+
+## A volta inteira da parede, um ponto por rumo.
+func edge_line() -> PackedVector2Array:
+	return _wall_line.slice(0, STEPS)
 
 
 ## A parede, em linhas abertas: o que cai dentro de um lugar próprio não entra (a mureta

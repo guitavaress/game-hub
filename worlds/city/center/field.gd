@@ -243,35 +243,11 @@ func _build_streets() -> void:
 		tool.set_normal(Vector3.UP)
 		tool.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
 	var body := _add_body("Streets")
-	# Uma grade de meio em meio quarteirão: par = o quarteirão, ímpar = a rua. Dois vizinhos
-	# dividem a rua do meio, e ela entra uma vez só.
-	var parts: Dictionary[Vector2i, bool] = {}
 	for cell: Vector2i in _plan.blocks:
-		var box := BoxShape3D.new()
-		box.size = Vector3(FieldPlan.SQUARE_HALF * 2.0, 1.0, FieldPlan.SQUARE_HALF * 2.0)
-		_add_shape(body, box, Transform3D(Basis.IDENTITY, CityLayout.block_center(cell) + Vector3(0.0, -0.5, 0.0)))
-		for x: int in range(-1, 2):
-			for z: int in range(-1, 2):
-				parts[cell * 2 + Vector2i(x, z)] = true
-	for part: Vector2i in parts:
-		var is_street := Vector2i(posmod(part.x, 2), posmod(part.y, 2))
-		if is_street == Vector2i.ZERO:
-			continue  # o chão do quarteirão é de quem o constrói
-		var size := Vector2(CityLayout.STREET_WIDTH if is_street.x == 1 else CityLayout.BLOCK_SIZE,
-				CityLayout.STREET_WIDTH if is_street.y == 1 else CityLayout.BLOCK_SIZE)
-		var middle := Vector2(part) * CityLayout.BLOCK_PITCH / 2.0
-		_add_quad(asphalt, middle, Vector2(size.x / 2.0, 0.0), Vector2(0.0, size.y / 2.0), 0.0)
-		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
-			if parts.has(part + side):
-				continue
-			var out := Vector2(side)
-			var along := out.orthogonal()
-			_add_verge(verge, middle + out * absf(out.dot(size)) / 2.0, along * absf(along.dot(size)) / 2.0, out)
-			# A quina de fora: a beira dá a volta.
-			if not parts.has(part + Vector2i(along)):
-				var corner := middle + (out * absf(out.dot(size)) + along * absf(along.dot(size))) / 2.0
-				_add_quad(verge, corner + (out + along) * VERGE / 2.0, along * VERGE / 2.0, out * VERGE / 2.0, -0.01,
-						Rect2(0.0, 0.0, 1.0, 1.0))
+		_add_flat_box(body, Vector2(cell) * CityLayout.BLOCK_PITCH, Vector2.ONE * CityLayout.BLOCK_SIZE)
+	for part: Vector2i in _plan.streets:
+		for shape: PackedVector2Array in _plan.streets[part]:
+			_add_street(asphalt, verge, body, part, shape)
 	for road: FieldPlan.Road in _plan.roads:
 		var ahead := (road.to - road.from) / 2.0
 		var middle := (road.from + road.to) / 2.0
@@ -287,6 +263,54 @@ func _build_streets() -> void:
 	dirt.shader = VERGE_SHADER
 	_set_texture(dirt, "dirt", DIRT)
 	_add_mesh("Verge", verge.commit(), dirt)
+
+
+## Um pedaço de rua de quarteirão: o asfalto, a colisão e, onde o asfalto acaba, a beira.
+func _add_street(asphalt: SurfaceTool, verge: SurfaceTool, body: StaticBody3D, part: Vector2i, shape: PackedVector2Array) -> void:
+	var faces := PackedVector3Array()
+	for index: int in Geometry2D.triangulate_polygon(shape):
+		faces.append(Vector3(shape[index].x, 0.0, shape[index].y))
+	for i: int in range(0, faces.size(), 3):
+		# A frente do triângulo olha sempre para cima, como no _add_quad.
+		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).y > 0.0:
+			var held := faces[i + 1]
+			faces[i + 1] = faces[i + 2]
+			faces[i + 2] = held
+	for spot: Vector3 in faces:
+		asphalt.set_uv(Vector2.ZERO)
+		asphalt.add_vertex(spot)
+	if shape.size() == 4 and is_equal_approx(shape[0].y, shape[1].y) and is_equal_approx(shape[1].x, shape[2].x) \
+			and is_equal_approx(shape[2].y, shape[3].y):
+		_add_flat_box(body, (shape[0] + shape[2]) / 2.0, shape[2] - shape[0])
+	else:
+		var floor_shape := ConcavePolygonShape3D.new()
+		floor_shape.set_faces(faces)
+		_add_shape(body, floor_shape, Transform3D.IDENTITY)
+
+	var ends: Array[Vector2] = []  # para onde a beira de cada lado vai (zero = há chão do outro lado)
+	for i: int in shape.size():
+		var out := (shape[(i + 1) % shape.size()] - shape[i]).orthogonal().normalized()
+		var next := part + Vector2i(out.round())
+		if out.is_equal_approx(out.round()) and (_plan.streets.has(next) or (next % 2 == Vector2i.ZERO and _plan.blocks.has(next / 2))):
+			out = Vector2.ZERO
+		ends.append(out)
+	for i: int in shape.size():
+		if ends[i] == Vector2.ZERO:
+			continue
+		var corner := shape[(i + 1) % shape.size()]
+		_add_verge(verge, (shape[i] + corner) / 2.0, (corner - shape[i]) / 2.0, ends[i])
+		# A quina de fora: a beira dá a volta.
+		var after := ends[(i + 1) % shape.size()]
+		if after != Vector2.ZERO and absf(ends[i].dot(after)) < 0.01:
+			_add_quad(verge, corner + (ends[i] + after) * VERGE / 2.0, after * VERGE / 2.0, ends[i] * VERGE / 2.0, -0.01,
+					Rect2(0.0, 0.0, 1.0, 1.0))
+
+
+## Chão plano com o alto em 0.
+func _add_flat_box(body: StaticBody3D, middle: Vector2, size: Vector2) -> void:
+	var box := BoxShape3D.new()
+	box.size = Vector3(size.x, 1.0, size.y)
+	_add_shape(body, box, Transform3D(Basis.IDENTITY, Vector3(middle.x, -0.5, middle.y)))
 
 
 ## A faixa de terra de um lado do asfalto: some para fora.

@@ -15,6 +15,15 @@ const BACKGROUND: Color = Color(0.05, 0.055, 0.07, 0.86)
 ## bairro "Outros"), com o chafariz no meio.
 const PLAZA_COLOR: Color = Color(0.86, 0.80, 0.68, 0.9)
 const FOUNTAIN_COLOR: Color = Color(0.35, 0.62, 0.85)
+## A estrela (28.4): o campo até a borda, a mata depois dela e as ruas.
+const FIELD_COLOR: Color = Color(0.20, 0.30, 0.19, 0.92)
+const EDGE_COLOR: Color = Color(0.09, 0.15, 0.10, 1.0)
+const EDGE_PIXELS: float = 3.0
+const STREET_COLOR: Color = Color(0.47, 0.48, 0.51)
+const STREET_MIN_PIXELS: float = 2.0
+## O nome de uma ponta: em maiúsculas e mais apagado que o de um bairro.
+const TIP_COLOR: Color = Color(0.93, 0.88, 0.74)
+const TIP_SIZE: int = 12
 const LABEL_COLOR: Color = Color("F2F4F7")
 const LABEL_OUTLINE: Color = Color(0, 0, 0, 0.9)
 const BORDER_COLOR: Color = Color(1, 1, 1, 0.18)
@@ -33,6 +42,7 @@ const HOUSE_RING: float = 1.8
 const HOUSE_DARK: Color = Color(0.06, 0.07, 0.10)
 ## Um nome que cairia em cima de outro desce esta altura (px).
 const LABEL_STEP: float = 16.0
+const LABEL_SIZE: int = 14
 ## A foto de um amigo (px de diâmetro): no mapa grande e no minimapa. Quem cairia em cima de
 ## outro entra no mesmo grupo: até tantos rostos lado a lado, e "+N" para o resto.
 const FACE: float = 26.0
@@ -254,12 +264,14 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var labels: Array[Dictionary] = []
 
-	var plaza: Rect2 = _data["plaza"]
-	var plaza_px := _pixel_rect(plaza.grow(-gap / 2.0))
-	draw_rect(plaza_px, PLAZA_COLOR)
-	draw_circle(plaza_px.get_center(), maxf(plaza_px.size.x * 0.12, 2.0), FOUNTAIN_COLOR)
+	_draw_ground()
+	var plaza_px := _pixel_rect(_data["plaza"])
+	draw_circle(plaza_px.get_center(), plaza_px.size.x / 2.0, PLAZA_COLOR, true, -1.0, true)
+	draw_circle(plaza_px.get_center(), maxf(plaza_px.size.x * 0.08, 2.0), FOUNTAIN_COLOR, true, -1.0, true)
 	if show_labels:
 		labels.append({"text": "Praça", "center": plaza_px.get_center() + Vector2(0.0, plaza_px.size.y * 0.3)})
+		for tip: Dictionary in _data["tips"]:
+			labels.append({"text": String(tip["name"]).to_upper(), "center": to_pixel(tip["gate"]), "is_tip": true})
 	for area: Dictionary in _data["areas"]:
 		var color: Color = area["color"]
 		color.a = AREA_ALPHA
@@ -326,12 +338,33 @@ func _draw() -> void:
 	for pin: Dictionary in _pins:
 		taken.append(_pin_rect(pin))
 	for label: Dictionary in labels:
-		var width := font.get_string_size(label["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var text_size: int = TIP_SIZE if label.has("is_tip") else LABEL_SIZE
+		var width := font.get_string_size(label["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
 		var box := Rect2(label["center"] - Vector2(width, LABEL_STEP) / 2.0, Vector2(width, LABEL_STEP - 1.0))
 		while taken.any(func(other: Rect2) -> bool: return other.intersects(box)):
 			box.position.y += LABEL_STEP
 		taken.append(box)
-		_draw_label(font, label["text"], box.position + Vector2(width, LABEL_STEP) / 2.0)
+		_draw_label(font, label["text"], box.position + Vector2(width, LABEL_STEP) / 2.0, text_size,
+				TIP_COLOR if label.has("is_tip") else LABEL_COLOR)
+
+
+## O chão da estrela: o campo, a borda dele e as ruas.
+func _draw_ground() -> void:
+	var edge := PackedVector2Array()
+	for point: Vector2 in _data["edge"]:
+		edge.append(to_pixel(point))
+	if not edge.is_empty():
+		draw_colored_polygon(edge, FIELD_COLOR)
+		edge.append(edge[0])
+		draw_polyline(edge, EDGE_COLOR, EDGE_PIXELS, true)
+	for street: Dictionary in _data["streets"]:
+		var line := PackedVector2Array()
+		for point: Vector2 in street["line"]:
+			line.append(to_pixel(point))
+		var width := maxf(street["width"] * _scale, STREET_MIN_PIXELS)
+		draw_polyline(line, STREET_COLOR, width)
+		for end: Vector2 in [line[0], line[-1]]:
+			draw_circle(end, width / 2.0, STREET_COLOR)  # sem falha nas esquinas
 
 
 ## O bairro que mora fora da grade: o chão dele, o caminho, o castelo e um ponto por
@@ -411,11 +444,11 @@ func _draw_home_banner(font: Font) -> void:
 
 
 ## Nome centrado no ponto, em texto claro com contorno.
-func _draw_label(font: Font, text: String, center: Vector2) -> void:
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+func _draw_label(font: Font, text: String, center: Vector2, text_size: int, color: Color) -> void:
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
 	var at := center + Vector2(-width / 2.0, 5.0)
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, LABEL_OUTLINE)
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LABEL_COLOR)
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 4, LABEL_OUTLINE)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, color)
 
 
 func _pixel_rect(world: Rect2) -> Rect2:
