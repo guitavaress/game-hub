@@ -8,7 +8,7 @@
 - **A sua casa:** a torre do loft vira a torre do relógio, ao sul. Da janela se vê a vila inteira e o castelo.
 - **A cidade antiga:** cada bairro espera na ponta do lugar que vai trocá-lo. O asfalto em volta vira campo e mata, e os letreiros do céu somem.
 - **A vida:** 12 amigos nos bancos e na beira da fonte, um bando de pombos, um cachorro e dois robozinhos.
-- **Agora:** a 28.1 (a planta e as cinco pontas) e a 28.2 (as peças de pedra) em andamento. Nada mudou na tela ainda.
+- **Agora:** a planta do centro está pronta (28.1). A 28.3 (os bairros nas pontas) e a 28.9 (os pombos) estão em andamento, e as peças (28.2) esperam só as fotos. Nada mudou na tela ainda.
 - **As fotos e os desenhos:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
@@ -102,7 +102,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - **As esperas:** a 28.5 espera a 28.2 e a 28.4; a 28.6 e a 28.7 esperam a 28.5; a 28.8 espera a 28.5; a 28.11 espera a 28.8, a 28.9 e a 28.10; a 28.13 espera todas.
 
 **Parte 1: por dentro (nada muda na tela)**
-- [ ] **28.1 A medida de antes, a planta e as pontas** (grande: planta e dado salvo · Opus, worker · high · trilha A)
+- [x] **28.1 A medida de antes, a planta e as pontas** — `e3be82f`, 2026-12-29 (grande: planta e dado salvo · Opus, worker · high · trilha A)
   - Faz: mede a cidade e a vila de hoje. Cria o `CenterPlan`, o `TipSpec`, os cinco `.tres` e a conta da estrela no `SectorLayout`, que a cidade ainda não usa. A medida ganha o trecho `MEDIDA_CENTRO`: girar na praça e andar da fonte até cada portão.
   - Arquivos: `worlds/city/center/center_plan.gd`, `profiles/tip_spec.gd` e `profiles/tips/*.tres` (novos), `profiles/world_profile.gd` e `.tres`, `worlds/city/sector_layout.gd`, `tools/gerar_pontas.gd` (novo), `tools/medir_desempenho.gd`.
   - Teste: `tests/check_center_plan.gd` (novo): nada se sobrepõe (fachada, arco, banco, poste, árvore, torre, metrô); a mesma entrada dá a mesma planta; toda categoria está em uma ponta só. `check_sector_layout`: com 0, 1, 10, 200 e 400 jogos, nenhum quarteirão repetido, fora da fatia, na faixa da vila ou a menos de 62 m.
@@ -230,6 +230,8 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - os marcos dos bairros antigos ficam, com luz quente no lugar do néon, até o lugar novo chegar;
   - com a cabana, a torre acesa e a porta fechada; o som da fonte, da revoada e uma badalada na hora cheia;
   - o cachorro pode vir do Poly Pizza, do mesmo autor, porque o site dele estava com o limite de downloads estourado.
+- 2026-12-29: **cada bairro tem até 8 quarteirões com lugar guardado** (28.1). Um jogo novo nunca move os quarteirões das outras pontas nem os do próprio bairro. O vizinho da mesma ponta só pode se mexer quando os dois passam de 32 jogos: guardar lugar sem limite levaria o último quarteirão a 1 km da fonte.
+- 2026-12-29: **os lampiões ficam dos dois lados de cada arco,** a 14,2 m da fonte, e as árvores da praça, mais longe dos arcos (28.1). No lugar do protótipo, uma árvore tapava a vila vista da torre, e os lampiões entrariam nas copas.
 - 2026-12-29: **o cachorro é o Shiba Inu,** e não o Husky: a cor se destaca do chão de pedra e bate com os desenhos.
 
 ## Decisões que esperam você

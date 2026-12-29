@@ -167,6 +167,7 @@
 - `worlds/city/biome/trail_models.gd` — Os modelos da trilha feitos no Blender (Fase 17.7.1): a fogueira, o
 - `worlds/city/biome/trail_props.gd` — Peças da trilha da montanha (Fase 17.7), sem nó: pedras irregulares prontas
 - `worlds/city/building_variant.gd` — O "jeito" de cada prédio da cidade, sorteado pelo App ID do jogo (o mesmo
+- `worlds/city/center/center_plan.gd` — A PLANTA DO CENTRO (Fase 28.1): só contas, nenhum nó. Entra o mundo (as cinco pontas do
 - `worlds/city/city.gd` — Mundo 1: a cidade, gerada a partir da biblioteca Steam.
 - `worlds/city/city_building.gd` — Prédio de um jogo na cidade:
 - `worlds/city/city_decor.gd` — Decoração da cidade: calçadas, faixas das ruas, postes, praças de bolso,
@@ -263,6 +264,7 @@
 - `profiles/profiles.gd` — Profiles: a porta de entrada para os perfis (Fase 7). NÃO é um autoload:
 - `profiles/scatter_spec.gd` — Uma família de elementos espalhados. Alturas e folgas em metros.
 - `profiles/terrain_spec.gd` — Dimensões em metros e materiais do terreno. Não conhece o gerador do mundo.
+- `profiles/tip_spec.gd` — Uma PONTA do centro (Fase 28): uma das cinco direções da estrela, como dado. Um .tres
 - `profiles/weather_spec.gd` — Como um lugar mostra o tempo do mundo (parte do DistrictProfile, Fase 7.6, e
 - `profiles/world_profile.gd` — Um MUNDO: a lista dos bairros, em ordem (Fase 7). Hoje existe um só, a
 
@@ -288,6 +290,7 @@
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
 - `tools/gerar_miniaturas_montar.gd` — Tira as MINIATURAS da aba Montar (Fase 25.15): uma foto pequena por peça do catálogo
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
+- `tools/gerar_pontas.gd` — Gera as cinco pontas do centro como dado (Fase 28.1): profiles/tips/<id>.tres, e a
 - `tools/gerar_retratos.gd` — Tira os RETRATOS da galeria (Fase 25.3): uma foto de meio corpo por personagem, no estúdio
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO
