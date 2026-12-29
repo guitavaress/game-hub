@@ -1,6 +1,6 @@
 # Fase 27: Amigos vivos
 
-**Status:** em andamento. O dono aprovou o plano no `/goal` de 2026-12-27. As decisões saíram da entrevista do mesmo dia (duas rodadas).
+**Status:** feita (2026-12-28), na `main` pelo PR #23, com o [Release 0.27.0](https://github.com/guitavaress/game-hub/releases/tag/v0.27.0). O dono aprovou o plano no `/goal` de 2026-12-27. As decisões saíram da entrevista do mesmo dia (duas rodadas).
 **Branch:** `fase-27`, criada de `docs/proximas-fases` em `a21ed19`.
 
 ## Para o dono (até 10 linhas)
@@ -9,7 +9,7 @@
 - **O rastro:** ao lado da porta, os retratos de quem jogou ali há pouco, mesmo com o amigo offline.
 - **A ficha:** falar com um amigo abre um painel ao lado dele, com "Conversar na Steam", "Ir até a porta do jogo" e "Esconder este amigo".
 - **Os robozinhos soltos:** um varre a neve, e o outro cuida das lanternas.
-- **Agora:** está tudo pronto (27.1 a 27.12). A vila faz 153 FPS às 13h e 132 às 22h com 17 amigos, e a cidade está tão rápida quanto antes. Falta o fim da fase (27.13): a bateria, o merge e o Release 0.27.0.
+- **O resultado:** com 17 amigos online, a vila faz 153 FPS às 13h e 132 às 22h, e a cidade está tão rápida quanto antes da fase. O vídeo de 30 segundos: `C:\Projetos\game-hub-referencias\fase-27\release\amigos-30s.mp4`. Falta só o que é seu: uma noite jogando com amigos de verdade.
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
 
@@ -180,7 +180,7 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
   - Se faltar FPS, os cortes vêm nesta ordem, um por vez e medidos: a sombra dos amigos a mais de 25 m; a pose de longe em metade dos quadros; 10 andando em vez de 12.
   - Skills: `performance-optimization`, `revisao-do-hub`.
   - Commit: `Fase 27.12: O acabamento dos amigos`
-- [ ] **27.13 O fim da fase** (grande · a coordenadora · trilha A)
+- [x] **27.13 O fim da fase** — `9b067d0`, 2026-12-28 (grande · a coordenadora · trilha A)
   - Faz: a conferência do "Pronto quando", item por item. A bateria completa, a `--matriz` e a `provar_troca_de_casa.sh`. O vídeo. README, ROADMAP, Início e MAPA. O merge com o GitHub verde. O Release 0.27.0, com o exe do zip testado também a 4 FPS. O texto de abertura da Fase 28.
   - Commit: `Fase 27.13: O fim da fase`
 
@@ -225,10 +225,11 @@ A coordenadora dispara cada subetapa quando a anterior passa nos testes e nomeia
 - 2026-12-28: **a conversa foi provada com a Steam de verdade e o hub em tela cheia** (27.8): a janela certa abre na frente, o hub não minimiza, e o Esc devolve o controle. Nada foi enviado.
 - 2026-12-28: **quem ficou online surge a 4 m ou mais de você,** e quem encontra você parado no lugar dele na porta para no lugar seguinte (27.7).
 - 2026-12-28: **a conversa em dupla só acontece na vila,** porque a praça não tem parada para dois. Só é chamado quem está a até 40 m: de mais longe, ele não chegava a tempo (27.9).
-- 2026-12-28: **a equipe da luz dá a volta em quem está parado na porta** (27.11.1), a 0,64 m ou mais nas 24 casas. Limite conhecido: com seis amigos na mesma porta, numa das casas testadas, um robô raspa num caixote.
+- 2026-12-28: **a equipe da luz dá a volta em quem está parado na porta** (27.11.1), a 0,64 m ou mais nas 24 casas.
 - 2026-12-28: **a tabuleta das casas para a câmera de trás e a ficha** (27.11.1). A ficha entrava na madeira quando você falava com um amigo na porta, em 3ª pessoa.
 - 2026-12-28: **a cidade se compara com os mesmos 17 amigos** (27.12), por decisão do dono. A versão de antes também mostrava os 17, como hologramas. Assim a cidade não perde nada (0,9% mais rápida); contra a de antes sem nenhum amigo, perde 5,6%, com margem de 1,9% a 9,2%. Por isso o corte de 12 para 10 andando não foi feito.
 - 2026-12-28: **quem está longe gasta menos conta, sem mudança visível** (27.12): a pose muda mais devagar quanto mais longe ou fora da tela, e além de 35 m o passo junta até 1/30 s. A perda contra a cidade sem amigos caiu de 17% para 5,6%.
+- 2026-12-28: **a equipe da luz dá a volta em você e no amigo com quem você conversa na porta** (27.12.1). Antes, um robô passava entre os dois, a 0,46 m, ou encostava ao sair correndo. Entre duas pessoas a menos de 1,4 m uma da outra ele não passa mais, e o caixote com seis amigos na porta também se resolveu.
 - 2026-12-28: **a bateria completa e a `--matriz` rodam no GitHub,** em 8 máquinas ao mesmo tempo, em uns 10 minutos e de graça, por pedido do dono. No PC ficam a medida, a janela e o exe do Release.
 
 ## Decisões que esperam você
