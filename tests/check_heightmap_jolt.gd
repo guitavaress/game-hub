@@ -41,7 +41,7 @@ func _run() -> void:
 		_field = Heightfield.new()
 		_field.noise_seed = 7
 		_field.configure(176.0, deg_to_rad(50.0 if east else -49.0), deg_to_rad(130.0 if east else 49.0))
-		var trail: MountainTrail = MountainTrail.plan_from_cell(_field, Vector2i(4, 0) if east else Vector2i(0, -4))
+		var trail: MountainTrail = MountainTrail.plan(_field, (Vector2.RIGHT if east else Vector2.UP) * _field.half, Vector2.RIGHT if east else Vector2.UP)
 		_check("trilha válida (%s)" % ("leste" if east else "norte"), trail.valid)
 		_field.set_trail(trail)
 		for step: float in [4.0, 3.0, 2.0]:

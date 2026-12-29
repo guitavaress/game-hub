@@ -1,10 +1,8 @@
 extends SceneTree
-## Teste da 26.1: a planta da vila (VillagePlan) e o largo do portão no
-## SectorLayout. Só contas, sem a cidade. As conferências medem o chão ponto a
+## Teste da 26.1: a planta da vila (VillagePlan), do portão do norte para fora. Só contas, sem a cidade. As conferências medem o chão ponto a
 ## ponto, sem usar as contas que o próprio VillagePlan faz para não errar.
 
 const HOUSES: int = 24
-const RANDOM_LISTS: int = 200
 const RANDOM_LOTS: int = 4000
 ## Uma casa olha para o caminho com no máximo este desvio (graus).
 const MAX_OFF_PATH_DEGREES: float = 15.0
@@ -19,21 +17,15 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var place := PlaceSpec.new()
-	print("-- a planta, nas bordas dos anéis 1 a 5")
-	var shapes: Array[String] = []
-	for ring: int in range(1, 6):
-		var half := CityLayout.half_extent([Vector2i(0, -ring)] as Array[Vector2i])
-		var plan := VillagePlan.create(place, half)
-		_check_plan("anel %d" % ring, plan, half, place)
-		_check("anel %d: a mesma entrada dá a mesma planta" % ring,
-				_describe(plan, 0.0) == _describe(VillagePlan.create(place, half), 0.0))
-		shapes.append(_describe(plan, half))
-	_check("a vila tem a mesma forma em todas as bordas", shapes.count(shapes[0]) == shapes.size())
+	print("-- a planta")
+	var plan := VillagePlan.create(place)
+	_check_plan("a vila", plan, CenterPlan.GATE_RADIUS, place)
+	_check("a mesma entrada dá a mesma planta", _describe(plan) == _describe(VillagePlan.create(place)))
+	_check("o largo vai do quarteirão da praça até o portão", VillagePlan.yard().has_point(Vector2(0.0, -30.0))
+			and is_equal_approx(VillagePlan.yard().position.y, plan.gate.place.origin.z))
 	_check_place_data(place)
 	_check_shortcuts(place)
 
-	print("\n-- o largo do portão no SectorLayout")
-	_check_reserve()
 	_check_profiles()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -103,37 +95,36 @@ func _check_plan(label: String, plan: VillagePlan, half: float, place: PlaceSpec
 	# sair do mesmo ponto em que o caminho acaba.
 	var field := Heightfield.new()
 	field.configure(half + place.depth, -0.6, 0.6)
-	var trail := MountainTrail.plan_from_cell(field, Vector2i(0, -roundi((half - 24.0) / CityLayout.BLOCK_PITCH)))
+	var trail := MountainTrail.plan(field, Vector2.UP * field.half, Vector2.UP)
 	_check("%s: a trilha da montanha sai do fim do caminho" % label,
 			trail.start.distance_to(Vector2(plan.trail_start.x, plan.trail_start.z)) < 0.01)
 
 
 ## O dado manda: outro número de casas, outra profundidade e outra curva.
 func _check_place_data(place: PlaceSpec) -> void:
-	var half := 100.0
 	var small := PlaceSpec.new()
 	small.house_count = 5
-	_check("house_count muda o número de casas", VillagePlan.create(small, half).houses.size() == 5)
+	_check("house_count muda o número de casas", VillagePlan.create(small).houses.size() == 5)
 	var straight := PlaceSpec.new()
 	straight.path_bends = PackedVector2Array()
 	var off_axis: float = 0.0
-	for point: Vector3 in _path_points(VillagePlan.create(straight, half)):
+	for point: Vector3 in _path_points(VillagePlan.create(straight)):
 		off_axis = maxf(off_axis, absf(point.x))
 	_check("sem curvas, o caminho é reto", off_axis < 0.01)
 	var reach := Vector2.ZERO
-	for point: Vector3 in _path_points(VillagePlan.create(place, half)):
+	for point: Vector3 in _path_points(VillagePlan.create(place)):
 		reach = Vector2(minf(reach.x, point.x), maxf(reach.y, point.x))
 	_check("as curvas do dado vão para os dois lados (de %.0f a %.0f m)" % [reach.x, reach.y],
 			reach.x < -9.0 and reach.y > 9.0)
 	var deep := PlaceSpec.new()
 	deep.depth = 220.0
-	_check("depth muda onde a trilha começa", VillagePlan.create(deep, half).trail_start.z == -320.0)
+	_check("depth muda onde a trilha começa", VillagePlan.create(deep).trail_start.z == -CenterPlan.GATE_RADIUS - 220.0)
 
 
 ## Os atalhos da planta (26.9.1) decidem igual à conta inteira: dois lugares se cruzam
 ## (o polígono) e um lugar pisa no caminho (os 40 pontos perto dele).
 func _check_shortcuts(place: PlaceSpec) -> void:
-	var plan := VillagePlan.create(place, 100.0)
+	var plan := VillagePlan.create(place)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2691
 	var wrong_free: int = 0
@@ -169,87 +160,13 @@ func _check_shortcuts(place: PlaceSpec) -> void:
 			wrong_path == 0 and stepped > RANDOM_LOTS / 5.0 and stepped < RANDOM_LOTS * 0.9)
 
 
-## Com o largo, a coluna do norte fica livre e nenhum bairro perde quarteirão.
-func _check_reserve() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 26
-	var problems: Dictionary[String, String] = {}
-	for i: int in RANDOM_LISTS:
-		var counts: Array[int] = []
-		var levels: Array[int] = []
-		for d: int in rng.randi_range(1, 10):
-			counts.append(0 if rng.randf() < 0.15 else rng.randi_range(1, 40))
-			levels.append(rng.randi_range(0, 3) if i % 2 == 1 else 0)
-		_check_list(counts, rng.randi_range(0, counts.size() - 1), levels, problems)
-	# Os casos do plano: 0, 1, 8 e 200 jogos de RPG, com e sem outros bairros.
-	for own: int in [0, 1, 2, 50]:
-		_check_list([own], 0, [3], problems)
-		_check_list([own, 1], 0, [0, 0], problems)
-		_check_list([3, own, 0, 2, 1, 1, 1, 1, 1, 1], 1, [], problems)
-	for property: String in ["o norte do bairro de fora é a coluna inteira", "o bairro de fora não tem quarteirão",
-			"nenhum outro bairro usa a coluna do norte", "nenhum bairro perde quarteirão",
-			"todo quarteirão no território do bairro, sem repetir", "a cidade continua cheia até a borda",
-			"todo bairro chega à borda", "a coluna do norte fica no meio da cunha", "a mesma lista dá a mesma planta"]:
-		_check("%s%s" % [property, " (%s)" % problems[property] if problems.has(property) else ""], not problems.has(property))
-
-
-func _check_list(counts: Array[int], outside: int, levels: Array[int], problems: Dictionary[String, String]) -> void:
-	var plan: Array[DistrictSector] = SectorLayout.plan(counts, -1, levels, outside)
-	var ring: int = 0
-	var owners: Dictionary[Vector2i, int] = {}
-	var cells: int = 0
-	for i: int in plan.size():
-		cells += plan[i].territory.size()
-		for cell: Vector2i in plan[i].territory:
-			ring = maxi(ring, CityLayout.ring_of(cell))
-			owners[cell] = i
-	var column: bool = ring > 0
-	var others_off_column: bool = true
-	for r: int in range(1, ring + 1):
-		column = column and owners.get(Vector2i(0, -r), -1) == outside
-	var blocks_kept: bool = plan.size() == counts.size()
-	var blocks_inside: bool = true
-	var reaches: bool = true
-	var used: Dictionary[Vector2i, bool] = {}
-	for i: int in plan.size():
-		if i == outside:
-			continue
-		blocks_kept = blocks_kept and plan[i].blocks.size() == counts[i]
-		reaches = reaches and (counts[i] == 0 or not plan[i].border_cells(ring).is_empty())
-		for cell: Vector2i in plan[i].blocks:
-			blocks_inside = blocks_inside and plan[i].territory.has(cell) and not used.has(cell)
-			used[cell] = true
-		for cell: Vector2i in plan[i].territory:
-			others_off_column = others_off_column and not (cell.x == 0 and cell.y < 0)
-	var again: Array[DistrictSector] = SectorLayout.plan(counts, -1, levels, outside)
-	var same: bool = true
-	for i: int in plan.size():
-		same = same and plan[i].blocks == again[i].blocks and plan[i].territory == again[i].territory
-	var results: Dictionary[String, bool] = {
-		"o norte do bairro de fora é a coluna inteira": column,
-		"o bairro de fora não tem quarteirão": plan[outside].blocks.is_empty(),
-		"nenhum outro bairro usa a coluna do norte": others_off_column,
-		"nenhum bairro perde quarteirão": blocks_kept,
-		"todo quarteirão no território do bairro, sem repetir": blocks_inside,
-		"a cidade continua cheia até a borda": cells == owners.size() and cells == 4 * ring * ring + 4 * ring,
-		"todo bairro chega à borda": reaches,
-		"a coluna do norte fica no meio da cunha": plan[outside].wedge.y > plan[outside].wedge.x
-				and absf(wrapf(plan[outside].bisector(), -PI, PI)) < 0.001,
-		"a mesma lista dá a mesma planta": same,
-	}
-	for property: String in results:
-		if not results[property] and not problems.has(property):
-			problems[property] = "%s, de fora: %d, níveis %s" % [counts, outside, levels]
-
-
-## Nesta subetapa a tela não muda: nenhum bairro tem lugar próprio ainda.
 func _check_profiles() -> void:
 	var with_place: Array[String] = []
 	for profile: DistrictProfile in Profiles.world().districts:
 		if profile.place != null:
 			with_place.append(profile.id)
-	# Desde a 26.5 o RPG mora na vila; um segundo lugar próprio não tem onde ficar
-	# (o SectorLayout reserva uma coluna só).
+	# Desde a 26.5 o RPG mora na vila; um segundo lugar próprio não tem onde ficar (a planta
+	# da vila sai sempre do portão do norte).
 	_check("só um perfil usa o lugar próprio, o do RPG (%s)" % [with_place], with_place == (["rpg"] as Array[String]))
 
 
@@ -289,14 +206,14 @@ func _closest(path: Array[Vector3], to: Vector3) -> Vector3:
 	return best
 
 
-## A planta em texto, contada a partir da mureta ("half" = 0: a posição no mundo).
-func _describe(plan: VillagePlan, half: float) -> String:
-	var lines: PackedStringArray = ["%.2f" % (plan.trail_start.z + half)]
+## A planta em texto.
+func _describe(plan: VillagePlan) -> String:
+	var lines: PackedStringArray = ["%.2f" % plan.trail_start.z]
 	var lots: Array[VillagePlan.Lot] = plan.houses.duplicate()
 	lots.append(plan.castle)
 	for lot: VillagePlan.Lot in lots:
 		var spot := lot.place.origin
-		lines.append("%.2f %.2f %.3f %s" % [spot.x, spot.z + half, lot.place.basis.get_euler().y, lot.size])
+		lines.append("%.2f %.2f %.3f %s" % [spot.x, spot.z, lot.place.basis.get_euler().y, lot.size])
 	return "\n".join(lines)
 
 

@@ -1,6 +1,6 @@
 class_name BackdropTerrain
 extends Node3D
-## A montanha de fundo de um bairro (Fase 15.9), atrás da mureta, na cunha
+## A montanha de fundo de um bairro (Fase 15.9), atrás do lugar próprio
 ## dele. É o ponto único do terreno: a cidade só conhece este nó (trocar por
 ## outro gerador no futuro é escrever outro com a mesma API).
 ##
@@ -43,7 +43,7 @@ extends Node3D
 ## aplaina o chão ali (Heightfield.set_clearing), põe a colisão e a zona do
 ## bairro em cima, tira os pinheiros e as rochas de perto e deixa na parede da
 ## trilha um portão do lado (fechado; quem tem a construção abre). A clareira é
-## um retângulo alinhado com a trilha: da mureta até atrás da construção, e da
+## um retângulo alinhado com a trilha: da borda até atrás da construção, e da
 ## parede da trilha até depois do lado de lá dela. A construção fica dentro,
 ## virada para o centro da praça.
 ##
@@ -54,10 +54,6 @@ extends Node3D
 const GROUP: StringName = &"mountain_trail"
 ## A colisão vai além da trilha e do mirante este tanto (encosta pisável).
 const COLLISION_MARGIN: float = 12.0
-## O vão da mureta: a largura da trilha mais esta folga de cada lado.
-const OPENING_SIDE_GAP: float = 0.5
-## Profundidade do retângulo do vão (atravessa a mureta, que tem 0,6 m).
-const OPENING_DEPTH: float = 2.0
 ## Rede de segurança: as paredes da trilha seguram o jogador, mas, se algo
 ## escapar, ele para aqui, abaixo do chão, em vez de cair para sempre.
 const SAFETY_FLOOR_Y: float = -1.0
@@ -74,7 +70,7 @@ const AIM_SHIFTS: Array[float] = [deg_to_rad(9.0), deg_to_rad(12.0), deg_to_rad(
 ## A torre fica atrás do meio do mirante, do lado longe da praça (a frente
 ## fica livre para a plataforma e a vista).
 const TOWER_BACK_SHARE: float = 0.5
-## A clareira (23.8): ela começa logo depois da mureta (que tem 0,6 m: 0,3 para
+## A clareira (23.8): ela começa logo depois da mureta do lugar (que tem 0,6 m: 0,3 para
 ## fora), e o portão do lado fica na parede da trilha, a TRAILHEAD_GATE_ALONG m
 ## da borda (entre o pilar da entrada e o primeiro lampião), com
 ## TRAILHEAD_GATE_RADIUS m para cada lado.
@@ -94,7 +90,7 @@ const SCATTER_CELL: float = 20.0
 ## Cada célula cresce isto (além da walkable_clearance da família) para o
 ## sorteio não deixar faixas vazias entre células vizinhas.
 const SCATTER_SEAM: float = 1.0
-## Na encosta: a montanha cobre o chão pelo menos isto (Heightfield.sample().w)...
+## Na encosta: a montanha cobre o chão pelo menos isto (Heightfield.sample().z)...
 const SLOPE_MIN_COVER: float = 0.5
 ## ...e o chão fica pelo menos isto acima do chão de fora (m): nada no pé liso.
 const SLOPE_MIN_GROUND: float = 1.0
@@ -182,28 +178,21 @@ var _trailhead_gate: Vector2 = Vector2.INF
 var _trailhead_area: Rect2 = Rect2()
 
 
-## Calcula a montanha e a trilha para a cunha do bairro. Falso quando não
-## cabe (a cidade grande demais para o raio de fora, ou a trilha não coube):
-## aí não há montanha e o nó deve ser descartado.
-## Com "place" (26.5: o bairro que mora fora da grade), a montanha fica atrás do
-## lugar dele, no norte: a borda dela é a da cidade mais a profundidade do lugar,
-## e o raio de fora vai junto, para ela nunca encolher nem sumir.
-func setup(spec: TerrainSpec, sector: DistrictSector, half: float, place: PlaceSpec = null) -> bool:
+## Calcula a montanha e a trilha atrás do lugar próprio do bairro ("place"), ao norte: a
+## borda dela é o fundo do lugar, e o raio de fora vai junto. Falso quando não cabe (o
+## "mountain_room" do lugar é pouco, ou a trilha não coube): aí não há montanha e o nó deve
+## ser descartado.
+func setup(spec: TerrainSpec, place: PlaceSpec) -> bool:
 	field = Heightfield.new()
 	field.apply_spec(spec)
 	_snow_slope = spec.snow_slope
-	var wedge := sector.wedge
-	var border := sector.border_cells()
-	if place != null:
-		half += place.depth
-		field.outer_radius = half + place.mountain_room
-		var spread := deg_to_rad(place.mountain_spread_degrees)
-		wedge = Vector2(TAU - spread, TAU + spread)
-		border = [Vector2i(0, -1)] as Array[Vector2i]  # a trilha sai da coluna do norte
-	field.configure(half, wedge.x, wedge.y)
-	if not field.fits() or border.is_empty():
+	var half := CenterPlan.GATE_RADIUS + place.depth
+	field.outer_radius = half + place.mountain_room
+	var spread := deg_to_rad(place.mountain_spread_degrees)
+	field.configure(half, TAU - spread, TAU + spread)
+	if not field.fits():
 		return false
-	trail = _plan_off_axis(border)
+	trail = _plan_off_axis()
 	if trail == null:
 		return false
 	field.set_trail(trail)
@@ -278,7 +267,7 @@ func get_dressing() -> TrailDressing:
 	return get_node_or_null("TrailDressing") as TrailDressing
 
 
-## Os pontos do chão da trilha (no mundo), do vão da mureta até o mirante, de 1 em 1 m.
+## Os pontos do chão da trilha (no mundo), do fundo do lugar até o mirante, de 1 em 1 m.
 func trail_world_points() -> PackedVector3Array:
 	var result := PackedVector3Array()
 	for i in trail.points.size():
@@ -311,18 +300,8 @@ func tower_spot() -> Vector3:
 	return Vector3(spot.x, field.lookout_height, spot.y)
 
 
-## Onde a trilha corta a mureta: retângulos (no chão) que a cidade deixa sem
-## mureta, sem grade e sem barreira. Hoje, um só.
-func get_openings() -> Array[Rect2]:
-	var width := field.trail_width + OPENING_SIDE_GAP * 2.0
-	var along := Vector2(-trail.outward.y, trail.outward.x).abs()
-	var across := trail.outward.abs()
-	var size := along * width + across * OPENING_DEPTH
-	return [Rect2(trail.start - size / 2.0, size)]
-
-
 ## O PÉ DA TRILHA (Fase 23.2; a clareira, 23.8): reserva um lugar para uma
-## construção do lado de fora da mureta, ao lado da reta do começo da trilha.
+## construção no pé da montanha, ao lado da reta do começo da trilha.
 ## "yard" é o quintal que a construção pede, no espaço dela (x, z; a origem no
 ## chão dela, o -Z virado para o centro da praça). Chame antes do primeiro
 ## build_next(). Primeiro tenta o lado +1 da trilha (o de TrailDressing: lá, o
@@ -424,9 +403,9 @@ func _away(side: float) -> Vector2:
 
 
 ## O lugar de um lado da trilha: a construção (girada para a praça) e a
-## clareira que a cobre, alinhada com a trilha: da mureta até depois do fundo
+## clareira que a cobre, alinhada com a trilha: da borda até depois do fundo
 ## do quintal, e da parede da trilha até depois do outro lado. A construção
-## encosta na mureta e na parede da trilha pelos cantos do quintal. O giro
+## encosta na borda e na parede da trilha pelos cantos do quintal. O giro
 ## depende do lugar e o lugar do giro: três voltas bastam (o giro muda pouco).
 func _site_on_side(yard: Rect2, side: float) -> Dictionary:
 	var away := _away(side)
@@ -510,8 +489,8 @@ func height_at(point: Vector2) -> float:
 
 
 ## As zonas da montanha no chão (para o clima, a névoa e o vento do bairro):
-## a trilha, o mirante e a encosta pisável em volta, só do lado de fora da
-## mureta (dentro dela, as zonas são os quarteirões e as vagas).
+## a trilha, o mirante e a encosta pisável em volta, só depois do fundo do lugar
+## próprio (ele é outra zona).
 func get_zone_rects() -> Array[Rect2]:
 	var rect := trail.bounds().grow(COLLISION_MARGIN)
 	# A clareira do pé da trilha (23.8) é da montanha também (a neve, a névoa).
@@ -521,7 +500,7 @@ func get_zone_rects() -> Array[Rect2]:
 	return [_outside_rect(rect)]
 
 
-## O mesmo retângulo, cortado na linha da borda (só o lado de fora da mureta).
+## O mesmo retângulo, cortado na linha da borda (só o lado da montanha).
 func _outside_rect(rect: Rect2) -> Rect2:
 	var from := rect.position
 	var to := rect.end
@@ -547,9 +526,9 @@ func lookout_angle() -> float:
 ## LOOKOUT_MIN_ANGLE dela (da praça, o obelisco não tapa a torre). Tenta
 ## primeiro o lado para onde a trilha já tende; sem lugar, fica a trilha na
 ## bissetriz. null se nem ela couber.
-func _plan_off_axis(border: Array[Vector2i]) -> MountainTrail:
-	var center := field.wedge_center
-	var straight := MountainTrail.plan_from_cell(field, MountainTrail.border_cell_nearest(border, center))
+func _plan_off_axis() -> MountainTrail:
+	var from := Vector2.UP * field.half  # do meio do fundo do lugar, para o norte
+	var straight := MountainTrail.plan(field, from, Vector2.UP)
 	if not straight.valid:
 		return null
 	trail = straight
@@ -559,8 +538,7 @@ func _plan_off_axis(border: Array[Vector2i]) -> MountainTrail:
 	var first_side := 1.0 if natural >= 0.0 else -1.0
 	for side: float in [first_side, -first_side]:
 		for shift: float in AIM_SHIFTS:
-			var aim := center + side * shift
-			trail = MountainTrail.plan_from_cell(field, MountainTrail.border_cell_nearest(border, aim), aim)
+			trail = MountainTrail.plan(field, from, Vector2.UP, field.wedge_center + side * shift)
 			if trail.valid and absf(lookout_angle()) >= LOOKOUT_MIN_ANGLE:
 				return trail
 	return straight
@@ -878,7 +856,7 @@ func _cell_has_slope(cell: Rect2) -> bool:
 ## O ponto fica na encosta: com montanha embaixo e acima do pé liso.
 func _on_slope(point: Vector2) -> bool:
 	var sample := field.sample(point)
-	return sample.w >= SLOPE_MIN_COVER and sample.x >= SLOPE_MIN_GROUND
+	return sample.z >= SLOPE_MIN_COVER and sample.x >= SLOPE_MIN_GROUND
 
 
 ## A distância (no chão) até a linha do meio da trilha; INF além de TRAIL_REACH.

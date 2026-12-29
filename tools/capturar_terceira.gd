@@ -123,7 +123,7 @@ func _run() -> void:
 		var home: Node3D = city.call("get_home")
 		var spawn: Transform3D = home.call("get_spawn_transform")
 		_player.call("teleport_to", spawn)
-		_player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
+		_player.call("set_indoors", true)
 		_place(spawn, -8.0)
 		await _shot("casa_meio", tag)
 		var room: Vector3 = home.get("ROOM_SIZE")

@@ -1,5 +1,5 @@
 extends SceneTree
-## Teste da "noite viva" (P2.15): vitrines, círculos de luz e poças.
+## Teste da "noite viva" (P2.15): vitrines e círculos de luz.
 
 var failures := 0
 
@@ -23,15 +23,11 @@ func _run() -> void:
 	_check("fachada sabe onde está o prédio e a porta", center.distance_to(building.global_position) < 0.01
 		and door_normal.is_equal_approx(building.global_basis.z.normalized()))
 
-	var puddles := 0
 	var pools: Array = []
 	for node in city.find_children("*", "Decal", true, false):
-		if node.get_parent() == city and node.texture_orm != null:
-			puddles += 1
-		elif node.get_parent() is StreetLight:
+		if node.get_parent() is StreetLight:
 			pools.append(node)
-	print("   poças: %d | círculos de luz: %d" % [puddles, pools.size()])
-	_check("poças nas ruas", puddles > 10)
+	print("   círculos de luz: %d" % pools.size())
 	_check("um círculo por poste", pools.size() == city.find_children("*", "StreetLight", true, false).size())
 
 	var door_lights: Array = city.find_children("*", "DoorLight", true, false)

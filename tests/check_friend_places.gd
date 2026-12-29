@@ -5,7 +5,7 @@ extends SceneTree
 ## Cobre:
 ##   - só a conta, num lugar de brinquedo: rota de qualquer ponto, pelo lado mais curto da roda,
 ##     o ponto a 15 m da porta, e o que não tem caminho;
-##   - da menor à maior cidade, nas três qualidades: seis bancos de dois lugares, as vistas, as
+##   - a vila, nas três qualidades: seis bancos de dois lugares, as vistas, as
 ##     duplas e 24 ou mais em pé; nenhum em porta, poste, caixote, carroça ou caminho da equipe
 ##     da luz, conferido pela COLISÃO da vila montada;
 ##   - a pé entre as paradas, o portão, as portas e a estante, ida e volta na mão direita, sem
@@ -14,7 +14,7 @@ extends SceneTree
 ##     e em toda qualidade;
 ##   - os bancos se veem, têm colisão e altura de gente, e ficam na luz.
 ##
-## Um caso só (ou alguns): ... -s res://tests/check_friend_places.gd -- contas vila62
+## Um caso só (ou alguns): ... -s res://tests/check_friend_places.gd -- contas vila
 
 const PLACE_ID: String = "rpg"
 const FIRST_ID: int = 9500000
@@ -33,8 +33,7 @@ func _run() -> void:
 	load("res://tests/quiet_friends.gd").install(root)
 	fake = load("res://tests/fake_library.gd")
 	var only := OS.get_cmdline_user_args()
-	for part: Array in [["contas", _check_maths], ["vila62", _check_villages.bind(62.0)],
-			["vila138", _check_villages.bind(138.0)], ["vila214", _check_villages.bind(214.0)], ["jogos", _check_games]]:
+	for part: Array in [["contas", _check_maths], ["vila", _check_villages], ["jogos", _check_games]]:
 		if only.is_empty() or part[0] in only:
 			await (part[1] as Callable).call()
 	print("\nRESULTADO: ", "TUDO OK" if failures == 0 else "%d FALHA(S)" % failures)
@@ -51,11 +50,11 @@ func _report(what: String, wrong: Array[String]) -> void:
 	_check("%s%s" % [what, "" if wrong.is_empty() else " (%d) %s" % [wrong.size(), wrong.slice(0, 6)]], wrong.is_empty())
 
 
-func _build(half: float, level: String) -> Node3D:
+func _build(level: String) -> Node3D:
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
 	var profile := Profiles.district(PLACE_ID)
-	village.setup(profile.place, half, PLACE_ID, profile.biome, level)
+	village.setup(profile.place, PLACE_ID, profile.biome, level)
 	while village.build_next():
 		pass
 	return village
@@ -119,12 +118,12 @@ func _check_maths() -> void:
 
 # --- A vila montada -----------------------------------------------------------------
 
-func _check_villages(half: float) -> void:
+func _check_villages() -> void:
 	fake.install(root, 60, false)
 	var prints: Array[String] = []
-	for level: String in ["alta", "leve"] if half != 138.0 else ["alta", "media", "leve"]:
-		print("\n== a vila, com a cidade de %d m, na %s ==" % [half, level])
-		var village := _build(half, level)
+	for level: String in ["alta", "media", "leve"]:
+		print("\n== a vila, na %s ==" % level)
+		var village := _build(level)
 		await physics_frame
 		await physics_frame
 		_check_stops(village, level)
@@ -273,7 +272,7 @@ func _check_games() -> void:
 	var prints: Array[String] = []
 	for count: int in [1, 8, 200]:
 		_games(count)
-		var village := _build(62.0, "alta")
+		var village := _build("alta")
 		var place: FriendPlace = village.get_friend_place()
 		prints.append(Probe.print_of(place))
 		await physics_frame

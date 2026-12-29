@@ -8,7 +8,7 @@ extends SceneTree
 ##   3. a força muda a quantidade sem reiniciar as partículas, e a forma passa
 ##      da fraca à forte em linha reta;
 ##   4. as camadas por qualidade; o chão molha e o céu fecha pela cidade toda;
-##      voltar ao limpo devolve tudo (a névoa, o asfalto, as poças, o som);
+##      voltar ao limpo devolve tudo (a névoa, o asfalto, o som);
 ##   5. neve e nevasca, folhas e poeira; nenhuma luz nova;
 ##   6. o vidro da casa mostra neve quando o que cai no endereço dela é neve
 ##      (a cabana no pé da trilha), e gotas no resto (23.9).
@@ -202,10 +202,6 @@ func _check_world(city: Node, director: Node, weather: Node, player: Node3D,
 	day_night.apply_hour(13.0)
 	_check("forte: chão encharcado na hora", is_equal_approx(decor.ground_wetness(), 1.0)
 			and asphalt.roughness < dry_roughness and asphalt.albedo_color.v < decor.ASPHALT_TINT.v)
-	var puddle: Decal = get_first_node_in_group(decor.PUDDLE_GROUP) as Decal
-	_check("as poças crescem e escurecem", puddle != null
-			and puddle.size.x > Vector3(puddle.get_meta(&"dry_size")).x
-			and puddle.albedo_mix > decor.PUDDLE_ALBEDO_MIX_DRY)
 	_check("forte: o céu fecha", is_equal_approx(day_night.get_weather_overlay(), 0.9)
 			and city._environment.fog_density > fog_before)
 	_move(weather, player, plaza)
@@ -227,7 +223,6 @@ func _check_world(city: Node, director: Node, weather: Node, player: Node3D,
 	_check("limpo: o asfalto de antes (%f, %s)" % [asphalt.roughness, asphalt.albedo_color],
 			is_equal_approx(asphalt.roughness, decor.ASPHALT_ROUGHNESS_DAY)
 			and asphalt.albedo_color.is_equal_approx(decor.ASPHALT_TINT))
-	_check("as poças voltam ao tamanho", puddle == null or puddle.size.is_equal_approx(puddle.get_meta(&"dry_size")))
 	print("== a tinta pela hora ==")
 	var material: ShaderMaterial = (weather.get_node("Rain").draw_pass_1 as QuadMesh).material
 	weather.set_night(0.0)

@@ -14,9 +14,7 @@ extends RefCounted
 ##     +---------+  +---------+
 ##          rua          rua
 ##
-## Os quarteirões são usados em "anéis" em volta da praça: primeiro os 8
-## vizinhos (anel 1), depois os 16 seguintes (anel 2), e assim por diante.
-## Dentro de um anel, começamos no norte e giramos no sentido horário.
+## Quem mora em cada quarteirão é conta do SectorLayout.
 
 const LOT_SIZE: float = 14.0
 const STREET_WIDTH: float = 10.0
@@ -24,50 +22,6 @@ const BLOCK_SIZE: float = LOT_SIZE * 2.0
 ## Distância entre os centros de dois quarteirões vizinhos.
 const BLOCK_PITCH: float = BLOCK_SIZE + STREET_WIDTH
 const LOTS_PER_BLOCK: int = 4
-
-
-## Distribui as contagens de QUARTEIRÕES por bairro, preservando os anéis.
-## Uma entrada vazia mantém seu lugar no plano, mas não consome células.
-static func ring_plan(counts: Array[int]) -> Array[DistrictSector]:
-	var total: int = 0
-	for count: int in counts:
-		total += maxi(count, 0)
-	var cells: Array[Vector2i] = block_cells(total)
-	var result: Array[DistrictSector] = []
-	var offset: int = 0
-	for count: int in counts:
-		var sector: DistrictSector = DistrictSector.new()
-		sector.blocks = cells.slice(offset, offset + maxi(count, 0))
-		sector.territory = sector.blocks.duplicate()
-		result.append(sector)
-		offset += maxi(count, 0)
-	return result
-
-
-## Posições na grade dos primeiros "count" quarteirões, do centro para fora.
-## (A praça, (0, 0), nunca entra na lista.)
-static func block_cells(count: int) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	var ring := 1
-	while cells.size() < count:
-		for cell in ring_cells(ring):
-			if cells.size() < count:
-				cells.append(cell)
-		ring += 1
-	return cells
-
-
-## As 8 x "ring" células de um anel, a partir do norte, no sentido horário.
-## O primeiro é sempre (0, -ring), bem ao norte da praça.
-static func ring_cells(ring: int) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for x in range(-ring, ring + 1):
-		for z in range(-ring, ring + 1):
-			if maxi(absi(x), absi(z)) == ring:
-				cells.append(Vector2i(x, z))
-	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return clockwise_angle(Vector2(a)) < clockwise_angle(Vector2(b)))
-	return cells
 
 
 ## Em que anel fica um quarteirão (a praça é o anel 0).

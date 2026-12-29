@@ -181,7 +181,7 @@ func _check_village_alone(library_script: GDScript, count: int) -> void:
 	var bounds: Rect2 = get_first_node_in_group("world_map").get_map_data()["bounds"]
 	for stop: Node3D in by_color[neon]:
 		var out: Vector3 = stop.get_exit_transform().origin
-		_check("a saída fica dentro da mureta da cidade", bounds.has_point(Vector2(out.x, out.z)))
+		_check("a saída fica dentro do mapa da cidade", bounds.has_point(Vector2(out.x, out.z)))
 		var highest := -INF
 		for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
 			var ray := PhysicsRayQueryParameters3D.create(out + side + Vector3.UP * 100.0, out + side + Vector3.DOWN * 5.0, 1)

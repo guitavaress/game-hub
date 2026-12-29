@@ -98,7 +98,7 @@ func _check_places(city: Node, what: String) -> void:
 	var south := yard.path.sample_baked(yard.reach.x) + Vector3.UP * yard.ground
 	for i: int in yard.stops.size():
 		var entry := yard.stops[i].entries[0]
-		if entry.z > -city._backdrop_half - 12.0:  # as do largo e as primeiras de dentro
+		if entry.z > -CenterPlan.GATE_RADIUS - 12.0:  # as do largo e as primeiras de dentro
 			wrong.append_array(Probe.bad_walk(world, yard, south, entry, "praça → " + Probe.label(yard, i)))
 	_report("%s: do começo do largo até elas, longe do metrô" % what, wrong)
 	_check("%s: nenhum ponto é dos dois lugares" % what, places[0].stops.all(func(stop: FriendPlace.Stop) -> bool:

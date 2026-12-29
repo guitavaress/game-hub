@@ -3,8 +3,8 @@ extends Node3D
 ##
 ## Cada jogo instalado vira um prédio (CityBuilding, com um GamePortal na
 ## porta). Os jogos são agrupados em BAIRROS pela categoria (GameCategories):
-## cada bairro ocupa quarteirões inteiros, com o chão na cor dele e uma placa
-## flutuante com o nome. A grade de ruas está em CityLayout.
+## cada bairro ocupa quarteirões inteiros, com o chão na cor dele, na ponta da
+## estrela onde ele mora (SectorLayout.star). Em volta de tudo fica o campo (Field).
 ##
 ## Regra da arquitetura: o mundo só monta cenário e posiciona portais.
 ## Quem sabe quais jogos existem e de que categoria são são os sistemas
@@ -23,12 +23,6 @@ signal city_ready
 
 const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
 
-## Borda da cidade: mureta de concreto, grade por cima e, invisível, uma
-## barreira mais alta (o pulo chega a ~1,2 m; a grade é só enfeite).
-const BORDER_WALL_HEIGHT: float = 1.0
-const BORDER_RAILING_HEIGHT: float = 1.1
-const BORDER_RAILING_SPACING: float = 0.25
-const BORDER_BARRIER_HEIGHT: float = 3.0
 ## Onde o jogador nasce sem a abertura (testes): na praça, virado para o norte (-Z).
 ## Com a abertura, ele nasce dentro de casa.
 const PLAYER_SPAWN: Vector3 = Vector3(0.0, 0.1, 8.0)
@@ -48,11 +42,6 @@ const DOOR_DOWNLOADS_INTERVAL: float = 0.25
 const FRONT_DOOR_DETAIL: String = "Sair para a praça"
 ## Base dos prédios (a altura vem do número de andares: BuildingVariant).
 const BUILDING_FOOTPRINT: float = 10.0
-## Letreiro do bairro: um por bairro, em cima do meio do primeiro quarteirão,
-## acima de todos os telhados (o prédio mais alto possível, BuildingVariant,
-## mais esta folga até o meio da placa). Na altura do olhar ficam os pórticos.
-const DISTRICT_SIGN_CLEARANCE: float = 5.0
-const DISTRICT_SIGN_TEXT_HEIGHT: float = 4.0
 ## Distância (m) da quina do quarteirão até o pórtico, andando pela rua do
 ## próprio quarteirão (fica antes do cruzamento, longe do pórtico vizinho).
 const GATE_SETBACK: float = 3.5
@@ -64,6 +53,8 @@ const METRO_CENTRAL_SPOT: Vector3 = Vector3(-6.0, 0.0, -6.0)
 ## 20 s correndo (9 m/s).
 const METRO_MAX_WALK: float = 180.0
 const METRO_MAX_PER_DISTRICT: int = 4
+## O largo do portão, entre a praça e a vila, na grade de quarteirões.
+const YARD_CELL: Vector2i = Vector2i(0, -1)
 ## A estação do bairro que mora fora da grade (26.5) fica no largo do portão, a
 ## este tanto do meio dele: o caminho passa livre.
 const METRO_YARD_SIDE: float = 9.0
@@ -178,29 +169,24 @@ var _frame_started_us: int = 0
 var _is_ready: bool = false
 ## Lugares (x, z) que já têm pórtico.
 var _gate_spots: Dictionary[Vector2, bool] = {}
-## Asfalto: fica "molhado" (reflete mais) à noite.
-var _asphalt: StandardMaterial3D
 ## A planta da cidade (quem ocupa cada quarteirão), para os mapas.
 var _map: CityMap
 ## Quarteirões de cada bairro, na ordem em que foram montados.
 var _district_cells: Dictionary[String, Array] = {}
-## O setor (fatia) de cada bairro, do SectorLayout.
-var _sectors: Dictionary[String, DistrictSector] = {}
+## Os bairros desta biblioteca, na ordem do mundo.
+var _district_ids: Array[String] = []
 ## O nível de horas de cada bairro (19.9, de 0 a 3; LibraryStats.district_levels),
-## lido uma vez ao montar a cidade. Dá o território a mais na planta.
+## lido uma vez ao montar a cidade. É dele a altura do marco do bairro.
 var _district_levels: Dictionary[String, int] = {}
 ## A montanha (15.14): o bairro dela e como foi montada, para refazer na troca
 ## da qualidade.
 var _backdrop_district: String = ""
-var _backdrop_half: float = 0.0
 var _backdrop_cell: float = 0.0
 var _backdrop_rebuilding: bool = false
 ## Os jogos do bairro da montanha (os SteamGame de district["games"]): viram
 ## os estandartes da trilha (17.7), na montagem e quando a montanha é refeita.
 var _backdrop_games: Array = []
 
-## Placas dos bairros: o néon fica mais forte à noite.
-var _district_signs: Array[DistrictSign] = []
 ## Quem ainda vai receber a noite e as janelas de agora (Fase 24.17; veja
 ## _spread_lights): os números dos nós (get_instance_id), na ordem da entrega.
 var _lights_queue: Array[int] = []
@@ -233,19 +219,19 @@ func _ready() -> void:
 	ScreenFade.splash.complete_stage("capas")
 
 	var districts := _group_into_districts(games)
-	var cells := await _build_districts(districts, games.size())
-	var half := CityLayout.half_extent(cells)
-	_map.set_bounds(half)
-	var village := await _build_village(districts, half)
+	# O chão dos lugares próprios e da montanha deles: nenhum quarteirão pisa nele.
+	var reserved: Array[Rect2] = []
+	for district in districts:
+		if _place_of(district["id"]) != null:
+			reserved.append_array(SectorLayout.reserved_by(_place_of(district["id"])))
+	await _build_districts(districts, games.size(), reserved)
+	var village := await _build_village(districts)
 	await _build_metro(districts, village)
 	# A porta da casa vira um marco nos mapas (depois das estações: fica por
 	# cima). Ele anda com a casa (_publish_home_place).
 	_publish_home_place()
 	await _keep_frame_light()
-	# A montanha vem antes da mureta: a trilha abre um vão nela.
-	var openings := await _build_backdrop(districts, half)
-	if village != null:
-		openings = village.get_openings()  # a trilha sai de trás da vila, e não da mureta
+	await _build_backdrop(districts)
 	# Agora a cidade tem forma (os bairros e a montanha): a casa sai do endereço
 	# provisório e vai ao do tema. O jogador em casa vai junto, sem perceber. Só
 	# agora a porta da casa abre (na torre): antes, o patamar ainda mudaria de
@@ -258,17 +244,12 @@ func _ready() -> void:
 	# no mirante) e antes dos pinheiros (que não nascem na base deles).
 	_build_anchored_landmarks(districts)
 	await _keep_frame_light()
-	_build_ground_and_walls(half, openings)
-	await _keep_frame_light()
+	await _build_field(districts)
 	# O clima vem com todos os bairros e a montanha prontos: ele cobre as zonas
-	# do bairro (quarteirões, vagas e a montanha).
+	# do bairro (os quarteirões, a vila e a montanha).
 	await _build_weather(districts)
 	await _keep_frame_light()
-	# O chão dos biomas cobre as ruas dos bairros deles: faixas e poças pulam essas zonas.
-	var covered := await _build_biome_covers(districts, half, player)
-	await _keep_frame_light()
-	CityDecor.add_street_markings(self, cells, half, covered)
-	CityDecor.add_puddles(self, half, covered)
+	await _build_biome_covers(districts, player)
 	await _keep_frame_light()
 	_tower_planter = CityDecor.add_plaza(self, _tower_corner())
 	_sync_plaza_planter()
@@ -364,7 +345,7 @@ func district_level(category_id: String) -> int:
 ## busca e o mapa não abrem (player.world_loading).
 func _open_at_home(player: Player) -> void:
 	player.teleport_to(_home.get_spawn_transform())
-	player.set_indoors(true, _home.outside_hidden_layers)  # já no primeiro quadro
+	player.set_indoors(true)  # já no primeiro quadro
 	player.world_loading = true
 	player.start_intro()
 	_set_door_progress("Montando a cidade…")
@@ -462,7 +443,7 @@ func _on_settings_changed(section: String, key: String) -> void:
 ## Refaz a montanha com a grade e a sombra da qualidade nova (15.14). A nova é
 ## montada à parte, escondida, enquanto a velha continua no lugar (e segurando
 ## quem está na trilha); só no fim a velha sai e a nova aparece, no mesmo
-## quadro. A torre, o vão da mureta, as zonas e o marco do mapa não dependem
+## quadro. A torre, as zonas e o marco do mapa não dependem
 ## da grade e não são refeitos.
 func _rebuild_backdrop() -> void:
 	if _backdrop_district.is_empty() or _backdrop_rebuilding or not _is_ready:
@@ -477,8 +458,7 @@ func _rebuild_backdrop() -> void:
 		if is_equal_approx(GraphicsQuality.terrain_cell_meters(level), _backdrop_cell) \
 				and old.casts_shadow == GraphicsQuality.terrain_casts_shadow(level):
 			break
-		var fresh := BiomeBuilder.add_backdrop(self, _backdrop_district, biome,
-				_sectors[_backdrop_district], _backdrop_half, level, _place_of(_backdrop_district))
+		var fresh := BiomeBuilder.add_backdrop(self, _backdrop_district, biome, _place_of(_backdrop_district), level)
 		if fresh == null:
 			break
 		fresh.visible = false
@@ -518,10 +498,7 @@ func _on_night_changed(night: float) -> void:
 	get_tree().call_group("city_night", "set_night", night)
 	# Asfalto molhado à noite: menos rugoso = reflete os postes e o néon (o
 	# CityDecor junta a noite com a chuva, 19.5).
-	if _asphalt != null:
-		CityDecor.set_ground_night(night)
-	for district_sign in _district_signs:
-		district_sign.set_night(night)
+	CityDecor.set_ground_night(night)
 
 
 func _on_windows_changed(amount: float) -> void:
@@ -541,10 +518,8 @@ func _spread_lights() -> bool:
 	var waiting: Dictionary[int, bool] = {}
 	for id: int in _lights_queue:
 		waiting[id] = true
-	var listeners: Array[Node] = get_tree().get_nodes_in_group(&"city_night")
-	listeners.append_array(_district_signs)
 	var ids: Array[int] = [GROUND_LIGHT_ID]
-	for node: Node in listeners:
+	for node: Node in get_tree().get_nodes_in_group(&"city_night"):
 		ids.append(node.get_instance_id())
 	for id: int in ids:
 		if not waiting.has(id):
@@ -579,8 +554,7 @@ func _finish_lights() -> void:
 
 func _tell_lights(id: int) -> void:
 	if id == GROUND_LIGHT_ID:
-		if _asphalt != null:
-			CityDecor.set_ground_night(_day_night.get_night())
+		CityDecor.set_ground_night(_day_night.get_night())
 		return
 	var node := instance_from_id(id) as Node  # null se ele saiu da cidade
 	if node == null or node.is_queued_for_deletion():
@@ -637,27 +611,24 @@ func _group_into_districts(games: Array[SteamGame]) -> Array[Dictionary]:
 
 # --- Bairros e prédios -------------------------------------------------------
 
-## Monta todos os bairros. Cada um ganha uma fatia da cidade, da praça até a
-## borda (SectorLayout): os quarteirões com prédios e, perto da borda, as vagas.
-## Devolve as células de todos os territórios (para medir o mapa).
+## Monta todos os bairros. Cada um fica na ponta da estrela onde a categoria dele mora
+## (SectorLayout.star), fora do chão "reserved". O bairro com lugar próprio não tem
+## quarteirão: as portas dele ficam na vila (_build_village).
 ## Na abertura, monta um quarteirão por quadro, para a barra de progresso andar.
-func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[Vector2i]:
-	var counts: Array[int] = []
-	var ids: Array[String] = []
-	# O nível de horas de cada bairro (19.9): mais horas, mais território.
+func _build_districts(districts: Array[Dictionary], total_games: int, reserved: Array[Rect2]) -> void:
 	_district_levels = LibraryStats.district_levels(LibraryStats.compute()["districts"])
-	var levels: Array[int] = []
-	var outside := -1  # o bairro com lugar próprio mora fora da grade (26.5)
+	var counts: Array[int] = []
+	var headings: Array[float] = []
 	for district in districts:
-		if outside < 0 and _place_of(district["id"]) != null:
-			outside = ids.size()
-			Village.prefetch(BiomeBuilder.biome_of(district["id"]))
-		counts.append(ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK)))
-		ids.append(district["id"])
-		levels.append(_district_levels.get(district["id"], 0))
-	# O bairro com terreno de fundo (a montanha) fica com a fatia no norte.
-	var sectors: Array[DistrictSector] = SectorLayout.plan(counts, BiomeBuilder.focus_index(ids), levels, outside)
-	var cells: Array[Vector2i] = []
+		var id: String = district["id"]
+		_district_ids.append(id)
+		headings.append(Profiles.world().tip_of(id).heading)
+		if _place_of(id) != null:
+			counts.append(0)
+			Village.prefetch(BiomeBuilder.biome_of(id))
+		else:
+			counts.append(ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK)))
+	var sectors: Array[DistrictSector] = SectorLayout.star(counts, headings, reserved)
 	# Hero e logo de todos os jogos, em threads, na ordem em que os prédios
 	# vão ser montados: quando chegar a vez de cada prédio, a arte já está pronta.
 	var app_ids: Array[int] = []
@@ -673,44 +644,34 @@ func _build_districts(districts: Array[Dictionary], total_games: int) -> Array[V
 	var built := 0
 	for district_index in districts.size():
 		var district: Dictionary = districts[district_index]
-		var sector: DistrictSector = sectors[district_index]
-		_sectors[district["id"]] = sector
-		cells.append_array(sector.territory)
-		# O território todo (quarteirões e vagas) vira zona do bairro no mapa.
-		for cell in sector.territory:
-			_map.add_zone(district["id"], cell)
-		if district_index == outside:
-			# O largo do portão é só neve: as portas ficam na vila (_build_village).
-			# No mapa ele é o quarteirão do bairro, e a vila entra depois (CityMap.set_place).
-			_map.add_block(district["id"], sector.territory[0], (district["games"] as Array).size())
+		if _place_of(district["id"]) != null:
+			# No mapa, o largo do portão é o quarteirão do bairro, e a vila entra depois
+			# (CityMap.set_place).
+			_map.add_zone(district["id"], YARD_CELL)
+			_map.add_block(district["id"], YARD_CELL, (district["games"] as Array).size())
 			continue
 		var district_games: Array = district["games"]
 		var block_index: int = 0
 		# Cada quarteirão recebe até 4 jogos do bairro.
 		for first in range(0, district_games.size(), CityLayout.LOTS_PER_BLOCK):
-			var cell: Vector2i = sector.blocks[block_index]
+			var cell: Vector2i = sectors[district_index].blocks[block_index]
 			var block_games := district_games.slice(first, first + CityLayout.LOTS_PER_BLOCK)
 			await _build_block(cell, district["id"], block_games)
+			_map.add_zone(district["id"], cell)
 			_map.add_block(district["id"], cell, block_games.size())
 			if not _district_cells.has(district["id"]):
 				_district_cells[district["id"]] = [] as Array[Vector2i]
 			_district_cells[district["id"]].append(cell)
-			if first == 0:
-				# O pórtico fica no primeiro quarteirão do bairro (o mais perto da praça).
-				_build_gate(cell, district["id"])
 			block_index += 1
 			built += block_games.size()
 			_report_progress("Construindo bairros… %d de %d jogos" % [built, total_games],
 					lerpf(0.2, 0.9, float(built) / maxf(total_games, 1.0)))
-		# As vagas (o resto da fatia, perto da borda) ganham só o chão.
-		for cell in sector.territory:
-			if not sector.blocks.has(cell):
-				_build_vacant(cell, district["id"])
 		await _keep_frame_light()
-		# O letreiro vem com o bairro inteiro pronto: ele fica acima dos enfeites
-		# altos de todos os quarteirões (a grua de um vizinho alcança a ponta dele).
-		_build_district_sign(sector.blocks, district["id"])
-	return cells
+	_build_gates()
+	var cells: Array[Vector2i] = []
+	for id: String in _district_cells:
+		cells.append_array(_district_cells[id])
+	_map.set_bounds(maxf(CenterPlan.GATE_RADIUS, CityLayout.half_extent(cells)))
 
 
 ## O lugar próprio de um bairro (null = ele mora na grade de ruas).
@@ -719,9 +680,9 @@ static func _place_of(category_id: String) -> PlaceSpec:
 	return profile.place if profile != null else null
 
 
-## A vila do bairro que mora fora da grade (26.5), atrás da mureta, um pedaço por
-## vez (null se nenhum bairro desta biblioteca mora fora).
-func _build_village(districts: Array[Dictionary], half: float) -> Village:
+## A vila do bairro que mora fora da grade (26.5), um pedaço por vez (null se nenhum
+## bairro desta biblioteca mora fora).
+func _build_village(districts: Array[Dictionary]) -> Village:
 	for district in districts:
 		var place := _place_of(district["id"])
 		if place == null:
@@ -729,7 +690,7 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 		await _keep_frame_light()
 		var village := Village.new()
 		add_child(village)
-		village.setup(place, half, district["id"], BiomeBuilder.biome_of(district["id"]), AppConfig.get_quality())
+		village.setup(place, district["id"], BiomeBuilder.biome_of(district["id"]), AppConfig.get_quality())
 		await _keep_frame_light()
 		village.build_next()  # os moradores: a arte deles é pedida antes de as casas subirem
 		await _keep_frame_light()
@@ -746,16 +707,6 @@ func _build_village(districts: Array[Dictionary], half: float) -> Village:
 	return null
 
 
-## Uma vaga: um quarteirão do bairro sem jogo, perto da borda. Fica só o chão
-## (calçada e miolo na cor do bairro, ou o do bioma), sem postes nem enfeites.
-## O nó se chama Vacant_<bairro>_<x>_<z>.
-func _build_vacant(cell: Vector2i, category_id: String) -> void:
-	var vacant := Node3D.new()
-	vacant.name = "Vacant_%s_%d_%d" % [category_id, cell.x, cell.y]
-	add_child(vacant)
-	_add_block_ground(vacant, cell, category_id)
-
-
 ## O chão de um quarteirão: o do bioma do bairro, se houver; senão, o da cidade.
 func _add_block_ground(parent: Node3D, cell: Vector2i, category_id: String) -> void:
 	var biome := BiomeBuilder.biome_of(category_id)
@@ -769,47 +720,42 @@ func _add_block_ground(parent: Node3D, cell: Vector2i, category_id: String) -> v
 ## colisão e passos), os enfeites, e a névoa e o som de fundo de cada um
 ## (19.1: uma atmosfera por bioma; só a de maior peso fala com o céu).
 ## Roda depois do metrô e dos prédios: as estações, as portas e os prédios
-## ficam livres dos enfeites. Devolve as áreas cobertas de todos.
-func _build_biome_covers(districts: Array[Dictionary], half: float, player: Player) -> Array[Rect2]:
-	var covered: Array[Rect2] = []
-	var inside := Rect2(-half, -half, half * 2.0, half * 2.0)
+## ficam livres dos enfeites. No bairro com lugar próprio, o chão coberto é o largo.
+func _build_biome_covers(districts: Array[Dictionary], player: Player) -> void:
 	for district in districts:
-		var biome := BiomeBuilder.biome_of(district["id"])
+		var id: String = district["id"]
+		var biome := BiomeBuilder.biome_of(id)
 		if biome == null:
 			continue
-		# O chão e os enfeites só dentro da mureta; a montanha tem os dela.
-		var town: Array[Rect2] = []
-		var mountain: Array[Rect2] = []
-		for zone in _map.zone_rects(district["id"]):
-			(town if inside.encloses(zone) else mountain).append(zone)
-		var rects := BiomeBuilder.covered_rects(town, half, biome.cover_streets)
-		BiomeBuilder.add_cover(self, district["id"], biome, rects)
+		var covered: Array[Rect2] = [VillagePlan.yard()]
+		var blocks: Array[Rect2] = []
+		if _place_of(id) == null:
+			blocks = _map.zone_rects(id)
+			covered = BiomeBuilder.covered_rects(blocks, biome.cover_streets)
+		BiomeBuilder.add_cover(self, id, biome, covered)
 		await _keep_frame_light()
 		# Os enfeites só mudam ao abrir a cidade (não se refazem na troca da qualidade).
-		BiomeBuilder.add_scatter(self, district["id"], biome, town,
+		BiomeBuilder.add_scatter(self, id, biome, blocks,
 				GraphicsQuality.scatter_amount(AppConfig.get_quality()))
 		await _keep_frame_light()
-		# A névoa e o som de fundo valem também na trilha e no mirante.
-		BiomeBuilder.add_atmosphere(self, district["id"], biome, rects + mountain, player, _day_night)
-		if biome.cover_streets:
-			covered.append_array(rects)
-	return covered
+		# A névoa e o som de fundo valem também na vila, na trilha e no mirante.
+		if _place_of(id) != null:
+			covered.append_array(_map.zone_rects(id))
+		BiomeBuilder.add_atmosphere(self, id, biome, covered, player, _day_night)
 
 
-## A montanha atrás do primeiro bairro com terreno de fundo (o da fatia no
-## norte), um pedaço da malha por vez. A montanha vira zona do bairro (o
-## clima, a névoa e o vento valem nela) e a entrada da trilha, um marco no
-## mapa. Devolve os vãos que a trilha abre na mureta (nenhum se não houver
-## montanha ou ela não couber).
-func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
+## A montanha atrás do lugar próprio do primeiro bairro com terreno de fundo, um pedaço da
+## malha por vez. A montanha vira zona do bairro (o clima, a névoa e o vento valem nela) e a
+## entrada da trilha, um marco no mapa.
+func _build_backdrop(districts: Array[Dictionary]) -> void:
 	for district in districts:
 		var biome := BiomeBuilder.biome_of(district["id"])
-		if biome == null or biome.backdrop == null:
+		var place := _place_of(district["id"])
+		if biome == null or biome.backdrop == null or place == null:
 			continue
-		var terrain := BiomeBuilder.add_backdrop(self, district["id"], biome, _sectors[district["id"]], half,
-				AppConfig.get_quality(), _place_of(district["id"]))
+		var terrain := BiomeBuilder.add_backdrop(self, district["id"], biome, place, AppConfig.get_quality())
 		if terrain == null:
-			return []
+			return
 		await _keep_frame_light()
 		while terrain.find_stops():
 			await _keep_frame_light()
@@ -817,7 +763,6 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 		# da montagem (o chão plano, a colisão e a folga dos pinheiros).
 		terrain.reserve_trailhead(HomeCabin.yard())
 		_backdrop_district = district["id"]
-		_backdrop_half = half
 		_backdrop_cell = terrain.cell_meters
 		await _keep_frame_light()
 		while terrain.build_next():
@@ -833,14 +778,40 @@ func _build_backdrop(districts: Array[Dictionary], half: float) -> Array[Rect2]:
 			_map.add_zone_rect(district["id"], zone)
 		_map.add_landmark("trilha", TrailDressing.SIGN_TEXT, terrain.trail.start,
 				GameCategories.get_neon_color(district["id"]))
-		return terrain.get_openings()
-	return []
+		return
+
+
+## O campo em volta de tudo (28.3), um pedaço por vez: depois da montanha, que ele contorna.
+func _build_field(districts: Array[Dictionary]) -> void:
+	var center := CenterPlan.create(Profiles.world())
+	var tips: Array[Array] = []
+	for exit: CenterPlan.Exit in center.exits:
+		var cells: Array[Vector2i] = []
+		for id: String in exit.tip.categories:
+			cells.append_array(_district_cells.get(id, []))
+		tips.append(cells)
+	var places: Array[Rect2] = []
+	var yards: Array[Rect2] = []
+	var snow: BiomeSpec = null
+	for district in districts:
+		if _place_of(district["id"]) != null:
+			places.append(SectorLayout.reserved_by(_place_of(district["id"]))[0])
+			yards.append(VillagePlan.yard())
+			snow = BiomeBuilder.biome_of(district["id"])
+	var terrain := _backdrop_terrain()
+	var field := Field.new()
+	add_child(field)
+	field.setup(FieldPlan.create(center, tips, places, yards, terrain.field if terrain != null else null),
+			snow, AppConfig.get_quality())
+	await _keep_frame_light()
+	while field.build_next():
+		await _keep_frame_light()
 
 
 ## O clima (19.6): o WeatherDirector decide o tempo da cidade toda; aqui
 ## ficam os que MOSTRAM o tempo. Um por bairro com clima no perfil (a neve da
-## montanha), nas zonas dele (quarteirões e vagas, cada uma com meia rua em
-## volta, e a montanha); e a chuva da cidade, em todo o resto (as outras ruas,
+## montanha), nas zonas dele (os quarteirões, cada um com meia rua em
+## volta, a vila e a montanha); e a chuva da cidade, em todo o resto (as outras ruas,
 ## a praça e a casa, que ouve a chuva pela janela).
 func _build_weather(districts: Array[Dictionary]) -> void:
 	var own: Array[Rect2] = []
@@ -893,9 +864,7 @@ func _build_metro(districts: Array[Dictionary], village: Village) -> void:
 		var cells: Array = _district_cells.get(id, [])
 		var in_yard := _place_of(id) != null
 		if in_yard:
-			# O quarteirão do largo junto ao portão. O anel da mureta é o da última célula do
-			# território, também quando o bairro está sozinho e fica com o chão todo.
-			cells = [Vector2i(0, -CityLayout.ring_of(_sectors[id].territory[-1]))]
+			cells = [YARD_CELL]
 		if cells.is_empty():
 			continue
 		var stop_name := GameCategories.get_category_name(id)
@@ -1036,30 +1005,37 @@ func _add_metro_stop(stop_name: String, color: Color, order: int, detail: String
 	return stop
 
 
-## Pórtico do bairro: por cima da rua das portas do quarteirão (a do lado da
-## praça), na ponta mais perto do centro. Quem vem da praça passa por baixo.
+## Um pórtico por bairro, no primeiro quarteirão dele (o mais perto da praça). Vizinhos
+## dividem a rua do meio: indo do meio da ponta para os lados, quem perde a rua de dentro
+## ainda acha livre a de fora, na mesma ponta.
+func _build_gates() -> void:
+	var ids: Array[String] = _district_cells.keys()
+	var aside := func(id: String) -> int:
+		var cell: Vector2i = _district_cells[id][0]
+		return mini(absi(cell.x), absi(cell.y))
+	ids.sort_custom(func(a: String, b: String) -> bool:
+			return aside.call(a) < aside.call(b) or (aside.call(a) == aside.call(b) and a < b))
+	for id: String in ids:
+		_build_gate(_district_cells[id][0], id)
+
+
+## Pórtico do bairro: por cima da rua do quarteirão por onde se chega do centro, na ponta
+## mais perto dele, com o nome virado para quem vem. Quem mora a leste ou a oeste recebe
+## pela rua das portas; quem mora ao sul, pela rua do lado.
 func _build_gate(cell: Vector2i, category_id: String) -> void:
-	var sx := _toward_center(cell.x)
-	var center_x := CityLayout.block_center(cell).x
+	var center := CityLayout.block_center(cell)
+	var is_aside: bool = absi(cell.x) > absi(cell.y)
 	# Um pouco antes da quina, sobre a rua do quarteirão: os pilares não
 	# batem no poste da esquina e cada bairro tem o seu trecho de rua.
 	var reach := CityLayout.BLOCK_SIZE / 2.0 - GATE_SETBACK
-	# Lugares possíveis, do melhor para o pior: rua das portas do lado da praça
-	# (ponta perto do centro, depois a outra ponta) e a rua das portas do
-	# outro lado. Quarteirões vizinhos podem disputar a mesma esquina.
-	var candidates: Array[Vector2] = [
-		Vector2(center_x + sx * reach, _door_street_z(cell)),
-		Vector2(center_x - sx * reach, _door_street_z(cell)),
-		Vector2(center_x + sx * reach, _door_street_z(cell, true)),
-	]
-	var spot := Vector2.INF
-	for candidate in candidates:
-		if not _gate_spots.has(candidate):
-			spot = candidate
-			break
-	if spot == Vector2.INF:
-		push_warning("O pórtico do bairro %s não coube em nenhuma esquina." % category_id)
-		return
+	var ahead := Vector2(_toward_center(cell.x), 0.0) if is_aside else Vector2(0.0, _toward_center(cell.y))
+	# A rua do lado da praça; se um vizinho já está nela, a do outro lado do quarteirão.
+	var middle := Vector2(center.x, center.z)
+	var near := (Vector2(0.0, _door_street_z(cell) - middle.y) if is_aside
+			else Vector2(_toward_center(cell.x) * CityLayout.BLOCK_PITCH / 2.0, 0.0))
+	var spot := middle + near + ahead * reach
+	if _gate_spots.has(spot):
+		spot = middle - near + ahead * reach
 	_gate_spots[spot] = true
 	_map.set_gate(category_id, spot)
 	var gate := DistrictGate.new()
@@ -1067,47 +1043,8 @@ func _build_gate(cell: Vector2i, category_id: String) -> void:
 	gate.setup(GameCategories.get_category_name(category_id).to_upper(),
 			GameCategories.get_neon_color(category_id), CityLayout.STREET_WIDTH / 2.0 + 0.3)
 	gate.position = Vector3(spot.x, 0.0, spot.y)
-	gate.rotation.y = PI / 2.0  # a rua corre de leste a oeste: passa-se por baixo no eixo X
+	gate.rotation.y = PI / 2.0 if is_aside else 0.0  # passa-se por baixo no eixo Z do pórtico
 	add_child(gate)
-
-
-## Letreiro do bairro (néon sobre placa escura, sempre virado para quem olha),
-## um só por bairro, em cima do meio do primeiro quarteirão: acima do prédio
-## mais alto possível, e também dos enfeites que sobem acima dos telhados nos
-## quarteirões do bairro (a grua da Simulação diz até onde vai pelo
-## get_top_y). Assim ele aparece de longe, por cima da cidade.
-func _build_district_sign(district_cells: Array, category_id: String) -> void:
-	if district_cells.is_empty():
-		return
-	var cell: Vector2i = district_cells[0]
-	var district_sign := DistrictSign.new()
-	district_sign.name = "DistrictSign_%s" % category_id
-	district_sign.setup(GameCategories.get_category_name(category_id).to_upper(),
-			GameCategories.get_neon_color(category_id), DISTRICT_SIGN_TEXT_HEIGHT)
-	district_sign.position = CityLayout.block_center(cell) + Vector3(0.0, _district_sign_height(district_cells, category_id), 0.0)
-	add_child(district_sign)
-	_district_signs.append(district_sign)
-
-
-## A altura do letreiro do bairro: acima do prédio mais alto possível, dos
-## enfeites altos dos quarteirões e do marco, se ele ficar nos quarteirões (a
-## torre no mirante da montanha fica longe do letreiro e não conta).
-func _district_sign_height(district_cells: Array, category_id: String) -> float:
-	var top := BuildingVariant.max_total_height()
-	for cell: Vector2i in district_cells:
-		var props := get_node_or_null("DistrictProps_%s_%d_%d" % [category_id, cell.x, cell.y])
-		if props != null and props.has_method("get_top_y"):
-			top = maxf(top, props.get_top_y())
-	var landmark := get_node_or_null("DistrictLandmark_%s" % category_id) as DistrictLandmark
-	if landmark != null:
-		var spot := Vector2(landmark.global_position.x, landmark.global_position.z)
-		var half_block := CityLayout.BLOCK_SIZE / 2.0
-		for cell: Vector2i in district_cells:
-			var center := CityLayout.block_center(cell)
-			if absf(spot.x - center.x) <= half_block and absf(spot.y - center.z) <= half_block:
-				top = maxf(top, landmark.get_top_y())
-				break
-	return top + DISTRICT_SIGN_CLEARANCE
 
 
 ## O marco alto do bairro (torre, roda-gigante...), se o perfil tiver um
@@ -1143,8 +1080,7 @@ static func _has_backdrop(category_id: String) -> bool:
 
 ## Os marcos que não ficam num telhado (15.10): no mirante da montanha do
 ## bairro (BackdropTerrain.tower_spot) ou, sem montanha (ela não coube),
-## no meio do primeiro quarteirão, o do pórtico. Quando o marco fica nos
-## quarteirões, o letreiro do bairro sobe para ficar acima dele.
+## no meio do primeiro quarteirão, o do pórtico.
 func _build_anchored_landmarks(districts: Array[Dictionary]) -> void:
 	for district in districts:
 		var id: String = district["id"]
@@ -1152,11 +1088,7 @@ func _build_anchored_landmarks(districts: Array[Dictionary]) -> void:
 		if (terrain == null and not _district_cells.has(id)) or get_node_or_null("DistrictLandmark_%s" % id) != null:
 			continue
 		var anchor := terrain.tower_spot() if terrain != null else CityLayout.block_center(_district_cells[id][0])
-		if _build_landmark(id, [] as Array[CityBuilding], anchor) == null:
-			continue
-		var district_sign := get_node_or_null("DistrictSign_%s" % id) as Node3D
-		if district_sign != null:
-			district_sign.position.y = _district_sign_height(_sectors[id].blocks, id)
+		_build_landmark(id, [] as Array[CityBuilding], anchor)
 
 
 ## Placa de rua no poste da esquina do quarteirão mais perto da praça,
@@ -1460,9 +1392,6 @@ func _build_home() -> void:
 	_home = Home.new()
 	_home.name = "Home"
 	add_child(_home)
-	# As placas dos bairros ficam de 40 a 51 m, no meio da vista da janela (a
-	# 30 m): quem está em casa não as vê, nem o retrato (Fase 23.5).
-	_home.outside_hidden_layers = DistrictSign.RENDER_LAYER_MASK
 	# O sol da cidade não entra em casa (veja _setup_sky_light): o sol falso da
 	# casa entra pela janela na direção do de verdade, a cada passo do relógio.
 	_day_night.hour_applied.connect(_tell_home_sun)
@@ -1745,44 +1674,6 @@ func get_home_tower() -> HomeTower:
 	return _home_tower
 
 
-func _build_ground_and_walls(half: float, openings: Array[Rect2] = []) -> void:
-	# Chão com colisão (cor de asfalto: o que não é quarteirão vira rua).
-	var ground := CSGBox3D.new()
-	ground.name = "Ground"
-	ground.size = Vector3(half * 2.0, 1.0, half * 2.0)
-	ground.position = Vector3(0.0, -0.5, 0.0)
-	# Asfalto realista (ambientCG, CC0), repetido a cada 6 m.
-	_asphalt = CityDecor.asphalt_material()
-	ground.material = _asphalt
-	ground.use_collision = true
-	add_child(ground)
-
-	# Mureta com grade nas bordas (baixa: deixa ver o horizonte) e uma barreira
-	# invisível para ninguém pular para fora do mapa. Os vãos (a trilha da
-	# montanha) ficam sem mureta, sem barreira e sem grade.
-	var y := BORDER_WALL_HEIGHT / 2.0
-	for side in _border_sides(half):
-		for span in _wall_spans(half, side, openings):
-			var center := _border_point(side, (span.x + span.y) / 2.0)
-			var length := span.y - span.x
-			var along_x := is_zero_approx(side.x)
-			var wall_size := Vector3(length if along_x else 0.6, BORDER_WALL_HEIGHT, 0.6 if along_x else length)
-			_add_wall(center + Vector3(0.0, y, 0.0), wall_size)
-			_add_barrier(center, Vector3(wall_size.x, BORDER_BARRIER_HEIGHT, wall_size.z))
-	_add_railing(half, openings)
-
-	# O horizonte: anel de silhuetas a 400 m e o chão escuro até lá.
-	var skyline := CitySkyline.new()
-	skyline.name = "Skyline"
-	skyline.environment = _environment
-	add_child(skyline)
-	# A montanha atrás da vila passa dos 400 m (26.5): o anel inteiro cresce até
-	# ficar atrás dela. Da praça, as silhuetas têm o mesmo tamanho.
-	var terrain := _backdrop_terrain()
-	if terrain != null:
-		skyline.scale = Vector3.ONE * maxf(1.0, terrain.field.outer_radius / CitySkyline.RADIUS)
-
-
 # --- Torre do relógio ----------------------------------------------------------
 
 ## A torre do meio do chafariz: marca a hora da cidade e vira um ponto nos mapas.
@@ -1847,7 +1738,7 @@ func _show_startup_messages(player: Player, games: Array[SteamGame]) -> void:
 	var hud := player.get_hud()
 	if not AppConfig.load_problem.is_empty():
 		hud.show_report(AppConfig.load_problem, Toast.Kind.ERROR)
-	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _sectors.size())
+	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _district_ids.size())
 	if not empty_reason.is_empty():
 		var no_steam := SteamLibrary.get_steam_path().is_empty()
 		hud.show_message(empty_reason[0], empty_reason[1],
@@ -1855,7 +1746,7 @@ func _show_startup_messages(player: Player, games: Array[SteamGame]) -> void:
 		return
 	if games.is_empty():
 		hud.show_message("Nenhum jogo instalado na Steam", "O bairro \"%s\" tem jogos da sua conta para instalar." \
-				% GameCategories.get_category_name(_sectors.keys()[0]), Toast.Kind.INFO, 10.0)
+				% GameCategories.get_category_name(_district_ids[0]), Toast.Kind.INFO, 10.0)
 		return
 
 	# Só os que ficaram mesmo em "Outros": para muitos, a conta já diz o bairro.
@@ -1885,7 +1776,7 @@ static func empty_city_reason(steam_path: String, district_count: int) -> Packed
 ## quantas capas ainda estão chegando (some quando acabam).
 func _show_city_state_at_door() -> void:
 	var front_door := _home.get_front_door()
-	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _sectors.size())
+	var empty_reason := empty_city_reason(SteamLibrary.get_steam_path(), _district_ids.size())
 	if not empty_reason.is_empty():
 		front_door.detail = "%s (a praça está vazia)" % FRONT_DOOR_DETAIL
 		_home.set_door_status("A cidade está vazia.\n%s. %s" % [empty_reason[0], empty_reason[1]])
@@ -1910,112 +1801,3 @@ func _show_downloads_at_door(timer: Timer) -> void:
 		return
 	var progress := GameArt.get_download_progress()
 	_home.set_door_status("A cidade está pronta.\nBaixando as capas… %d de %d" % [progress.x, progress.y])
-
-
-# --- Utilidades --------------------------------------------------------------
-
-## Mureta de concreto (com colisão).
-func _add_wall(center: Vector3, wall_size: Vector3) -> void:
-	var wall := CSGBox3D.new()
-	wall.name = "Wall"
-	wall.size = wall_size
-	wall.position = center
-	wall.material = CityDecor.pbr_material("Concrete034", 2.0, Color(0.5, 0.51, 0.53))
-	wall.use_collision = true
-	add_child(wall, true)  # true = a Godot numera nomes repetidos (Wall2, Wall3...)
-
-
-## Parede invisível (só colisão), de "base" até a altura do tamanho.
-func _add_barrier(base: Vector3, barrier_size: Vector3) -> void:
-	var body := StaticBody3D.new()
-	body.name = "Barrier"
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = barrier_size
-	shape.shape = box
-	body.add_child(shape)
-	body.position = base + Vector3(0.0, barrier_size.y / 2.0, 0.0)
-	add_child(body, true)
-
-
-## Grade de metal em cima da mureta: barras finas a cada 25 cm e um corrimão.
-## Todas as barras são UMA MultiMesh (milhares de cópias, um só desenho).
-## Nos vãos não há barra nem corrimão.
-func _add_railing(half: float, openings: Array[Rect2] = []) -> void:
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color("1A1D22")
-	metal.metallic = 0.8
-	metal.roughness = 0.35
-	var bar := BoxMesh.new()
-	bar.size = Vector3(0.04, BORDER_RAILING_HEIGHT, 0.04)
-	bar.material = metal
-
-	var per_side := int(half * 2.0 / BORDER_RAILING_SPACING)
-	var y := BORDER_WALL_HEIGHT + BORDER_RAILING_HEIGHT / 2.0
-	var spots: Array[Vector3] = []
-	for side in _border_sides(half):
-		var spans := _wall_spans(half, side, openings)
-		for i in per_side:
-			var t := -half + (i + 0.5) * BORDER_RAILING_SPACING
-			for span in spans:
-				if t >= span.x and t <= span.y:
-					spots.append(_border_point(side, t) + Vector3(0.0, y, 0.0))
-					break
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = bar
-	multimesh.instance_count = spots.size()
-	for index in spots.size():
-		multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, spots[index]))
-	var bars := MultiMeshInstance3D.new()
-	bars.name = "Railing"
-	bars.multimesh = multimesh
-	add_child(bars)
-
-	# Corrimão em cima das barras: um por trecho de mureta.
-	var top_y := BORDER_WALL_HEIGHT + BORDER_RAILING_HEIGHT
-	for side in _border_sides(half):
-		var along_x := is_zero_approx(side.x)
-		for span in _wall_spans(half, side, openings):
-			var length := span.y - span.x
-			var rail := MeshInstance3D.new()
-			var rail_mesh := BoxMesh.new()
-			rail_mesh.size = Vector3(length, 0.06, 0.08) if along_x else Vector3(0.08, 0.06, length)
-			rail.mesh = rail_mesh
-			rail.material_override = metal
-			rail.position = _border_point(side, (span.x + span.y) / 2.0) + Vector3(0.0, top_y, 0.0)
-			add_child(rail)
-
-
-## O meio de cada lado da borda (norte, sul, oeste, leste), no chão.
-static func _border_sides(half: float) -> Array[Vector2]:
-	return [Vector2(0.0, -half), Vector2(0.0, half), Vector2(-half, 0.0), Vector2(half, 0.0)]
-
-
-## Um ponto do lado "side" da borda, "t" metros ao longo dele (de -half a half).
-static func _border_point(side: Vector2, t: float) -> Vector3:
-	if is_zero_approx(side.x):
-		return Vector3(t, 0.0, side.y)
-	return Vector3(side.x, 0.0, t)
-
-
-## Os trechos de mureta de um lado, de -half a half, sem os vãos que o cortam.
-## Cada trecho é Vector2(de, até), ao longo do lado.
-static func _wall_spans(half: float, side: Vector2, openings: Array[Rect2]) -> Array[Vector2]:
-	var along_x := is_zero_approx(side.x)
-	var cuts: Array[Vector2] = []
-	for rect in openings:
-		if along_x and rect.position.y <= side.y and side.y <= rect.end.y:
-			cuts.append(Vector2(rect.position.x, rect.end.x))
-		elif not along_x and rect.position.x <= side.x and side.x <= rect.end.x:
-			cuts.append(Vector2(rect.position.y, rect.end.y))
-	cuts.sort()
-	var spans: Array[Vector2] = []
-	var from := -half
-	for cut in cuts:
-		if cut.x > from:
-			spans.append(Vector2(from, minf(cut.x, half)))
-		from = maxf(from, cut.y)
-	if from < half:
-		spans.append(Vector2(from, half))
-	return spans

@@ -1,6 +1,6 @@
 class_name CityDecor
 extends RefCounted
-## Decoração da cidade: calçadas, faixas das ruas, postes, praças de bolso,
+## Decoração da cidade: calçadas, postes, praças de bolso,
 ## floreiras e o chafariz. Só visual (e um pouco de colisão); nada de lógica.
 ##
 ## Materiais realistas: ambientCG (CC0), em assets/ambientcg/. Plantas: nas
@@ -49,18 +49,6 @@ const PLAZA_BORDER: float = 1.0
 ## O nome do nó da floreira solta da praça (a do canto da torre da casa, 23.4).
 const PLAZA_LOOSE_PLANTER: String = "PlazaCornerPlanter"
 const GRASS_COLOR: Color = Color(0.12, 0.2, 0.12)
-const LANE_MARK_COLOR: Color = Color(0.85, 0.83, 0.76)
-const LANE_DASH_LENGTH: float = 2.5
-const LANE_DASH_GAP: float = 3.5
-## Poças: um sorteio a cada PUDDLE_STEP metros de rua, com esta chance.
-const PUDDLE_STEP: float = 12.0
-const PUDDLE_CHANCE: float = 0.4
-## O grupo das poças da rua (o chão molhado da chuva as faz crescer; 19.5).
-const PUDDLE_GROUP: StringName = &"city_puddles"
-## Poça com o chão encharcado: quanto cresce e quanto escurece o chão por baixo.
-const PUDDLE_WET_GROWTH: float = 0.45
-const PUDDLE_ALBEDO_MIX_DRY: float = 0.3
-const PUDDLE_ALBEDO_MIX_WET: float = 0.6
 
 ## O asfalto da cidade (ambientCG, CC0), repetido a cada 6 m. Desde a 19.5 o
 ## CityDecor cuida do brilho dele: à noite fica mais liso (reflete os postes e o
@@ -80,12 +68,9 @@ const ASPHALT_WET_DARKEN: float = 0.45
 static var _fixed_materials: Dictionary = {}
 static var _pbr_materials: Dictionary = {}
 static var _pbr_textures: Dictionary = {}
-static var _puddles: Array = []
 ## Quanto é noite e quanto o chão está molhado (0 a 1), para o asfalto.
 static var _ground_night: float = 0.0
 static var _ground_wet: float = 0.0
-## O molhado aplicado por último nas poças (para não mexer nelas à toa).
-static var _puddles_wet: float = 0.0
 
 
 # --- Materiais realistas (PBR) -----------------------------------------------
@@ -144,7 +129,7 @@ static func set_ground_night(night: float) -> void:
 
 
 ## Quanto o chão está molhado (0 = seco, 1 = encharcado): o asfalto fica mais
-## liso e mais escuro, e as poças crescem e escurecem.
+## liso e mais escuro.
 static func set_ground_wetness(wet: float) -> void:
 	_ground_wet = clampf(wet, 0.0, 1.0)
 	_apply_ground()
@@ -159,25 +144,6 @@ static func _apply_ground() -> void:
 	var dry := lerpf(ASPHALT_ROUGHNESS_DAY, ASPHALT_ROUGHNESS_NIGHT, _ground_night)
 	asphalt.roughness = lerpf(dry, ASPHALT_ROUGHNESS_WET, _ground_wet)
 	asphalt.albedo_color = ASPHALT_TINT.darkened(ASPHALT_WET_DARKEN * _ground_wet)
-	# As poças só mudam de 2 em 2% (são centenas de nós).
-	var at_end := (_ground_wet == 0.0 or _ground_wet == 1.0) and _ground_wet != _puddles_wet
-	if absf(_ground_wet - _puddles_wet) < 0.02 and not at_end:
-		return
-	_puddles_wet = _ground_wet
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null:
-		return
-	for node: Node in tree.get_nodes_in_group(PUDDLE_GROUP):
-		_wet_puddle(node as Decal, _ground_wet)
-
-
-static func _wet_puddle(puddle: Decal, wet: float) -> void:
-	if puddle == null:
-		return
-	var dry_size: Vector3 = puddle.get_meta(&"dry_size", puddle.size)
-	var growth := 1.0 + PUDDLE_WET_GROWTH * wet
-	puddle.size = Vector3(dry_size.x * growth, dry_size.y, dry_size.z * growth)
-	puddle.albedo_mix = lerpf(PUDDLE_ALBEDO_MIX_DRY, PUDDLE_ALBEDO_MIX_WET, wet)
 
 
 # --- Quarteirões -------------------------------------------------------------
@@ -345,139 +311,6 @@ static func add_plaza(parent: Node3D, loose_corner: Vector2 = Vector2.ZERO) -> N
 			add_planter(holder, Vector3(sx * corner, 0.0, sz * corner), rng, false)
 	add_block_lights(parent, Vector3.ZERO)
 	return loose
-
-
-# --- Ruas --------------------------------------------------------------------
-
-## Poças nas beiras das ruas: manchas escuras e lisas (rugosidade 0) que
-## refletem o céu, os postes e o néon. São Decals (projeções no chão),
-## sorteadas sempre iguais (semente fixa). Nenhuma cai em "skip" (as ruas
-## cobertas por um bioma). Com chuva, elas crescem (set_ground_wetness).
-static func add_puddles(parent: Node3D, half: float, skip: Array[Rect2] = []) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 90210
-	var textures := _puddle_textures()
-	var pitch := CityLayout.BLOCK_PITCH
-	var line := -floorf(half / pitch - 0.5) * pitch - pitch / 2.0
-	var lines: Array[float] = []
-	while line < half:
-		if absf(line) < half - 2.0:
-			lines.append(line)
-		line += pitch
-	for street in lines:
-		for along_x in [true, false]:  # ruas leste-oeste e norte-sul
-			var t := -half + PUDDLE_STEP / 2.0
-			while t < half - PUDDLE_STEP / 2.0:
-				if rng.randf() < PUDDLE_CHANCE:
-					var length := rng.randf_range(1.6, 3.6)
-					var width := rng.randf_range(0.9, 1.8)
-					var side := 1.0 if rng.randf() < 0.5 else -1.0
-					var offset := side * (CityLayout.STREET_WIDTH / 2.0 - 0.8 - width / 2.0)
-					var spot := Vector3(t + rng.randf_range(-3.0, 3.0), 0.0, street + offset) if along_x \
-							else Vector3(street + offset, 0.0, t + rng.randf_range(-3.0, 3.0))
-					var pair: Array = textures[rng.randi_range(0, textures.size() - 1)]
-					var turn := rng.randf_range(-0.15, 0.15)
-					# O sorteio acima roda sempre, para as poças de fora não mudarem de lugar.
-					if not _in_any(Vector2(spot.x, spot.z), skip, length / 2.0):
-						var puddle := Decal.new()
-						puddle.texture_albedo = pair[0]
-						puddle.texture_orm = pair[1]
-						puddle.albedo_mix = PUDDLE_ALBEDO_MIX_DRY
-						puddle.normal_fade = 0.9  # só no chão (não no meio-fio)
-						puddle.cull_mask = 1
-						puddle.size = Vector3(length, 1.0, width) if along_x else Vector3(width, 1.0, length)
-						puddle.position = spot + Vector3(0.0, 0.2, 0.0)
-						puddle.rotation.y = turn
-						puddle.set_meta(&"dry_size", puddle.size)
-						puddle.add_to_group(PUDDLE_GROUP)
-						if _ground_wet > 0.0:
-							_wet_puddle(puddle, _ground_wet)
-						parent.add_child(puddle)
-				t += PUDDLE_STEP
-
-
-## Três formatos de poça (manchas irregulares), feitos uma vez: cor (escura,
-## o alfa é o formato) e ORM (rugosidade 0 = lisa como água).
-static func _puddle_textures() -> Array:
-	if not _puddles.is_empty():
-		return _puddles
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.06
-	for variant in 3:
-		noise.seed = 17 + variant
-		var shape := Image.create(128, 64, false, Image.FORMAT_RGBA8)
-		var orm := Image.create(128, 64, false, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 128:
-				# Elipse deformada pelo ruído, com a borda suave.
-				var px := (x + 0.5) / 64.0 - 1.0
-				var py := (y + 0.5) / 32.0 - 1.0
-				var r := sqrt(px * px + py * py) + noise.get_noise_2d(x, y) * 0.45
-				var alpha := 1.0 - smoothstep(0.55, 0.8, r)
-				shape.set_pixel(x, y, Color(0.035, 0.038, 0.045, alpha))
-				orm.set_pixel(x, y, Color(1.0, 0.0, 0.0, 1.0))
-		_puddles.append([ImageTexture.create_from_image(shape), ImageTexture.create_from_image(orm)])
-	return _puddles
-
-
-## Faixas tracejadas no meio das ruas (sem pintar em cima dos cruzamentos nem
-## nas ruas cobertas por um bioma, "skip").
-## Todas as faixas são UMA MultiMesh: milhares de cópias custam quase nada.
-static func add_street_markings(parent: Node3D, cells: Array[Vector2i], half: float, skip: Array[Rect2] = []) -> void:
-	var ring := 0
-	for cell in cells:
-		ring = maxi(ring, maxi(absi(cell.x), absi(cell.y)))
-	# As ruas passam entre os quarteirões: no meio de dois centros vizinhos.
-	var lines: Array[float] = []
-	for k in range(-ring - 1, ring + 1):
-		lines.append((k + 0.5) * CityLayout.BLOCK_PITCH)
-
-	var dashes: Array[Transform3D] = []
-	var period := LANE_DASH_LENGTH + LANE_DASH_GAP
-	for line in lines:
-		var t := -half + period / 2.0
-		while t < half - period / 2.0:
-			if not _near_any(t, lines, CityLayout.STREET_WIDTH / 2.0 + 0.5):
-				# Rua na direção Z (x fixo) e rua na direção X (z fixo, girada 90°).
-				# A faixa da divisa entre um bioma e a cidade também sai (metade ficaria na neve).
-				if not _in_any(Vector2(line, t), skip, LANE_DASH_LENGTH / 2.0):
-					dashes.append(Transform3D(Basis.IDENTITY, Vector3(line, 0.03, t)))
-				if not _in_any(Vector2(t, line), skip, LANE_DASH_LENGTH / 2.0):
-					dashes.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(t, 0.03, line)))
-			t += period
-
-	var dash_mesh := BoxMesh.new()
-	dash_mesh.size = Vector3(0.18, 0.02, LANE_DASH_LENGTH)
-	var paint := make_material(LANE_MARK_COLOR)
-	paint.roughness = 0.6
-	dash_mesh.material = paint
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = dash_mesh
-	multimesh.instance_count = dashes.size()
-	for i in dashes.size():
-		multimesh.set_instance_transform(i, dashes[i])
-	var instance := MultiMeshInstance3D.new()
-	instance.name = "LaneMarkings"
-	instance.multimesh = multimesh
-	# Sem tela (nos testes) a MultiMesh devolve as cópias zeradas: guarda onde elas estão.
-	instance.set_meta("dashes", dashes)
-	parent.add_child(instance)
-
-
-## Se o ponto (x, z) cai em algum dos retângulos, com folga "margin" em volta.
-static func _in_any(point: Vector2, rects: Array[Rect2], margin: float) -> bool:
-	for rect in rects:
-		if rect.grow(margin).has_point(point):
-			return true
-	return false
-
-
-static func _near_any(value: float, list: Array[float], distance: float) -> bool:
-	for item in list:
-		if absf(value - item) < distance:
-			return true
-	return false
 
 
 # --- Utilidades --------------------------------------------------------------

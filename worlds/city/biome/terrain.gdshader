@@ -4,8 +4,7 @@
 // Na Leve, "triplanar" fica desligado: a rocha também vem só de cima.
 //
 // A malha (terrain_mesh.gd) manda na cor de cada vértice:
-//   COLOR.r = quanto é trilha ou mirante (neve batida, mais escura e lisa);
-//   COLOR.g = quanto escurece no pé da montanha (até a cor do chão de fora).
+//   COLOR.r = quanto é trilha ou mirante (neve batida, mais escura e lisa).
 //
 // As texturas vêm das pastas do TerrainSpec (snow_folder, rock_folder). Sem
 // elas, a neve e a rocha ficam só com a cor ("greybox").
@@ -23,8 +22,6 @@ uniform sampler2D rock_roughness : hint_default_white, filter_linear_mipmap_anis
 uniform vec3 snow_tint : source_color = vec3(0.80, 0.83, 0.88);
 uniform vec3 rock_tint : source_color = vec3(0.42, 0.42, 0.45);
 uniform vec3 path_tint : source_color = vec3(0.55, 0.56, 0.60);
-// A cor do chão de fora (CitySkyline.OUTSKIRTS_COLOR).
-uniform vec3 base_color : source_color = vec3(0.082, 0.090, 0.110);
 // Tamanho de uma repetição da textura, em metros.
 uniform float snow_meters = 4.0;
 uniform float rock_meters = 6.0;
@@ -100,11 +97,6 @@ void fragment() {
 	color = mix(color, path_tint * (0.75 + 0.25 * texture(snow_albedo, snow_uv).rgb), path);
 	rough = mix(rough, 0.7, path);
 	normal_world = normalize(mix(normal_world, snow_world, path));
-
-	// Pé da montanha: escurece até a cor do chão de fora.
-	float foot = COLOR.g;
-	color = mix(color, base_color, foot);
-	rough = mix(rough, 1.0, foot);
 
 	ALBEDO = color;
 	ROUGHNESS = rough;

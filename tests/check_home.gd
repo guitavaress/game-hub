@@ -89,11 +89,10 @@ func _run() -> void:
 	_check("chegou no ponto de nascer da casa", player.global_position.distance_to(spawn.origin) < 0.5)
 	_check("está em casa", player.is_indoors())
 	# Fase 23.5 (um ambiente só): a câmera continua com o ambiente, a exposição e
-	# o alcance da cidade; o que muda é a oclusão e as placas escondidas.
+	# o alcance da cidade; o que muda é a oclusão.
 	_check("a câmera continua com o ambiente e a exposição da cidade (sem os dela)",
 			camera.environment == null and camera.attributes == null)
 	_check("a câmera continua enxergando longe (o vidro mostra a cidade)", is_equal_approx(camera.far, outdoor_far))
-	_check("em casa, a câmera não vê as placas dos bairros", camera.cull_mask & DistrictSign.RENDER_LAYER_MASK == 0)
 	_check("em casa, o viewport usa a oclusão", camera.get_viewport().use_occlusion_culling)
 	_check("sem bússola", not hud.get_compass().visible)
 	_check("sem minimapa", not hud.get_minimap().visible)
@@ -119,7 +118,6 @@ func _run() -> void:
 	_check("não está mais em casa", not player.is_indoors())
 	_check("a câmera continua com o ambiente e os atributos da cidade", camera.environment == null
 			and camera.attributes == null and is_equal_approx(camera.far, outdoor_far))
-	_check("fora, a câmera volta a ver as placas", camera.cull_mask & DistrictSign.RENDER_LAYER_MASK != 0)
 	_check("fora, o viewport deixa a oclusão", not camera.get_viewport().use_occlusion_culling)
 	_check("a bússola volta (se a opção estiver ligada)", hud.get_compass().visible == show_map)
 	_check("o minimapa volta (se a opção estiver ligada)", hud.get_minimap().visible == show_map)

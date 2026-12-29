@@ -335,7 +335,7 @@ func _check_light_queue(app: Node, city: Node, script: GDScript) -> void:
 	day_night._set_mode("ciclo", 18.1)
 	day_night.update_now()
 	_check("a hora posta de uma vez avisa todos já", city._lights_queue.is_empty() and _all_told(city))
-	var listeners: int = get_nodes_in_group("city_night").size() + city._district_signs.size() + 1
+	var listeners: int = get_nodes_in_group("city_night").size() + 1
 	_pass_minutes(day_night, 0.1)
 	day_night._tick()
 	_check("um passo do Ciclo põe os %d na fila (e o chão)" % listeners, city._lights_queue.size() == listeners

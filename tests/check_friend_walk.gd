@@ -362,17 +362,21 @@ func _check_surrounded() -> void:
 	_check("reapareceu no lugar dele, fora da roda", not person.is_moving and person.npc.get_alpha() == 1.0
 			and _flat(person.walker.spot, middle) > 2.0)
 
-	# Com a rua aberta, quem chega aos 5 s preso troca de caminho já, e não aos 6.
+	# Com a rua aberta, quem chega aos 5 s preso troca de caminho já, e não aos 6. Num instante
+	# só pode não haver parada livre que sirva: a conta junta dez momentos, de 3 em 3 s.
 	var asked := 0
 	var changed := 0
-	for other: RefCounted in crowd._people.values():
-		if other.is_going() and other.berth != null and other.walker.act == FriendSteps.Act.WALKING and other.walker.left() > 15.0:
-			var route: FriendPlace.Route = other.walker._route
-			other.walker.stuck = crowd.GIVE_UP + 0.1
-			crowd._give_turns()
-			asked += 1
-			changed += 1 if other.walker._route != route else 0
-			other.walker.stuck = 0.0
+	for moment: int in 10:
+		for other: RefCounted in crowd._people.values():
+			if other.is_going() and other.berth != null and other.walker.act == FriendSteps.Act.WALKING and other.walker.left() > 15.0:
+				var route: FriendPlace.Route = other.walker._route
+				other.walker.stuck = crowd.GIVE_UP + 0.1
+				crowd._give_turns()
+				asked += 1
+				changed += 1 if other.walker._route != route else 0
+				other.walker.stuck = 0.0
+		for i: int in 30:
+			crowd.advance(0.1)
 	_check("aos 5 s preso, ele tenta outro caminho (%d de %d trocaram)" % [changed, asked], asked > 0 and changed > 0)
 
 

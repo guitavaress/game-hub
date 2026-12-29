@@ -48,6 +48,7 @@ check_export_presets 1
 check_exported_build 2
 check_fast_travel 9
 check_feedback 2
+check_field 50
 check_first_run 29
 check_first_time 7
 check_footsteps 11
@@ -139,7 +140,6 @@ check_session_summary 13
 check_settings_view 2
 check_shelf 26
 check_sky3d 13
-check_skyline 7
 check_stats_wall 4
 check_steam_linux 2
 check_steam_windows 2

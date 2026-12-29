@@ -202,9 +202,6 @@ var _traveling: bool = false
 var _travel_target: Transform3D = Transform3D.IDENTITY
 ## Dentro de casa (veja set_indoors).
 var _indoors: bool = false
-## As camadas que a câmera deixou de ver ao entrar em casa (o mundo pede; ao
-## sair, elas voltam).
-var _indoor_hidden_layers: int = 0
 
 ## FOCO numa tela 3D (veja focus_on): a tela focada (null = sem foco), se a
 ## câmera está voltando, a animação da câmera e a posição normal da câmera
@@ -968,9 +965,6 @@ func shift_by(motion: Transform3D) -> void:
 ## ambiente, os atributos (a exposição automática, o "olho") e o alcance do
 ## mundo, dentro e fora: é isso que faz a imagem levar uns 2 s para se acertar
 ## ao sair. Nenhuma chave do ambiente muda na porta. Dentro:
-##   - a câmera deixa de ver "hidden_layers" (o mundo diz quais: na cidade, as
-##     placas dos bairros, que ficariam no meio da vista da janela); ao sair,
-##     elas voltam;
 ##   - o viewport usa a oclusão (as tampas das paredes da casa escondem a
 ##     cidade atrás delas; na rua ela não ajuda e fica desligada);
 ##   - o HUD esconde a bússola e o minimapa;
@@ -978,17 +972,11 @@ func shift_by(motion: Transform3D) -> void:
 ##   - o corpo troca de camada (em casa, quem o acende são as luzes da casa);
 ##   - o braço da terceira pessoa fica mais curto (ARM_LENGTH_INDOOR), aos
 ##     poucos (ARM_REACH_SPEED).
-func set_indoors(on: bool, hidden_layers: int = 0) -> void:
+func set_indoors(on: bool) -> void:
 	_indoors = on
 	_avatar.set_indoors(_indoors)
 	# O braço vai até o novo comprimento aos poucos (_update_arm).
 	_arm_reach = ARM_LENGTH_INDOOR if _indoors else ARM_LENGTH_OUTDOOR
-	# Devolve o que estava escondido e esconde o pedido agora (entrar duas
-	# vezes, com outra máscara, não deixa camada sumida para sempre).
-	# (A camada do reflexo nunca volta: ela é só do espelho.)
-	_camera.cull_mask |= _indoor_hidden_layers & ~AvatarBody.reflection_layers()
-	_indoor_hidden_layers = hidden_layers if _indoors else 0
-	_camera.cull_mask &= ~_indoor_hidden_layers
 	get_viewport().use_occlusion_culling = _indoors
 	_hud.set_indoors(_indoors)
 	_muffle_ambience(_indoors)

@@ -14,24 +14,22 @@ extends SceneTree
 ##   - o amigo aparece uma vez só, na porta (acesa ou apagada) ou ao lado da estante;
 ##   - a mata não entra em casa nenhuma nem no caminho, e a Leve tem menos árvores e
 ##     menos luzes; nenhuma luz da vila faz sombra;
-##   - o acabamento (26.14), nas três qualidades: o chão é plano até a mureta de pedra e a
-##     encosta sobe dos dois lados com a mata em cima; a neve do chão clareia as fachadas de
+##   - o acabamento (26.14), nas três qualidades: o chão é plano até a mureta de pedra, com
+##     a mata em cima; a neve do chão clareia as fachadas de
 ##     dia; o farol acende à noite; os sinos, a lareira e o vento tocam no canal que o menu
 ##     controla;
-##   - a equipe da luz (26.12) chega às 24 portas e ao castelo por um caminho livre, da menor à
-##     maior cidade, e na cidade de verdade trocar a qualidade não refaz as casas;
-##   - a montanha atrás da vila existe da menor à maior cidade, com trilha;
+##   - a equipe da luz (26.12) chega às 24 portas e ao castelo por um caminho livre, nas
+##     três qualidades, e na cidade de verdade trocar a qualidade não refaz as casas;
+##   - a montanha atrás da vila existe, com trilha, no lugar dela;
 ##   - na cidade de verdade: o jogador anda da praça ao mirante sem parar em nada, em 1ª e
 ##     em 3ª pessoa, e no salão do castelo a câmera de trás nunca encolhe; a volta do jogo
 ##     cai na mesma porta, e trocar a qualidade refaz a montanha no
 ##     mesmo lugar;
-##   - sem nenhum jogo do bairro, não há vila nem montanha, e a mureta fica inteira.
+##   - sem nenhum jogo do bairro, não há vila nem montanha, e o campo fecha o norte.
 ##
 ## Um caso só (ou alguns): ... -s res://tests/check_village.gd -- caminhos cidade
 
 const PLACE_ID: String = "rpg"
-## A meia-borda da cidade com 1 a 5 anéis de quarteirões (CityLayout.half_extent).
-const HALVES: Array[float] = [62.0, 100.0, 138.0, 176.0, 214.0]
 ## A malha da busca de passagem (m) e o corpo que anda nela (o do jogador).
 const GRID: float = 0.5
 const BODY_RADIUS: float = 0.4
@@ -113,10 +111,10 @@ func _games(count: int, on_disk: int = -1) -> Array[SteamGame]:
 	return games
 
 
-func _build(place: PlaceSpec, half: float, level: String) -> Node3D:
+func _build(place: PlaceSpec, level: String) -> Node3D:
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
-	village.setup(place, half, PLACE_ID, Profiles.district(PLACE_ID).biome, level)
+	village.setup(place, PLACE_ID, Profiles.district(PLACE_ID).biome, level)
 	while village.build_next():
 		pass
 	return village
@@ -131,7 +129,7 @@ func _check_count(place: PlaceSpec, count: int) -> void:
 	print("\n== %d jogo(s) ==" % count)
 	_games(count)
 	var library := root.get_node("SteamLibrary")
-	var village := _build(place, HALVES[0], "alta")
+	var village := _build(place, "alta")
 	var plan: VillagePlan = village.get_plan()
 
 	var by_house: Array[Node] = []
@@ -222,7 +220,7 @@ func _count_nodes(node: Node) -> int:
 func _check_lit_and_dark(place: PlaceSpec) -> void:
 	print("\n== 30 RPGs na conta, 5 no disco ==")
 	_games(30, 5)
-	var village := _build(place, HALVES[0], "alta")
+	var village := _build(place, "alta")
 	village.set_night(1.0)
 	call_group("city_night", "set_night", 1.0)
 	call_group("city_windows", "set_windows", 1.0)
@@ -279,7 +277,7 @@ func _check_lit_and_dark(place: PlaceSpec) -> void:
 func _check_moves(place: PlaceSpec) -> void:
 	print("\n== a troca de morador ==")
 	_games(30, 5)
-	var village := _build(place, HALVES[0], "alta")
+	var village := _build(place, "alta")
 	call_group("city_night", "set_night", 1.0)
 	call_group("city_windows", "set_windows", 1.0)
 	var changes := [0]
@@ -350,7 +348,7 @@ func _check_moves(place: PlaceSpec) -> void:
 
 	# Uma casa de cenário que ganha morador, e volta a ser de cenário.
 	_games(3, 1)
-	village = _build(place, HALVES[0], "alta")
+	village = _build(place, "alta")
 	nodes = _count_nodes(root)
 	var guest := _new_account_game()
 	_check("três moradores e 21 casas de cenário", village._houses.filter(func(h: Node3D) -> bool: return h.game == null).size() == 21)
@@ -369,7 +367,7 @@ func _check_moves(place: PlaceSpec) -> void:
 
 	# 25 no disco: um está na estante do castelo. Se ele ganha casa, sai de lá.
 	_games(25)
-	village = _build(place, HALVES[0], "alta")
+	village = _build(place, "alta")
 	var hall: Node = village.get_castle().get_hall()
 	_check("com 25 no disco, um fica na estante, sem porta", hall.get_games().size() == 1
 			and get_nodes_in_group("game_portal").size() == 24)
@@ -401,7 +399,7 @@ func _new_account_game() -> int:
 func _check_light_sequence(place: PlaceSpec) -> void:
 	print("\n== a luz que acende ==")
 	_games(8, 1)
-	var village := _build(place, HALVES[0], "alta")
+	var village := _build(place, "alta")
 	call_group("city_night", "set_night", 1.0)
 	call_group("city_windows", "set_windows", 1.0)
 	var house: Node3D = village._houses[3]
@@ -467,17 +465,17 @@ func _check_hours(place: PlaceSpec) -> void:
 	print("\n== as horas ==")
 	_games(8, 1)
 	fake.set_playtimes(root, {})
-	_build(place, HALVES[0], "leve").free()
+	_build(place, "leve").free()
 	_check("sem as horas, a vila aparece e nada é gravado", not FileAccess.file_exists(RESIDENTS_FILE))
 	_games(8, 1)
-	_build(place, HALVES[0], "leve").free()
+	_build(place, "leve").free()
 	_check("com elas, a lista vai para o arquivo", FileAccess.file_exists(RESIDENTS_FILE))
 	fake.set_playtimes(root, {FIRST_ID + 7: 999999})
 	# Como na abertura (26.15): passam quadros entre o preparo e o primeiro passo, e é esse
 	# passo que decide os moradores, para a cidade pedir a arte deles antes das casas.
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
-	village.setup(place, HALVES[0], PLACE_ID, Profiles.district(PLACE_ID).biome, "leve")
+	village.setup(place, PLACE_ID, Profiles.district(PLACE_ID).biome, "leve")
 	await process_frame
 	village.build_next()
 	_check("o primeiro passo decide os moradores, antes de a primeira casa subir",
@@ -497,7 +495,7 @@ func _check_levels(place: PlaceSpec) -> void:
 	var lit: Array[int] = []
 	for level: String in ["leve", "media", "alta"]:
 		_games(8)
-		var village := _build(place, HALVES[0], level)
+		var village := _build(place, level)
 		var plan: VillagePlan = village.get_plan()
 		var forest: Node3D = village.get_trees()
 		var spots: Array = forest.get_transforms()
@@ -536,7 +534,7 @@ func _check_levels(place: PlaceSpec) -> void:
 ## De longe, a vila larga só a peça miúda: parede, canto e telhado se desenham sempre.
 func _check_details(place: PlaceSpec) -> void:
 	_games(24)
-	var village := _build(place, 100.0, "alta")
+	var village := _build(place, "alta")
 	var big: Array[Mesh] = []
 	for piece: StringName in VillageKit.piece_names():
 		if String(piece).begins_with("Wall_") or String(piece).begins_with("Roof_") or String(piece).begins_with("Corner_"):
@@ -563,12 +561,14 @@ func _check_finish(place: PlaceSpec) -> void:
 			_check("%s compila" % file, not (load("res://worlds/city/village/" + file) as Shader).get_shader_uniform_list().is_empty())
 	for level: String in ["leve", "media", "alta"]:
 		_games(8, 4)
-		var village := _build(place, HALVES[1], level)
+		var village := _build(place, level)
+		await physics_frame
+		await physics_frame
 		var plan: VillagePlan = village.get_plan()
 		var problems := _ground_problems(village, plan)
 		for tree: Transform3D in village.get_trees().get_transforms():
-			if absf(tree.origin.y - village.slope_height(Vector2(tree.origin.x, tree.origin.z))) > 0.01:
-				problems.append("árvore fora do chão em %s" % tree.origin)
+			if absf(tree.origin.y) > 0.01 or absf(tree.origin.x) > village.LIMIT_X:
+				problems.append("árvore fora do chão da vila em %s" % tree.origin)
 				break
 
 		var castle: Node3D = village.get_castle()
@@ -596,31 +596,19 @@ func _check_finish(place: PlaceSpec) -> void:
 func _ground_problems(village: Node3D, plan: VillagePlan) -> Array[String]:
 	var problems: Array[String] = []
 	var ground: MeshInstance3D = village.get_node("Snow")
-	var arrays := (ground.mesh as ArrayMesh).surface_get_arrays(0)
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var highest := {-1.0: 0.0, 1.0: 0.0}
-	# A cor do vértice é linear: em sRGB, a borda saía mais clara que o chão de fora, com quina reta.
-	var border := 1.0
-	for color: Color in colors:
-		border = minf(border, color.r)
-	if border > 0.04:
-		problems.append("a borda da neve é mais clara que o chão de fora (%.3f)" % border)
-	for i: int in points.size():
-		var at := points[i]
-		highest[1.0 if at.x > 0.0 else -1.0] = maxf(highest[1.0 if at.x > 0.0 else -1.0], at.y)
-		if absf(at.x) <= plan.area.size.x / 2.0:
-			if absf(at.y - village.GROUND_TOP) > 0.001:
-				problems.append("o chão da vila sobe em %s" % at)
-				break
-			if colors[i].r < 0.99:
-				problems.append("o chão da vila escurece em %s" % at)
-				break
-		if (at.z == plan.trail_start.z or at.z == plan.gate.place.origin.z) and absf(at.y - village.GROUND_TOP) > 0.001:
-			problems.append("a encosta não acaba na borda, em %s" % at)
-			break
-	if highest[1.0] < 8.0 or highest[-1.0] < 8.0:
-		problems.append("a encosta é baixa: %s" % highest)
+	# O chão nevado: plano, de mureta a mureta, do portão até o fundo.
+	var box := ground.global_transform * ground.get_aabb()
+	if absf(box.position.y - village.GROUND_TOP) > 0.001 or box.size.y > 0.001:
+		problems.append("o chão da vila não é plano: %s" % box)
+	var snow := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+	if not snow.grow(0.01).encloses(Rect2(-village.LIMIT_X, plan.area.position.y, village.LIMIT_X * 2.0, plan.area.size.y)):
+		problems.append("a neve não vai de mureta a mureta: %s" % snow)
+	# Fora das torres do portão, a frente também tem mureta (28.3): ninguém entra pelo lado.
+	var space := root.world_3d.direct_space_state
+	for x: float in [-60.0, -35.0, -12.0, 12.0, 35.0, 60.0]:
+		var gate_z: float = plan.gate.place.origin.z
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.0, gate_z + 3.0), Vector3(x, 1.0, gate_z - 1.0))).is_empty():
+			problems.append("a frente da vila está aberta em x = %.0f" % x)
 	return problems
 
 
@@ -629,10 +617,9 @@ func _ground_problems(village: Node3D, plan: VillagePlan) -> Array[String]:
 ## Conferido contra os corpos do mundo, e não contra a conta que a vila faz.
 func _check_crew_ways(place: PlaceSpec) -> void:
 	print("\n== o caminho da equipe da luz ==")
-	for case: Array in [[HALVES[0], "alta"], [HALVES[1], "alta"], [HALVES[2], "alta"], [HALVES[3], "alta"], [HALVES[4], "alta"],
-			[HALVES[1], "leve"], [HALVES[1], "media"]]:
+	for level: String in ["alta", "media", "leve"]:
 		_games(30, 5)
-		var village := _build(place, case[0], case[1])
+		var village := _build(place, level)
 		await physics_frame
 		await physics_frame
 		var plan: VillagePlan = village.get_plan()
@@ -652,8 +639,8 @@ func _check_crew_ways(place: PlaceSpec) -> void:
 			if label == "castelo":
 				var stop := points[points.size() - 1]
 				_check("nenhuma árvore pode nascer onde ela para no castelo", village._is_taken(Vector2(stop.x, stop.z), 0.0))
-		print("   borda a %.0f m, %s: caminhos de %.1f a %.1f m" % [case[0], case[1], lengths.min(), lengths.max()])
-		_check("borda a %.0f m, %s: 24 portas e o castelo, tudo livre e plano %s" % [case[0], case[1], wrong.slice(0, 4)],
+		print("   %s: caminhos de %.1f a %.1f m" % [level, lengths.min(), lengths.max()])
+		_check("%s: 24 portas e o castelo, tudo livre e plano %s" % [level, wrong.slice(0, 4)],
 				wrong.is_empty() and lengths.size() == 25)
 		village.free()
 		await process_frame
@@ -788,32 +775,23 @@ func _walkable(plan: VillagePlan) -> Dictionary[Vector2i, bool]:
 # --- A montanha atrás dela ---------------------------------------------------
 
 func _check_mountain(place: PlaceSpec) -> void:
-	print("\n== a montanha recuada, da menor à maior cidade ==")
-	var spec := Profiles.district(PLACE_ID).biome.backdrop
-	var counts: Array[int] = [4, 4]
-	var sector: DistrictSector = SectorLayout.plan(counts, 0, [], 0)[0]
-	var first_chunks := 0
-	for half: float in HALVES:
-		var terrain: Node3D = load("res://worlds/city/biome/backdrop_terrain.gd").new()
-		var ok: bool = terrain.setup(spec, sector, half, place)
-		_check("borda a %.0f m: tem montanha e trilha" % half, ok)
-		if ok:
-			var plan := VillagePlan.create(place, half)
-			var points: PackedVector3Array = terrain.trail_world_points()
-			var foot := Vector2(points[0].x, points[0].z).distance_to(Vector2(plan.trail_start.x, plan.trail_start.z))
-			var chunks: int = terrain._coords.size()
-			if first_chunks == 0:
-				first_chunks = chunks
-			print("   raio %.0f a %.0f m, %d pedaços, a trilha a %.1f m do fim do caminho, mirante a %.0f m de altura"
-					% [half + place.depth, terrain.field.outer_radius, chunks, foot, terrain.lookout_world().y])
-			_check("a trilha começa onde o caminho da vila acaba", foot < 3.0)
-			_check("a montanha não encolhe", terrain.field.outer_radius - half - place.depth >= place.mountain_room - 0.1)
-			_check("nem dobra de custo", chunks < first_chunks * 2)
-			_check_lookout(terrain)
-		terrain.free()
+	print("\n== a montanha ==")
+	var terrain: Node3D = load("res://worlds/city/biome/backdrop_terrain.gd").new()
+	var ok: bool = terrain.setup(Profiles.district(PLACE_ID).biome.backdrop, place)
+	_check("tem montanha e trilha", ok)
+	if ok:
+		var plan := VillagePlan.create(place)
+		var points: PackedVector3Array = terrain.trail_world_points()
+		var foot := Vector2(points[0].x, points[0].z).distance_to(Vector2(plan.trail_start.x, plan.trail_start.z))
+		print("   até %.0f m, a trilha a %.1f m do fim do caminho, mirante a %.0f m de altura"
+				% [terrain.field.outer_radius, foot, terrain.lookout_world().y])
+		_check("a trilha começa onde o caminho da vila acaba", foot < 3.0)
+		_check("a montanha tem o espaço combinado", is_equal_approx(terrain.field.outer_radius + plan.trail_start.z, place.mountain_room))
+		_check_lookout(terrain)
+	terrain.free()
 
 
-## O mirante e o pé da trilha servem em toda cidade: a plataforma existe, com a vista
+## O mirante e o pé da trilha: a plataforma existe, com a vista
 ## livre de lanterna, e o quintal da cabana cabe e é plano.
 func _check_lookout(terrain: Node3D) -> void:
 	var deck_script: GDScript = load("res://worlds/city/biome/lookout_deck.gd")
@@ -856,10 +834,6 @@ func _make_city(count: int, without_place: bool) -> Node:
 	return city
 
 
-func _barriers(city: Node) -> int:
-	return city.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Barrier")).size()
-
-
 func _check_city() -> void:
 	print("\n== na cidade ==")
 	var city := await _make_city(27, false)
@@ -870,9 +844,8 @@ func _check_city() -> void:
 		return
 	var village: Node3D = villages[0]
 	var plan: VillagePlan = village.get_plan()
-	var half: float = city._backdrop_half
-	_check("a vila começa na mureta da cidade", is_equal_approx(plan.gate.place.origin.z, -half))
-	_check("a mureta tem um vão só, o do portão", _barriers(city) == 5)
+	var half: float = CenterPlan.GATE_RADIUS
+	_check("a vila começa no portão do norte", is_equal_approx(plan.gate.place.origin.z, -half))
 	_check("o mapa conhece o chão da vila", city._map.zone_rects(PLACE_ID).any(
 			func(zone: Rect2) -> bool: return zone.is_equal_approx(plan.area)))
 	var air: Node = city.get_node("BiomeAtmosphere_%s" % PLACE_ID)
@@ -1065,7 +1038,8 @@ func _check_empty() -> void:
 	var city := await _make_city(12, true)
 	_check("sem vila", get_nodes_in_group(&"village").is_empty())
 	_check("sem montanha nem trilha", get_nodes_in_group(&"mountain_trail").is_empty())
-	_check("a mureta fica inteira", _barriers(city) == 4)
+	var field: FieldPlan = city.get_node("Field").get_plan()
+	_check("e o campo fecha o norte", field.places.is_empty() and field.wall_lines().size() == 1)
 	_check("cada jogo continua com a sua porta", get_nodes_in_group("game_portal").size() == 12)
 	city.free()
 

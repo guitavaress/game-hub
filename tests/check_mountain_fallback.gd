@@ -1,13 +1,11 @@
 extends SceneTree
-## Teste da montanha numa cidade enorme (Fase 15.9.3; virado na 26.5). Com 1000
-## jogos falsos, a borda da cidade fica longe do centro. Até a 26.5, a montanha tinha
-## o raio de fora fixo (370 m), não cabia, e a cidade abria sem ela. Agora o RPG mora
-## numa vila atrás da mureta, e a montanha recua junto: ela existe SEMPRE que há RPG.
+## Teste da montanha numa cidade enorme (Fase 15.9.3). Com 1000 jogos falsos, os bairros
+## crescem para longe nas pontas deles, e a vila e a montanha não se mexem (28.3): a mureta
+## que as empurrava saiu, e o portão está sempre a 62 m da fonte.
 ##   - o terreno e a trilha existem, com o espaço combinado (PlaceSpec.mountain_room);
-##   - a mureta tem um vão só, o do portão da vila (5 trechos de barreira);
-##   - as zonas do RPG fora da mureta e o marco da trilha estão no mapa;
-##   - todo jogo do RPG (são uns 300) tem casa ou está na estante do castelo, e o clima dele continua valendo;
-##   - e a conta antiga continua: SEM lugar próprio, a montanha não cabe e não nasce.
+##   - nenhum quarteirão entra no chão da vila ou da montanha;
+##   - a montanha é zona do RPG, e o marco da trilha está no mapa;
+##   - todo jogo do RPG (são uns 300) tem casa ou está na estante do castelo, e o clima dele continua valendo.
 var failures: int = 0
 
 
@@ -29,25 +27,25 @@ func _run() -> void:
 	var half := bounds.size.x / 2.0
 	print("cidade montada em %d ms; borda a %.0f m" % [Time.get_ticks_msec() - started, half])
 
-	print("\n== a montanha recua junto ==")
+	print("\n== a montanha no lugar dela ==")
 	var profile := Profiles.district("rpg")
-	var spec: TerrainSpec = profile.biome.backdrop
 	_check("uma trilha", get_nodes_in_group("mountain_trail").size() == 1)
 	var terrain: Node3D = city.get_node_or_null("BackdropTerrain_rpg")
 	_check("a montanha existe", terrain != null)
 	if terrain != null:
 		_check("com o espaço combinado atrás da vila", is_equal_approx(
-				terrain.field.outer_radius, half + profile.place.depth + profile.place.mountain_room))
-	var barriers := 0
-	for child: Node in city.get_children():
-		if String(child.name).begins_with("Barrier"):
-			barriers += 1
-	_check("a mureta tem um vão só, o do portão (%d trechos)" % barriers, barriers == 5)
-	var outside := 0
-	for zone: Rect2 in city._map.zone_rects("rpg"):
-		if not bounds.encloses(zone):
-			outside += 1
-	_check("o RPG tem a vila e a montanha como zonas fora da mureta (%d)" % outside, outside >= 2)
+				terrain.field.outer_radius, CenterPlan.GATE_RADIUS + profile.place.depth + profile.place.mountain_room))
+	_check("a cidade cresceu além do portão (%.0f m)" % half, half > CenterPlan.GATE_RADIUS + 60.0)
+	var crossed := 0
+	for cells: Array in city._district_cells.values():
+		for cell: Vector2i in cells:
+			var ground: Rect2 = city._map.block_rect(cell).grow(-CityLayout.STREET_WIDTH / 2.0)
+			for rect: Rect2 in SectorLayout.reserved_by(profile.place):
+				crossed += int(rect.intersects(ground))
+	_check("nenhum quarteirão no chão da vila ou da montanha (%d)" % crossed, crossed == 0)
+	if terrain != null:
+		_check("a montanha é zona do RPG", terrain.get_zone_rects().all(
+				func(zone: Rect2) -> bool: return city._map.zone_rects("rpg").has(zone)))
 	var trails: Array = city._map.get_map_data()["landmarks"].filter(
 			func(l: Dictionary) -> bool: return l["kind"] == "trilha")
 	_check("o mapa tem o marco da trilha", trails.size() == 1)
@@ -58,12 +56,6 @@ func _run() -> void:
 			func(game: SteamGame) -> bool: return root.get_node("SteamLibrary").get_game(game.app_id) != null).size()
 	_check("todo jogo do RPG tem casa ou está na estante (%d + %d de %d)" % [doors, on_shelf, city._map.area_games("rpg")],
 			doors == 24 and doors + on_shelf == city._map.area_games("rpg") and on_shelf > 200)
-
-	print("\n== sem lugar próprio, a conta de antes ==")
-	var alone: Node3D = load("res://worlds/city/biome/backdrop_terrain.gd").new()
-	# A borda que os 1000 jogos davam quando o RPG ainda morava na grade.
-	_check("a montanha não cabe numa cidade com a borda a 328 m", not alone.setup(spec, city._sectors["rpg"], 328.0))
-	alone.free()
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)

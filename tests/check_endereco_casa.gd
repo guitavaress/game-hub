@@ -214,7 +214,7 @@ func _check_tower(city: Node, home: Node3D, terrain: Node3D) -> void:
 ## A cabana no pé da trilha: fora da mureta e da trilha, perto do vão, no chão
 ## plano da zona da montanha, virada para a praça.
 func _check_trailhead(city: Node, home: Node3D, terrain: Node3D) -> void:
-	var half: float = city._map.get_map_data()["bounds"].size.x / 2.0
+	var half: float = terrain.field.half  # a mureta do fundo da vila, onde a montanha começa
 	var origin := home.global_position
 	var center := Vector2(origin.x, origin.z)
 	var footprint: Vector2 = home.outer_footprint()

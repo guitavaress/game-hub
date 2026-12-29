@@ -3,10 +3,9 @@ extends RefCounted
 ## O bioma de um bairro na cidade (Fase 15.6). A cidade só chama isto quando o
 ## perfil do bairro tem bioma (DistrictProfile.biome); os outros bairros não mudam.
 ##
-## O chão do bioma: calçada de pedra e miolo de neve nos quarteirões e nas
-## vagas, e o "setor coberto", uma placa fina sobre as ruas do bairro, com
-## colisão e a marca dos passos (ex.: "snow"). As faixas e as poças da cidade
-## pulam as zonas cobertas (o CityDecor recebe as zonas de covered_rects).
+## O chão do bioma: calçada de pedra e miolo de neve nos quarteirões, e o "setor
+## coberto", uma placa fina sobre as ruas do bairro, com colisão e a marca dos
+## passos (ex.: "snow").
 ##
 ## Fase 15.7: pinheiros e rochas (BiomeScatter) no miolo de neve, e a pedra com
 ## neve por cima nos arcos (dress_shell) e nas rochas (snow_cover_material).
@@ -40,18 +39,7 @@ static func biome_of(category_id: String) -> BiomeSpec:
 	return profile.biome if profile != null else null
 
 
-## O índice do primeiro bairro cujo bioma tem terreno de fundo (a montanha):
-## a fatia dele fica centrada no norte (o "focus" do SectorLayout.plan).
-## -1 = nenhum (a cidade de sempre).
-static func focus_index(ids: Array[String]) -> int:
-	for i in ids.size():
-		var biome := biome_of(ids[i])
-		if biome != null and biome.backdrop != null:
-			return i
-	return -1
-
-
-## Chão de um quarteirão (ou de uma vaga) do bioma: calçada de pedra em volta
+## Chão de um quarteirão do bioma: calçada de pedra em volta
 ## e o miolo de neve. Só visual: a colisão é a do setor coberto.
 static func add_block_ground(parent: Node3D, center: Vector3, biome: BiomeSpec) -> void:
 	var size := CityLayout.BLOCK_SIZE
@@ -62,36 +50,24 @@ static func add_block_ground(parent: Node3D, center: Vector3, biome: BiomeSpec) 
 
 
 ## As áreas que o setor coberto ocupa, a partir das zonas do bairro (cada uma
-## é um quarteirão com meia rua em volta). Com as ruas cobertas, a neve vai
-## até a mureta nas zonas da borda (a rua de fora também vira neve) e entre dois
-## quarteirões do bairro (a rua inteira). Onde a zona faz divisa com outro
-## bairro (15.13.1), a neve para no meio-fio: a rua fica de asfalto inteira, sem
-## a linha reta no meio dela. Sem as ruas cobertas, só os quarteirões.
-static func covered_rects(zones: Array[Rect2], half: float, cover_streets: bool) -> Array[Rect2]:
+## é um quarteirão com meia rua em volta). Com as ruas cobertas, a neve vai de um
+## quarteirão do bairro ao outro (a rua inteira). Onde não há outro do mesmo bairro
+## (15.13.1), ela para no meio-fio: a rua fica de asfalto inteira, sem a linha reta no
+## meio dela. Sem as ruas cobertas, só os quarteirões.
+static func covered_rects(zones: Array[Rect2], cover_streets: bool) -> Array[Rect2]:
 	var result: Array[Rect2] = []
-	# Onde termina a zona de um quarteirão da borda: a meia rua antes da mureta.
-	var edge := half - CityLayout.STREET_WIDTH
 	var curb := CityLayout.STREET_WIDTH / 2.0
 	for zone in zones:
 		if not cover_streets:
 			result.append(zone.grow(-curb))
 			continue
-		var left := -half if zone.position.x <= -edge else zone.position.x
-		var top := -half if zone.position.y <= -edge else zone.position.y
-		var right := half if zone.end.x >= edge else zone.end.x
-		var bottom := half if zone.end.y >= edge else zone.end.y
-		# Lado sem mureta e sem outra zona do bairro do outro lado da rua: recua ao meio-fio.
-		if zone.position.x > -edge and not _has_neighbor(zone, zones, Vector2.LEFT):
-			left += curb
-		if zone.position.y > -edge and not _has_neighbor(zone, zones, Vector2.UP):
-			top += curb
-		if zone.end.x < edge and not _has_neighbor(zone, zones, Vector2.RIGHT):
-			right -= curb
-		if zone.end.y < edge and not _has_neighbor(zone, zones, Vector2.DOWN):
-			bottom -= curb
-		result.append(Rect2(left, top, right - left, bottom - top))
+		result.append(zone.grow_individual(
+				0.0 if _has_neighbor(zone, zones, Vector2.LEFT) else -curb,
+				0.0 if _has_neighbor(zone, zones, Vector2.UP) else -curb,
+				0.0 if _has_neighbor(zone, zones, Vector2.RIGHT) else -curb,
+				0.0 if _has_neighbor(zone, zones, Vector2.DOWN) else -curb))
 	if cover_streets:
-		result.append_array(_concave_corner_rects(zones, edge, curb))
+		result.append_array(_concave_corner_rects(zones, curb))
 	return result
 
 
@@ -100,15 +76,12 @@ static func covered_rects(zones: Array[Rect2], half: float, cover_streets: bool)
 ## só o quarto do cruzamento que é dela, e a neve ficava num quadrado solto no
 ## meio do asfalto. Aqui o cruzamento inteiro vira neve: as outras três quartas
 ## partes entram em dois retângulos que não se sobrepõem (sem brilho duplo).
-static func _concave_corner_rects(zones: Array[Rect2], edge: float, curb: float) -> Array[Rect2]:
+static func _concave_corner_rects(zones: Array[Rect2], curb: float) -> Array[Rect2]:
 	var result: Array[Rect2] = []
 	var seen: Dictionary = {}
 	for zone in zones:
 		for corner: Vector2 in [zone.position, Vector2(zone.end.x, zone.position.y),
 				Vector2(zone.position.x, zone.end.y), zone.end]:
-			# Só cruzamentos de dentro (na borda a neve já vai até a mureta).
-			if absf(corner.x) >= edge or absf(corner.y) >= edge:
-				continue
 			var key := Vector2i(roundi(corner.x * 4.0), roundi(corner.y * 4.0))
 			if seen.has(key):
 				continue
@@ -185,14 +158,13 @@ static func add_atmosphere(parent: Node, category_id: String, biome: BiomeSpec, 
 	return atmosphere
 
 
-## A montanha de fundo do bairro (15.9), na fatia dele, atrás da mureta. Só
+## A montanha de fundo do bairro (15.9), atrás do lugar próprio dele ("place"). Só
 ## faz as contas: quem chama monta os pedaços com build_next(), um por vez.
 ## null se o bioma não tem terreno ou se a montanha não cabe.
 ## 15.9.3: a montanha ganha a neve e a rocha do bioma, e os pilares da
 ## entrada, a pedra dos arcos.
-## "place" (26.5): o lugar próprio do bairro, se ele mora fora da grade.
-static func add_backdrop(parent: Node3D, category_id: String, biome: BiomeSpec, sector: DistrictSector,
-		half: float, level: String = "alta", place: PlaceSpec = null) -> BackdropTerrain:
+static func add_backdrop(parent: Node3D, category_id: String, biome: BiomeSpec, place: PlaceSpec,
+		level: String = "alta") -> BackdropTerrain:
 	if biome.backdrop == null:
 		return null
 	var terrain := BackdropTerrain.new()
@@ -203,7 +175,7 @@ static func add_backdrop(parent: Node3D, category_id: String, biome: BiomeSpec, 
 	# 19.12: os pinheiros e as rochas da encosta, na quantidade da qualidade.
 	terrain.biome = biome
 	terrain.scatter_amount = GraphicsQuality.scatter_amount(level)
-	if not terrain.setup(biome.backdrop, sector, half, place):
+	if not terrain.setup(biome.backdrop, place):
 		terrain.free()
 		return null
 	terrain.use_material(terrain_material(biome))
@@ -257,7 +229,7 @@ static func add_scatter(parent: Node3D, category_id: String, biome: BiomeSpec, z
 	return scatter
 
 
-## O miolo de neve de cada zona (quarteirão ou vaga): o quadrado dentro da
+## O miolo de neve de cada zona (quarteirão): o quadrado dentro da
 ## calçada, onde não se anda por caminho nenhum.
 static func scatter_regions(zones: Array[Rect2]) -> Array[Rect2]:
 	var inner := CityLayout.BLOCK_SIZE - CityDecor.SIDEWALK_WIDTH * 2.0

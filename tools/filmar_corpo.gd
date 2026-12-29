@@ -176,7 +176,7 @@ func _lote_casa() -> void:
 	if home.has_method("get_furniture"):
 		var mirror: Node3D = home.get_furniture("espelho")
 		if mirror != null:
-			player.set_indoors(true, int(home.get("outside_hidden_layers")))
+			player.set_indoors(true)
 			var normal: Vector3 = mirror.get_normal()
 			var feet: Vector3 = mirror.global_position + normal * 1.9
 			feet.y = home.global_position.y + 0.05
@@ -206,12 +206,11 @@ func _lote_casa() -> void:
 	# A porta da casa, por dentro e por fora: na 1ª pessoa e de uma câmera parada ao lado
 	# (a câmera de trás cairia dentro da parede do vão).
 	var line: float = 3.65
-	var hidden: int = int(home.get("outside_hidden_layers"))
 	for view: String in ["first", "lado"]:
 		for inside: bool in [true, false]:
 			if view == "lado" and not inside:
 				continue  # o patamar do loft é estreito: a câmera cai na parede (a porta de fora, no lote cabana)
-			player.set_indoors(inside, hidden if inside else 0)
+			player.set_indoors(inside)
 			var s: float = 1.0 if inside else -1.0
 			var door := home.global_transform * Transform3D(Basis(Vector3.UP, PI if inside else 0.0), Vector3(home.DOOR_X, 0.05, line - s * (2.6 if inside else 1.35)))
 			if view == "first":

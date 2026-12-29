@@ -9,14 +9,13 @@ extends Node
 ## Tudo é em metros no plano do chão: Vector2(x, z), norte = -Z.
 ##
 ## get_map_data() devolve:
-##   {"bounds": Rect2,                      a cidade: um quadrado que vai até a mureta
+##   {"bounds": Rect2,                      a cidade: um quadrado até a rua do último quarteirão
 ##    "extent": Rect2,                      tudo o que o mapa grande mostra: a cidade e, se
 ##                                          houver, o bairro que mora fora dela (26.9)
 ##    "plaza":  Rect2,                      a praça
 ##    "areas":  [{"id", "name", "color", "neon", "games": int,
 ##                "rects": Array[Rect2],    quarteirões (com meia rua em volta)
-##                "zones": Array[Rect2],    o território todo: quarteirões e vagas (Fase 15.4)
-##                                          e a montanha atrás da mureta (15.9, fora de "bounds")
+##                "zones": Array[Rect2],    os quarteirões, a vila e a montanha atrás dela (15.9)
 ##                "gate": Vector2,          pórtico (Vector2.INF = sem)
 ##                "place": Dictionary}],    só do bairro que mora fora da grade (veja set_place);
 ##                                          vazio nos outros
@@ -79,14 +78,14 @@ func set_games(id: String, games: int) -> void:
 	_area(id)["games"] = games
 
 
-## Uma ZONA do bairro "id": um pedaço do território dele (quarteirão ou vaga;
-## na Fase 15.9, também a montanha). O clima e a névoa do bairro valem nas
+## Uma ZONA do bairro "id": um pedaço do chão dele (um quarteirão, a vila ou,
+## na Fase 15.9, a montanha). O clima e a névoa do bairro valem nas
 ## zonas. O título do bairro não: ele continua só nos quarteirões (area_id_at).
 func add_zone(id: String, cell: Vector2i) -> void:
 	add_zone_rect(id, block_rect(cell))
 
 
-## Uma zona com forma livre (a montanha da 15.9, atrás da mureta).
+## Uma zona com forma livre (a montanha da 15.9).
 func add_zone_rect(id: String, rect: Rect2) -> void:
 	(_area(id)["zones"] as Array[Rect2]).append(rect)
 

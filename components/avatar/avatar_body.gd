@@ -90,7 +90,7 @@ const REFLECTION_LAYER: int = 19
 ## Camadas do seu corpo que só a câmera do jogador enxerga (Fase 20.3): a do
 ## espelho e as das janelas (WindowView) não. Uma para fora de casa (o sol do
 ## mundo acende) e outra para dentro (o sol do mundo NÃO acende, para não
-## atravessar o telhado). A 18 já é das placas dos bairros (DistrictSign).
+## atravessar o telhado).
 const VIEW_LAYER: int = 17
 const INDOOR_VIEW_LAYER: int = 16
 ## Quanto (s) as mãos levam para abrir no chão e voltar: menos que a saída do gesto.

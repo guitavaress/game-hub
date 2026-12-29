@@ -131,7 +131,7 @@ func _check_account_only() -> void:
 		return
 	_check_places(city, away)
 	_check("o bairro da grade só com jogos na conta continua sem existir",
-			city._map.zone_rects(grid_ids[1]).is_empty() and city._sectors.size() == 2)
+			city._map.zone_rects(grid_ids[1]).is_empty() and city._district_ids.size() == 2)
 	_check("os do disco têm a porta deles na cidade", get_nodes_in_group("game_portal").size() == 11)
 	_check("o título diz o que dá para fazer (%s)" % _title(city), _title(city) == "jogos para instalar")
 	_check("a estação também (%s)" % _stations()[0].detail, _stations()[0].detail == "perto da praça · jogos para instalar")
@@ -156,7 +156,7 @@ func _check_places(city: Node, away: Array[SteamGame]) -> void:
 	for from: Vector3 in [Vector3(0.0, 0.0, 8.0), stations[0].get_exit_transform().origin]:
 		for portal: Node in doors:
 			var points: PackedVector3Array = guide.route_points(from, portal)
-			if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING) or points[-1] != portal.global_position:
+			if not RouteWalls.crosses_gate_once(points, plan) or points[-1] != portal.global_position:
 				wrong.append("%s: fora do portão ou da porta" % portal.get_parent().name)
 			wrong.append_array(RouteWalls.hits(root.world_3d, points))
 	_check("a rota chega a cada porta, da praça e da estação, sem bater em nada %s" % [wrong], wrong.is_empty())
@@ -202,7 +202,7 @@ func _check_nothing_installed() -> void:
 	fake.forget_residents()
 	var away := _make(0, 5, place_id)
 	var city := await _open_city([] as Array[SteamGame], away)
-	_check("a vila existe, e é o único bairro", _village() != null and city._sectors.keys() == [place_id])
+	_check("a vila existe, e é o único bairro", _village() != null and city._district_ids == [place_id])
 	if _village() == null:
 		await _close(city)
 		return
@@ -223,7 +223,7 @@ func _check_none() -> void:
 	fake.forget_residents()
 	var city := await _open_city(_make(100, 6, grid_ids[0]), _make(200, 4, grid_ids[1]))
 	_check("sem vila, sem montanha e sem estação", _village() == null and _stations().is_empty()
-			and get_nodes_in_group(&"mountain_trail").is_empty() and city._sectors.keys() == [grid_ids[0]])
+			and get_nodes_in_group(&"mountain_trail").is_empty() and city._district_ids == [grid_ids[0]])
 	await _close(city)
 
 

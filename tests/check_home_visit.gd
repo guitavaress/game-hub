@@ -301,7 +301,7 @@ func _check_dressing_room(guest_home: Node3D, guest: Variant) -> void:
 	root.add_child(player)
 	var mirror: Node3D = guest_home.get_furniture("espelho")
 	player.teleport_to(mirror.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 1.5)))
-	player.set_indoors(true, guest_home.outside_hidden_layers)
+	player.set_indoors(true)
 	for i in 10:
 		await process_frame
 	mirror.interact(player)
@@ -327,7 +327,7 @@ func _check_dance(host_home: Node3D, guest_home: Node3D, host: Variant, guest: V
 	var player: Node3D = load("res://player/player.tscn").instantiate()
 	root.add_child(player)
 	player.teleport_to(host_home.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 0.0)))
-	player.set_indoors(true, host_home.outside_hidden_layers)
+	player.set_indoors(true)
 	host_visit.pose_source = Callable()
 	var guest_gesture := [0]
 	guest_visit.pose_source = func() -> Dictionary:

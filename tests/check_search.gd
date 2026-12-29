@@ -368,7 +368,7 @@ func _check_village(city: Node, player: Node3D, guide: Node) -> void:
 			if not points[0].is_equal_approx(from[start]) or not points[-1].is_equal_approx(to[goal].origin):
 				lost.append(label)
 			if from[start].z > plan.gate.place.origin.z:
-				if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING):
+				if not RouteWalls.crosses_gate_once(points, plan):
 					wrong_gate.append(label)
 				if goal == "castelo" and RouteWalls.share_on_path(points, plan) < 0.98:
 					off_path.append(label)
@@ -394,7 +394,7 @@ func _check_village(city: Node, player: Node3D, guide: Node) -> void:
 				town += 1
 			for hit: String in RouteWalls.hits(root.world_3d, points.slice(0, town + 1)):
 				walls.append("%s: %s" % [label, hit])
-			if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING):
+			if not RouteWalls.crosses_gate_once(points, plan):
 				wrong_gate.append(label)
 			if Vector2(points[-1].x - portal.global_position.x, points[-1].z - portal.global_position.z).length() > 0.01:
 				lost.append(label)

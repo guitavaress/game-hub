@@ -12,6 +12,8 @@ const BODY_MIDDLE: float = 0.95
 const ENDS: float = 1.0
 ## O caminho certo passa pelo fio do VillagePlan; esta é a folga (m).
 const PATH_TOLERANCE: float = 1.0
+## O vão do portão da vila, entre as duas torres (m).
+const GATE_OPENING: float = 8.4
 
 
 ## Em que a rota bate, um texto por coisa (vazio = passa livre).
@@ -53,15 +55,18 @@ static func length(points: PackedVector3Array) -> float:
 	return total
 
 
-## A rota cruza a linha da mureta só pelo portão, e só uma vez?
-static func crosses_gate_once(points: PackedVector3Array, plan: VillagePlan, opening: float) -> bool:
+## A rota cruza a frente da vila só pelo portão, e só uma vez? (Ao lado dela é campo, 28.3.)
+static func crosses_gate_once(points: PackedVector3Array, plan: VillagePlan) -> bool:
 	var wall := plan.gate.place.origin.z
 	var crossings := 0
 	for i: int in points.size() - 1:
 		if (points[i].z < wall) != (points[i + 1].z < wall):
-			crossings += 1
 			var share := inverse_lerp(points[i].z, points[i + 1].z, wall)
-			if absf(lerpf(points[i].x, points[i + 1].x, share)) > opening / 2.0:
+			var aside := absf(lerpf(points[i].x, points[i + 1].x, share))
+			if aside > plan.area.end.x:
+				continue
+			crossings += 1
+			if aside > GATE_OPENING / 2.0:
 				return false
 	return crossings == 1
 

@@ -190,7 +190,7 @@ func _check_houses() -> void:
 	fake.forget_residents()
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
-	village.setup(place, 150.0, PLACE_ID, Profiles.district(PLACE_ID).biome, "alta")
+	village.setup(place, PLACE_ID, Profiles.district(PLACE_ID).biome, "alta")
 	# Até antes de as peças virarem desenho: sem janela, um MultiMesh não devolve os lugares.
 	while village._steps[0].get_method() != &"_build_batches":
 		village.build_next()

@@ -9,7 +9,7 @@ static func capture(city: Node) -> Dictionary:
 	for area: Dictionary in data["areas"]:
 		var id: String = area["id"]
 		var cells: Array = []
-		# 26.5: o bairro que mora fora da grade não tem quarteirão, pórtico nem letreiro.
+		# 26.5: o bairro que mora fora da grade não tem quarteirão, nem pórtico.
 		for cell: Vector2i in city._district_cells.get(id, []):
 			cells.append([cell.x, cell.y])
 		var stations: Array = []
@@ -17,8 +17,7 @@ static func capture(city: Node) -> Dictionary:
 			if city.is_ancestor_of(stop) and stop.order >= (index + 1) * 10 and stop.order < (index + 2) * 10:
 				stations.append({"name": stop.stop_name, "transform": pose(stop)})
 		districts[id] = {"blocks": cells, "games": area["games"],
-			"gate": _pose_of(city, "DistrictGate_" + id),
-			"sign": _pose_of(city, "DistrictSign_" + id), "stations": stations}
+			"gate": _pose_of(city, "DistrictGate_" + id), "stations": stations}
 		index += 1
 	var games: Dictionary = {}
 	# 26.8: a porta apagada (jogo da conta para instalar) não é um jogo da biblioteca: conta à parte.

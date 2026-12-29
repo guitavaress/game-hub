@@ -23,11 +23,10 @@ extends Node3D
 ##     um por linha, e não são refeitos.
 ##
 ## "Em casa": uma área cobre o interior. Quando o jogador entra nela, a casa
-## chama player.set_indoors(true, outside_hidden_layers); ao sair,
+## chama player.set_indoors(true); ao sair,
 ## set_indoors(false). Fase 23.5 (UM AMBIENTE SÓ): a câmera continua com o
 ## ambiente, a exposição automática e o alcance do mundo, dentro e fora; o
-## "dentro" só liga o HUD, o som, o eco, o braço, a oclusão e as camadas que o
-## mundo esconde de quem está em casa (as placas da cidade).
+## "dentro" só liga o HUD, o som, o eco, o braço e a oclusão.
 ##
 ## A LUZ DE DENTRO (Fase 23.5): tudo o que a casa desenha fica na camada de
 ## render INTERIOR_LAYER. O mundo tira essa camada do sol dele
@@ -289,17 +288,6 @@ var _shell_nodes: Array[Node] = []
 ## Cores escolhidas pelo usuário (transparente = a do tema).
 var _wall_override: Color = Color(0, 0, 0, 0)
 var _neon_override: Color = Color(0, 0, 0, 0)
-## As camadas de render que o MUNDO não quer que se veja de dentro de casa
-## (máscara de bits; na cidade, as placas dos bairros, que ficariam no meio da
-## vista da janela). Valem para a câmera de quem está em casa e para o retrato.
-## Quem põe é o mundo, antes de o jogador entrar.
-var outside_hidden_layers: int = 0:
-	set(value):
-		outside_hidden_layers = value
-		if _view_point != null:
-			_view_point.hidden_layers = value
-		for body in _players_inside():
-			body.call("set_indoors", true, value)
 var _front_door: FrontDoor
 ## A folha de correr da porta da rua (fica de tema em tema: só a aparência é
 ## da casca), o quanto ela está aberta (0 a 1) e o som dela.
@@ -716,7 +704,6 @@ func show_outside() -> void:
 	_outside_shown = true
 	_view_point = WindowViewPoint.new()
 	_view_point.name = "WindowViewPoint"
-	_view_point.hidden_layers = outside_hidden_layers
 	# No meio do vidro, virado para fora (o -Z da casa).
 	_view_point.position = window_center()
 	add_child(_view_point)
@@ -1741,25 +1728,13 @@ func _build_indoor_area() -> void:
 	add_child(area)
 	area.body_entered.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors"):
-			body.set_indoors(true, outside_hidden_layers))
+			body.set_indoors(true))
 	# A saída pergunta à sala, e não só ao evento (23.2): quando a casa muda de
 	# endereço (move_to) com o jogador dentro, a física (Jolt) avisa uma saída e,
 	# no quadro seguinte, uma entrada. Quem continua dentro da sala não saiu.
 	area.body_exited.connect(func(body: Node3D) -> void:
 		if body.has_method("set_indoors") and not holds(body.global_position):
 			body.set_indoors(false))
-
-
-## Os jogadores (grupo "player") que estão dentro da sala agora.
-func _players_inside() -> Array[Node3D]:
-	var inside: Array[Node3D] = []
-	if not is_inside_tree():
-		return inside
-	for node: Node in get_tree().get_nodes_in_group("player"):
-		var body := node as Node3D
-		if body != null and body.has_method("set_indoors") and holds(body.global_position):
-			inside.append(body)
-	return inside
 
 
 ## A visita: fica na origem da casa (as poses são relativas à sala).

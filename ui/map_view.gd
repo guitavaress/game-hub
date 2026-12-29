@@ -20,8 +20,8 @@ const LABEL_OUTLINE: Color = Color(0, 0, 0, 0.9)
 const BORDER_COLOR: Color = Color(1, 1, 1, 0.18)
 const PLAYER_COLOR: Color = Color("FFFFFF")
 const AREA_ALPHA: float = 0.85
-## As vagas do bairro (zonas sem prédio): a mesma cor, bem mais fraca.
-const VACANT_ALPHA: float = 0.34
+## O chão do bairro que mora fora da grade: a mesma cor, bem mais fraca.
+const PLACE_ALPHA: float = 0.34
 ## O bairro fora da grade (26.9): o caminho (a largura em metros, e o mínimo em
 ## pixels) e o ponto de cada casa (px, do meio à beirada). Ele é quadrado: o redondo é
 ## a estação do metrô, que tem a mesma cor.
@@ -262,14 +262,6 @@ func _draw() -> void:
 		labels.append({"text": "Praça", "center": plaza_px.get_center() + Vector2(0.0, plaza_px.size.y * 0.3)})
 	for area: Dictionary in _data["areas"]:
 		var color: Color = area["color"]
-		# Primeiro as vagas (a fatia inteira aparece, da praça até a borda).
-		var vacant_color := color
-		vacant_color.a = VACANT_ALPHA
-		var bounds: Rect2 = _data["bounds"]
-		for rect: Rect2 in area.get("zones", []):
-			# Só o que fica dentro da mureta (a montanha da 15.9 fica de fora).
-			if not (area["rects"] as Array).has(rect) and bounds.encloses(rect):
-				draw_rect(_pixel_rect(rect.grow(-gap / 2.0)), vacant_color)
 		color.a = AREA_ALPHA
 		var mean := Vector2.ZERO
 		for rect: Rect2 in area["rects"]:
@@ -345,7 +337,7 @@ func _draw() -> void:
 ## O bairro que mora fora da grade: o chão dele, o caminho, o castelo e um ponto por
 ## casa de jogo, cheio na acesa e vazado na apagada.
 func _draw_place(place: Dictionary, area: Dictionary) -> void:
-	draw_rect(_pixel_rect(place["area"]), Color(area["color"], VACANT_ALPHA))
+	draw_rect(_pixel_rect(place["area"]), Color(area["color"], PLACE_ALPHA))
 	var path := PackedVector2Array()
 	for point: Vector2 in place["path"]:
 		path.append(to_pixel(point))

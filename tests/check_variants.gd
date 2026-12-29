@@ -67,17 +67,6 @@ func _run() -> void:
 		city._on_windows_changed(0.0)
 		_check("e apagam de dia", top.get_shader_parameter("windows_on") < 0.01)
 
-	# Letreiros dos bairros não ficam dentro de prédios.
-	var inside := false
-	for child in city.get_children():
-		if child.name.begins_with("DistrictSign_"):
-			for b in buildings:
-				var local: Vector3 = b.to_local(child.global_position)
-				if absf(local.x) < b.size.x / 2.0 and absf(local.z) < b.size.z / 2.0 \
-						and local.y < b.variant.total_height() + 1.0:
-					inside = true
-	_check("nenhum letreiro dentro de prédio", not inside)
-
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit()
 

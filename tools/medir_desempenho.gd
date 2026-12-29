@@ -179,7 +179,7 @@ func _run() -> void:
 	# Trecho dentro de casa: gira no lugar, uma volta completa em ~3 s.
 	var home = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(true, home.outside_hidden_layers)
+	player.set_indoors(true)
 	for i in WARMUP_FRAMES:
 		await process_frame
 	var home_deltas: Array[float] = []
@@ -473,11 +473,7 @@ func _print_environment() -> void:
 		Engine.get_version_info().string])
 
 
-## Rua mais longe do mapa (a de fora, entre o último anel e a borda).
+## Rua mais longe do mapa (a de fora do último quarteirão).
 func _far_street(city: Node) -> float:
-	var half: float = city.get("_half_extent") if city.get("_half_extent") != null else 0.0
-	if half <= 0.0:
-		var games: int = root.get_node("SteamLibrary").get_installed_games().size()
-		half = CityLayout.half_extent(CityLayout.block_cells(maxi(1, int(ceil(games / 4.0)))))
-	var ring := roundi((half - CityLayout.BLOCK_SIZE / 2.0 - CityLayout.STREET_WIDTH) / CityLayout.BLOCK_PITCH)
-	return maxf(CityLayout.BLOCK_PITCH * (ring - 1) + CityLayout.BLOCK_PITCH / 2.0, CityLayout.BLOCK_PITCH / 2.0)
+	var bounds: Rect2 = city.get_node("CityMap").get_map_data()["bounds"]
+	return bounds.end.x - CityLayout.STREET_WIDTH / 2.0

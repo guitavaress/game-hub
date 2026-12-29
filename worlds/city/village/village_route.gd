@@ -50,9 +50,10 @@ func set_ways(trail: PackedVector3Array, cabin: PackedVector3Array) -> void:
 	_cabin = cabin
 
 
-## O ponto fica do portão para fora da cidade (a vila, a trilha ou a cabana)?
+## O ponto fica na vila ou depois dela (a trilha, a cabana)? O campo dos lados dela, onde
+## também há quarteirões, não conta (28.3).
 func holds(point: Vector3) -> bool:
-	return point.z < plan.gate.place.origin.z
+	return plan.area.has_point(Vector2(point.x, point.z)) or point.z < plan.trail_start.z
 
 
 ## O ponto fica no largo, entre as duas ruas dos lados dele?

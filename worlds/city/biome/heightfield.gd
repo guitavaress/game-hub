@@ -18,8 +18,8 @@ extends RefCounted
 ## própria trilha é ESCAVADA: perto dela, o chão vai para a altura da trilha;
 ## no mirante, para um disco plano.
 ##
-## A base da montanha fica 0,3 m abaixo do chão (some debaixo do chão escuro
-## do Outskirts, sem brigar pelo mesmo plano) e escurece até a cor dele.
+## Nas beiradas, a base dela fica 0,3 m abaixo do chão: some debaixo do campo (Field),
+## sem brigar pelo mesmo plano.
 
 ## Nomes dos campos que vêm do TerrainSpec (Fase 15.1). Os valores padrão
 ## abaixo são os do plano.
@@ -32,10 +32,8 @@ const NOISE_AMOUNT: float = 0.45
 const SINK: float = 0.3
 ## ...e sobe até a altura de verdade nesta faixa de altura (em metros).
 const SINK_BLEND: float = 1.0
-## Até esta altura, a base escurece até a cor do chão de fora.
-const FOOT_SHADE_HEIGHT: float = 4.0
 ## Na beirada da neve do pé (foot_snow), ela só afunda com menos peso que isto:
-## a cor chega ao cinza de fora antes, e a neve some sem um corte reto.
+## a neve do campo já chegou, e a emenda não aparece.
 const FOOT_SNOW_SINK: float = 0.35
 ## A cobertura que ela dá: o bastante para a malha existir, e pouco para virar
 ## encosta (a mata do bioma só nasce com mais: BackdropTerrain.SLOPE_MIN_COVER).
@@ -270,9 +268,7 @@ func height_at(p: Vector2) -> float:
 ## A NEVE DO PÉ (23.8.1): quanto o chão nevado da montanha cobre este ponto (0
 ## a 1): a cunha inteira, da mureta até perto do raio de fora, sumindo nos
 ## últimos RAMP_EDGE m das beiradas. Onde ele cobre, há malha até a mureta, e o
-## pé da montanha não afunda nem escurece. Antes, só a trilha escapava disso: a
-## faixa plana em frente à mureta ficava 25 cm embaixo do chão cinza de fora,
-## como um buraco ao lado do portão.
+## pé da montanha não afunda.
 func foot_snow(p: Vector2) -> float:
 	if _trail == null:
 		return 0.0
@@ -283,24 +279,22 @@ func foot_snow(p: Vector2) -> float:
 ## Tudo o que a malha precisa de um ponto:
 ##   x = a altura desenhada (com a base afundada 0,3 m);
 ##   y = quanto é trilha ou mirante (0 a 1);
-##   z = quanto escurece no pé da montanha (0 a 1);
-##   w = cobertura: 0 quer dizer que aqui não há montanha, rampa nem trilha.
-func sample(p: Vector2) -> Vector4:
+##   z = cobertura: 0 quer dizer que aqui não há montanha, rampa nem trilha.
+func sample(p: Vector2) -> Vector3:
 	var snow := foot_snow(p)
 	var sinks := 1.0 - smoothstep(0.0, FOOT_SNOW_SINK, snow)
 	if square_distance(p) <= 0.0:
 		# Dentro da cidade: não há malha; na linha da mureta, a trilha, a clareira
 		# (23.8) e a neve do pé (23.8.1) encostam em y = 0.
 		var path := carve_at(p).x
-		return Vector4(-SINK * (1.0 - maxf(path, clearing_weight(p))) * sinks, path, 0.0, 0.0)
+		return Vector3(-SINK * (1.0 - maxf(path, clearing_weight(p))) * sinks, path, 0.0)
 	var result := _evaluate(p)
 	var height := result.x
 	# Na trilha, na clareira (23.8) e na neve do pé (23.8.1), o chão fica na
-	# altura dele: sem afundar e sem escurecer como o resto do pé da montanha.
+	# altura dele, sem afundar.
 	var open := (1.0 - result.y) * (1.0 - clearing_weight(p) * (1.0 - result.y))
 	var sink := SINK * (1.0 - smoothstep(0.0, SINK_BLEND, height)) * open * sinks
-	var foot := (1.0 - smoothstep(0.0, FOOT_SHADE_HEIGHT, result.z)) * open * (1.0 - snow)
-	return Vector4(height - sink, result.y, foot, result.w)
+	return Vector3(height - sink, result.y, result.w)
 
 
 ## A altura sem escavar a trilha (a montanha com a rampa): o que fica dos

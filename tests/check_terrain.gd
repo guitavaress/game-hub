@@ -3,9 +3,8 @@ extends SceneTree
 ## cidade. Só contas: Heightfield, MountainTrail e TerrainMesh.
 
 const SHADER_PATH := "res://worlds/city/biome/terrain.gdshader"
-## A altura do chão cinza de fora (o Outskirts de skyline.gd). O nó de verdade é
-## conferido no check_mountain_trail, com a cidade montada.
-const OUTSKIRTS_Y: float = -0.05
+## A altura do campo em volta (Field), que passa por baixo da montanha.
+const FIELD_Y: float = -FieldPlan.SINK
 
 var failures := 0
 
@@ -56,30 +55,27 @@ func _run() -> void:
 
 
 ## O pé da montanha (23.8.1), 2 m para fora da mureta, na cunha toda. Com trilha,
-## ele é neve: não afunda, fica acima do chão cinza de fora e não escurece. Só
+## ele é neve: não afunda e fica acima do campo em volta. Só
 ## some afundando 0,3 m nas beiradas: a da cunha e a do raio de fora. A montanha
 ## sem trilha ("bare") não tem a neve do pé: a base dela afunda inteira.
 func _check_foot(field: Heightfield, bare: Heightfield) -> void:
 	var covered := 0
 	var sunk := 0
-	var grayest := 0.0
 	var bare_sinks := true
 	for i in 201:
 		var foot := _outside_wall(field, lerpf(-1.0, 1.0, i / 200.0))
 		var drawn := bare.sample(foot)
-		if not is_equal_approx(drawn.x, -Heightfield.SINK) or drawn.z < 0.999:
+		if not is_equal_approx(drawn.x, -Heightfield.SINK):
 			bare_sinks = false
 		# Pela geometria, e não por foot_snow: é ela que está em prova.
 		if field.edge_distance(foot) < Heightfield.RAMP_EDGE:
 			continue
 		covered += 1
 		var sample := field.sample(foot)
-		grayest = maxf(grayest, sample.z)
-		if sample.x < OUTSKIRTS_Y + 0.02 or absf(sample.x - field.height_at(foot)) > 0.001:
+		if sample.x < FIELD_Y + 0.01 or absf(sample.x - field.height_at(foot)) > 0.001:
 			sunk += 1
-	_check("com a neve do pé, a base não afunda e fica acima do chão de fora (%d de %d pontos afundados)" % [sunk, covered],
+	_check("com a neve do pé, a base não afunda e fica acima do campo (%d de %d pontos afundados)" % [sunk, covered],
 			covered > 0 and sunk == 0)
-	_check("com a neve do pé, a base não escurece (%.2f)" % grayest, grayest < 0.001)
 	var edges_sink := true
 	for side: float in [-1.0, 1.0]:
 		if absf(field.surface_at(_outside_wall(field, side)) + Heightfield.SINK) > 0.001:
@@ -90,7 +86,7 @@ func _check_foot(field: Heightfield, bare: Heightfield) -> void:
 		if absf(field.surface_at(rim) + Heightfield.SINK) > 0.01:
 			edges_sink = false
 	_check("nas beiradas (a da cunha e a de fora), a base afunda 0,3 m", edges_sink)
-	_check("na montanha sem trilha, a base afunda 0,3 m e escurece", bare.get_trail() == null and bare_sinks)
+	_check("na montanha sem trilha, a base afunda 0,3 m", bare.get_trail() == null and bare_sinks)
 
 
 ## O ponto 2 m para fora da mureta, na direção "t" da cunha (-1 a 1: as beiradas).
@@ -221,7 +217,7 @@ func _check_case(label: String, half: float, from_degrees: float, to_degrees: fl
 		if field.height_at(p) != 0.0:
 			zero_inside = false
 		var far := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(field.outer_radius, field.outer_radius + 60.0)
-		if field.height_at(far) != 0.0 or field.sample(far).w != 0.0:
+		if field.height_at(far) != 0.0 or field.sample(far).z != 0.0:
 			zero_outside = false
 	_check("altura 0 dentro do quadrado da cidade", zero_inside)
 	_check("altura 0 e sem malha depois de %.0f m" % field.outer_radius, zero_outside)
@@ -273,7 +269,7 @@ func _check_mesh(field: Heightfield, cell: float) -> void:
 			var covered := false
 			for k in [0, 1, 2, 5]:
 				var v := vertices[indices[t + k]]
-				if field.sample(Vector2(v.x, v.z)).w > 0.0:
+				if field.sample(Vector2(v.x, v.z)).z > 0.0:
 					covered = true
 			if not covered:
 				masked += 1
@@ -302,17 +298,10 @@ func _make_field(half: float, from_degrees: float, to_degrees: float, seed_value
 	return field
 
 
-## A trilha sai da célula de borda (anel de fora) mais perto do meio da cunha.
+## A trilha sai da borda, no meio da cunha.
 func _plan_trail(field: Heightfield) -> MountainTrail:
-	var ring := roundi((field.half - CityLayout.BLOCK_SIZE / 2.0 - CityLayout.STREET_WIDTH) / CityLayout.BLOCK_PITCH)
-	var border: Array[Vector2i] = []
-	for x in range(-ring, ring + 1):
-		for z in range(-ring, ring + 1):
-			var cell := Vector2i(x, z)
-			if maxi(absi(x), absi(z)) == ring and field.edge_distance(Vector2(cell) * CityLayout.BLOCK_PITCH) > 0.0:
-				border.append(cell)
-	var cell := MountainTrail.border_cell_nearest(border, field.wedge_center)
-	return MountainTrail.plan_from_cell(field, cell)
+	var out := Heightfield.direction_of(field.wedge_center)
+	return MountainTrail.plan(field, out * field.half, out)
 
 
 func _point_in_wedge(field: Heightfield, rng: RandomNumberGenerator) -> Vector2:

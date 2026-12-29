@@ -48,7 +48,7 @@ func _run() -> void:
 	var player: Node3D = city.get_node("Player")
 	(player.call("get_avatar") as Node3D).visible = false
 	player.call("teleport_to", home.call("get_spawn_transform"))
-	player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
+	player.call("set_indoors", true)
 	city.get_node("WeatherDirector").call("force", "limpo")
 	var frame := SubViewport.new()
 	frame.size = SIZE
@@ -60,7 +60,7 @@ func _run() -> void:
 	var camera := Camera3D.new()
 	camera.fov = player_camera.fov
 	camera.far = player_camera.far
-	camera.cull_mask = player_camera.cull_mask & ~int(home.get("outside_hidden_layers"))
+	camera.cull_mask = player_camera.cull_mask
 	frame.add_child(camera)
 	camera.make_current()
 	var day_night: Node = city.get("_day_night")

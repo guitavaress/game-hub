@@ -251,9 +251,9 @@ func _check_clear(city: Node3D) -> void:
 			if _rect_distance(footprint, _local(home, Vector3(p.x, 0.0, p.y))) < CABIN_GAP:
 				stops_near += 1
 	_check("as paradas da trilha longe da cabana (%d pontos perto)" % stops_near, stops_near == 0)
-	# A janela: a parede dela fica longe da linha da mureta (a grade fica baixa
-	# na vista), e olha a praça.
-	var half: float = city._map.get_map_data()["bounds"].size.x / 2.0
+	# A janela: a parede dela fica longe da mureta do fundo da vila, onde a montanha
+	# começa (a grade fica baixa na vista), e olha a praça.
+	var half: float = field.half
 	var nearest := INF
 	for x: float in [_home_script.WINDOW_LEFT, _home_script.WINDOW_RIGHT]:
 		var p: Vector3 = home.to_global(Vector3(x, 0.0, -_home_script.ROOM_SIZE.z / 2.0 - _home_script.WALL_THICKNESS))
