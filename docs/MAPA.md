@@ -172,6 +172,7 @@
 - `worlds/city/building_variant.gd` — O "jeito" de cada prédio da cidade, sorteado pelo App ID do jogo (o mesmo
 - `worlds/city/center/center_kit.gd` — AS PEÇAS DO CENTRO (Fase 28.2): a porta única para tudo o que a praça de pedra usa. As
 - `worlds/city/center/center_plan.gd` — A PLANTA DO CENTRO (Fase 28.1): só contas, nenhum nó. Entra o mundo (as cinco pontas do
+- `worlds/city/center/center_ways.gd` — POR ONDE SE ANDA NA ESTRELA (Fase 28.4): só contas, nenhum nó. Uma rede pequena de caminhos:
 - `worlds/city/center/field.gd` — O CAMPO (Fase 28.3): o chão entre a praça, os quarteirões e o fim do mundo. Um terreno
 - `worlds/city/center/field_plan.gd` — A PLANTA DO CAMPO (Fase 28.3): só contas, nenhum nó. Entram os quarteirões de cada
 - `worlds/city/city.gd` — Mundo 1: a cidade, gerada a partir da biblioteca Steam.

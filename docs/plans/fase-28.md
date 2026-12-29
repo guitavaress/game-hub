@@ -8,7 +8,7 @@
 - **A sua casa:** a torre do loft vira a torre do relógio, ao sul. Da janela se vê a vila inteira e o castelo.
 - **A cidade antiga:** cada bairro espera na ponta do lugar que vai trocá-lo. O asfalto em volta vira campo e mata, e os letreiros do céu somem.
 - **A vida:** 12 amigos nos bancos e na beira da fonte, um bando de pombos, um cachorro e dois robozinhos.
-- **Agora:** a planta do centro (28.1) está pronta. Os bairros já moram nas pontas da estrela (28.3), com a praça antiga ainda no meio. A 28.4 (a faixa de luz, o mapa e o metrô) está em andamento. As peças (28.2), os pombos (28.9), o cachorro (28.10) e os sons (28.12) têm o código pronto. As fotos, os filmes e as medidas esperam o PC ficar livre.
+- **Agora:** a planta do centro (28.1) está pronta. Os bairros já moram nas pontas da estrela (28.3), com a praça antiga ainda no meio. A faixa de luz, o mapa e o metrô seguem a estrela (28.4). A 28.5 (a praça de pedra) está em andamento. As peças (28.2), os pombos (28.9), o cachorro (28.10) e os sons (28.12) têm o código pronto. As fotos, os filmes e as medidas esperam o PC ficar livre.
 - **As fotos e os desenhos:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.
 - **Para testar:** o [checklist](#checklist-de-teste-manual-fim-da-fase), no fim.
 - **Decisões que esperam você:** nenhuma.
@@ -71,7 +71,7 @@
 - **As peças têm duas origens.** Parede, janela, porta, telhado e chaminé vêm do kit da vila, com tijolo, três cores de telha e a luz quente do chão. O que o kit não tem (arcada, os cinco arcos, fonte, banco, lampião, toldo, mesa, floreira e a boca do metrô) sai de `tools/blender/gerar_centro.py`. O CSG do protótipo não entra.
 - **As fachadas são cenário:** têm colisão, janela acesa e porta que não abre. Só funcionam a porta da torre e o metrô.
 - **A torre se separa da casa.** O prédio (`HomeTower`) existe sempre, no lugar que o `CenterPlan` diz, com o relógio. O elevador só trabalha quando o endereço da casa é a torre. Com a cabana, a porta fica fechada, com a plaquinha "A casa está na montanha", e a rota para casa vai até lá.
-- **O caminho é uma rede pequena,** e não mais uma grade só: a volta da praça, os cinco arcos, as ruas curtas e, da ponta para fora, as ruas dos quarteirões daquela ponta. O `CityRouteGuide` procura o menor caminho nela. De uma ponta à outra se passa sempre pelo centro.
+- **O caminho é uma rede pequena,** e não mais uma grade só: a volta da praça, os cinco arcos, as ruas curtas e, da ponta para fora, as ruas dos quarteirões daquela ponta. O `CityRouteGuide` procura o menor caminho nela. De uma ponta à outra se passa pelo centro. A exceção é a biblioteca grande em que duas pontas se encostam e dividem uma rua: aí a faixa usa essa rua, em vez de dar uma volta de mais de 100 m (decidido na 28.4).
 - **As paradas do centro (`CenterStops`) são outro `FriendPlace`:** 5 bancos de dois lugares, 4 lugares na beira da fonte e 2 cantos de dupla, para 12 amigos. Saem as `PlazaStops`. O `FriendCrowd` não muda.
 - **Os bichos moram em `components/critters/` e não conhecem o centro.** O lugar entrega os pontos, como nas tarefas dos robozinhos.
   - `PigeonFlock`: um lote só, com a pose por pombo no shader. Ciscam, andam e levantam voo quando alguém corre perto; voltam a um dos três pontos de pouso livres.
