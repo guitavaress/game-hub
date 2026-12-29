@@ -5,7 +5,7 @@ extends SceneTree
 ## quarteirão do seu bairro. Desde a 26.5, o RPG saiu da grade: ele continua com os mesmos
 ## jogos e uma estação, mas não tem quarteirão nem pórtico, e cada jogo dele fica na vila:
 ## numa casa ou, desde a 26.10, na estante do castelo (que não é uma casca).
-## Desde a 28.3, os quarteirões são os da estrela (SectorLayout.star), nas pontas do centro.
+## Desde a 28.3, os quarteirões são os da estrela (SectorLayout), nas pontas do centro.
 var failures: int = 0
 
 func _initialize() -> void:
@@ -100,34 +100,38 @@ func _compare_games(count: int, city: Node, actual: Dictionary, expected: Dictio
 	_check("%d jogos: cada prédio no lugar do próprio bairro" % count, in_district)
 
 
-## Os quarteirões montados são os da estrela, fora do chão guardado para a vila e a montanha
-## dela, e são eles as zonas do bairro no mapa.
+## Pergunta à cidade montada, sem refazer a conta dela: as portas de cada bairro estão nos
+## quarteirões dele, eles ficam na fatia da ponta dele, fora do chão guardado para a vila e a
+## montanha, e são eles as zonas do bairro no mapa.
 func _check_star(count: int, city: Node) -> void:
 	var map: Node = city.get_node("CityMap")
-	var areas: Array = map.get_map_data()["areas"]
-	var counts: Array[int] = []
-	var headings: Array[float] = []
+	var categories := root.get_node("GameCategories")
+	var door_cells: Dictionary[String, Dictionary] = {}
+	for portal: Node3D in get_nodes_in_group("game_portal"):
+		if city.is_ancestor_of(portal) and portal.app_id > 0:
+			var id: String = categories.get_category_id(portal.app_id)
+			if Profiles.district(id).place == null:
+				door_cells.get_or_add(id, {})[city._cell_of(portal.get_parent().global_position)] = true
 	var reserved: Array[Rect2] = []
-	for area: Dictionary in areas:
-		counts.append((city._district_cells.get(area["id"], []) as Array).size())
-		headings.append(Profiles.world().tip_of(area["id"]).heading)
-		var place := Profiles.district(area["id"]).place
-		if place != null:
-			reserved.append_array(SectorLayout.reserved_by(place))
-	var plan: Array[DistrictSector] = SectorLayout.star(counts, headings, reserved)
-	var same_blocks: bool = plan.size() == areas.size()
-	var zones_ok: bool = same_blocks
+	for profile: DistrictProfile in Profiles.districts():
+		if profile.place != null:
+			reserved.append_array(SectorLayout.reserved_by(profile.place))
+	var doors_ok: bool = door_cells.size() == city._district_cells.size() and not door_cells.is_empty()
+	var tips_ok: bool = true
+	var zones_ok: bool = true
 	var free_ok: bool = true
-	for i: int in mini(plan.size(), areas.size()):
-		var id: String = areas[i]["id"]
-		same_blocks = same_blocks and city._district_cells.get(id, []) == plan[i].blocks
-		for cell: Vector2i in plan[i].blocks:
+	for id: String in door_cells:
+		var cells: Array = city._district_cells.get(id, [])
+		doors_ok = doors_ok and cells.size() == door_cells[id].size() and cells.all(func(cell: Vector2i) -> bool: return door_cells[id].has(cell))
+		zones_ok = zones_ok and map.zone_rects(id).size() == cells.size()
+		for cell: Vector2i in door_cells[id]:
 			var ground: Rect2 = map.block_rect(cell).grow(-CityLayout.STREET_WIDTH / 2.0)
+			var aside := CityLayout.clockwise_angle(Vector2(cell)) - deg_to_rad(Profiles.world().tip_of(id).heading)
+			tips_ok = tips_ok and absf(rad_to_deg(wrapf(aside, -PI, PI))) < SectorLayout.STAR_HALF_SLICE
 			free_ok = free_ok and not reserved.any(func(rect: Rect2) -> bool: return rect.intersects(ground))
 			zones_ok = zones_ok and map.zone_rects(id).has(map.block_rect(cell))
-		if Profiles.district(id).place == null:
-			zones_ok = zones_ok and map.zone_rects(id).size() == plan[i].blocks.size()
-	_check("%d jogos: quarteirões = os da estrela" % count, same_blocks)
+	_check("%d jogos: as portas de cada bairro nos quarteirões dele" % count, doors_ok)
+	_check("%d jogos: e todos na ponta dele" % count, tips_ok)
 	_check("%d jogos: nenhum no chão da vila ou da montanha" % count, free_ok and not reserved.is_empty())
 	_check("%d jogos: os quarteirões de cada bairro são as zonas dele no mapa" % count, zones_ok)
 

@@ -10,8 +10,8 @@ extends Node3D
 ## a foto dele longe), com a tinta do perfil; o tipo "impostor" (só a foto,
 ## TreeImpostor, como os pinheiros até a 19.2) continua valendo.
 ##
-## Onde pode: só nas "regiões", o miolo de neve de cada quarteirão e de cada
-## vaga, onde não passa calçada nem rua. Cada família fica a
+## Onde pode: só nas "regiões", o miolo de neve de cada quarteirão,
+## onde não passa calçada nem rua. Cada família fica a
 ## walkable_clearance metros da beira da região (a calçada), dos pontos
 ## "keep_out" (as portas, cada uma com o seu raio livre) e das áreas
 ## "keep_out_areas" (a boca de cada estação do metrô). As distâncias contam da
@@ -91,7 +91,7 @@ func get_transforms(index: int) -> Array[Transform3D]:
 
 
 ## Monta as famílias do bioma que vão no bairro. "regions": o miolo de neve
-## dos quarteirões e vagas; "keep_out": pontos livres (x, z, raio);
+## dos quarteirões; "keep_out": pontos livres (x, z, raio);
 ## "keep_out_areas": retângulos livres (no chão).
 ## "amount" (15.14): quanto da densidade do perfil fica (GraphicsQuality.scatter_amount).
 func setup(category_id: String, biome: BiomeSpec, regions: Array[Rect2], keep_out: Array[Vector3],

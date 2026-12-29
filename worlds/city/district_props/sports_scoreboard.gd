@@ -140,7 +140,7 @@ func set_night(night: float) -> void:
 # --- Lugar -------------------------------------------------------------------
 
 ## Meio da rua ao lado do quarteirão, do lado da praça, na altura do meio do
-## quarteirão (a mesma conta do letreiro flutuante do bairro, na cidade).
+## quarteirão.
 func _street_spot() -> Vector3:
 	var reach := CityLayout.BLOCK_SIZE / 2.0 + CityLayout.STREET_WIDTH / 2.0
 	var toward_plaza := Vector3(0.0, 0.0, _toward_center(cell.y)) if cell.x == 0 \

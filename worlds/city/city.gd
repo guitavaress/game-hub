@@ -4,7 +4,7 @@ extends Node3D
 ## Cada jogo instalado vira um prédio (CityBuilding, com um GamePortal na
 ## porta). Os jogos são agrupados em BAIRROS pela categoria (GameCategories):
 ## cada bairro ocupa quarteirões inteiros, com o chão na cor dele, na ponta da
-## estrela onde ele mora (SectorLayout.star). Em volta de tudo fica o campo (Field).
+## estrela onde ele mora (SectorLayout.of_world). Em volta de tudo fica o campo (Field).
 ##
 ## Regra da arquitetura: o mundo só monta cenário e posiciona portais.
 ## Quem sabe quais jogos existem e de que categoria são são os sistemas
@@ -219,12 +219,7 @@ func _ready() -> void:
 	ScreenFade.splash.complete_stage("capas")
 
 	var districts := _group_into_districts(games)
-	# O chão dos lugares próprios e da montanha deles: nenhum quarteirão pisa nele.
-	var reserved: Array[Rect2] = []
-	for district in districts:
-		if _place_of(district["id"]) != null:
-			reserved.append_array(SectorLayout.reserved_by(_place_of(district["id"])))
-	await _build_districts(districts, games.size(), reserved)
+	await _build_districts(districts, games.size())
 	var village := await _build_village(districts)
 	await _build_metro(districts, village)
 	# A porta da casa vira um marco nos mapas (depois das estações: fica por
@@ -612,23 +607,20 @@ func _group_into_districts(games: Array[SteamGame]) -> Array[Dictionary]:
 # --- Bairros e prédios -------------------------------------------------------
 
 ## Monta todos os bairros. Cada um fica na ponta da estrela onde a categoria dele mora
-## (SectorLayout.star), fora do chão "reserved". O bairro com lugar próprio não tem
-## quarteirão: as portas dele ficam na vila (_build_village).
+## (SectorLayout.of_world). O bairro com lugar próprio não tem quarteirão: as portas dele
+## ficam na vila (_build_village).
 ## Na abertura, monta um quarteirão por quadro, para a barra de progresso andar.
-func _build_districts(districts: Array[Dictionary], total_games: int, reserved: Array[Rect2]) -> void:
+func _build_districts(districts: Array[Dictionary], total_games: int) -> void:
 	_district_levels = LibraryStats.district_levels(LibraryStats.compute()["districts"])
-	var counts: Array[int] = []
-	var headings: Array[float] = []
+	var needed: Dictionary[String, int] = {}
 	for district in districts:
 		var id: String = district["id"]
 		_district_ids.append(id)
-		headings.append(Profiles.world().tip_of(id).heading)
 		if _place_of(id) != null:
-			counts.append(0)
 			Village.prefetch(BiomeBuilder.biome_of(id))
 		else:
-			counts.append(ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK)))
-	var sectors: Array[DistrictSector] = SectorLayout.star(counts, headings, reserved)
+			needed[id] = ceili(district["games"].size() / float(CityLayout.LOTS_PER_BLOCK))
+	var sectors := SectorLayout.of_world(needed)
 	# Hero e logo de todos os jogos, em threads, na ordem em que os prédios
 	# vão ser montados: quando chegar a vez de cada prédio, a arte já está pronta.
 	var app_ids: Array[int] = []
@@ -642,8 +634,7 @@ func _build_districts(districts: Array[Dictionary], total_games: int, reserved: 
 	add_child(_map)
 
 	var built := 0
-	for district_index in districts.size():
-		var district: Dictionary = districts[district_index]
+	for district in districts:
 		if _place_of(district["id"]) != null:
 			# No mapa, o largo do portão é o quarteirão do bairro, e a vila entra depois
 			# (CityMap.set_place).
@@ -654,7 +645,7 @@ func _build_districts(districts: Array[Dictionary], total_games: int, reserved: 
 		var block_index: int = 0
 		# Cada quarteirão recebe até 4 jogos do bairro.
 		for first in range(0, district_games.size(), CityLayout.LOTS_PER_BLOCK):
-			var cell: Vector2i = sectors[district_index].blocks[block_index]
+			var cell: Vector2i = sectors[district["id"]].blocks[block_index]
 			var block_games := district_games.slice(first, first + CityLayout.LOTS_PER_BLOCK)
 			await _build_block(cell, district["id"], block_games)
 			_map.add_zone(district["id"], cell)
@@ -667,7 +658,7 @@ func _build_districts(districts: Array[Dictionary], total_games: int, reserved: 
 			_report_progress("Construindo bairros… %d de %d jogos" % [built, total_games],
 					lerpf(0.2, 0.9, float(built) / maxf(total_games, 1.0)))
 		await _keep_frame_light()
-	_build_gates()
+	_build_gates(sectors)
 	var cells: Array[Vector2i] = []
 	for id: String in _district_cells:
 		cells.append_array(_district_cells[id])
@@ -1007,22 +998,24 @@ func _add_metro_stop(stop_name: String, color: Color, order: int, detail: String
 
 ## Um pórtico por bairro, no primeiro quarteirão dele (o mais perto da praça). Vizinhos
 ## dividem a rua do meio: indo do meio da ponta para os lados, quem perde a rua de dentro
-## ainda acha livre a de fora, na mesma ponta.
-func _build_gates() -> void:
-	var ids: Array[String] = _district_cells.keys()
+## ainda acha livre a de fora, na mesma ponta. O bairro vazio também guarda a rua dele: o
+## primeiro jogo dele não muda o pórtico do vizinho (28.3.1).
+func _build_gates(sectors: Dictionary[String, DistrictSector]) -> void:
+	var ids: Array[String] = sectors.keys()
 	var aside := func(id: String) -> int:
-		var cell: Vector2i = _district_cells[id][0]
-		return mini(absi(cell.x), absi(cell.y))
+		return mini(absi(sectors[id].first.x), absi(sectors[id].first.y))
 	ids.sort_custom(func(a: String, b: String) -> bool:
 			return aside.call(a) < aside.call(b) or (aside.call(a) == aside.call(b) and a < b))
 	for id: String in ids:
-		_build_gate(_district_cells[id][0], id)
+		var spot := _take_gate_spot(sectors[id].first)
+		if _district_cells.has(id):
+			_build_gate(sectors[id].first, spot, id)
 
 
-## Pórtico do bairro: por cima da rua do quarteirão por onde se chega do centro, na ponta
-## mais perto dele, com o nome virado para quem vem. Quem mora a leste ou a oeste recebe
-## pela rua das portas; quem mora ao sul, pela rua do lado.
-func _build_gate(cell: Vector2i, category_id: String) -> void:
+## O lugar do pórtico: por cima da rua do quarteirão por onde se chega do centro, na ponta
+## mais perto dele. Quem mora a leste ou a oeste recebe pela rua das portas; quem mora ao
+## sul, pela rua do lado.
+func _take_gate_spot(cell: Vector2i) -> Vector2:
 	var center := CityLayout.block_center(cell)
 	var is_aside: bool = absi(cell.x) > absi(cell.y)
 	# Um pouco antes da quina, sobre a rua do quarteirão: os pilares não
@@ -1037,13 +1030,18 @@ func _build_gate(cell: Vector2i, category_id: String) -> void:
 	if _gate_spots.has(spot):
 		spot = middle - near + ahead * reach
 	_gate_spots[spot] = true
+	return spot
+
+
+## O pórtico do bairro, com o nome virado para quem vem do centro.
+func _build_gate(cell: Vector2i, spot: Vector2, category_id: String) -> void:
 	_map.set_gate(category_id, spot)
 	var gate := DistrictGate.new()
 	gate.name = "DistrictGate_%s" % category_id
 	gate.setup(GameCategories.get_category_name(category_id).to_upper(),
 			GameCategories.get_neon_color(category_id), CityLayout.STREET_WIDTH / 2.0 + 0.3)
 	gate.position = Vector3(spot.x, 0.0, spot.y)
-	gate.rotation.y = PI / 2.0 if is_aside else 0.0  # passa-se por baixo no eixo Z do pórtico
+	gate.rotation.y = PI / 2.0 if absi(cell.x) > absi(cell.y) else 0.0  # passa-se por baixo no eixo Z do pórtico
 	add_child(gate)
 
 

@@ -8,8 +8,7 @@ extends Node3D
 ## A altura é calculada para o topo passar do prédio mais alto que pode existir
 ## (BuildingVariant.max_total_height() + CLEARANCE): quem herda só desenha a
 ## forma, com essa altura, em _build(height) (a origem fica no telhado, o eixo Y
-## sobe). Só emissão: nenhuma luz nova. O letreiro do bairro fica acima do
-## get_top_y().
+## sobe). Só emissão: nenhuma luz nova.
 ##
 ## Âncora (Fase 15.10): com "anchor" preenchido (também ANTES de adicionar), o
 ## marco fica no chão, nesse ponto do mundo, e não num telhado: no mirante da

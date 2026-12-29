@@ -130,6 +130,7 @@ check_player_avatar 45
 check_portal_regression 8
 check_portal_shell 15
 check_portal_state 26
+check_primeiro_jogo 88
 check_profiles 4
 check_remote_avatar 50
 check_scale 8

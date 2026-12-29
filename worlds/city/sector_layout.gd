@@ -17,6 +17,36 @@ const STAR_FIRST_RING: int = 2
 const STAR_KEPT_BLOCKS: int = 8
 
 
+## A planta da cidade: os bairros do mundo que moram em quarteirões, por id. "needed" diz de
+## quantos quarteirões cada um precisa; quem não está nela está vazio.
+##
+## A conta olha SEMPRE todos os bairros e todos os lugares próprios dos perfis, com ou sem
+## jogo (28.3.1): se ela só visse os que existem, o primeiro jogo de um bairro levaria embora
+## as portas dos outros.
+static func of_world(needed: Dictionary[String, int]) -> Dictionary[String, DistrictSector]:
+	var counts: Array[int] = []
+	var headings: Array[float] = []
+	var reserved: Array[Rect2] = []
+	for profile: DistrictProfile in Profiles.districts():
+		headings.append(Profiles.world().tip_of(profile.id).heading)
+		if profile.place != null:
+			counts.append(0)
+			reserved.append_array(reserved_by(profile.place))
+		else:
+			counts.append(maxi(needed.get(profile.id, 0), 1))
+	var sectors: Array[DistrictSector] = star(counts, headings, reserved)
+	var result: Dictionary[String, DistrictSector] = {}
+	var ids: Array[String] = Profiles.district_ids()
+	for i: int in ids.size():
+		if counts[i] == 0:
+			continue
+		sectors[i].first = sectors[i].blocks[0]
+		if needed.get(ids[i], 0) == 0:
+			sectors[i].blocks.clear()
+		result[ids[i]] = sectors[i]
+	return result
+
+
 ## A PLANTA EM ESTRELA (28.1): um setor por entrada de "counts" (quarteirões por bairro),
 ## na mesma ordem. "headings" é o rumo da ponta de cada bairro (graus; TipSpec.heading):
 ## bairros do mesmo rumo dividem a mesma fatia. "reserved" é o chão (x, z) em que nenhum

@@ -90,8 +90,8 @@ static func weather_amount(level: String) -> float:
 ## As camadas da chuva (Fase 19.5) que cada qualidade liga:
 ##   riscos   quanto dos riscos que caem (a mesma conta do weather_amount);
 ##   respingo quanto dos respingos no chão perto do jogador (0 = desligado);
-##   chao     o asfalto fica mais liso e escuro e as poças crescem (quase
-##            de graça: só muda o material e as poças que já existem);
+##   chao     o asfalto fica mais liso e escuro (quase de graça: só muda o
+##            material);
 ##   som      o som da chuva;
 ##   ceu      o céu fecha (menos sol, mais névoa).
 ## Nenhuma camada acende luz nova.

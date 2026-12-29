@@ -81,8 +81,7 @@ func total_height() -> float:
 
 
 ## O prédio mais alto que pode existir: 7 andares, com recuo e caixa d'água.
-## Quem precisa ficar acima de todos os telhados (ex.: o letreiro do bairro)
-## usa isto.
+## Quem precisa ficar acima de todos os telhados (o marco do bairro) usa isto.
 static func max_total_height() -> float:
 	return GROUND_FLOOR_HEIGHT + (3 + FLOOR_WEIGHTS.size() - 1) * FLOOR_HEIGHT + TOP_MARGIN \
 			+ SETBACK_HEIGHT + ROOF_ITEMS_HEIGHT

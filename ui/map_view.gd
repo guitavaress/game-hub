@@ -287,7 +287,7 @@ func _draw() -> void:
 			labels.append({"text": String(area["name"]).split(" e ")[0], "center": _pixel_rect(label_rect).get_center()})
 	for landmark: Dictionary in _data["landmarks"]:
 		var at := to_pixel(landmark["pos"])
-		# A casa pode morar fora da mureta (23.2: a cabana no pé da trilha): o
+		# A casa pode morar fora do mapa (23.2: a cabana no pé da trilha): o
 		# marco dela fica na borda do mapa, como o jogador, e não some.
 		if landmark["kind"] == "home":
 			at = _clamp_to_view(at)

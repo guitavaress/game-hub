@@ -96,7 +96,7 @@ const RAIN_SOUND: String = "res://assets/generated/rain_loop.wav"
 const WIND_SOUND: String = "res://assets/generated/wind_loop.wav"
 
 ## Onde vale (x, z em metros, no mundo): as zonas do bairro no CityMap
-## (quarteirões e vagas, cada uma com meia rua em volta). Vazio = em todo
+## (os quarteirões, cada um com meia rua em volta). Vazio = em todo
 ## lugar (a chuva da cidade), menos o que estiver em "exclude".
 var areas: Array[Rect2] = []
 ## Onde NÃO vale (as zonas dos bairros que mostram o tempo do jeito deles).

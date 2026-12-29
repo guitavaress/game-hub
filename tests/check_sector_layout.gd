@@ -53,10 +53,10 @@ func _check_star() -> void:
 	for games: int in [0, 1, 10, 200, 400]:
 		for split: Array[int] in _splits(games, homes, headings, rng):
 			cases += 1
-			var plan := SectorLayout.star(split, headings, reserved)
+			var plan := _star(split)
 			for problem: String in _star_problems(plan, split, headings, village, place, center):
 				problems[problem] = "%d jogos, %s" % [games, split]
-			if not _same_plan(plan, SectorLayout.star(split, headings, reserved)):
+			if not _same_plan(plan, _star(split)):
 				problems["a mesma entrada deu outra planta"] = str(split)
 			for sector: DistrictSector in plan:
 				for cell: Vector2i in sector.blocks:
@@ -65,7 +65,7 @@ func _check_star() -> void:
 			for grown: int in homes:
 				var more := split.duplicate()
 				more[grown] += 1
-				var after := SectorLayout.star(more, headings, reserved)
+				var after := _star(more)
 				for i: int in homes:
 					var kept: bool = after[i].blocks.slice(0, split[i]) == plan[i].blocks
 					if headings[i] != headings[grown]:
@@ -85,7 +85,21 @@ func _check_star() -> void:
 	var fake := _fake_200_counts(Profiles.district_ids())
 	for i: int in fake.size():
 		fake[i] = fake[i] if i in homes else 0
-	_print_map("a estrela com os 200 falsos (norte em cima)", SectorLayout.star(fake, headings, reserved), Profiles.district_ids(), fake)
+	_print_map("a estrela com os 200 falsos (norte em cima)", _star(fake), Profiles.district_ids(), fake)
+
+
+## A planta que a cidade usa, na ordem dos bairros do mundo (vazia para o que mora fora dela).
+func _star(counts: Array[int]) -> Array[DistrictSector]:
+	var needed: Dictionary[String, int] = {}
+	var ids: Array[String] = Profiles.district_ids()
+	for i: int in ids.size():
+		if counts[i] > 0:
+			needed[ids[i]] = counts[i]
+	var plan := SectorLayout.of_world(needed)
+	var result: Array[DistrictSector] = []
+	for id: String in ids:
+		result.append(plan.get(id, DistrictSector.new()))
+	return result
 
 
 ## O que está errado numa planta em estrela, medido pelo chão de cada quarteirão.
