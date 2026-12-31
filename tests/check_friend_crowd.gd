@@ -242,14 +242,14 @@ func _closest() -> float:
 # --- Quantos e onde ------------------------------------------------------------------------------
 
 func _check_counts() -> void:
-	for count: int in [0, 1, 17, 40, 64]:
+	for count: int in [0, 1, 12, 17, 40, 64]:
 		await _check_count(count, "alta")
 
 
 func _check_other_qualities() -> void:
 	for quality: String in ["media", "leve"]:
 		app.set_quality(quality)
-		for count: int in [17, 64]:
+		for count: int in [0, 1, 12, 17, 40, 64]:
 			await _check_count(count, quality)
 	app.set_quality("alta")
 
@@ -326,14 +326,14 @@ func _is_right(friends: Array[SteamFriend]) -> bool:
 		elif place == "vila":
 			fine = fine and village != null
 	if village != null:
-		# Só transborda para a vila quem não coube na praça.
+		# Só transborda para a vila quem não coube no centro (limite 12).
 		var strangers := 0
 		for friend: SteamFriend in friends:
 			if _place_of(friend.steam_id) == "vila" and friend.status == SteamFriend.Status.ONLINE \
 					and not recents.played_category(friend.steam_id, PLACE_ID):
 				strangers += 1
-		return fine and plaza <= 8 and spare == 0 and (strangers == 0 or plaza >= 7)
-	return fine and plaza <= 8 and (spare == 0 or plaza >= 7)
+		return fine and plaza <= 12 and spare == 0 and (strangers == 0 or plaza == 12)
+	return fine and plaza <= 12 and (spare == 0 or plaza == 12)
 
 
 ## Quem não tem o chão a 1 cm dos pés (sentado, os pés do lugar também ficam no chão). Quem ANDA sobe
@@ -343,9 +343,12 @@ func _off_ground() -> Array[String]:
 	var wrong: Array[String] = []
 	for npc: Node3D in _all_bodies():
 		var at := npc.global_position
-		var low := _floor_under(npc, at)
+		var person: RefCounted = crowd._people[npc.friend.steam_id]
+		# Sentado (no banco ou na beira da fonte), o corpo recua SIT_BACK e os pés ficam à frente.
+		var feet := npc.global_transform * Vector3(0.0, 0.0, AvatarRest.SIT_BACK * person.walker.seated)
+		var low := _floor_under(npc, feet)
 		var high := low
-		if crowd._people[npc.friend.steam_id].walker.act == crowd._steps.Act.WALKING and low != -INF:
+		if person.walker.act == crowd._steps.Act.WALKING and low != -INF:
 			for i: int in 16:
 				var side := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * (0.2 if i < 8 else 0.4)
 				var near := _floor_under(npc, at + side)
@@ -505,10 +508,11 @@ func _check_paths() -> void:
 
 
 ## Um ausente sem banco, em pé: ele olha para você, você vai embora, e ele volta para a frente dele.
+## No centro cabem 12 sentados (10 bancos + 4 fonte, limite 12) e na vila 12: com 25, sobra 1 em pé.
 func _check_no_bench() -> void:
 	print("\n== o ausente sem banco ==")
 	var friends: Array[SteamFriend] = []
-	for i: int in 13:
+	for i: int in 25:
 		friends.append(_friend(i, 0, SteamFriend.Status.AWAY))
 	service._set_friends(friends)
 	await _settle()
@@ -663,6 +667,32 @@ func _check_pair() -> void:
 	var second: bool = crowd._invite(none, 12)
 	_check("com uma dupla chamada, outros dois ao lado de outra parada não são", first and two.size() == 2 and not second and crowd._pair == two)
 
+	print("\n== a dupla no centro ==")
+	crowd._end_pair()
+	recents._recent.clear()
+	var center_friends: Array[SteamFriend] = []
+	for i: int in 6:
+		center_friends.append(_friend(i))
+	service._set_friends(center_friends)
+	await _settle()
+	_check("os seis estão no centro", center_friends.all(func(f: SteamFriend) -> bool: return _place_of(f.steam_id) == "praça"))
+	if await _start_pair():
+		var center_pair: Array = crowd._pair.duplicate()
+		var center_bodies: Array = center_pair.map(func(person: RefCounted) -> Node3D: return person.npc)
+		var gap: float = (center_bodies[1].global_position - center_bodies[0].global_position).length()
+		_check("uma dupla se formou no centro, num canto de dupla, a %.2f m" % gap,
+				center_pair.size() == 2 and crowd._pair_stop.kind == FriendPlace.Kind.PAIR
+				and city.get_friend_places()[0].holds(crowd._pair_stop.place.origin)
+				and gap > 0.9 and gap < 1.4
+				and _facing(center_bodies[0], center_bodies[1]) > 0.95 and _facing(center_bodies[1], center_bodies[0]) > 0.95)
+	else:
+		_check("uma dupla se formou no centro", false)
+	service._set_friends(friends)
+	for i: int in 6:
+		_played_rpg(i)
+	recents.changed.emit()
+	await _settle()
+
 	print("\n== os passos ==")
 	crowd._end_pair()
 	crowd._chat_in = INF
@@ -721,11 +751,15 @@ func _check_pair() -> void:
 
 
 func _put_near_another_pair_stop(people: Array) -> void:
+	var place: FriendPlace = people[0].answer.place
 	var free: Array = crowd._berths.filter(func(berth: RefCounted) -> bool:
-			return berth.stop.kind == FriendPlace.Kind.PAIR and berth.stop != crowd._pair_stop)
+			return berth.place == place and berth.stop.kind == FriendPlace.Kind.PAIR and berth.stop != crowd._pair_stop)
 	var spot: Vector3 = free[0].stop.place.origin
 	var near: Array = crowd._berths.filter(func(berth: RefCounted) -> bool:
-			return berth.place == free[0].place and berth.stop.kind == FriendPlace.Kind.STAND)
+			return berth.place == place and berth.stop.kind == FriendPlace.Kind.STAND)
+	if near.is_empty():
+		near = crowd._berths.filter(func(berth: RefCounted) -> bool:
+				return berth.place == place and berth.stop.kind != FriendPlace.Kind.PAIR)
 	near.sort_custom(func(a: RefCounted, b: RefCounted) -> bool:
 			return a.entry().distance_to(spot) < b.entry().distance_to(spot))
 	for person: RefCounted in people:
@@ -839,16 +873,27 @@ func _check_door_rows() -> void:
 	_check_far_spares()
 
 
-## Do 51º amigo da praça em diante, o ponto de sobra ainda está no chão.
+## Do 51º amigo da praça em diante, o ponto de sobra ainda está no chão e não tapa arco,
+## porta, banco, parada nem a vista da vila.
 func _check_far_spares() -> void:
 	var wrong := 0
+	var blocked := 0
+	var plan: CenterPlan = city.get_node("Center").get_plan()
+	var center_place: FriendPlace = city.get_friend_places()[0]
 	for i: int in 56:
 		var spot: Transform3D = city._plaza_spare_spot(i)
 		var query := PhysicsRayQueryParameters3D.create(spot.origin + Vector3.UP * 0.25, spot.origin + Vector3.DOWN * 0.6, FEET)
 		var hit := root.world_3d.direct_space_state.intersect_ray(query)
 		if hit.is_empty() or absf(hit["position"].y - spot.origin.y) > 0.011:
 			wrong += 1
-	_check("os 56 pontos de sobra da praça estão no chão (%d fora)" % wrong, wrong == 0)
+		if plan.is_on_path(spot.origin, FriendPlace.BODY - 0.01) or plan.piece_at(spot.origin, FriendPlace.BODY - 0.01) != null:
+			blocked += 1
+		for stop: FriendPlace.Stop in center_place.stops:
+			for entry: Vector3 in stop.entries:
+				if Vector2(spot.origin.x - entry.x, spot.origin.z - entry.z).length() < 1.0:
+					blocked += 1
+	_check("os 56 pontos de sobra do centro estão no chão (%d fora) e fora de arcos, bancos, paradas e vista (%d)" % [wrong, blocked],
+			wrong == 0 and blocked == 0)
 
 
 # --- Você no lugar dele -------------------------------------------------------------------------------------

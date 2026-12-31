@@ -63,7 +63,7 @@ func _run() -> void:
 		if part[0] in only:
 			(part[1] as Callable).call()
 	if "praca" in only:
-		await _bring_friends(8, false)
+		await _bring_friends(12, false)
 		var vanished := 0
 		for seed_number: int in range(51, 63):
 			vanished += _stroll(30.0, seed_number, false, true)
@@ -147,12 +147,17 @@ func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = fals
 	if not you_walk:
 		you = road.length * 0.45
 	player.global_position = road.at(you, 1.0).origin
+	var along := place.reach.x + fposmod(seed_number * 5.0, place.reach.y - place.reach.x)
 	if in_plaza:
-		player.global_position = place.path.sample_baked(place.reach.x + fposmod(seed_number * 5.0, place.reach.y - place.reach.x)) * Vector3(1, 0, 1)
+		player.global_position = place.path.sample_baked(along) * Vector3(1, 0, 1)
 	# Ninguém surge em cima de ninguém: se há um amigo ali, você fica um pouco adiante.
 	while _bodies(false).any(func(body: Array) -> bool: return _flat(body[1], player.global_position) < 1.0):
-		you += 0.5
-		player.global_position = road.at(you, 1.0).origin
+		if in_plaza:
+			along = place.reach.x + fposmod(along - place.reach.x + 0.5, place.reach.y - place.reach.x)
+			player.global_position = place.path.sample_baked(along) * Vector3(1, 0, 1)
+		else:
+			you += 0.5
+			player.global_position = road.at(you, 1.0).origin
 	# As casas perto de você: de longe, a equipe não vem.
 	var houses: Array = village._houses.filter(func(house: Node3D) -> bool: return house.game != null)
 	houses.sort_custom(func(a: Node3D, b: Node3D) -> bool:

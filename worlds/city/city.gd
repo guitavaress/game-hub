@@ -73,14 +73,15 @@ const WEATHER_NAMES: Dictionary = {"limpo": "limpo", "nublado": "nublado",
 ## quanto à frente da entrada do saguão da torre se chega (m).
 const TOWER_ARRIVAL_AHEAD: float = 2.0
 ## Os amigos que não cabem em lugar nenhum ficam em pé na praça, em círculos por fora da volta de
-## quem passeia (PlazaStops), longe dos caminhos e do que está de pé: o raio do primeiro, quantos
-## círculos, e o passo entre eles e neles (m).
+## quem passeia (CenterStops), longe dos caminhos, das paradas e do que está de pé: o raio do
+## primeiro, quantos círculos, e o passo entre eles e neles (m).
 const PLAZA_SPARE_RADIUS: float = 8.2
 const PLAZA_SPARE_RINGS: int = 4
 const PLAZA_SPARE_STEP: Vector2 = Vector2(2.0, 1.8)
 ## Distância mínima entre o meio de um amigo da praça e um trecho reservado
-## (a calçada da estação Central, onde quem sai de casa aparece).
+## (a calçada da estação Central, onde quem sai de casa aparece), e até uma parada.
 const PLAZA_FRIEND_CLEARANCE: float = 2.0
+const PLAZA_STOP_CLEARANCE: float = 1.2
 
 ## Céus HDRI (Poly Haven, CC0) misturados pelo relógio (sky_blend.gdshader).
 const SKY_SHADER: Shader = preload("res://worlds/city/sky_blend.gdshader")
@@ -118,8 +119,10 @@ var _home_fading: bool = false
 var _ambience_bed: AudioStreamPlayer
 ## O dono dos corpos dos amigos (27.5), criado com a cidade pronta.
 var _friend_crowd: FriendCrowd
-## Por onde os amigos passeiam (27.4): a praça e os lugares próprios dos bairros.
-var _friend_places: Array[FriendPlace] = [PlazaStops.publish()]
+## O nó do centro de pedra (28.5), para saber quais arcos estão abertos.
+var _center_node: Center
+## Por onde os amigos passeiam (27.4/28.8): o centro e os lugares próprios dos bairros.
+var _friend_places: Array[FriendPlace] = []
 ## Trechos da praça onde nenhum amigo pode ficar, cada um [de, até]: a calçada
 ## da estação Central (da boca até a saída) e, com a torre da casa, as faces e
 ## o meio do núcleo dela (23.4) e a entrada.
@@ -187,6 +190,7 @@ var _lights_queue: Array[int] = []
 
 
 func _ready() -> void:
+	_friend_places = [CenterStops.publish(_center, _is_tip_open, GameCategories.get_category_id)]
 	_build_environment()
 	_build_home()
 	_home.set_night(_day_night.get_night())  # a janela da casa já nasce na hora certa
@@ -1626,11 +1630,16 @@ func get_home_tower() -> HomeTower:
 func _build_center() -> void:
 	var center := Center.new()
 	add_child(center)
+	_center_node = center
 	center.setup(_center, AppConfig.get_quality())
 	while center.build_next():
 		await _keep_frame_light()
 	_streets.set_open_tips(center.open_tips())
 	center.exit_changed.connect(_streets.set_exit_open)
+
+
+func _is_tip_open(tip_id: String) -> bool:
+	return _center_node != null and _center_node.is_open(tip_id)
 
 
 # --- Amigos na praça ---------------------------------------------------------
@@ -1666,6 +1675,14 @@ func _is_plaza_reserved(spot: Vector3) -> bool:
 		return true
 	if _center.is_on_path(spot, FriendPlace.BODY) or _center.piece_at(spot, FriendPlace.BODY) != null:
 		return true
+	if not _friend_places.is_empty():
+		for stop: FriendPlace.Stop in _friend_places[0].stops:
+			for entry: Vector3 in stop.entries:
+				if FriendPlace._flat(spot, entry) < PLAZA_STOP_CLEARANCE:
+					return true
+			for seat: Transform3D in stop.spots:
+				if FriendPlace._flat(spot, seat.origin) < PLAZA_STOP_CLEARANCE:
+					return true
 	for reserved in _plaza_reserved:
 		var from := Vector2(reserved[0].x, reserved[0].z)
 		var to := Vector2(reserved[1].x, reserved[1].z)
