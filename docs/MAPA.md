@@ -170,7 +170,14 @@
 - `worlds/city/biome/trail_models.gd` — Os modelos da trilha feitos no Blender (Fase 17.7.1): a fogueira, o
 - `worlds/city/biome/trail_props.gd` — Peças da trilha da montanha (Fase 17.7), sem nó: pedras irregulares prontas
 - `worlds/city/building_variant.gd` — O "jeito" de cada prédio da cidade, sorteado pelo App ID do jogo (o mesmo
+- `worlds/city/center/center.gd` — O CENTRO DE PEDRA (Fase 28.5): a praça redonda com a fonte, as onze fachadas, os cinco arcos e
+- `worlds/city/center/center_arch.gd` — OS CINCO ARCOS do centro (Fase 28.5) e o que há atrás de cada um. O arco é sempre o mesmo e
+- `worlds/city/center/center_floor.gd` — O PISO DE PEDRA do centro (Fase 28.5): o círculo da praça e a faixa de cada rua curta. O
+- `worlds/city/center/center_fountain.gd` — A FONTE da praça (Fase 28.5): a pedra é do CenterKit; aqui ficam a água, a luz e o que é
+- `worlds/city/center/center_house.gd` — UMA CASA DE PEDRA, TIJOLO OU REBOCO do centro (Fase 28.5): as 11 fachadas da praça e as casas
 - `worlds/city/center/center_kit.gd` — AS PEÇAS DO CENTRO (Fase 28.2): a porta única para tudo o que a praça de pedra usa. As
+- `worlds/city/center/center_masonry.gd` — AS PEDRAS EMPILHADAS do centro (Fase 28.5): o canteiro redondo das árvores e o muro baixo das
+- `worlds/city/center/center_part.gd` — UM PEDAÇO DO CENTRO (Fase 28.5): a praça, a rua curta de uma ponta ou o jardim atrás de um arco
 - `worlds/city/center/center_plan.gd` — A PLANTA DO CENTRO (Fase 28.1): só contas, nenhum nó. Entra o mundo (as cinco pontas do
 - `worlds/city/center/center_ways.gd` — POR ONDE SE ANDA NA ESTRELA (Fase 28.4): só contas, nenhum nó. Uma rede pequena de caminhos:
 - `worlds/city/center/field.gd` — O CAMPO (Fase 28.3): o chão entre a praça, os quarteirões e o fim do mundo. Um terreno
@@ -211,7 +218,7 @@
 - `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
 - `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.
-- `worlds/city/plaza_stops.gd` — AS PARADAS DA PRAÇA (Fase 27.4): oito, em volta do chafariz e da torre do relógio, viradas para
+- `worlds/city/plaza_stops.gd` — AS PARADAS DA PRAÇA (Fase 27.4): oito, em volta da fonte, viradas para ela. Só contas, nenhum
 - `worlds/city/sector_layout.gd` — Planta dos bairros em ESTRELA (Fase 28.1; em uso desde a 28.3): cada bairro espera na
 - `worlds/city/street_light.gd` — Poste de rua moderno, feito por código: haste fina de metal escuro, braço
 - `worlds/city/street_sign.gd` — Placa de rua presa num poste de esquina: nome curto do bairro em branco
