@@ -95,6 +95,7 @@ func _check_district_landmarks() -> void:
 		_check("%s: o topo (%.1f m) passa do prédio mais alto possível (%.1f m)" % [id, top, variant_class.max_total_height()],
 				top > variant_class.max_total_height())
 	_check("todos os bairros, menos a Simulação, têm marco (%d)" % expected, expected == ids.size() - 1 and found == expected)
+	_check_old_districts_warm_light(city)
 	city.queue_free()
 	await process_frame
 
@@ -276,8 +277,129 @@ func _check_anchored_bases() -> void:
 		var solid: StaticBody3D = landmark.get_node_or_null("Solid")
 		_check("%s: base %s e colisão" % [district.id, base.size],
 				landmark.is_anchored() and base.has_area() and base.get_area() >= 0.25 and solid != null)
+		_check("%s: emissão toda em luz quente e zero Light3D (28.7)" % district.id,
+				_landmark_is_warm_and_lightless(landmark))
 	holder.queue_free()
 	await process_frame
+	_check_no_category_match()
+
+
+## Fase 28.7: nos bairros antigos, os marcos brilham todos em luz quente (sem criar luz),
+## os prédios têm mais janelas acesas mantendo a cor do bairro na fachada/placa, os pórticos
+## e a porta usam luz quente sem sombra, e na Leve nenhuma luz nova fica acesa.
+func _check_old_districts_warm_light(city: Node) -> void:
+	print("== luz quente nos bairros antigos e sem luz extra na Leve (28.7) ==")
+	var categories := root.get_node("GameCategories")
+	var buildings: Array[Node] = []
+	var district_colors: Dictionary[Color, bool] = {}
+	var windows_ok := true
+	var facade_color_ok := true
+	for child: Node in city.get_children():
+		if child.name.begins_with("Building_") and "_walls_material" in child:
+			buildings.append(child)
+			var walls: ShaderMaterial = child._walls_material
+			var lit_frac := float(walls.get_shader_parameter("lit_fraction"))
+			var win_energy := float(walls.get_shader_parameter("window_energy"))
+			windows_ok = windows_ok and lit_frac >= 0.55 and win_energy >= 1.0
+			if child.variant.top_walls_material != null:
+				windows_ok = windows_ok and is_equal_approx(float(child.variant.top_walls_material.get_shader_parameter("lit_fraction")), lit_frac)
+			var expected_neon: Color = categories.get_neon_color(child.category_id)
+			var wall_neon: Color = walls.get_shader_parameter("neon_color")
+			facade_color_ok = facade_color_ok and wall_neon.is_equal_approx(expected_neon)
+			district_colors[wall_neon] = true
+	_check("prédios antigos com mais janelas acesas (>= 55%%, %d prédios)" % buildings.size(),
+			buildings.size() >= 20 and windows_ok)
+	_check("a cor do bairro continua na fachada dos prédios (%d cores distintas)" % district_colors.size(),
+			facade_color_ok and district_colors.size() >= 5)
+
+	var sign_colors: Dictionary[Color, bool] = {}
+	for child: Node in city.get_children():
+		if child.get_script() != null and child.get_script().get_global_name() == "StreetSign":
+			for mesh_node: Node in child.find_children("*", "MeshInstance3D", true, false):
+				var mat := (mesh_node as MeshInstance3D).material_override as StandardMaterial3D
+				if mat != null and mat.emission_enabled:
+					sign_colors[mat.emission] = true
+	_check("placas de rua mantêm as cores dos bairros (%d cores)" % sign_colors.size(), sign_colors.size() >= 5)
+
+	var landmarks_ok := true
+	var landmark_count := 0
+	for child: Node in city.get_children():
+		if child.name.begins_with("DistrictLandmark_"):
+			landmark_count += 1
+			landmarks_ok = landmarks_ok and _landmark_is_warm_and_lightless(child)
+	_check("todos os %d marcos montados na cidade usam luz quente e zero Light3D" % landmark_count,
+			landmark_count >= 5 and landmarks_ok)
+
+	var gates: Array[Node] = city.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("DistrictGate_"))
+	var central: Node = city.get_node_or_null("Metro_0")
+	var door_lights: Array = city.find_children("*", "DoorLight", true, false)
+	var app := root.get_node("AppConfig")
+	var backup := FileAccess.get_file_as_string("user://config.cfg")
+	var old_quality: String = app.get_quality()
+	var old_night: float = city._day_night.get_night()
+	app.set_quality("alta")
+	city._on_night_changed(1.0)
+	var new_lights: Array[OmniLight3D] = []
+	for gate: Node in gates:
+		var gl: OmniLight3D = gate.get_node_or_null("GateLight")
+		if gl != null:
+			new_lights.append(gl)
+	if central != null:
+		for ml: Node in central.find_children("*", "OmniLight3D", false, false):
+			new_lights.append(ml as OmniLight3D)
+	_check("à noite na Alta, luzes novas (Central + %d pórticos) acendem quentes e sem sombra" % gates.size(),
+			new_lights.size() == gates.size() + 2
+			and new_lights.all(func(l: OmniLight3D) -> bool: return l.visible and not l.shadow_enabled and _is_warm(l.light_color))
+			and door_lights.size() == 1 and not (door_lights[0] as Light3D).shadow_enabled)
+	app.set_quality("leve")
+	_check("na Leve, nenhuma luz nova da Central ou dos pórticos fica acesa",
+			new_lights.all(func(l: OmniLight3D) -> bool: return not l.visible))
+	app.set_quality("alta")
+	_check("voltando à Alta, reacendem na hora sem sombra",
+			new_lights.all(func(l: OmniLight3D) -> bool: return l.visible and not l.shadow_enabled))
+	city._on_night_changed(old_night)
+	app.set_quality(old_quality)
+	var restore := FileAccess.open("user://config.cfg", FileAccess.WRITE)
+	restore.store_string(backup)
+	restore.close()
+
+
+func _landmark_is_warm_and_lightless(landmark: Node) -> bool:
+	if not landmark.find_children("*", "Light3D", true, false).is_empty():
+		return false
+	var emissive_count := 0
+	for child: Node in landmark.find_children("*", "MeshInstance3D", true, false):
+		var mat := (child as MeshInstance3D).material_override as StandardMaterial3D
+		if mat != null and mat.emission_enabled:
+			emissive_count += 1
+			if not _is_warm(mat.emission) or not _is_warm(mat.albedo_color):
+				return false
+	return emissive_count > 0
+
+
+func _is_warm(c: Color) -> bool:
+	return c.r > 0.9 and c.g >= 0.45 and c.r > c.g and c.g > c.b and c.r - c.b >= 0.35
+
+
+## Regra 4: nenhum match por categoria nos arquivos de luz/marcos dos bairros.
+func _check_no_category_match() -> void:
+	var files: Array[String] = [
+		"res://worlds/city/city_building.gd",
+		"res://worlds/city/door_light.gd",
+		"res://worlds/city/district_gate.gd",
+	]
+	for f: String in DirAccess.get_files_at("res://worlds/city/district_landmarks"):
+		if f.ends_with(".gd"):
+			files.append("res://worlds/city/district_landmarks/" + f)
+	var offenders: Array[String] = []
+	for path: String in files:
+		var lines := FileAccess.get_file_as_string(path).split("\n")
+		for i: int in lines.size():
+			var code := lines[i].split("#")[0].strip_edges()
+			if code.begins_with("match ") and code.contains("category"):
+				offenders.append("%s:%d" % [path, i + 1])
+	_check("nenhum match por categoria nos prédios, portas, pórticos ou marcos (%s)" % str(offenders),
+			offenders.is_empty())
 
 
 ## 19.10: o marco cresce com o nível de horas do bairro (0 a 3). Todo marco,

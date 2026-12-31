@@ -6,7 +6,8 @@ extends DistrictLandmark
 
 const RUST_COLOR: Color = Color(0.45, 0.2, 0.09)
 const IRON_COLOR: Color = Color(0.1, 0.09, 0.09)
-const BEACON_COLOR: Color = Color(1.0, 0.1, 0.05)
+## Luz âmbar quente piscando no topo (Fase 28.7: no lugar do vermelho frio).
+const BEACON_COLOR: Color = Color(1.0, 0.64, 0.24)
 const TANK_RADIUS: float = 2.6
 const TANK_HEIGHT: float = 4.4
 const BLINK_PERIOD: float = 1.4

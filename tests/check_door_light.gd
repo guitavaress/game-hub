@@ -41,7 +41,11 @@ func _run() -> void:
 	light.set_process(false)
 	_pass(2.0)
 	_check("à noite, na frente do primeiro: acesa na porta dele", light.visible and _is_at(first))
-	_check("a cor puxa para a do bairro", light.light_color.g > light.light_color.r)
+	_check("luz quente e sem sombra na porta (28.7)",
+			not light.shadow_enabled
+			and light.light_color.is_equal_approx(light.WARM_COLOR)
+			and light.light_color.r > light.light_color.g
+			and light.light_color.g > light.light_color.b)
 
 	# A outra porta: ela apaga antes de mudar, e nunca pula acesa.
 	player.global_position = _front(second)
@@ -54,6 +58,8 @@ func _run() -> void:
 		jumped = jumped or (energy > 0.0 and light.light_energy > 0.0 and before.distance_to(light.global_position) > 0.01)
 		dark = dark or not light.visible
 	_check("na frente do segundo: ela mudou de porta, e apagou antes", _is_at(second) and light.visible and dark and not jumped)
+	_check("continua quente e sem sombra em outro bairro",
+			not light.shadow_enabled and light.light_color.is_equal_approx(light.WARM_COLOR))
 	_check("ela fica na frente da fachada, e não dentro do prédio",
 			(second.portal.global_transform.affine_inverse() * light.global_position).z > 1.0)
 

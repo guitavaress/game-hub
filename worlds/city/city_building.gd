@@ -54,6 +54,11 @@ const BASE_TINT: Color = Color(0.37, 0.41, 0.51)
 const GLASS_COLORS: Array[Color] = [Color("0D1217"), Color("0E1822"), Color("17130E")]
 ## Variação de brilho da parede entre prédios (+-6%).
 const WALL_BRIGHTNESS_VARIATION: float = 0.06
+## Parte das janelas que acende à noite nos prédios antigos (Fase 28.7: quase o
+## dobro dos 30% de antes, para os bairros terem mais luz vista do centro) e a
+## força delas.
+const LIT_WINDOWS: float = 0.58
+const WINDOW_ENERGY: float = 1.05
 ## Painel de luz da porta: cor do bairro embaixo, quase branco no alto.
 const DOOR_GLOW_ENERGY: float = 1.8
 ## Quantas vezes o vão acende a mais no fim da carga.
@@ -400,6 +405,8 @@ func _make_walls_material() -> ShaderMaterial:
 	_walls_material.set_shader_parameter("building_height", size.y)
 	_walls_material.set_shader_parameter("seed", float(game.app_id % 997))
 	_walls_material.set_shader_parameter("window_fraction", variant.window_fraction())
+	_walls_material.set_shader_parameter("lit_fraction", LIT_WINDOWS)
+	_walls_material.set_shader_parameter("window_energy", WINDOW_ENERGY)
 	# Vitrines do térreo: o shader precisa saber onde fica o prédio e a porta.
 	_walls_material.set_shader_parameter("building_center", global_position)
 	_walls_material.set_shader_parameter("building_half", size.x / 2.0)
