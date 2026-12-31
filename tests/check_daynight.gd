@@ -455,6 +455,18 @@ func _windows_are(city: Node, want: float) -> bool:
 	for node: Node in get_nodes_in_group("city_windows"):
 		if not city.is_ancestor_of(node):
 			continue
+		# O centro (28.5): os dois lotes de vidro e o CenterKit.set_day.
+		if node.name == "Center":
+			var center_script: GDScript = load("res://worlds/city/center/center.gd")
+			var part_script: GDScript = load("res://worlds/city/center/center_part.gd")
+			var evening := maxf(float(node.get("_night")), want * 0.8)
+			var panes: Array = part_script.panes()
+			if absf(float(panes[0].get_shader_parameter("glow")) - lerpf(center_script.LIT.x, center_script.LIT.y, evening)) > 0.03 \
+					or absf(float(panes[1].get_shader_parameter("glow")) - lerpf(center_script.DIM.x, center_script.DIM.y, evening)) > 0.03 \
+					or absf(CenterKit._day - (1.0 - evening)) > 0.02:
+				return false
+			count += 1
+			continue
 		# A vila e as casas dela (26.5) não têm a parede do prédio: aqui vale o brilho de
 		# verdade do vidro (das casas, das torres) e dos lampiões da rua.
 		if "_windows" in node:

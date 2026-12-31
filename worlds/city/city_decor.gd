@@ -44,10 +44,6 @@ const PLANT_COLORS: Dictionary[String, Color] = {
 }
 
 const SIDEWALK_WIDTH: float = 1.5
-## Largura da borda de pedra em volta do piso da praça.
-const PLAZA_BORDER: float = 1.0
-## O nome do nó da floreira solta da praça (a do canto da torre da casa, 23.4).
-const PLAZA_LOOSE_PLANTER: String = "PlazaCornerPlanter"
 const GRASS_COLOR: Color = Color(0.12, 0.2, 0.12)
 
 ## O asfalto da cidade (ambientCG, CC0), repetido a cada 6 m. Desde a 19.5 o
@@ -71,6 +67,7 @@ static var _pbr_textures: Dictionary = {}
 ## Quanto é noite e quanto o chão está molhado (0 a 1), para o asfalto.
 static var _ground_night: float = 0.0
 static var _ground_wet: float = 0.0
+static var _pavings: Array[ShaderMaterial] = []
 
 
 # --- Materiais realistas (PBR) -----------------------------------------------
@@ -144,6 +141,17 @@ static func _apply_ground() -> void:
 	var dry := lerpf(ASPHALT_ROUGHNESS_DAY, ASPHALT_ROUGHNESS_NIGHT, _ground_night)
 	asphalt.roughness = lerpf(dry, ASPHALT_ROUGHNESS_WET, _ground_wet)
 	asphalt.albedo_color = ASPHALT_TINT.darkened(ASPHALT_WET_DARKEN * _ground_wet)
+	for paving: ShaderMaterial in _pavings:
+		paving.set_shader_parameter("night", _ground_night)
+		paving.set_shader_parameter("wet", _ground_wet)
+
+
+## Um piso com shader próprio ("night" e "wet", de 0 a 1) passa a seguir a hora e a chuva, com o
+## asfalto.
+static func follow_ground(paving: ShaderMaterial) -> void:
+	if not _pavings.has(paving):
+		_pavings.append(paving)
+	_apply_ground()
 
 
 # --- Quarteirões -------------------------------------------------------------
@@ -246,71 +254,6 @@ static func add_bench(parent: Node3D, where: Transform3D) -> void:
 	wood.roughness = 0.6
 	seat.material_override = wood
 	bench.add_child(seat)
-
-
-# --- Praça -------------------------------------------------------------------
-
-## Praça: piso de pedra, chafariz de concreto com água, floreiras e postes.
-## Devolve o nó da floreira do canto "loose_corner" (null se nenhum).
-static func add_plaza(parent: Node3D, loose_corner: Vector2 = Vector2.ZERO) -> Node3D:
-	var size := CityLayout.BLOCK_SIZE
-	# Borda de 1 m em outra pedra, e o miolo com placas grandes (a textura
-	# repete a cada 4 m, o dobro da calçada: a repetição quase não aparece).
-	add_pad(parent, Vector3.ZERO, Vector2(size, size), pbr_material("Tiles141", 3.0, Color(0.5, 0.5, 0.49)), 0.04)
-	var inner := size - PLAZA_BORDER * 2.0
-	add_pad(parent, Vector3.ZERO, Vector2(inner, inner), pbr_material("Tiles139", 4.0, Color(0.6, 0.64, 0.72)), PLAZA_TOP)
-
-	# Chafariz: uma bacia (cilindro MENOS um cilindro menor) com água dentro.
-	var basin := CSGCylinder3D.new()
-	basin.name = "Fountain"
-	basin.radius = 2.0
-	basin.height = 0.6
-	basin.sides = 48
-	basin.position = Vector3(0.0, 0.3, 0.0)
-	basin.material = pbr_material("Concrete034", 2.0, Color(0.72, 0.72, 0.72))
-	basin.use_collision = true
-	var hollow := CSGCylinder3D.new()
-	hollow.operation = CSGShape3D.OPERATION_SUBTRACTION
-	hollow.radius = 1.75
-	hollow.height = 0.6
-	hollow.sides = 48
-	hollow.position = Vector3(0.0, 0.15, 0.0)
-	basin.add_child(hollow)
-	parent.add_child(basin)
-
-	var water := MeshInstance3D.new()
-	var water_mesh := CylinderMesh.new()
-	water_mesh.top_radius = 1.75
-	water_mesh.bottom_radius = 1.75
-	water_mesh.height = 0.05
-	water.mesh = water_mesh
-	water.position = Vector3(0.0, 0.47, 0.0)
-	var water_material := StandardMaterial3D.new()
-	water_material.albedo_color = Color(0.03, 0.06, 0.08)
-	water_material.roughness = 0.02
-	water_material.metallic = 0.2
-	water.material_override = water_material
-	parent.add_child(water)
-
-	# Floreiras com arbustos nos quatro cantos, e os postes. A do canto da
-	# torre da casa (23.4: "loose_corner", com os sinais de x e z) fica num nó
-	# próprio, com a árvore dela à parte: a cidade a tira quando a torre está
-	# ali (ela cairia dentro do núcleo) e a põe de volta quando a torre sai.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	var corner := size / 2.0 - 4.0
-	var loose: Node3D = null
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var holder := parent
-			if Vector2(sx, sz) == loose_corner:
-				loose = Node3D.new()
-				loose.name = PLAZA_LOOSE_PLANTER
-				parent.add_child(loose)
-				holder = loose
-			add_planter(holder, Vector3(sx * corner, 0.0, sz * corner), rng, false)
-	add_block_lights(parent, Vector3.ZERO)
-	return loose
 
 
 # --- Utilidades --------------------------------------------------------------

@@ -34,6 +34,8 @@ enum Finish { STONE, BRICK, PLASTER }
 
 ## Da fonte até a linha das fachadas (m).
 const PLAZA_RADIUS: float = 17.0
+## Até onde vai o piso de pedra: por baixo das casas, um passo para fora do fundo delas (m).
+const FLOOR_RADIUS: float = 24.0
 const FOUNTAIN_RADIUS: float = 3.1
 const FOUNTAIN_HEIGHT: float = 1.1
 ## A volta em torno da fonte: o meio dela, e quanto há de livre para cada lado (m).

@@ -57,8 +57,8 @@ func _run() -> void:
 	# 23.2: a casa mora no endereço do tema (o loft, no alto da torre da praça);
 	# o lugar exato é do check_endereco_casa.
 	_check("a casa existe, no grupo home, no alto da torre da praça", home != null and home.is_in_group("home")
-			and is_equal_approx(home.global_position.y, city.HOME_TOWER_FLOOR)
-			and absf(home.global_position.x) < 14.0 and absf(home.global_position.z) < 14.0)
+			and is_equal_approx(home.global_position.y, CenterPlan.TOWER_ROOM)
+			and Vector2(home.global_position.x, home.global_position.z).is_equal_approx(Vector2(0.0, CenterPlan.TOWER_RADIUS)))
 	var sun: DirectionalLight3D = city.get_node("Sun")
 	_check("o sol não ilumina a camada do interior", sun.light_cull_mask & INTERIOR_MASK == 0)
 	_check("o sol continua iluminando a cidade (camada 1)", sun.light_cull_mask & 1 == 1)

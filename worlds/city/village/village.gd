@@ -48,10 +48,11 @@ const PATH_TOP: float = 0.03
 const PATH_DRAWN: float = 7.8
 const PATH_END: float = 3.6
 const PATH_TAPER: float = 9.0
-## A neve do largo sobre o asfalto: quanto a faixa entra na neve e na rua, e a altura (m).
+## A neve do largo sobre o asfalto e o piso da praça (que está a 0,045): quanto a faixa entra na
+## neve e no piso, e a altura (m).
 const YARD_EDGE_IN: float = 2.4
 const YARD_EDGE: float = 3.4
-const YARD_EDGE_TOP: float = 0.045
+const YARD_EDGE_TOP: float = 0.055
 ## As duas torres do portão: o meio de cada uma, de cada lado, e a altura da viga (m).
 const GATE_TOWER_X: float = 6.4
 const GATE_BEAM_Y: float = 5.2

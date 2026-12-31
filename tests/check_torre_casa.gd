@@ -53,9 +53,6 @@ func _run() -> void:
 	app.set_view("first")
 	load("res://tests/quiet_friends.gd").install(root)
 
-	print("== o canto da torre ==")
-	_check_corner_rule()
-
 	var city: Node = await _build_city()
 	await _check_with_mountain(city, app)
 	city.queue_free()
@@ -96,20 +93,6 @@ func _build_city() -> Node:
 	return city
 
 
-## O canto oposto à montanha, menos o da estação Central.
-func _check_corner_rule() -> void:
-	var city_script: GDScript = load("res://worlds/city/city.gd")
-	var metro := Vector3(-6.0, 0.0, -6.0)
-	_check("montanha a noroeste: a torre a sudeste", city_script.tower_corner(Vector2(-0.6, -0.8), metro) == Vector2(1, 1))
-	_check("sem montanha (o norte): a torre a sudoeste", city_script.tower_corner(Vector2(0.0, -1.0), metro) == Vector2(-1, 1))
-	_check("com a estação a sudoeste (28.4): a torre a sudeste",
-			city_script.tower_corner(Vector2(0.0, -1.0), CenterPlan.facing(CenterPlan.METRO_HEADING, CenterPlan.METRO_RADIUS).origin) == Vector2(1, 1))
-	var se: Vector2 = city_script.tower_corner(Vector2(0.8, 0.6), metro)
-	_check("montanha a sudeste: não no canto da estação (%s), no vizinho mais longe dela" % se,
-			se == Vector2(-1, 1))
-	_check("e do outro lado também", city_script.tower_corner(Vector2(0.6, 0.8), metro) == Vector2(1, -1))
-
-
 # --- Com montanha ------------------------------------------------------------
 
 func _check_with_mountain(city: Node, app: Node) -> void:
@@ -136,21 +119,20 @@ func _check_with_mountain(city: Node, app: Node) -> void:
 	await _check_theme(city, app, home, player)
 
 
-## O núcleo no canto, dentro da praça, nos trechos reservados, sem a floreira.
+## O núcleo no lugar do CenterPlan (ao sul da praça), nos trechos reservados.
 func _check_tower_place(city: Node, home: Node3D, tower: Node3D) -> void:
 	var core: Rect2 = tower.core_rect()
 	var center := core.get_center()
 	_check("o meio do núcleo é o meio da sala (%.1f, %.1f)" % [center.x, center.y],
 			center.distance_to(Vector2(home.global_position.x, home.global_position.z)) < 0.01)
 	_check("o núcleo tem 6 x 6 m", core.size.is_equal_approx(Vector2(6.0, 6.0)))
-	var plaza := Rect2(-PLAZA_HALF, -PLAZA_HALF, PLAZA_HALF * 2.0, PLAZA_HALF * 2.0)
-	_check("o núcleo fica dentro da praça %s" % core, plaza.encloses(core))
-	_check("longe do chafariz (%.1f m da bacia)" % (_rect_distance(core, Vector2.ZERO) - 2.0), _rect_distance(core, Vector2.ZERO) - 2.0 >= 3.0)
+	_check("o núcleo fica no lugar da torre do CenterPlan %s" % core,
+			center.is_equal_approx(Vector2(0.0, CenterPlan.TOWER_RADIUS)))
+	_check("longe da fonte (%.1f m da beira)" % (_rect_distance(core, Vector2.ZERO) - CenterPlan.FOUNTAIN_RADIUS),
+			_rect_distance(core, Vector2.ZERO) - CenterPlan.FOUNTAIN_RADIUS >= 10.0)
 	var central: Node3D = city.get_node("Metro_0")
 	var metro := _world_rect(central, load("res://worlds/city/metro_entrance.gd").footprint())
 	_check("longe da estação Central (%.1f m)" % _rects_distance(core, metro), _rects_distance(core, metro) >= 3.0)
-	_check("fora dos eixos que levam às ruas", not core.intersects(Rect2(-2.5, -14.0, 5.0, 28.0))
-			and not core.intersects(Rect2(-14.0, -2.5, 28.0, 5.0)))
 	var reserved: Array = city._plaza_reserved
 	var all_in := true
 	for segment: Array in tower.reserved_segments():
@@ -169,16 +151,6 @@ func _check_tower_place(city: Node, home: Node3D, tower: Node3D) -> void:
 			inside += 1
 	_check("a roda de amigos (as 8 paradas e os 56 de sobra) passa longe do núcleo (%.1f m) e ninguém fica dentro (%d)" % [friend_gap, inside],
 			friend_gap >= 1.0 and inside == 0)
-	_check("a floreira do canto da torre saiu da praça", city.get_node_or_null(CityDecor.PLAZA_LOOSE_PLANTER) == null)
-	var planters := 0
-	for node in city.find_children("*", "CSGBox3D", true, false):
-		var box := node as CSGBox3D
-		if box.size.is_equal_approx(Vector3(1.8, 0.55, 1.8)) and absf(box.global_position.x) < PLAZA_HALF \
-				and absf(box.global_position.z) < PLAZA_HALF:
-			planters += 1
-			_check("floreira fora do núcleo (%.0f, %.0f)" % [box.global_position.x, box.global_position.z],
-					not core.grow(0.9).has_point(Vector2(box.global_position.x, box.global_position.z)))
-	_check("as outras três floreiras da praça ficam (%d)" % planters, planters == 3)
 	var entrance: Transform3D = tower.get_entrance()
 	var out := -entrance.basis.z
 	_check("a entrada do saguão olha para o lado do centro da praça", out.dot(-entrance.origin.normalized()) > 0.4)
@@ -366,11 +338,10 @@ func _check_theme(city: Node, app: Node, home: Node3D, player: CharacterBody3D) 
 	app.set_home_theme("cabana")
 	await _physics(2)
 	_check("com a cabana, a torre some", city.get_home_tower() == null and city.get_node_or_null("HomeTower") == null)
-	_check("a floreira do canto volta", city.get_node_or_null(CityDecor.PLAZA_LOOSE_PLANTER) != null)
 	var still_reserved := false
 	for segment in corner_segments:
 		still_reserved = still_reserved or city._plaza_reserved.has(segment)
-	_check("o canto sai dos trechos reservados", not still_reserved)
+	_check("o lugar da torre sai dos trechos reservados", not still_reserved)
 	var marks: Array = city._map.get_map_data()["landmarks"].filter(func(l: Dictionary) -> bool: return l["kind"] == "home")
 	var door: Vector3 = home.get_front_door().global_position
 	_check("o marco Casa vai para a porta da cabana", marks.size() == 1
@@ -378,7 +349,7 @@ func _check_theme(city: Node, app: Node, home: Node3D, player: CharacterBody3D) 
 	app.set_home_theme("")
 	await _physics(2)
 	var tower: Node3D = city.get_home_tower()
-	_check("com o loft, a torre volta", tower != null and city.get_node_or_null(CityDecor.PLAZA_LOOSE_PLANTER) == null)
+	_check("com o loft, a torre volta", tower != null)
 	if tower == null:
 		return
 	# No patamar, troca o tema: a casa vai para a trilha e leva o jogador para dentro.
@@ -399,7 +370,7 @@ func _check_without_mountain(city: Node, app: Node) -> void:
 	print("== sem montanha (nenhum jogo de RPG) ==")
 	var tower: Node3D = city.get_home_tower()
 	var core: Rect2 = tower.core_rect() if tower != null else Rect2()
-	_check("a torre no canto sudeste, longe da estação %s" % core, tower != null and core.get_center().is_equal_approx(Vector2(9.0, 9.0)))
+	_check("a torre fica no lugar do CenterPlan %s" % core, tower != null and core.get_center().is_equal_approx(Vector2(0.0, CenterPlan.TOWER_RADIUS)))
 	app.set_home_theme("cabana")
 	_check("a cabana também mora na torre", city.get_home_tower() != null)
 

@@ -57,12 +57,13 @@ func _run() -> void:
 		_plan = _city.get_node("Field").get_plan()
 		_center = _plan.center
 		_check_net()
-		_check_garden()
+		_check_garden(count)
 		_check_center()
 		_check_routes(count)
-		_check_field_starts()
+		if count > 0:
+			_check_field_starts()
 		_check_walks()
-		await _check_home()
+		await _check_home(count)
 		await _check_map(count)
 		if count > 0:
 			await _check_returns()
@@ -70,6 +71,8 @@ func _run() -> void:
 		_city.queue_free()
 		await process_frame
 		await process_frame
+	print("\n== pontas vazias e muros baixos (28.4 achados 1 e 4) ==")
+	await _check_closed_tips()
 	print("\n== só as contas ==")
 	_check_plans()
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
@@ -88,7 +91,7 @@ func _check_net() -> void:
 
 
 ## O asfalto dos quarteirões acaba no portão, e o muro do jardim fica fora dele.
-func _check_garden() -> void:
+func _check_garden(count: int) -> void:
 	var inside := 0
 	for part: Vector2i in _plan.streets:
 		if maxi(absi(part.x), absi(part.y)) <= 1:
@@ -113,7 +116,8 @@ func _check_garden() -> void:
 				spots += 1
 				no_floor += int(not _under(Vector3(middle.x, 0.0, middle.y)).any(
 						func(hit: Dictionary) -> bool: return hit["collider"].name == &"Streets"))
-	_check("o asfalto inteiro tem chão de rua embaixo, também o cortado (%d de %d sem)" % [no_floor, spots], no_floor == 0 and spots > 10)
+	_check("o asfalto inteiro tem chão de rua embaixo, também o cortado (%d de %d sem)" % [no_floor, spots],
+			no_floor == 0 and (spots > 10 or count == 0))
 	var crossed: Array[String] = []
 	for exit: CenterPlan.Exit in _center.exits:
 		for wall: CenterPlan.Piece in exit.walls:
@@ -201,10 +205,13 @@ func _on_block_street(p: Vector2) -> bool:
 
 # --- As rotas ------------------------------------------------------------------
 
-## Só o centro, pela planta: de portão a portão, da torre e do metrô a cada portão.
+## Só o centro, pela planta: de portão a portão, da torre e do metrô a cada portão aberto.
 func _check_center() -> void:
+	var open_exits := _center.exits.filter(func(exit: CenterPlan.Exit) -> bool: return _streets.is_exit_open(exit.tip.id))
+	if open_exits.is_empty():
+		return
 	var gates: Array[Transform3D] = []
-	for exit: CenterPlan.Exit in _center.exits:
+	for exit: CenterPlan.Exit in open_exits:
 		gates.append(exit.gate)
 	var tower := _center.tower.place * Vector3(0.0, 0.0, CenterPlan.TOWER_SIZE / 2.0 + 0.5)
 	var metro := _center.metro.place * Vector3(0.0, 0.0, 3.2)
@@ -224,7 +231,7 @@ func _check_center() -> void:
 					else RouteWalls.length(points) / from.distance_to(gates[i].origin)
 			worst = maxf(worst, ratio)
 			for piece: String in _pieces_on(points):
-				bad.append("%s -> %s: %s" % [from.round(), _center.exits[i].tip.id, piece])
+				bad.append("%s -> %s: %s" % [from.round(), open_exits[i].tip.id, piece])
 	_check("pelo centro, no máximo %.2f vez a reta" % worst, worst <= DETOUR and worst > 1.0)
 	_check("e nada da planta do centro no caminho %s" % [bad.slice(0, 5)], bad.is_empty())
 
@@ -287,7 +294,8 @@ func _check_routes(count: int) -> void:
 	if tower != null:
 		starts["torre"] = tower.get_entrance() * Vector3(0.0, 0.0, -1.0)
 	for exit: CenterPlan.Exit in _center.exits:
-		starts["portão %s" % exit.tip.id] = exit.gate.origin
+		if _streets.is_exit_open(exit.tip.id):
+			starts["portão %s" % exit.tip.id] = exit.gate.origin
 	for tip: String in doors:
 		starts["ponta " + tip] = (doors[tip][-1] as Node3D).get_return_transform().origin
 	var shared := _shared_streets()
@@ -351,8 +359,11 @@ func _doors() -> Dictionary[String, Array]:
 	return result
 
 
-## Do meio do campo, a rota entra na rede sem atravessar prédio.
+## Do meio do campo, a rota até um portão aberto entra na rede sem atravessar prédio, muro nem portão.
 func _check_field_starts() -> void:
+	var open_exits := _center.exits.filter(func(exit: CenterPlan.Exit) -> bool: return _streets.is_exit_open(exit.tip.id))
+	if open_exits.is_empty():
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 284
 	var through: Array[String] = []
@@ -364,7 +375,7 @@ func _check_field_starts() -> void:
 				or _plan.places.any(func(place: Rect2) -> bool: return place.grow(6.0).has_point(p)) or not _is_free(p):
 			continue
 		asked += 1
-		var gate := _center.exits[asked % 5].gate
+		var gate: Transform3D = open_exits[asked % open_exits.size()].gate
 		var points: PackedVector3Array = _guide.points_to(Vector3(p.x, 0.0, p.y), gate)
 		for hit: String in RouteWalls.hits(root.world_3d, points):
 			(through if hit.contains("Building") or hit.contains("Core") else blocked).append("%s: %s" % [p.round(), hit])
@@ -443,8 +454,8 @@ func _check_returns() -> void:
 
 
 ## O destino em casa: a torre e, havendo montanha, a cabana.
-func _check_home() -> void:
-	var from := _center.exits[2].gate.origin
+func _check_home(count: int) -> void:
+	var from := _center.exits[2].gate.origin if count > 0 else Vector3(0.0, 0.0, 8.0)
 	var bad: Array[String] = []
 	var reached: Array[String] = []
 	for theme: String in ["", "cabana"]:
@@ -546,15 +557,110 @@ func _check_map(count: int) -> void:
 
 	var player: Node3D = _city.get_node("Player")
 	var compass: Control = player.get_hud().get_compass()
-	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 0.5)))
+	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 8.0)))
 	await process_frame
 	await process_frame
 	var right := 0
 	for tip: Dictionary in compass.get_tips():
 		for exit: CenterPlan.Exit in _center.exits:
-			right += int(exit.tip.display_name == tip["name"] and absf(wrapf(tip["bearing"] - exit.tip.heading, -180.0, 180.0)) < 1.0)
+			var want: float = compass.bearing_of(exit.gate.origin - player.global_position)
+			right += int(exit.tip.display_name == tip["name"] and absf(wrapf(tip["bearing"] - want, -180.0, 180.0)) < 1.0)
 	_check("a bússola aponta as cinco pontas (%d)" % right, right == 5)
 	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 8.0)))
+
+
+# --- Pontas vazias e muros baixos (revisão da 28.4, achados 1 e 4) -------------
+
+## Biblioteca só com Ação (Galpões), Aventura (Mata) e RPG (Vila): Torres e Sobrados ficam
+## fechadas com portão de ferro. Nenhuma rota vinda do campo, de trás dos jardins fechados ou
+## ao lado dos muros baixos de 22 m atravessa portão fechado nem muro; abrir/fechar um arco
+## com o hub aberto atualiza a rede.
+func _check_closed_tips() -> void:
+	var fake: GDScript = load("res://tests/fake_library.gd")
+	var games: Array[SteamGame] = fake.install(root, 40, false, true)
+	var store := root.get_node("StoreInfo")
+	var kept: Array[String] = ["rpg", "aventura", "acao"]
+	for i: int in games.size():
+		store._cache[str(games[i].app_id)]["tags"] = [Profiles.district(kept[i % kept.size()]).tags[0]]
+	fake.set_account(root, games)
+	_city = load("res://worlds/city/city.tscn").instantiate()
+	_city.play_intro = false
+	root.add_child(_city)
+	while not _city.is_city_ready():
+		await process_frame
+	for i: int in 5:
+		await physics_frame
+	_guide = _city.get_node("RouteGuide")
+	_streets = _guide.streets
+	_plan = _city.get_node("Field").get_plan()
+	_center = _plan.center
+	var center: Node3D = _city.get_node("Center")
+
+	_check("três arcos abertos (vila, mata, galpoes) e dois fechados (torres, sobrados)",
+			center.is_open("vila") and center.is_open("mata") and center.is_open("galpoes")
+			and not center.is_open("torres") and not center.is_open("sobrados")
+			and _streets.is_exit_open("vila") and _streets.is_exit_open("mata") and _streets.is_exit_open("galpoes")
+			and not _streets.is_exit_open("torres") and not _streets.is_exit_open("sobrados"))
+	_check_net()
+
+	var doors := _doors()
+	var targets: Array[Transform3D] = []
+	for tip: String in doors:
+		targets.append((doors[tip][0] as Node3D).global_transform)
+	targets.append(_city.get_home_tower().get_entrance().rotated_local(Vector3.UP, PI))
+
+	var starts: Array[Vector3] = []
+	# Atrás dos portões fechados (jardim e campo) e ao lado dos muros baixos de 22 m.
+	for exit: CenterPlan.Exit in _center.exits:
+		if not center.is_open(exit.tip.id):
+			for away: float in [34.0, 44.0, 56.0, 68.0]:
+				for side: float in [-8.0, 0.0, 8.0]:
+					starts.append(CenterPlan.facing(exit.tip.heading, away).translated_local(Vector3(side, 0.0, 0.0)).origin)
+		elif not exit.walls.is_empty():
+			for away: float in [44.0, 50.0, 56.0]:
+				for side: float in [-8.0, 8.0]:
+					starts.append(CenterPlan.facing(exit.tip.heading, away).translated_local(Vector3(side, 0.0, 0.0)).origin)
+
+	var bad: Array[String] = []
+	var tested := 0
+	for from: Vector3 in starts:
+		if not _is_free(_flat(from)):
+			continue
+		for goal: Transform3D in targets:
+			tested += 1
+			var points: PackedVector3Array = _guide.points_to(from, goal)
+			for hit: String in RouteWalls.hits(root.world_3d, points):
+				bad.append("%s -> %s: %s" % [from.round(), goal.origin.round(), hit])
+	_check("com pontas fechadas e muros baixos, nenhuma de %d rotas atravessa portão nem muro (%d) %s"
+			% [tested, bad.size(), bad.slice(0, 6)], bad.is_empty() and tested > 40)
+
+	# Abrir um arco fechado com o hub aberto atualiza a rede na hora.
+	var watch := root.get_node("InstallWatch")
+	var torres_cat: String = _center.exits[3].tip.categories[0]
+	var extra := SteamGame.new()
+	extra.app_id = 9800001
+	extra.name = "Jogo das Torres"
+	store._cache[str(extra.app_id)] = {"fetched": int(Time.get_unix_time_from_system()),
+			"tags": [Profiles.district(torres_cat).tags[0]], "capsule": "", "capsule_2x": "", "hero": "", "header": ""}
+	var account: Array[SteamGame] = games.duplicate()
+	account.append(extra)
+	fake.set_account(root, account)
+	fake.set_state(root, extra.app_id, watch.State.READY)
+	for i: int in 120:
+		if not center.is_processing():
+			break
+		await process_frame
+	_check("abrir um arco fechado abre o trecho dele na rede", center.is_open("torres") and _streets.is_exit_open("torres"))
+	fake.set_state(root, extra.app_id, watch.State.NONE)
+	for i: int in 120:
+		if not center.is_processing():
+			break
+		await process_frame
+	_check("fechar de volta tira o trecho dele da rede", not center.is_open("torres") and not _streets.is_exit_open("torres"))
+
+	_city.queue_free()
+	await process_frame
+	await process_frame
 
 
 # --- Peças ---------------------------------------------------------------------

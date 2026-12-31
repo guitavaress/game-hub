@@ -114,7 +114,8 @@ func _check_streets(count: int) -> void:
 		var steps := ceili(gate.distance_to(goal) / 0.25) + 2
 		for step: int in steps:
 			var p := gate.move_toward(goal, step * 0.25)
-			if not "Streets" in _names_under(space, p):
+			var under := _names_under(space, p)
+			if not ("Streets" in under or "CenterFloor" in under):
 				bare.append("%s perto de %s" % [p.snappedf(0.1), cells[0]])
 	_check("de cada portão se chega aos quarteirões da ponta pelo asfalto %s" % [lost], lost.is_empty())
 	_check("e nenhuma faixa de grama corta a rua até lá %s" % [bare.slice(0, 5)], bare.is_empty())
@@ -334,7 +335,7 @@ func _check_ground() -> void:
 func _floor_at(space: PhysicsDirectSpaceState3D, p: Vector2) -> float:
 	for hit: Dictionary in _hits_under(space, p):
 		var body := hit["collider"] as Node
-		if body.has_meta("footstep") or String(body.name) == "Streets":
+		if body.has_meta("footstep") or String(body.name) in ["Streets", "CenterFloor"]:
 			return (hit["position"] as Vector3).y
 	return NAN
 

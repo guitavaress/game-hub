@@ -54,7 +54,8 @@ const GARDEN_WALK: float = CenterPlan.GATE_RADIUS + 0.8
 const GARDEN_STEPS: int = 8
 
 
-## UMA RUA reta entre a praça, um portão e os quarteirões.
+## UMA RUA reta entre um portão e os quarteirões. A da praça ao portão é do centro
+## (CenterPlan.lanes), de pedra, e não entra aqui.
 class Road extends RefCounted:
 	var from: Vector2
 	var to: Vector2
@@ -63,8 +64,8 @@ class Road extends RefCounted:
 		return p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to))
 
 
-## Os quarteirões, com a praça em (0, 0).
-var blocks: Dictionary[Vector2i, bool] = {Vector2i.ZERO: true}
+## Os quarteirões dos bairros.
+var blocks: Dictionary[Vector2i, bool] = {}
 var roads: Array[Road] = []
 ## O asfalto em volta dos quarteirões, em polígonos. A chave é o pedaço, numa grade de meio em
 ## meio quarteirão (par = o quarteirão, ímpar = a rua): dois vizinhos dividem a rua do meio, e
@@ -99,7 +100,6 @@ static func create(for_center: CenterPlan, tips: Array[Array], own_places: Array
 		# O caminho até um lugar próprio é dele.
 		if own_places.any(func(place: Rect2) -> bool: return place.grow(1.0).has_point(gate)):
 			continue
-		plan._open_road(gate * (SQUARE_HALF - 2.0) / maxf(absf(gate.x), absf(gate.y)), gate)
 		for cells: Array in tips[i]:
 			plan._reach_blocks(gate, cells)
 	plan._cut_roads()
@@ -157,7 +157,7 @@ func _cut_roads() -> void:
 		var lines: Array[PackedVector2Array] = [PackedVector2Array([road.from, road.to])]
 		var ahead := (road.to - road.from).normalized()
 		for cell: Vector2i in blocks:
-			if cell == Vector2i.ZERO or Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([road.from, road.to]),
+			if Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([road.from, road.to]),
 					_corners(square(cell).grow(-CityLayout.STREET_WIDTH))).is_empty():
 				continue
 			var left: Array[PackedVector2Array] = []
@@ -189,8 +189,7 @@ func _lay_streets() -> void:
 				var middle := Vector2(part) * CityLayout.BLOCK_PITCH / 2.0
 				var whole := PackedVector2Array([middle - half, middle + Vector2(half.x, -half.y),
 						middle + half, middle + Vector2(-half.x, half.y)])
-				# A praça de hoje fica no meio do jardim, com a rua dela inteira.
-				if cell == Vector2i.ZERO or middle.length() - half.length() > CenterPlan.GATE_RADIUS:
+				if middle.length() - half.length() > CenterPlan.GATE_RADIUS:
 					streets[part] = [whole]
 					continue
 				streets[part] = Geometry2D.clip_polygons(whole, garden).map(func(shape: PackedVector2Array) -> PackedVector2Array:
@@ -200,13 +199,11 @@ func _lay_streets() -> void:
 					return shape)
 
 
-## O meio das ruas em volta dos quarteirões, uma linha por lado, sem as da praça. Onde a rua
+## O meio das ruas em volta dos quarteirões, uma linha por lado. Onde a rua
 ## entraria no jardim do centro, a linha passa pela beira dele.
 func street_lines() -> Array[PackedVector2Array]:
 	var lines: Dictionary[Vector2i, PackedVector2Array] = {}
 	for cell: Vector2i in blocks:
-		if cell == Vector2i.ZERO:
-			continue
 		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
 			var part := cell * 2 + side
 			if lines.has(part):
@@ -242,10 +239,11 @@ static func _facing_point(a: Rect2, b: Rect2) -> Vector2:
 	return result
 
 
-## Quanto falta até o quarteirão mais perto (sem a rua dele). Só enxerga até ~40 m.
+## Quanto falta até o quarteirão mais perto (sem a rua dele) ou até a pedra da praça. Só
+## enxerga até ~40 m.
 func block_gap(p: Vector2) -> float:
 	var home := Vector2i((p / CityLayout.BLOCK_PITCH).round())
-	var nearest := INF
+	var nearest := plaza_gap(p)
 	for x: int in range(home.x - 1, home.x + 2):
 		for z: int in range(home.y - 1, home.y + 2):
 			if blocks.has(Vector2i(x, z)):
@@ -254,11 +252,16 @@ func block_gap(p: Vector2) -> float:
 	return nearest
 
 
-## Quanto falta até o asfalto mais perto (0 = em cima dele).
+## Quanto falta até a borda do piso da praça (0 = em cima dele).
+static func plaza_gap(p: Vector2) -> float:
+	return maxf(p.length() - CenterPlan.FLOOR_RADIUS, 0.0)
+
+
+## Quanto falta até o asfalto mais perto, ou até a pedra da praça (0 = em cima deles).
 func street_gap(p: Vector2) -> float:
-	# O asfalto dos quarteirões não entra no jardim do centro; o da praça de hoje é à parte.
+	# O asfalto dos quarteirões não entra no jardim do centro.
 	var nearest := maxf(maxf(block_gap(p) - CityLayout.STREET_WIDTH, CenterPlan.GATE_RADIUS - p.length()), 0.0)
-	nearest = minf(nearest, (p.abs() - Vector2.ONE * SQUARE_HALF).max(Vector2.ZERO).length())
+	nearest = minf(nearest, plaza_gap(p))
 	for road: Road in roads:
 		nearest = minf(nearest, maxf(road.distance_to(p) - ROAD_HALF, 0.0))
 	return nearest

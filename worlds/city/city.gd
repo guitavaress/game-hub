@@ -56,15 +56,10 @@ const YARD_CELL: Vector2i = Vector2i(0, -1)
 const METRO_YARD_SIDE: float = 9.0
 ## O ENDEREÇO DA CASA (Fase 23.2; os números do protótipo, a 23.1). O tema
 ## diz o tipo (HomeProfile.address) e a cidade diz onde fica (_home_addresses).
-## A TORRE: o núcleo fica num canto da praça, HOME_TOWER_CORNER m do centro em
-## x e em z, no canto oposto à montanha (sem montanha, o sudeste), e o chão da
-## sala fica a HOME_TOWER_FLOOR m, com a janela olhando a montanha (sem ela, o
-## norte). Tipo desconhecido, ou sem lugar nesta cidade, vai para a torre. O
-## prédio por fora (o núcleo, o saguão, o elevador e o patamar) é a HomeTower
-## (23.4). O canto da estação Central (CenterPlan.metro) nunca é o da torre:
-## lá, a torre vai para o canto vizinho mais longe da montanha.
-const HOME_TOWER_CORNER: float = 9.0
-const HOME_TOWER_FLOOR: float = 30.0
+## A TORRE fica ao sul da praça (CenterPlan.tower), com a janela para o norte: a
+## vila e a montanha de frente. Tipo desconhecido, ou sem lugar nesta cidade, vai
+## para a torre. O prédio por fora (o núcleo, o saguão, o elevador e o patamar) é
+## a HomeTower (23.4).
 const DEFAULT_HOME_ADDRESS: String = "torre"
 ## A troca de tema com o jogador em casa: a tela escurece este tanto (s), a casa
 ## muda de endereço e a tela clareia no mesmo tanto (~0,5 s ao todo).
@@ -78,9 +73,10 @@ const WEATHER_NAMES: Dictionary = {"limpo": "limpo", "nublado": "nublado",
 ## quanto à frente da entrada do saguão da torre se chega (m).
 const TOWER_ARRIVAL_AHEAD: float = 2.0
 ## Os amigos que não cabem em lugar nenhum ficam em pé na praça, em círculos por fora da volta de
-## quem passeia (PlazaStops): o raio do primeiro, quantos círculos, e o passo entre eles e neles (m).
-const PLAZA_SPARE_RADIUS: float = 7.0
-const PLAZA_SPARE_RINGS: int = 3
+## quem passeia (PlazaStops), longe dos caminhos e do que está de pé: o raio do primeiro, quantos
+## círculos, e o passo entre eles e neles (m).
+const PLAZA_SPARE_RADIUS: float = 8.2
+const PLAZA_SPARE_RINGS: int = 4
 const PLAZA_SPARE_STEP: Vector2 = Vector2(2.0, 1.8)
 ## Distância mínima entre o meio de um amigo da praça e um trecho reservado
 ## (a calçada da estação Central, onde quem sai de casa aparece).
@@ -126,7 +122,7 @@ var _friend_crowd: FriendCrowd
 var _friend_places: Array[FriendPlace] = [PlazaStops.publish()]
 ## Trechos da praça onde nenhum amigo pode ficar, cada um [de, até]: a calçada
 ## da estação Central (da boca até a saída) e, com a torre da casa, as faces e
-## o meio do núcleo dela (23.4; o 3º anel da roda encosta no núcleo).
+## o meio do núcleo dela (23.4) e a entrada.
 var _plaza_reserved: Array[Array] = []
 ## Relógio de dia e noite (sol, céu, luzes).
 var _day_night: DayNight
@@ -151,8 +147,6 @@ var _home_tower: HomeTower
 var _home_cabin: HomeCabin
 ## Os trechos da torre em _plaza_reserved (para tirar quando ela sai).
 var _tower_reserved: Array[Array] = []
-## A floreira do canto da torre (fica fora da cena enquanto a torre está lá).
-var _tower_planter: Node3D
 ## O que a saída diz enquanto a cidade monta ("" = pronta), e se a casa já
 ## chegou ao endereço desta cidade (antes, ela está no provisório).
 var _loading_text: String = ""
@@ -247,9 +241,7 @@ func _ready() -> void:
 	await _keep_frame_light()
 	await _build_biome_covers(districts, player)
 	await _keep_frame_light()
-	_tower_planter = CityDecor.add_plaza(self, _tower_corner())
-	_sync_plaza_planter()
-	_build_clock_tower()
+	await _build_center()
 	_build_ambience_bed()
 	# Faixa de luz até a porta de um jogo (busca com Tab).
 	var route_guide := CityRouteGuide.new()
@@ -1443,34 +1435,9 @@ func home_address(kind: String) -> Transform3D:
 	return spot
 
 
-## A torre: o canto da praça oposto à montanha, com a janela olhando para ela.
-## Sem montanha, o canto sudeste, olhando o norte.
+## A torre: ao sul da praça, sempre no mesmo lugar, com a janela (o -Z) para o norte.
 func _tower_home_address() -> Variant:
-	var toward := _toward_mountain()
-	var corner := tower_corner(toward, _center.metro.place.origin)
-	var spot := Vector3(corner.x * HOME_TOWER_CORNER, HOME_TOWER_FLOOR, corner.y * HOME_TOWER_CORNER)
-	# Girar em Y leva o -Z (a janela) para "toward".
-	return Transform3D(Basis(Vector3.UP, atan2(-toward.x, -toward.y)), spot)
-
-
-## O canto da torre (os sinais de x e z), visto de "toward" (a direção da
-## montanha no chão, Vector2(x, z)): o canto oposto a ela. O canto da estação
-## Central (o quadrante de "metro_spot") fica para a estação; nesse caso,
-## a torre vai para o canto vizinho mais longe da montanha.
-static func tower_corner(toward: Vector2, metro_spot: Vector3) -> Vector2:
-	var corner := Vector2(-signf(toward.x) if absf(toward.x) > 0.01 else -1.0,
-			-signf(toward.y) if absf(toward.y) > 0.01 else 1.0)
-	var metro := Vector2(signf(metro_spot.x), signf(metro_spot.z))
-	if corner != metro:
-		return corner
-	var turn_x := Vector2(-corner.x, corner.y)
-	var turn_z := Vector2(corner.x, -corner.y)
-	return turn_x if turn_x.dot(toward) <= turn_z.dot(toward) else turn_z
-
-
-## O canto da torre nesta cidade, agora (com ou sem a torre).
-func _tower_corner() -> Vector2:
-	return tower_corner(_toward_mountain(), _center.metro.place.origin)
+	return Transform3D(Basis.IDENTITY, _center.tower.place.origin + Vector3.UP * CenterPlan.TOWER_ROOM)
 
 
 ## A trilha: o pé da trilha da montanha (a montanha oferece o lugar). Sem
@@ -1491,18 +1458,6 @@ func _backdrop_terrain() -> BackdropTerrain:
 	if _backdrop_district.is_empty():
 		return null
 	return get_node_or_null("BackdropTerrain_%s" % _backdrop_district) as BackdropTerrain
-
-
-## Para onde fica a montanha, vista do centro da praça (no chão, Vector2(x, z),
-## de tamanho 1): a direção da torre do mirante. Sem montanha (ou com a torre a
-## menos de 1 m do centro), o norte.
-func _toward_mountain() -> Vector2:
-	var terrain := _backdrop_terrain()
-	if terrain != null:
-		var tower := terrain.tower_spot()
-		if Vector2(tower.x, tower.z).length() > 1.0:
-			return Vector2(tower.x, tower.z).normalized()
-	return Vector2(0.0, -1.0)
 
 
 ## A casa vai ao endereço do tema dela (todas as portas de entrada passam por
@@ -1576,8 +1531,7 @@ func _tell_home_weather_kind() -> void:
 
 
 ## A TORRE DA CASA (23.4) existe só com a casa no endereço "torre", e em volta
-## dela. Mudou o lugar, a torre é refeita; saiu da torre, ela sai (e a floreira
-## do canto volta).
+## dela. Mudou o lugar, a torre é refeita; saiu da torre, ela sai.
 func _sync_home_tower() -> void:
 	var in_tower: bool = _home.global_transform.is_equal_approx(_tower_home_address())
 	if _home_tower != null and (not in_tower or not _home_tower.home_place.is_equal_approx(_home.global_transform)):
@@ -1598,7 +1552,6 @@ func _sync_home_tower() -> void:
 		var entrance := _home_tower.get_entrance()
 		_tower_reserved.append([entrance.origin, entrance.origin - entrance.basis.z * TOWER_ARRIVAL_AHEAD])
 		_plaza_reserved.append_array(_tower_reserved)
-	_sync_plaza_planter()
 	_refresh_home_locks()
 	if _friend_crowd != null:
 		_friend_crowd.ask_again()
@@ -1644,24 +1597,6 @@ func get_home_cabin() -> HomeCabin:
 	return _home_cabin
 
 
-## A floreira do canto da torre: fora da cena com a torre lá, de volta sem ela.
-## A floreira solta fica fora da árvore enquanto a torre existe: ninguém a
-## libera sozinho, então a cidade a libera quando é apagada.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _tower_planter != null and _tower_planter.get_parent() == null:
-		_tower_planter.free()
-
-
-func _sync_plaza_planter() -> void:
-	if _tower_planter == null:
-		return
-	var want := _home_tower == null
-	if want and _tower_planter.get_parent() == null:
-		add_child(_tower_planter)
-	elif not want and _tower_planter.get_parent() == self:
-		remove_child(_tower_planter)
-
-
 ## Quem guarda um lugar da casa lê de novo: o marco "Casa" do mapa fica na
 ## entrada do saguão da torre (de onde se chega em casa andando) ou, fora da
 ## torre, na porta da rua da casa; e a porta da rua diz para que lugar da praça
@@ -1685,21 +1620,23 @@ func get_home_tower() -> HomeTower:
 	return _home_tower
 
 
-# --- Torre do relógio ----------------------------------------------------------
+# --- O centro ------------------------------------------------------------------
 
-## A torre do meio do chafariz: marca a hora da cidade e vira um ponto nos mapas.
-func _build_clock_tower() -> void:
-	var tower := PlazaClockTower.new()
-	tower.name = "ClockTower"
-	tower.day_night = _day_night
-	add_child(tower)
-	_map.add_landmark("marco", "Torre do relógio", Vector2.ZERO, PlazaClockTower.NEON_COLOR)
+## A praça de pedra, a fonte, as fachadas, os arcos e as ruas curtas (28.5).
+func _build_center() -> void:
+	var center := Center.new()
+	add_child(center)
+	center.setup(_center, AppConfig.get_quality())
+	while center.build_next():
+		await _keep_frame_light()
+	_streets.set_open_tips(center.open_tips())
+	center.exit_changed.connect(_streets.set_exit_open)
 
 
 # --- Amigos na praça ---------------------------------------------------------
 
 ## Onde fica em pé o amigo número "index" dos que não couberam em lugar nenhum: em volta da praça,
-## virado para o chafariz, do norte para os dois lados. O ponto só depende do número: quem chega ou
+## virado para a fonte, do norte para os dois lados. O ponto só depende do número: quem chega ou
 ## sai não faz os outros mudarem de lugar.
 func _plaza_spare_spot(index: int) -> Transform3D:
 	var spot := Vector3.ZERO
@@ -1726,6 +1663,8 @@ func get_friend_places() -> Array[FriendPlace]:
 func _is_plaza_reserved(spot: Vector3) -> bool:
 	var point := Vector2(spot.x, spot.z)
 	if point.distance_to(Vector2(PLAYER_SPAWN.x, PLAYER_SPAWN.z)) < PLAZA_FRIEND_CLEARANCE:
+		return true
+	if _center.is_on_path(spot, FriendPlace.BODY) or _center.piece_at(spot, FriendPlace.BODY) != null:
 		return true
 	for reserved in _plaza_reserved:
 		var from := Vector2(reserved[0].x, reserved[0].z)

@@ -72,7 +72,7 @@ func _run() -> void:
 			await process_frame
 	# Conta no fim: vale para as 4 trocas, porque a hora não volta para o dia.
 	var lit := 0
-	for light: Light3D in city.get_node("ClockTower").get_night_lights():
+	for light: Light3D in city.get_node("Center").get_lights():
 		if light.is_visible_in_tree():
 			lit += 1
 	var bodies := get_nodes_in_group(&"friend_npc").filter(func(npc: Node) -> bool: return npc.get_alpha() > 0.0)

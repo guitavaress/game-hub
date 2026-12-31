@@ -46,9 +46,8 @@ const CORE_WALL: float = 0.3
 const LOBBY_FLOOR: float = 0.06
 const LOBBY_HEIGHT: float = 3.6
 const OPENING_HEIGHT: float = 3.0
-## As aberturas, em x' (na face z' = 3) e em z' (na face x' = 3): de, até.
+## A abertura para a praça, em x' (na face z' = 3): de, até.
 const FRONT_OPENING: Vector2 = Vector2(-2.1, 2.1)
-const SIDE_OPENING: Vector2 = Vector2(-0.6, 2.1)
 ## A cabine de baixo: o meio dela em (x', z'), de costas para a parede do fundo
 ## e com a porta virada para a abertura da frente.
 const LOBBY_CAB: Vector2 = Vector2(-1.5, -1.78)
@@ -244,8 +243,8 @@ func _core_box(parent: Node3D, from: Vector3, to: Vector3, material: Material, b
 		_shape(body, box_size, center)
 
 
-## As quatro paredes, do chão até embaixo da sala, com as aberturas do saguão
-## nas duas faces viradas para o centro da praça (x' = 3 e z' = 3), e a tampa.
+## As quatro paredes, do chão até embaixo da sala, com a abertura do saguão na
+## face virada para o centro da praça (z' = 3), e a tampa.
 func _build_core() -> void:
 	var body := StaticBody3D.new()
 	body.name = "CoreBody"
@@ -261,10 +260,8 @@ func _build_core() -> void:
 	_core_box(self, Vector3(-half, 0.0, inner), Vector3(FRONT_OPENING.x, OPENING_HEIGHT, half), m, body)
 	_core_box(self, Vector3(FRONT_OPENING.y, 0.0, inner), Vector3(half, OPENING_HEIGHT, half), m, body)
 	_core_box(self, Vector3(-half, OPENING_HEIGHT, inner), Vector3(half, h, half), m, body)
-	# O lado (x' = 3): idem.
-	_core_box(self, Vector3(inner, 0.0, -inner), Vector3(half, OPENING_HEIGHT, SIDE_OPENING.x), m, body)
-	_core_box(self, Vector3(inner, 0.0, SIDE_OPENING.y), Vector3(half, OPENING_HEIGHT, inner), m, body)
-	_core_box(self, Vector3(inner, OPENING_HEIGHT, -inner), Vector3(half, h, inner), m, body)
+	# O lado (x' = 3), inteiro: ali está a parede da casa vizinha (28.5).
+	_core_box(self, Vector3(inner, 0.0, -inner), Vector3(half, h, inner), m, body)
 	# A tampa (só aparece se a sala, girada, deixar um canto do núcleo de fora).
 	_core_box(self, Vector3(-half, h - 0.1, -half), Vector3(half, h, half), m)
 

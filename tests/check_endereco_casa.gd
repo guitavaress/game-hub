@@ -193,21 +193,18 @@ func _check_with_mountain(city: Node, app: Node, original_quality: String) -> vo
 	await _check_quality(city, app, home, player, original_quality)
 
 
-## O loft na torre: o canto da praça oposto à montanha, a 30 m, olhando a montanha.
-func _check_tower(city: Node, home: Node3D, terrain: Node3D) -> void:
+## O loft na torre: ao sul da praça (CenterPlan.tower), a 30 m, olhando o norte (a vila e a montanha).
+func _check_tower(_city: Node, home: Node3D, terrain: Node3D) -> void:
 	var tower: Vector3 = terrain.tower_spot()
-	var toward := Vector2(tower.x, tower.z).normalized()
 	var origin := home.global_position
-	var corner: float = city.HOME_TOWER_CORNER
-	_check("o loft fica num canto da praça (%.1f, %.1f)" % [origin.x, origin.z],
-			is_equal_approx(absf(origin.x), corner) and is_equal_approx(absf(origin.z), corner)
-			and absf(origin.x) < 14.0 and absf(origin.z) < 14.0)
-	_check("no canto oposto à montanha", Vector2(origin.x, origin.z).dot(toward) < 0.0)
-	_check("o chão da sala fica a %.0f m (%.2f)" % [city.HOME_TOWER_FLOOR, origin.y],
-			is_equal_approx(origin.y, city.HOME_TOWER_FLOOR))
+	_check("o loft fica ao sul da praça, no lugar do CenterPlan (%.1f, %.1f)" % [origin.x, origin.z],
+			Vector2(origin.x, origin.z).is_equal_approx(Vector2(0.0, CenterPlan.TOWER_RADIUS)))
+	_check("o chão da sala fica a %.0f m (%.2f)" % [CenterPlan.TOWER_ROOM, origin.y],
+			is_equal_approx(origin.y, CenterPlan.TOWER_ROOM))
 	var to_mountain := (Vector2(tower.x, tower.z) - Vector2(origin.x, origin.z)).normalized()
 	var off := rad_to_deg(absf(_window(home).angle_to(to_mountain)))
-	_check("a janela olha a montanha (%.1f° de desvio)" % off, off < 5.0)
+	_check("a janela olha o norte e a montanha (%.1f° de desvio)" % off,
+			_window(home).dot(Vector2(0.0, -1.0)) > 0.9999 and off < 25.0)
 	_check("a casa fica em pé (só o giro em Y)", home.global_basis.y.is_equal_approx(Vector3.UP))
 
 
@@ -450,10 +447,9 @@ func _check_without_mountain(city: Node, app: Node) -> void:
 	var home: Node3D = city.get_home()
 	print("== sem montanha (nenhum jogo de RPG) ==")
 	_check("a cidade não tem montanha", city._backdrop_terrain() == null)
-	var corner: float = city.HOME_TOWER_CORNER
 	var origin := home.global_position
-	_check("o loft fica na torre do canto sudeste (%.1f, %.1f, %.1f)" % [origin.x, origin.y, origin.z],
-			origin.is_equal_approx(Vector3(corner, city.HOME_TOWER_FLOOR, corner)))
+	_check("o loft fica na torre ao sul da praça (%.1f, %.1f, %.1f)" % [origin.x, origin.y, origin.z],
+			origin.is_equal_approx(Vector3(0.0, CenterPlan.TOWER_ROOM, CenterPlan.TOWER_RADIUS)))
 	_check("a janela olha o norte", _window(home).dot(Vector2(0.0, -1.0)) > 0.9999)
 	_check_door_and_landmark(city, home, "loft sem montanha")
 	var tower: Transform3D = home.global_transform
