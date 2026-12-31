@@ -134,6 +134,13 @@ func close_doors_now() -> void:
 	_apply_doors()
 
 
+## Abre as portas na hora, sem som (quando uma viagem é cancelada porque a casa mudou).
+func open_doors_now() -> void:
+	_door_target = 1.0
+	_door_open = 1.0
+	_apply_doors()
+
+
 func are_doors_closed() -> bool:
 	return _door_open <= 0.0
 
@@ -200,6 +207,10 @@ func show_floor(text: String, arrow: int, reason: String) -> void:
 ## O zumbido da viagem e o "plim" da chegada.
 func play_hum() -> void:
 	_hum_player.play()
+
+
+func stop_hum() -> void:
+	_hum_player.stop()
 
 
 func play_chime() -> void:

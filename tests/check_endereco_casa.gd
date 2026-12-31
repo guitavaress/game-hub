@@ -192,6 +192,23 @@ func _check_with_mountain(city: Node, app: Node, original_quality: String) -> vo
 	print("== a troca de qualidade refaz a montanha ==")
 	await _check_quality(city, app, home, player, original_quality)
 
+	print("== acordar o hub e voltar de um jogo mantêm o estado da casa ==")
+	var window: Node = root.get_node("HubWindow")
+	for theme: String in ["", "cabana"]:
+		app.set_home_theme(theme)
+		await create_timer(0.9).timeout
+		var before_in_tower: bool = city.is_home_in_tower()
+		var before_pos: Vector3 = home.global_position
+		window.is_sleeping = true
+		window.is_sleeping = false
+		window.woke_up.emit()
+		await _physics(3)
+		_check("acordar (%s): endereço e torre continuam no mesmo estado" % ("loft" if theme.is_empty() else theme),
+				city.is_home_in_tower() == before_in_tower and home.global_position.is_equal_approx(before_pos)
+				and city.get_home_tower().is_home_here() == before_in_tower)
+	app.set_home_theme("")
+	await create_timer(0.9).timeout
+
 
 ## O loft na torre: ao sul da praça (CenterPlan.tower), a 30 m, olhando o norte (a vila e a montanha).
 func _check_tower(_city: Node, home: Node3D, terrain: Node3D) -> void:
@@ -243,13 +260,14 @@ func _check_trailhead(city: Node, home: Node3D, terrain: Node3D) -> void:
 	_check("a casa fica em pé (só o giro em Y)", home.global_basis.y.is_equal_approx(Vector3.UP))
 
 
-## O marco fica na entrada do saguão (na torre) ou na porta da casa (fora
-## dela), e a torre existe só com a casa nela (23.4).
+## O marco fica na entrada do saguão (com a casa na torre) ou na porta da casa (fora
+## dela). Desde a 28.6 a torre existe com qualquer tema, e is_home_here() acompanha o endereço.
 func _check_door_and_landmark(city: Node, home: Node3D, label: String) -> void:
 	var tower: Node3D = city.get_home_tower()
 	var in_tower: bool = home.global_transform.is_equal_approx(city.home_address("torre"))
-	_check("%s: a torre existe só com a casa nela (%s)" % [label, "na torre" if in_tower else "fora"],
-			(tower != null) == in_tower and (tower == null or tower.home_place.is_equal_approx(home.global_transform)))
+	_check("%s: a torre existe sempre, e responde ao estado da casa (%s)" % [label, "na torre" if in_tower else "fora"],
+			tower != null and tower.is_home_here() == in_tower
+			and tower.home_place.is_equal_approx(city.home_address("torre")))
 	# 23.8: a cabana por fora existe só com a casa no pé da trilha.
 	var trail: Variant = city.home_address("trilha") if city._backdrop_terrain() != null else null
 	var at_trail: bool = trail != null and home.global_transform.is_equal_approx(trail)
@@ -259,10 +277,15 @@ func _check_door_and_landmark(city: Node, home: Node3D, label: String) -> void:
 	var marks: Array = city._map.get_map_data()["landmarks"].filter(
 			func(l: Dictionary) -> bool: return l["kind"] == "home")
 	var door: Vector3 = home.get_front_door().global_position
-	if tower != null:
+	if in_tower and tower != null:
 		door = tower.get_entrance().origin
-	_check("%s: um marco Casa só, %s" % [label, "na entrada do saguão" if tower != null else "na porta da casa"], marks.size() == 1
+	_check("%s: um marco Casa só, %s" % [label, "na entrada do saguão" if in_tower else "na porta da casa"], marks.size() == 1
 			and (marks[0]["pos"] as Vector2).distance_to(Vector2(door.x, door.z)) < 0.01 and marks[0]["name"] == "Casa")
+	# Viagem rápida do mural (destino da porta da rua) leva sempre à praça, fora de paredes.
+	var dest: Transform3D = home.get_front_door().destination
+	_check("%s: destino da viagem rápida do mural fica livre na praça" % label,
+			not tower.core_rect().has_point(Vector2(dest.origin.x, dest.origin.z))
+			and Vector2(dest.origin.x, dest.origin.z).length() < CenterPlan.PLAZA_RADIUS + 2.0)
 
 
 ## Home.move_to direto, com o jogador dentro: a pose em relação à sala, o olhar

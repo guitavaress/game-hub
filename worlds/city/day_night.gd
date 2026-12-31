@@ -248,6 +248,7 @@ var _mode: String = "relogio"
 var _cycle_start_hour: float = 0.0
 var _cycle_start_ms: int = 0
 var _cycle_step: bool = false
+var _natural_tick: bool = false
 var _timer: Timer
 ## Sobe a cada settle_exposure: só o último pedido devolve a velocidade normal.
 var _settle_generation: int = 0
@@ -272,9 +273,17 @@ func _ready() -> void:
 ## de horas, quem refaz é ela, a cada quadro.
 func _tick() -> void:
 	if not HubWindow.is_sleeping and not is_advancing():
+		_natural_tick = true
 		_cycle_step = _mode == "ciclo"
 		update_now()
 		_cycle_step = false
+		_natural_tick = false
+
+
+## true durante os avisos de um passo natural do relógio (o tempo passou sozinho,
+## sem menu, sem F8 e sem acordar o hub). O TowerClock usa para a hora cheia.
+func is_natural_tick() -> bool:
+	return _natural_tick
 
 
 ## true durante os avisos de um passo normal do Ciclo: a hora andou só um
