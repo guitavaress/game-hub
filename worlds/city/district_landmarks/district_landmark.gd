@@ -29,6 +29,9 @@ const MIN_HEIGHT: float = 8.0
 ## canto que os objetos do telhado (caixa d'água, condensador) não usam.
 const ROOF_SPOT: Vector2 = Vector2(0.3, -0.3)
 const CONCRETE_COLOR: Color = Color(0.2, 0.21, 0.24)
+## Luz quente no lugar do néon colorido dos marcos antigos (Fase 28.7), para
+## não destoar do centro visto pelos arcos.
+const WARM_NEON_COLOR: Color = Color(1.0, 0.72, 0.38)
 ## Os marcos ancorados entram neste grupo: o BiomeScatter não põe pinheiro nem
 ## rocha na base deles (BiomeBuilder.keep_out_areas).
 const KEEP_OUT_GROUP: StringName = &"scatter_keep_out"
@@ -72,10 +75,9 @@ func _ready() -> void:
 		if _target == null:
 			return
 	_neon_material = StandardMaterial3D.new()
-	var neon := GameCategories.get_neon_color(category_id)
-	_neon_material.albedo_color = neon
+	_neon_material.albedo_color = WARM_NEON_COLOR
 	_neon_material.emission_enabled = true
-	_neon_material.emission = neon
+	_neon_material.emission = WARM_NEON_COLOR
 	_concrete_material = CityDecor.make_material(CONCRETE_COLOR)
 	_height = height_for_level()
 	if is_anchored():

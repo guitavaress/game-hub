@@ -56,12 +56,37 @@ func _run() -> void:
 			inside = false
 	_check("tudo dentro da cidade", inside)
 
-	# Acendem à noite.
+	# Acendem à noite em luz quente (Fase 28.7), sem sombra, e sem luz extra na Leve.
+	var app := root.get_node("AppConfig")
+	var backup := FileAccess.get_file_as_string("user://config.cfg")
+	var old_quality: String = app.get_quality()
+	app.set_quality("alta")
 	city._on_night_changed(1.0)
 	var gate0 = gates[0]
-	_check("néon do pórtico forte à noite", gate0._strip_material.emission_energy_multiplier > 3.0)
+	_check("filete do pórtico forte e quente à noite",
+			gate0._strip_material.emission_energy_multiplier > 3.0
+			and gate0._strip_material.emission.r > gate0._strip_material.emission.g
+			and gate0._strip_material.emission.g > gate0._strip_material.emission.b)
+	var gate_lights_ok := true
+	for g: Node in gates:
+		var l: OmniLight3D = g.get_node_or_null("GateLight")
+		gate_lights_ok = gate_lights_ok and l != null and l.visible and l.light_energy > 1.0 and not l.shadow_enabled \
+				and l.light_color.r > l.light_color.g and l.light_color.g > l.light_color.b
+	_check("luz sob o pórtico quente, acesa à noite na Alta e sem sombra", gate_lights_ok)
+	app.set_quality("leve")
+	_check("na Leve a luz extra do pórtico apaga na hora",
+			gates.all(func(g: Node) -> bool: return not (g.get_node("GateLight") as OmniLight3D).visible))
+	app.set_quality("alta")
+	_check("voltando à Alta a luz do pórtico reacende na hora",
+			gates.all(func(g: Node) -> bool: return (g.get_node("GateLight") as OmniLight3D).visible))
 	city._on_night_changed(0.0)
-	_check("e quase apagado de dia", gate0._strip_material.emission_energy_multiplier < 0.2)
+	_check("e de dia o filete quase apaga e a luz desliga",
+			gate0._strip_material.emission_energy_multiplier < 0.2
+			and gates.all(func(g: Node) -> bool: return not (g.get_node("GateLight") as OmniLight3D).visible))
+	app.set_quality(old_quality)
+	var restore := FileAccess.open("user://config.cfg", FileAccess.WRITE)
+	restore.store_string(backup)
+	restore.close()
 
 	# Fase 11.6: com 200 jogos (todos os bairros, muitos quarteirões), ainda há um pórtico por bairro.
 	city.queue_free()

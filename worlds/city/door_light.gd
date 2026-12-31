@@ -13,8 +13,9 @@ const PLACE: Vector3 = Vector3(0.0, 2.7, 2.3)
 const ENERGY: float = 5.0
 const RANGE: float = 7.5
 const FADE_SECONDS: float = 0.5
-## A cor do bairro, puxada para o branco: a roupa e a foto ficam com a cor delas.
-const WHITE: float = 0.7
+## Luz quente nas portas dos bairros antigos (Fase 28.7): conversa com os
+## lampiões do centro e deixa a roupa e os retratos com tom natural.
+const WARM_COLOR: Color = Color(1.0, 0.74, 0.44)
 
 var _building: CityBuilding
 var _night: float = 0.0
@@ -58,7 +59,7 @@ func _look_around() -> void:
 		_building = nearest
 		if nearest != null:
 			global_transform = nearest.portal.global_transform * Transform3D(Basis.IDENTITY, PLACE)
-			light_color = nearest.neon_color().lerp(Color.WHITE, WHITE)
+			light_color = WARM_COLOR
 	_leaving = nearest == null or nearest != _building
 
 
