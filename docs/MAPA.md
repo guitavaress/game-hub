@@ -179,6 +179,7 @@
 - `worlds/city/center/center_masonry.gd` — AS PEDRAS EMPILHADAS do centro (Fase 28.5): o canteiro redondo das árvores e o muro baixo das
 - `worlds/city/center/center_part.gd` — UM PEDAÇO DO CENTRO (Fase 28.5): a praça, a rua curta de uma ponta ou o jardim atrás de um arco
 - `worlds/city/center/center_plan.gd` — A PLANTA DO CENTRO (Fase 28.1): só contas, nenhum nó. Entra o mundo (as cinco pontas do
+- `worlds/city/center/center_stops.gd` — AS PARADAS DO CENTRO (Fase 28.8): onde os amigos sentam, conversam em dupla e passeiam em
 - `worlds/city/center/center_ways.gd` — POR ONDE SE ANDA NA ESTRELA (Fase 28.4): só contas, nenhum nó. Uma rede pequena de caminhos:
 - `worlds/city/center/field.gd` — O CAMPO (Fase 28.3): o chão entre a praça, os quarteirões e o fim do mundo. Um terreno
 - `worlds/city/center/field_plan.gd` — A PLANTA DO CAMPO (Fase 28.3): só contas, nenhum nó. Entram os quarteirões de cada
@@ -215,13 +216,12 @@
 - `worlds/city/district_weather.gd` — O que CAI num lugar quando o mundo chove (Fase 7.6; chuva refeita na 19.5;
 - `worlds/city/door_light.gd` — A LUZ DA PORTA MAIS PERTO (Fase 27.12): à noite, a fachada dos prédios da grade é preta, e o
 - `worlds/city/home_cabin.gd` — A CABANA POR FORA (Fase 23.8): o prédio da casa da cabana, visto de fora, no
-- `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
+- `worlds/city/home_tower.gd` — A TORRE DO RELÓGIO / TORRE DA CASA (Fase 23.4; pedra, relógios e separação da casa na 28.6):
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
-- `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.
-- `worlds/city/plaza_stops.gd` — AS PARADAS DA PRAÇA (Fase 27.4): oito, em volta da fonte, viradas para ela. Só contas, nenhum
 - `worlds/city/sector_layout.gd` — Planta dos bairros em ESTRELA (Fase 28.1; em uso desde a 28.3): cada bairro espera na
 - `worlds/city/street_light.gd` — Poste de rua moderno, feito por código: haste fina de metal escuro, braço
 - `worlds/city/street_sign.gd` — Placa de rua presa num poste de esquina: nome curto do bairro em branco
+- `worlds/city/tower_clock.gd` — O RELÓGIO DA TORRE (Fase 28.6): os quatro mostradores da torre do relógio, um em cada face,
 - `worlds/city/tree_impostor.gd` — As árvores "impostoras": só um retângulo com a foto da árvore
 - `worlds/city/tree_model.gd` — Árvores de VERDADE de perto e a foto delas de longe (Fase 19.2; em uso desde a 19.3).
 - `worlds/city/village/village.gd` — A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre o
