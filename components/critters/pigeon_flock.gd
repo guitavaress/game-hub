@@ -32,6 +32,21 @@ signal cooed(at: Vector3)
 
 const MODEL: PackedScene = preload("res://assets/models/critters/pigeon.glb")
 const SHADER: Shader = preload("res://components/critters/pigeon.gdshader")
+const TAKEOFF_SOUND: AudioStream = preload("res://assets/generated/pigeon_takeoff.wav")
+const COO_SOUNDS: Array[AudioStream] = [
+	preload("res://assets/generated/pigeon_coo_1.wav"),
+	preload("res://assets/generated/pigeon_coo_2.wav"),
+	preload("res://assets/generated/pigeon_coo_3.wav"),
+]
+## Sons no canal "Ambiente": revoada e arrulho baixo (só de dia).
+const TAKEOFF_VOLUME_DB: float = -8.0
+const TAKEOFF_UNIT_SIZE: float = 6.0
+const TAKEOFF_MAX_DISTANCE: float = 30.0
+const TAKEOFF_PITCH: Vector2 = Vector2(0.95, 1.05)
+const COO_VOLUME_DB: float = -16.0
+const COO_UNIT_SIZE: float = 3.0
+const COO_MAX_DISTANCE: float = 14.0
+const COO_PITCH: Vector2 = Vector2(0.93, 1.07)
 ## Quem ocupa lugar no chão. O cachorro (28.10) entra neste grupo.
 const DOG_GROUP: StringName = &"dog"
 const PEOPLE: Array[StringName] = [&"player", CrewRobot.GROUP, FriendNpc.GROUP, DOG_GROUP]
@@ -172,6 +187,7 @@ var _people: Dictionary[Node3D, Person] = {}
 var _near: Array[Person] = []
 var _is_seen: bool = false
 var _is_night: bool = false
+var _night: float = 0.0
 var _is_low: bool = false
 var _sense: float = 1.0
 var _eager: float = 0.0
@@ -179,6 +195,12 @@ var _coo_in: float = 5.0
 var _look_in: float = 0.0
 var _poll: Timer
 var _lot: MultiMeshInstance3D
+var _takeoff_sound: AudioStreamPlayer3D
+var _coo_sound: AudioStreamPlayer3D
+var _sound_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _sound_seed_source: int = 0
+var _sound_seeded: bool = false
+var _last_coo: int = -1
 
 
 ## Chame antes do add_child.
@@ -200,6 +222,9 @@ func _ready() -> void:
 		bird.tone = fmod(0.31 + i * 0.381966, 1.0)
 		_birds.append(bird)
 	_make_lot()
+	_make_sounds()
+	took_off.connect(_on_took_off)
+	cooed.connect(_on_cooed)
 	_poll = Timer.new()
 	_poll.wait_time = POLL_INTERVAL
 	_poll.timeout.connect(_look)
@@ -211,16 +236,30 @@ func _ready() -> void:
 	_look.call_deferred()
 
 
+func _exit_tree() -> void:
+	_stop_sounds()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and HubWindow.is_sleeping:
+		_stop_sounds()
+
+
 func _process(delta: float) -> void:
 	advance(delta)
 
 
 ## 0 = dia, 1 = noite (grupo "city_night").
 func set_night(night: float) -> void:
-	var is_night := night > (NIGHT_TO if _is_night else NIGHT_FROM)
+	_night = clampf(night, 0.0, 1.0)
+	if _night > 0.01 and _coo_sound != null and _coo_sound.playing:
+		_coo_sound.stop()
+	var is_night := _night > (NIGHT_TO if _is_night else NIGHT_FROM)
 	if is_night == _is_night:
 		return
 	_is_night = is_night
+	if _is_night and _coo_sound != null and _coo_sound.playing:
+		_coo_sound.stop()
 	if _is_seen:
 		_change_shift()
 
@@ -238,6 +277,9 @@ func feed_at(spot: Vector3) -> void:
 
 ## Anda o tempo deles (o _process chama; os testes também).
 func advance(delta: float) -> void:
+	if HubWindow.is_sleeping:
+		_stop_sounds()
+		return
 	delta = minf(delta, LONGEST_FRAME)
 	_look_in -= delta
 	if _look_in <= 0.0:
@@ -274,6 +316,7 @@ func _look() -> void:
 		_poll.stop()
 		_settle()
 	else:
+		_stop_sounds()
 		_poll.start()
 		_people.clear()
 		_near.clear()
@@ -375,8 +418,17 @@ func _on_settings_changed(section: String, key: String) -> void:
 
 
 func _on_woke_up() -> void:
+	_stop_sounds()
 	if _is_seen:
 		_settle()
+
+
+func get_takeoff_sound() -> AudioStreamPlayer3D:
+	return _takeoff_sound
+
+
+func get_coo_sound() -> AudioStreamPlayer3D:
+	return _coo_sound
 
 
 ## Os pés de quem olha: o jogador ou, sem ele, a câmera. Vector3.INF = ninguém.
@@ -1128,6 +1180,67 @@ func _make_lot() -> void:
 	_lot.top_level = true  # as contas são no mundo
 	_lot.visible = false
 	add_child(_lot)
+
+
+func _make_sounds() -> void:
+	_takeoff_sound = AudioStreamPlayer3D.new()
+	_takeoff_sound.name = "TakeoffSound"
+	_takeoff_sound.stream = TAKEOFF_SOUND
+	_takeoff_sound.bus = &"Ambiente"
+	_takeoff_sound.volume_db = TAKEOFF_VOLUME_DB
+	_takeoff_sound.unit_size = TAKEOFF_UNIT_SIZE
+	_takeoff_sound.max_distance = TAKEOFF_MAX_DISTANCE
+	_takeoff_sound.top_level = true
+	add_child(_takeoff_sound)
+
+	_coo_sound = AudioStreamPlayer3D.new()
+	_coo_sound.name = "CooSound"
+	_coo_sound.stream = COO_SOUNDS[0]
+	_coo_sound.bus = &"Ambiente"
+	_coo_sound.volume_db = COO_VOLUME_DB
+	_coo_sound.unit_size = COO_UNIT_SIZE
+	_coo_sound.max_distance = COO_MAX_DISTANCE
+	_coo_sound.top_level = true
+	add_child(_coo_sound)
+
+
+## Mantém uma sequência própria para o áudio (derivada de rng.seed), sem consumir números da simulação.
+func _sync_sound_rng() -> void:
+	if not _sound_seeded or _sound_seed_source != rng.seed:
+		_sound_seed_source = rng.seed
+		_sound_rng.seed = rng.seed ^ 0x50494745
+		_sound_seeded = true
+
+
+func _on_took_off(at: Vector3) -> void:
+	if _takeoff_sound == null or HubWindow.is_sleeping or not is_inside_tree() or get_tree().paused:
+		return
+	_sync_sound_rng()
+	_takeoff_sound.global_position = at
+	_takeoff_sound.pitch_scale = _sound_rng.randf_range(TAKEOFF_PITCH.x, TAKEOFF_PITCH.y)
+	_takeoff_sound.play()
+
+
+func _on_cooed(at: Vector3) -> void:
+	if _coo_sound == null or _is_night or _night > 0.01 or HubWindow.is_sleeping \
+			or not is_inside_tree() or get_tree().paused:
+		return
+	_sync_sound_rng()
+	var index := _sound_rng.randi_range(0, COO_SOUNDS.size() - 1)
+	if index == _last_coo and COO_SOUNDS.size() > 1:
+		index = (index + _sound_rng.randi_range(1, COO_SOUNDS.size() - 1)) % COO_SOUNDS.size()
+	_last_coo = index
+	_coo_sound.stream = COO_SOUNDS[index]
+	_coo_sound.global_position = at
+	_coo_sound.pitch_scale = _sound_rng.randf_range(COO_PITCH.x, COO_PITCH.y)
+	_coo_sound.play()
+
+
+func _stop_sounds() -> void:
+	if _takeoff_sound != null and _takeoff_sound.playing:
+		_takeoff_sound.stop()
+	if _coo_sound != null and _coo_sound.playing:
+		_coo_sound.stop()
 
 
 func _shadows() -> GeometryInstance3D.ShadowCastingSetting:

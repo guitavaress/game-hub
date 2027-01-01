@@ -34,6 +34,11 @@ const DIAL_ALBEDO: Color = Color(0.95, 0.90, 0.78)
 const DIAL_EMISSION: Color = Color(1.0, 0.84, 0.52)
 const DIAL_DAY_GLOW: float = 0.14
 const DIAL_NIGHT_GLOW: float = 1.65
+const BELL_SOUND: AudioStream = preload("res://assets/generated/tower_bell.wav")
+## Badalada da hora cheia no alto da torre, no canal "Ambiente".
+const BELL_VOLUME_DB: float = -10.0
+const BELL_UNIT_SIZE: float = 20.0
+const BELL_MAX_DISTANCE: float = 90.0
 
 ## O relógio da cidade (quem manda na hora). Sem ele, fica na última hora posta por set_hour().
 var day_night: DayNight
@@ -49,6 +54,8 @@ var _last_whole: int = -1
 var _has_hour: bool = false
 var _night: float = 0.0
 var _built: bool = false
+var _bell_sound: AudioStreamPlayer3D
+var _bell_rings: int = 0
 
 
 ## Prepara o relógio antes (ou depois) de entrar na cena.
@@ -60,8 +67,12 @@ func setup(face_offset: float, city_clock: DayNight = null, trim: Material = nul
 
 
 func _ready() -> void:
+	set_process(false)
 	if not _built:
 		_build_dials()
+	_build_bell()
+	if not hour_struck.is_connected(_on_hour_struck):
+		hour_struck.connect(_on_hour_struck)
 	if day_night != null:
 		bind_day_night(day_night)
 	else:
@@ -71,6 +82,25 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_unbind_day_night()
+	if _bell_sound != null:
+		_bell_sound.stop()
+	set_process(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and HubWindow.is_sleeping:
+		if _bell_sound != null and _bell_sound.playing:
+			_bell_sound.stop()
+		set_process(false)
+
+
+func _process(_delta: float) -> void:
+	if _bell_sound == null or not _bell_sound.playing:
+		set_process(false)
+		return
+	if HubWindow.is_sleeping:
+		_bell_sound.stop()
+		set_process(false)
 
 
 ## Liga o relógio ao DayNight da cidade (sem disparar hora cheia na abertura).
@@ -118,6 +148,39 @@ func get_dial_count() -> int:
 
 func get_dial_glow() -> float:
 	return _dial_material.emission_energy_multiplier if _dial_material != null else 0.0
+
+
+func get_bell_sound() -> AudioStreamPlayer3D:
+	return _bell_sound
+
+
+## Quantas badaladas o sino efetivamente tocou desde que o relógio entrou na cena.
+func get_bell_ring_count() -> int:
+	return _bell_rings
+
+
+func _build_bell() -> void:
+	if _bell_sound != null:
+		return
+	_bell_sound = AudioStreamPlayer3D.new()
+	_bell_sound.name = "BellSound"
+	_bell_sound.stream = BELL_SOUND
+	_bell_sound.bus = &"Ambiente"
+	_bell_sound.volume_db = BELL_VOLUME_DB
+	_bell_sound.unit_size = BELL_UNIT_SIZE
+	_bell_sound.max_distance = BELL_MAX_DISTANCE
+	_bell_sound.pitch_scale = 1.0
+	_bell_sound.finished.connect(func() -> void: set_process(false))
+	add_child(_bell_sound)
+
+
+func _on_hour_struck(_struck_hour: int) -> void:
+	if _bell_sound == null or HubWindow.is_sleeping or not is_inside_tree() or get_tree().paused:
+		return
+	_bell_rings += 1
+	_bell_sound.pitch_scale = 1.0
+	_bell_sound.play()
+	set_process(true)
 
 
 ## 0 = dia, 1 = noite: o mostrador acende de dentro para fora ao escurecer.

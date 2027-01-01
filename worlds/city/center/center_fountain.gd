@@ -8,6 +8,11 @@ extends Node3D
 
 const WATER_SHADER: Shader = preload("res://worlds/city/center/center_water.gdshader")
 const FALL_SHADER: Shader = preload("res://worlds/city/center/center_fall.gdshader")
+const WATER_SOUND: AudioStream = preload("res://assets/generated/fountain_loop.wav")
+## O som da água na boca da fonte: volume (dB), raio de perto e alcance curto na praça (m).
+const WATER_VOLUME_DB: float = -6.0
+const WATER_UNIT_SIZE: float = 3.0
+const WATER_MAX_DISTANCE: float = 18.0
 ## A beira: a altura de sentar, a largura e em quantas caixas ela se divide (m).
 const RIM_HEIGHT: float = 0.45
 const RIM_WIDTH: float = 0.54
@@ -33,6 +38,35 @@ const DROP_COLOR: Color = Color(0.86, 0.94, 1.0, 0.5)
 var _waters: Array[ShaderMaterial] = []
 var _jet: GPUParticles3D
 var _splash: GPUParticles3D
+var _water_sound: AudioStreamPlayer3D
+var _player: Node3D
+var _sound_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_sound_rng.randomize()
+	if not HubWindow.woke_up.is_connected(_sync_sound):
+		HubWindow.woke_up.connect(_sync_sound)
+	_sync_sound()
+
+
+func _exit_tree() -> void:
+	if HubWindow.woke_up.is_connected(_sync_sound):
+		HubWindow.woke_up.disconnect(_sync_sound)
+	if _water_sound != null:
+		_water_sound.stop()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and HubWindow.is_sleeping:
+		if _water_sound != null and _water_sound.playing:
+			_water_sound.stop()
+	elif what == NOTIFICATION_UNPAUSED:
+		_sync_sound()
+
+
+func _process(_delta: float) -> void:
+	_sync_sound()
 
 
 func setup(part: CenterPart, level: String) -> void:
@@ -46,6 +80,46 @@ func setup(part: CenterPart, level: String) -> void:
 	_splash = _add_drops("Splash", FALL_TO.y, 1.1, 38.0, Vector2(FALL_TO.x + 0.05, FALL_TO.x - 0.08))
 	set_level(level)
 	part.add_light(Vector3.UP * LIGHT_HEIGHT, LIGHT.x, LIGHT.y)
+	_build_sound()
+
+
+func get_water_sound() -> AudioStreamPlayer3D:
+	return _water_sound
+
+
+func _build_sound() -> void:
+	if _water_sound != null:
+		return
+	_water_sound = AudioStreamPlayer3D.new()
+	_water_sound.name = "WaterSound"
+	_water_sound.stream = AmbientEmitter.looping(WATER_SOUND)
+	_water_sound.bus = &"Ambiente"
+	_water_sound.volume_db = WATER_VOLUME_DB
+	_water_sound.unit_size = WATER_UNIT_SIZE
+	_water_sound.max_distance = WATER_MAX_DISTANCE
+	_water_sound.position = Vector3.UP * NOZZLE
+	add_child(_water_sound)
+	_sync_sound()
+
+
+func _sync_sound() -> void:
+	if _water_sound == null or not is_inside_tree():
+		return
+	var want := not HubWindow.is_sleeping and not _is_indoors()
+	if want:
+		if not _water_sound.playing and not get_tree().paused:
+			var length := _water_sound.stream.get_length() if _water_sound.stream != null else 0.0
+			_water_sound.play(_sound_rng.randf() * length)
+	elif _water_sound.playing:
+		_water_sound.stop()
+
+
+func _is_indoors() -> bool:
+	if not is_inside_tree():
+		return false
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
+		_player = get_tree().get_first_node_in_group(&"player") as Node3D
+	return _player != null and _player.has_method("is_indoors") and bool(_player.call("is_indoors"))
 
 
 func set_evening(evening: float) -> void:
