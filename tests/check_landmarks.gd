@@ -41,11 +41,15 @@ func _run() -> void:
 				absf(clock.get_hour_angle() - 105.0) < 0.5 and absf(clock.get_minute_angle() - 180.0) < 0.5)
 		clock.set_hour(city._day_night.current_hour())
 	var friends_ok := true
-	var spots: Array = city.get_friend_places()[0].stops.map(func(stop: FriendPlace.Stop) -> Vector3: return stop.spots[0].origin)
-	spots.append_array(range(56).map(func(i: int) -> Vector3: return city._plaza_spare_spot(i).origin))
-	for spot: Vector3 in spots:
-		friends_ok = friends_ok and Vector2(spot.x, spot.z).length() > CenterPlan.FOUNTAIN_RADIUS
-	_check("nenhum amigo da praça entra na fonte", friends_ok)
+	for stop: FriendPlace.Stop in city.get_friend_places()[0].stops:
+		for entry: Vector3 in stop.entries:
+			friends_ok = friends_ok and Vector2(entry.x, entry.z).length() > CenterPlan.FOUNTAIN_RADIUS
+		for spot: Transform3D in stop.spots:
+			friends_ok = friends_ok and Vector2(spot.origin.x, spot.origin.z).length() >= CenterPlan.SEAT_RADIUS - 0.05
+	for i: int in 56:
+		var spare: Vector3 = city._plaza_spare_spot(i).origin
+		friends_ok = friends_ok and Vector2(spare.x, spare.z).length() > CenterPlan.FOUNTAIN_RADIUS
+	_check("nenhum amigo da praça entra na água da fonte", friends_ok)
 	_check("a estação Central fica longe da fonte",
 			city._center.metro.place.origin.length() > CenterPlan.FOUNTAIN_RADIUS + 4.0)
 
