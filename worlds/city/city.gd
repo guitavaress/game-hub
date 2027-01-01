@@ -368,13 +368,17 @@ func _set_door_progress(text: String) -> void:
 	_refresh_home_locks()
 
 
-## Quem segura a saída (23.4): na torre, o elevador ("Montando a cidade… N%" no
-## painel), e a porta da casa só até a casa chegar ao endereço; fora da torre
-## (a cabana na trilha), a porta da casa.
+## Quem segura a saída (23.4; separado da torre na 28.6): com a casa na torre, o
+## elevador segura ("Montando a cidade… N%" no painel), e a porta da casa só até
+## a casa chegar ao endereço; com a casa fora da torre (cabana), a torre fica
+## fechada e a porta da casa segura o carregamento.
 func _refresh_home_locks() -> void:
+	var in_tower := is_home_in_tower()
 	if _home_tower != null:
-		_home_tower.get_elevator().locked_reason = _loading_text
-	var door_free := _home_tower != null and _home_settled
+		_home_tower.set_home_here(in_tower)
+		if in_tower:
+			_home_tower.get_elevator().locked_reason = _loading_text
+	var door_free := in_tower and _home_settled
 	_home.get_front_door().locked_reason = "" if door_free else _loading_text
 
 
@@ -1444,6 +1448,11 @@ func _tower_home_address() -> Variant:
 	return Transform3D(Basis.IDENTITY, _center.tower.place.origin + Vector3.UP * CenterPlan.TOWER_ROOM)
 
 
+## A casa está morando na torre agora? (Pergunta sempre pelo estado, nunca pelo caminho.)
+func is_home_in_tower() -> bool:
+	return _home != null and _home.global_transform.is_equal_approx(_tower_home_address())
+
+
 ## A trilha: o pé da trilha da montanha (a montanha oferece o lugar). Sem
 ## montanha, null (a casa vai para a torre).
 ## 23.8: a montanha reserva ali uma clareira para a cabana (HomeCabin.yard),
@@ -1479,8 +1488,11 @@ func _place_home(fade_if_inside: bool = false) -> void:
 		return
 	var player := get_tree().get_first_node_in_group("player") as Player
 	var inside := player != null and _home.holds(player.global_position)
-	if not fade_if_inside or player == null or player.is_traveling() or not (inside or _is_at_doorstep(player)):
+	var doorstep := _is_at_doorstep(player)
+	if not fade_if_inside or player == null or player.is_traveling() or not (inside or doorstep):
 		_home.move_to(target)
+		if doorstep and player != null and not player.is_traveling():
+			player.teleport_to(_home.get_spawn_transform())
 		return
 	_home_fading = true
 	ScreenFade.fade_out(HOME_MOVE_FADE)
@@ -1488,26 +1500,28 @@ func _place_home(fade_if_inside: bool = false) -> void:
 	_home_fading = false
 	# A vista da janela pula com a tela toda preta (o fim do escurecer).
 	ScreenFade.set_amount(1.0)
-	# Quem estava no patamar da torre (ou na cabine de cima) ou no quintal da
-	# cabana não está na sala, e o patamar (ou a saída do quintal) vai embora com
-	# a casa: ele entra em casa, no escuro (23.4 e 23.8). É o caso de quem sai
-	# pela porta da cabana de um amigo e encerra a visita.
-	var at_doorstep := _is_at_doorstep(player)
-	_home.move_to(home_address(_home.get_profile().address))
+	# Quem estava no saguão, no elevador, no patamar da torre ou no quintal da
+	# cabana não está na sala, e o acesso daquela casa vai fechar ou sumir: ele
+	# entra em casa, no escuro (23.4, 23.8 e 28.6). Se o tema voltou durante o
+	# escurecer para onde a casa já estava, não move ninguém.
+	var final_target := home_address(_home.get_profile().address)
+	var at_doorstep := not _home.global_transform.is_equal_approx(final_target) and _is_at_doorstep(player)
+	_home.move_to(final_target)
 	if at_doorstep and not player.is_traveling():
 		player.teleport_to(_home.get_spawn_transform())
-	# Uma viagem que começou no escuro clareia sozinha, no fim dela.
-	if not player.is_traveling():
+	# Uma viagem que começou no escuro clareia sozinha, no fim dela; dormindo, a cortina fica.
+	if not player.is_traveling() and not HubWindow.is_sleeping:
 		ScreenFade.fade_in(HOME_MOVE_FADE)
 
 
-## O jogador está fora da sala, mas num lugar que só existe com a casa ali: no
-## alto da torre (o patamar ou a cabine de cima) ou no quintal da cabana?
+## O jogador está fora da sala, mas num lugar que só funciona com a casa ali: dentro
+## da torre (saguão, elevador ou patamar, quando a casa está na torre) ou no quintal da cabana?
 func _is_at_doorstep(player: Node3D) -> bool:
 	if player == null:
 		return false
-	return (_home_tower != null and _home_tower.holds_upper(player.global_position)) \
-			or (_home_cabin != null and _home_cabin.holds_yard(player.global_position))
+	var in_tower_interior := _home_tower != null and _home_tower.is_home_here() \
+			and (_home_tower.holds_interior(player.global_position) or _home_tower.get_elevator().get_player_cab() >= 0)
+	return in_tower_interior or (_home_cabin != null and _home_cabin.holds_yard(player.global_position))
 
 
 ## A casa mudou de lugar (Home.moved): a torre vem, vai ou muda de canto junto,
@@ -1534,21 +1548,15 @@ func _tell_home_weather_kind() -> void:
 	_home.set_weather_kind(kind)
 
 
-## A TORRE DA CASA (23.4) existe só com a casa no endereço "torre", e em volta
-## dela. Mudou o lugar, a torre é refeita; saiu da torre, ela sai.
+## A TORRE DO RELÓGIO (23.4; sempre de pé desde a 28.6) fica no lugar fixo do
+## CenterPlan em qualquer tema. Com a casa nela, a porta abre e o elevador
+## trabalha; fora dela (cabana), a porta fecha com a plaquinha e o elevador trava.
 func _sync_home_tower() -> void:
-	var in_tower: bool = _home.global_transform.is_equal_approx(_tower_home_address())
-	if _home_tower != null and (not in_tower or not _home_tower.home_place.is_equal_approx(_home.global_transform)):
-		remove_child(_home_tower)
-		_home_tower.queue_free()
-		_home_tower = null
-		for segment in _tower_reserved:
-			_plaza_reserved.erase(segment)
-		_tower_reserved.clear()
-	if in_tower and _home_tower == null:
+	if _home_tower == null:
 		_home_tower = HomeTower.new()
 		_home_tower.name = "HomeTower"
-		_home_tower.home_place = _home.global_transform
+		_home_tower.home_place = _tower_home_address()
+		_home_tower.day_night = _day_night
 		add_child(_home_tower)
 		_home_tower.set_night(_day_night.get_night())
 		_home_tower.set_windows(_day_night.get_windows())
@@ -1556,6 +1564,7 @@ func _sync_home_tower() -> void:
 		var entrance := _home_tower.get_entrance()
 		_tower_reserved.append([entrance.origin, entrance.origin - entrance.basis.z * TOWER_ARRIVAL_AHEAD])
 		_plaza_reserved.append_array(_tower_reserved)
+	_home_tower.set_home_here(is_home_in_tower())
 	_refresh_home_locks()
 	if _friend_crowd != null:
 		_friend_crowd.ask_again()
@@ -1608,7 +1617,7 @@ func get_home_cabin() -> HomeCabin:
 func _publish_home_place() -> void:
 	var front_door := _home.get_front_door()
 	var mark := front_door.global_position
-	if _home_tower != null:
+	if is_home_in_tower() and _home_tower != null:
 		var entrance := _home_tower.get_entrance()
 		mark = entrance.origin
 		var ahead := entrance.origin - entrance.basis.z * TOWER_ARRIVAL_AHEAD + Vector3.UP * 0.1
@@ -1619,7 +1628,7 @@ func _publish_home_place() -> void:
 		_map.set_landmark("home", "Casa", Vector2(mark.x, mark.z), HomeTower.NEON_COLOR)
 
 
-## A torre da casa (null fora do endereço "torre").
+## A torre do relógio / torre da casa (existe com qualquer tema).
 func get_home_tower() -> HomeTower:
 	return _home_tower
 

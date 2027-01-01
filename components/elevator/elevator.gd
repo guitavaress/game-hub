@@ -120,6 +120,28 @@ func get_player_cab() -> int:
 	return _inside
 
 
+## Cancela qualquer viagem ou espera em andamento (ex.: a casa mudou de endereço
+## no meio do passeio) e deixa as duas cabines paradas e abertas, sem recriar nós.
+func cancel() -> void:
+	if is_instance_valid(_presser):
+		_presser.release_hand()
+	_presser = null
+	_press_cab = null
+	_press_time = 0.0
+	_press_held = 0.0
+	_state = State.IDLE
+	_inside = -1
+	_armed = -1
+	_wait = 0.0
+	_from = -1
+	_to = -1
+	_travel_time = 0.0
+	for cab in _cabs:
+		cab.stop_hum()
+		cab.open_doors_now()
+	_refresh_displays()
+
+
 # --- O botão do painel -----------------------------------------------------------
 
 ## O cartão do botão: trancado, o motivo; com o jogador dentro e parado, o

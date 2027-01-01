@@ -27,8 +27,19 @@ func _run() -> void:
 		await process_frame
 	await process_frame
 
-	# A coluna do relógio da praça antiga saiu na 28.5 (o relógio passa para a torre da casa na 28.6).
+	# A coluna do relógio antiga saiu e o relógio agora mora na torre da casa (28.6).
 	_check("a coluna do relógio antiga saiu da praça", city.get_node_or_null("ClockTower") == null)
+	var home_tower: Node3D = city.get_home_tower()
+	var clock: Node3D = home_tower.get_clock() if home_tower != null else null
+	var variant_script: GDScript = load("res://worlds/city/building_variant.gd")
+	_check("a torre do relógio existe no sul e passa do prédio mais alto (%.1f m)" % (home_tower.get_top_y() if home_tower != null else 0.0),
+			home_tower != null and home_tower.get_top_y() > variant_script.max_total_height())
+	_check("o relógio tem os quatro mostradores", clock != null and clock.get_dial_count() == 4)
+	if clock != null:
+		clock.set_hour(15.5)
+		_check("os ponteiros seguem a hora (15:30 -> 105° e 180°)",
+				absf(clock.get_hour_angle() - 105.0) < 0.5 and absf(clock.get_minute_angle() - 180.0) < 0.5)
+		clock.set_hour(city._day_night.current_hour())
 	var friends_ok := true
 	var spots: Array = city.get_friend_places()[0].stops.map(func(stop: FriendPlace.Stop) -> Vector3: return stop.spots[0].origin)
 	spots.append_array(range(56).map(func(i: int) -> Vector3: return city._plaza_spare_spot(i).origin))

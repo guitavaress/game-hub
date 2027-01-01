@@ -540,7 +540,8 @@ func _check_theme(city: Node3D, app: Node) -> void:
 	await _physics(3)
 	var room: GPUParticlesCollisionBox3D = home.get_rain_roof()
 	var room_top := room.position.y + room.size.y / 2.0
-	_check("com o loft, a cabana sai", city.get_home_cabin() == null and city.get_home_tower() != null)
+	_check("com o loft, a cabana sai", city.get_home_cabin() == null and city.get_home_tower() != null
+			and city.get_home_tower().is_home_here())
 	_check("o portão da trilha fecha", not terrain.get_dressing().is_side_gate_open())
 	_check("e a caixa da chuva da sala volta ao padrão (%.2f m)" % room_top,
 			room_top > _home_script.ROOM_SIZE.y + _home_script.WALL_THICKNESS + 0.5)
@@ -563,7 +564,8 @@ func _check_theme(city: Node3D, app: Node) -> void:
 		await _physics(3)
 	var on_trail: Vector3 = terrain.trail_frame_point(Vector2(0.0, 5.0))
 	_check("quem está na trilha não está no quintal", not city.get_home_cabin().holds_yard(on_trail))
-	_check("com a cabana, ela volta", city.get_home_cabin() != null and city.get_home_tower() == null)
+	_check("com a cabana, ela volta e a torre fica fechada", city.get_home_cabin() != null
+			and city.get_home_tower() != null and not city.get_home_tower().is_home_here())
 	_check_settled(city, "de volta")
 
 

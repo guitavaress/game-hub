@@ -483,7 +483,7 @@ func _check_home(count: int) -> void:
 			bad.append_array(RouteWalls.hits(root.world_3d, points))
 	root.get_node("AppConfig").set_home_theme("")
 	for i: int in 600:
-		if _city.get_home_tower() != null:
+		if _city.is_home_in_tower():
 			break
 		await process_frame
 	_check("com o destino em casa, a faixa chega: %s %s" % [reached, bad], bad.is_empty() and reached.has("torre"))

@@ -76,12 +76,6 @@ func _run() -> void:
 	lit = lights.filter(func(l): return l.visible).size()
 	_check("17h30: parte das janelas em todos os prédios e na torre (%.2f), nenhum poste" % want,
 			_windows_are(city, want) and lit == 0)
-	# A torre refeita (troca de planta ou de tema) já nasce com o valor certo.
-	var old_tower: Node3D = city.get_home_tower()
-	old_tower.home_place = Transform3D.IDENTITY
-	city._sync_home_tower()
-	_check("a torre refeita às 17h30 já nasce com as janelas certas",
-			city.get_home_tower() != null and city.get_home_tower() != old_tower and _windows_are(city, want))
 	day_night.advance_clock(3.0)
 	await create_timer(script.ADVANCE_SECONDS + 0.3).timeout
 	_check("o F8 leva as janelas junto (20h30: todas)", _windows_are(city, 1.0))
@@ -93,6 +87,7 @@ func _run() -> void:
 	day_night._process(script.PASSAGE_MAX_SECONDS)
 	_check("a opção Hora = noite acende todas", _windows_are(city, 1.0))
 	await _check_modes(app, day_night, script)
+	await _check_tower_clock(app, city, day_night, script)
 	await _check_light_queue(app, city, script)
 	app.set_time_of_day(original_time)
 	day_night.hour_offset = 0.0
@@ -326,6 +321,143 @@ func _check_modes(app: Node, day_night: Node, script: GDScript) -> void:
 	_check("e o menu não grava um modo que não existe", app.get_time_of_day() == "dia")
 
 
+## O relógio da torre (28.6): marca a hora nos quatro lados, acende à noite e
+## dispara hour_struck só quando o tempo passa sozinho.
+func _check_tower_clock(app: Node, city: Node, day_night: Node, script: GDScript) -> void:
+	print("\n== o relógio da torre (28.6) ==")
+	var tower: Node3D = city.get_home_tower()
+	var clock: Node3D = tower.get_clock() if tower != null else null
+	_check("a torre tem o relógio de quatro lados", clock != null and clock.get_dial_count() == 4)
+	if clock == null:
+		return
+	var strikes: Array[int] = []
+	var on_strike := func(h: int) -> void: strikes.append(h)
+	clock.hour_struck.connect(on_strike)
+
+	# Hora exata nos 4 mostradores: 15:30 -> horas em 105° (entre 3 e 4), minutos em 180° (6).
+	_set_hour(day_night, city, 15.5)
+	var all_four_match := true
+	for i: int in 4:
+		var dial: Node3D = clock.get_node("Dial%d" % i)
+		var h_rot: float = dial.get_node("HourHand").rotation.z
+		var m_rot: float = dial.get_node("MinuteHand").rotation.z
+		all_four_match = all_four_match and absf(rad_to_deg(-h_rot) - 105.0) < 0.5 \
+				and absf(rad_to_deg(-m_rot) - 180.0) < 0.5
+	_check("às 15:30 os quatro mostradores marcam 105° e 180°",
+			absf(clock.get_hour_angle() - 105.0) < 0.5 and absf(clock.get_minute_angle() - 180.0) < 0.5 and all_four_match)
+	_check("mudar a hora direto não dispara hora cheia", strikes.is_empty())
+
+	# Brilho do mostrador: aceso à noite, discreto de dia.
+	_set_hour(day_night, city, 13.0)
+	var day_glow: float = clock.get_dial_glow()
+	_set_hour(day_night, city, 23.0)
+	var night_glow: float = clock.get_dial_glow()
+	_check("à noite os quatro mostradores acendem (%.2f → %.2f)" % [day_glow, night_glow],
+			night_glow > day_glow * 4.0 and night_glow > 1.0)
+
+	# Passagem natural do tempo (Ciclo): cruzar 14h e cruzar 0h dispara uma vez cada.
+	app.set_time_of_day("ciclo")
+	day_night._set_mode("ciclo", 13.95)
+	day_night.hour_offset = 0.0
+	day_night.update_now()
+	strikes.clear()
+	_pass_minutes(day_night, 0.25)  # +0,10 h -> 14:03
+	day_night._tick()
+	_check("passar de 13:57 para 14:03 sozinho dispara hour_struck(14)", strikes == [14])
+	_pass_minutes(day_night, 0.25)  # +0,10 h -> 14:09 (mesma hora)
+	day_night._tick()
+	_check("continuar dentro da mesma hora não repete o sinal", strikes == [14])
+
+	day_night._set_mode("ciclo", 23.95)
+	day_night.update_now()
+	strikes.clear()
+	_pass_minutes(day_night, 0.25)  # +0,10 h -> 00:03
+	day_night._tick()
+	_check("virar a meia-noite sozinho dispara hour_struck(0)", strikes == [0])
+
+	# WeatherDirector fechando/abrindo o céu entre a virada da hora e o próximo _tick() não engole a badalada.
+	day_night._set_mode("ciclo", 13.98)
+	day_night.hour_offset = 0.0
+	day_night.update_now()
+	strikes.clear()
+	_pass_minutes(day_night, 0.125)  # +0,05 h -> 14:03
+	day_night.set_weather_overlay(0.25)
+	var before_tick_empty := strikes.is_empty()
+	day_night._tick()
+	day_night.set_weather_overlay(0.0)
+	_check("set_weather_overlay antes do _tick não engole hour_struck(14) (%s)" % [strikes],
+			before_tick_empty and strikes == [14])
+
+	# Com a árvore pausada (menu de pausa ou mapa grande aberto), não badala nem atrasa ao fechar.
+	day_night._set_mode("ciclo", 14.98)
+	day_night.hour_offset = 0.0
+	day_night.update_now()
+	strikes.clear()
+	paused = true
+	_pass_minutes(day_night, 0.125)  # +0,05 h -> 15:03 com menu aberto
+	day_night._tick()
+	paused = false
+	_pass_minutes(day_night, 0.05)  # +0,02 h -> 15:04 logo após fechar o menu
+	day_night._tick()
+	_check("com a árvore pausada (menu/mapa aberto), não dispara hora cheia nem atrasado (%s)" % [strikes],
+			strikes.is_empty())
+
+	# O que NÃO pode disparar: menu (inclusive último quadro da passagem), F8, acordar e set_hour.
+	strikes.clear()
+	for mode: String in ["dia", "tarde", "noite", "dia"]:
+		app.set_time_of_day(mode)
+		_ride(day_night)
+	_check("trocar a hora no menu (dia/tarde/noite) nunca dispara hora cheia (%s)" % [strikes], strikes.is_empty())
+
+	day_night.advance_clock(3.0)
+	_ride(day_night)
+	_check("apertar F8 nunca dispara hora cheia (%s)" % [strikes], strikes.is_empty())
+
+	app.set_time_of_day("ciclo")
+	day_night._set_mode("ciclo", 15.9)
+	day_night.hour_offset = 0.0
+	day_night.update_now()
+	var window: Node = root.get_node("HubWindow")
+	window.is_sleeping = true
+	_pass_minutes(day_night, 5.0)  # +2 h dormindo -> 17:54
+	day_night._tick()
+	window.is_sleeping = false
+	window.woke_up.emit()
+	day_night._tick()  # passo logo depois de acordar, ainda nas 17h
+	_check("dormir e acordar horas depois não dispara hora cheia (%s)" % [strikes], strikes.is_empty())
+
+	# Dormir e acordar num pulo curto (<= MAX_NATURAL_STEP) cruzando hora cheia também não dispara.
+	day_night._set_mode("ciclo", 15.95)
+	day_night.update_now()
+	strikes.clear()
+	window.is_sleeping = true
+	_pass_minutes(day_night, 0.25)  # +0,10 h dormindo -> 16:03
+	day_night._tick()
+	window.is_sleeping = false
+	window.woke_up.emit()
+	day_night._tick()
+	_check("dormir e acordar num pulo curto cruzando hora cheia não dispara (%s)" % [strikes], strikes.is_empty())
+
+	clock.set_hour(19.0)
+	_check("set_hour direto não dispara hora cheia", strikes.is_empty())
+
+	# Abrir a cidade com um relógio novo na hora cheia exata (12:00) não dispara.
+	var fresh_strikes: Array[int] = []
+	day_night._set_mode("dia", 12.0)
+	day_night.hour_offset = 12.0 - day_night._mode_hour()
+	day_night.update_now()
+	var fresh: Node3D = load("res://worlds/city/tower_clock.gd").new()
+	fresh.setup(3.0, day_night)
+	fresh.hour_struck.connect(func(h: int) -> void: fresh_strikes.append(h))
+	city.add_child(fresh)
+	_check("abrir a cidade com o relógio já na hora cheia não dispara", fresh_strikes.is_empty())
+	fresh.queue_free()
+	clock.hour_struck.disconnect(on_strike)
+	day_night.hour_offset = 0.0
+	app.set_time_of_day("noite")
+	day_night._process(script.PASSAGE_MAX_SECONDS)
+
+
 ## No Ciclo, os avisos da noite e das janelas saem aos poucos (24.17), por uma
 ## fila só; em qualquer outra mudança de hora, todos recebem no mesmo quadro.
 func _check_light_queue(app: Node, city: Node, script: GDScript) -> void:
@@ -467,6 +599,15 @@ func _windows_are(city: Node, want: float) -> bool:
 				return false
 			count += 1
 			continue
+		# A torre do relógio (28.6): janelinhas do fuste com o mesmo brilho do centro.
+		if node.name == "HomeTower":
+			var tower_script: GDScript = load("res://worlds/city/home_tower.gd")
+			var evening := maxf(float(node.get("_night")), want * 0.8)
+			var expected: float = lerpf(tower_script.SHAFT_WINDOW_LIT.x, tower_script.SHAFT_WINDOW_LIT.y, evening)
+			if absf(float(node.get_shaft_window_glow()) - expected) > 0.03:
+				return false
+			count += 1
+			continue
 		# A vila e as casas dela (26.5) não têm a parede do prédio: aqui vale o brilho de
 		# verdade do vidro (das casas, das torres) e dos lampiões da rua.
 		if "_windows" in node:
@@ -474,8 +615,7 @@ func _windows_are(city: Node, want: float) -> bool:
 				return false
 			count += 1
 			continue
-		# (sem citar a classe HomeTower: ela compilaria antes dos autoloads)
-		var material: ShaderMaterial = node.get("_core_material" if "_core_material" in node else "_walls_material")
+		var material: ShaderMaterial = node.get("_walls_material")
 		if absf(float(material.get_shader_parameter("windows_on")) - want) > 0.006:
 			return false
 		count += 1
