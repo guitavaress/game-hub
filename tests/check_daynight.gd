@@ -375,6 +375,33 @@ func _check_tower_clock(app: Node, city: Node, day_night: Node, script: GDScript
 	day_night._tick()
 	_check("virar a meia-noite sozinho dispara hour_struck(0)", strikes == [0])
 
+	# WeatherDirector fechando/abrindo o céu entre a virada da hora e o próximo _tick() não engole a badalada.
+	day_night._set_mode("ciclo", 13.98)
+	day_night.hour_offset = 0.0
+	day_night.update_now()
+	strikes.clear()
+	_pass_minutes(day_night, 0.125)  # +0,05 h -> 14:03
+	day_night.set_weather_overlay(0.25)
+	var before_tick_empty := strikes.is_empty()
+	day_night._tick()
+	day_night.set_weather_overlay(0.0)
+	_check("set_weather_overlay antes do _tick não engole hour_struck(14) (%s)" % [strikes],
+			before_tick_empty and strikes == [14])
+
+	# Com a árvore pausada (menu de pausa ou mapa grande aberto), não badala nem atrasa ao fechar.
+	day_night._set_mode("ciclo", 14.98)
+	day_night.hour_offset = 0.0
+	day_night.update_now()
+	strikes.clear()
+	paused = true
+	_pass_minutes(day_night, 0.125)  # +0,05 h -> 15:03 com menu aberto
+	day_night._tick()
+	paused = false
+	_pass_minutes(day_night, 0.05)  # +0,02 h -> 15:04 logo após fechar o menu
+	day_night._tick()
+	_check("com a árvore pausada (menu/mapa aberto), não dispara hora cheia nem atrasado (%s)" % [strikes],
+			strikes.is_empty())
+
 	# O que NÃO pode disparar: menu (inclusive último quadro da passagem), F8, acordar e set_hour.
 	strikes.clear()
 	for mode: String in ["dia", "tarde", "noite", "dia"]:

@@ -1505,8 +1505,8 @@ func _place_home(fade_if_inside: bool = false) -> void:
 	_home.move_to(final_target)
 	if at_doorstep and not player.is_traveling():
 		player.teleport_to(_home.get_spawn_transform())
-	# Uma viagem que começou no escuro clareia sozinha, no fim dela.
-	if not player.is_traveling():
+	# Uma viagem que começou no escuro clareia sozinha, no fim dela; dormindo, a cortina fica.
+	if not player.is_traveling() and not HubWindow.is_sleeping:
 		ScreenFade.fade_in(HOME_MOVE_FADE)
 
 

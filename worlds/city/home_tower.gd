@@ -219,7 +219,7 @@ func core_rect() -> Rect2:
 	return Rect2(position.x - half, position.z - half, CORE_SIZE, CORE_SIZE)
 
 
-## O ponto está no saguão do térreo (incluindo a cabine de baixo e a soleira da porta)?
+## O ponto está no saguão do térreo (incluindo a cabine de baixo e, com a casa aqui, a soleira)?
 func holds_lobby(point: Vector3) -> bool:
 	var local := to_local(point)
 	var half := CORE_SIZE / 2.0
@@ -227,16 +227,16 @@ func holds_lobby(point: Vector3) -> bool:
 		return false
 	if absf(local.x) <= half and absf(local.z) <= half:
 		return true
-	return local.x >= FRONT_OPENING.x and local.x <= FRONT_OPENING.y \
-			and local.z >= -half - 0.20 and local.z <= -half
+	return _home_here and local.x >= FRONT_OPENING.x and local.x <= FRONT_OPENING.y \
+			and local.z >= -half - 0.30 and local.z <= -half
 
 
-## O ponto está no patamar (ou na cabine de cima, que fica nele)?
+## O ponto está no patamar (ou na cabine de cima, que fica nele, incluindo o batente da porta)?
 func holds_upper(point: Vector3) -> bool:
 	if _upper == null:
 		return false
 	var local := _upper.global_transform.affine_inverse() * point
-	return local.x >= ANNEX_WEST and local.x <= _crown_half().x and local.z >= _room_half().y \
+	return local.x >= ANNEX_WEST and local.x <= _crown_half().x and local.z >= Home.ROOM_SIZE.z / 2.0 \
 			and local.z <= ANNEX_SOUTH and local.y >= -0.5 and local.y <= ANNEX_HEIGHT + 0.5
 
 
@@ -783,7 +783,7 @@ func _build_shaft_details() -> void:
 				var depth := 0.35 + (step + 1) * (reach - 0.15) / 4.0
 				var corbel := BoxMesh.new()
 				corbel.size = Vector3(0.42, 0.62, depth)
-				var local_pos := Vector3(along, 27.1 + step * 0.62, half + depth / 2.0 - 0.08)
+				var local_pos := Vector3(along, core_height() - (3 - step) * 0.62 - 0.31, half + depth / 2.0 - 0.08)
 				trim_tool.append_from(corbel, 0, Transform3D(rot, rot * local_pos))
 
 	# Peitoris de pedra sob cada janelinha do fuste.
@@ -1031,7 +1031,7 @@ func _build_annex() -> void:
 			var bracket := BoxMesh.new()
 			bracket.size = Vector3(0.42, 0.55, depth)
 			support_tool.append_from(bracket, 0, Transform3D(Basis.IDENTITY,
-					Vector3(bx, -Home.WALL_THICKNESS - SOFFIT - 1.4 + step * 0.52, inner_north + depth / 2.0 - 0.1)))
+					Vector3(bx, -Home.WALL_THICKNESS - SOFFIT - (2 - step) * 0.52 - 0.275, inner_north + depth / 2.0 - 0.1)))
 	var support := MeshInstance3D.new()
 	support.name = "AnnexCorbels"
 	support.mesh = support_tool.commit()

@@ -492,8 +492,9 @@ func get_moment() -> DayMoment:
 
 
 ## Põe a cidade na hora dada (0 a 24): o update_now usa a hora do relógio; um
-## teste pode chamar direto, minuto a minuto.
-func apply_hour(hour: float) -> void:
+## teste pode chamar direto, minuto a minuto. Com emit_applied = false (ex.:
+## set_weather_overlay, que só fecha o céu sem mudar a hora), não avisa hour_applied.
+func apply_hour(hour: float, emit_applied: bool = true) -> void:
 	var night := night_amount(hour)
 	var moment := get_cycle().sample(hour)
 	_moment = moment
@@ -535,7 +536,8 @@ func apply_hour(hour: float) -> void:
 		_moment_id = id
 		if not first:
 			moment_changed.emit(id)
-	hour_applied.emit()
+	if emit_applied:
+		hour_applied.emit()
 
 
 ## A forma do glow (Fase 22.1): na Alta e na Média, o glow_spread do momento
@@ -677,7 +679,7 @@ func set_weather_overlay(cover: float) -> void:
 		return
 	_overcast = cover
 	if environment != null:
-		apply_hour(current_hour())
+		apply_hour(current_hour(), false)
 
 
 ## Quanto o tempo fecha o céu agora (0 a 1).

@@ -5,9 +5,9 @@ extends Node3D
 ##
 ## A hora cheia (sinal hour_struck, pronto para a badalada da 28.12):
 ##   - dispara UMA vez quando o relógio da cidade cruza uma hora cheia sozinho (no Relógio ou no
-##     Ciclo, com o hub acordado);
-##   - abrir a cidade, mudar a hora no menu, apertar F8, acordar o hub e chamar set_hour() não
-##     disparam nada.
+##     Ciclo, com o hub acordado e sem menu/mapa pausando a árvore);
+##   - abrir a cidade, mudar a hora no menu, apertar F8, acordar o hub, pausar no menu/mapa e
+##     chamar set_hour() não disparam nada.
 ##
 ## Uso:
 ##   var clock := TowerClock.new()
@@ -132,7 +132,8 @@ func _on_hour_applied() -> void:
 	if day_night == null:
 		return
 	var now := fposmod(day_night.current_hour(), 24.0)
-	var natural := day_night.is_natural_tick() and not HubWindow.is_sleeping
+	var natural := day_night.is_natural_tick() and not HubWindow.is_sleeping \
+			and is_inside_tree() and not get_tree().paused
 	var struck := -1
 	if _has_hour and natural:
 		var forward := fposmod(now - _last_hour, 24.0)

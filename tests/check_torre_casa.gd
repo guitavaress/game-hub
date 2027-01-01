@@ -259,6 +259,11 @@ func _check_clock_door_and_lights(city: Node, home: Node3D, tower: Node3D) -> vo
 			tower.find_child("Crenellations", true, false) != null
 			and tower.find_child("TowerRoof", true, false) != null
 			and tower.get_top_y() > 36.0)
+	var shaft_trim: MeshInstance3D = tower.find_child("ShaftMasonryTrim", true, false)
+	var annex_corbels: MeshInstance3D = tower.find_child("AnnexCorbels", true, false)
+	_check("as mísulas do fuste e do patamar encostam no forro que apoiam (sem vão)",
+			shaft_trim != null and is_equal_approx(shaft_trim.mesh.get_aabb().end.y, tower.core_height())
+			and annex_corbels != null and is_equal_approx(annex_corbels.mesh.get_aabb().end.y, -home.WALL_THICKNESS - tower.SOFFIT))
 	var handles: Array = tower.get_ground_door_handles()
 	var handles_ok := handles.size() == 2
 	for h: Node3D in handles:
@@ -647,6 +652,77 @@ func _check_theme_all_places(city: Node, app: Node, home: Node3D, tower: Node3D,
 			and not tower.is_home_here() and _player_is_free(city, home, player, true))
 
 	visit.use_meeting(root.get_node("Meeting"))
+	await _switch_theme(app, "")
+
+	# 9. BORDAS DA REVISÃO DE RISCO (28.6.1): batente superior, soleira externa,
+	#    dupla troca durante o ScreenFade e HubWindow.sleep() durante o ScreenFade.
+	for jamb_z: float in [3.55, 3.65, 3.75]:
+		await _switch_theme(app, "")
+		# Abre a porta da rua do loft antes de parar no vão de 30 cm do batente.
+		await _put_player(player, Transform3D(home.global_basis, _home_point(home, home.DOOR_X, 3.0)))
+		await create_timer(0.6).timeout
+		await _physics(4)
+		await _put_player(player, Transform3D(home.global_basis, _home_point(home, home.DOOR_X, jamb_z)))
+		var held_upper: bool = tower.holds_upper(player.global_position)
+		await _switch_theme(app, "cabana")
+		await _physics(20)
+		_check("9a. batente da porta superior (z=%.2f, loft → cabana): vai para a cabana sem ficar a 30 m" % jamb_z,
+				held_upper and home.get_profile().id == "cabana" and home.holds(player.global_position)
+				and player.is_indoors() and _player_is_free(city, home, player, true))
+
+	await _switch_theme(app, "")
+	await _put_player(player, Transform3D(tower.global_basis, tower.to_global(Vector3(0.0, 0.1, -3.22))))
+	await create_timer(0.6).timeout
+	await _physics(4)
+	var held_threshold: bool = tower.holds_lobby(player.global_position)
+	await _switch_theme(app, "cabana")
+	_check("9b. soleira externa do térreo (z=-3.22, loft → cabana): entra na cabana sem fechar porta sobre o jogador",
+			held_threshold and home.get_profile().id == "cabana" and home.holds(player.global_position)
+			and player.is_indoors() and _player_is_free(city, home, player, true))
+
+	# 9c. Dupla troca durante o ScreenFade (na sala e no elevador andando).
+	await _switch_theme(app, "")
+	await _put_player(player, home.get_spawn_transform())
+	app.set_home_theme("cabana")
+	await create_timer(0.10).timeout
+	app.set_home_theme("")
+	await create_timer(0.9).timeout
+	await _physics(4)
+	_check("9c. dupla troca na sala durante ScreenFade (loft → cabana → loft): permanece no loft, tela limpa",
+			home.get_profile().id == "loft" and city.is_home_in_tower() and tower.is_home_here()
+			and home.holds(player.global_position) and _player_is_free(city, home, player, true))
+
+	await _put_player(player, Transform3D(low.global_basis, low.global_position + Vector3.UP * 0.05))
+	elevator.press_button(low, player)
+	var wait_double_ms := Time.get_ticks_msec()
+	while not elevator.is_traveling() and Time.get_ticks_msec() - wait_double_ms < 5000:
+		await physics_frame
+	app.set_home_theme("cabana")
+	await create_timer(0.10).timeout
+	app.set_home_theme("")
+	var ride_double := await _ride(elevator, player, 1)
+	await create_timer(0.6).timeout
+	await _physics(4)
+	_check("9c. dupla troca no elevador andando (loft → cabana → loft): termina viagem em cima, sem prender",
+			ride_double > 0.0 and not elevator.is_busy() and high.are_doors_open()
+			and root.get_node("ScreenFade").get_amount() < 0.05)
+
+	# 9d. HubWindow.sleep() durante os 0,25 s do ScreenFade de _place_home(): cortina fica fechada.
+	var hub_window: Node = root.get_node("HubWindow")
+	var fade: Node = root.get_node("ScreenFade")
+	await _put_player(player, home.get_spawn_transform())
+	app.set_home_theme("cabana")
+	await create_timer(0.08).timeout
+	hub_window.sleep(false)
+	await create_timer(0.6).timeout
+	var fade_while_sleeping: float = fade.get_amount()
+	var moved_while_sleeping: bool = not city.is_home_in_tower() and home.holds(player.global_position)
+	hub_window.wake()
+	await create_timer(1.0).timeout
+	await _physics(4)
+	_check("9d. HubWindow.sleep() durante ScreenFade: cortina fica fechada (%.2f) e acorda limpa" % fade_while_sleeping,
+			is_equal_approx(fade_while_sleeping, 1.0) and moved_while_sleeping
+			and not hub_window.is_sleeping and fade.get_amount() < 0.05)
 	await _switch_theme(app, "")
 
 
