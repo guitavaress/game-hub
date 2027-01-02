@@ -81,8 +81,7 @@ func _check_alone(level: String, games: Array[SteamGame]) -> void:
 		# primeiro centro.
 		slowest = maxf(slowest, (Time.get_ticks_usec() - from) / 1000.0)
 		pieces += 1
-		if pieces % 20 == 0:
-			await process_frame
+		await process_frame
 	_check("nenhum pedaço da montagem trava um quadro (%d pedaços, o maior %.0f ms)" % [pieces, slowest], slowest < PIECE_MS)
 	for i: int in 3:
 		await physics_frame
@@ -301,6 +300,8 @@ func _check_quality(center: Node3D) -> void:
 func _photo(center: Node3D, but: Array[String]) -> Dictionary[int, Transform3D]:
 	var result: Dictionary[int, Transform3D] = {}
 	for part: Node in center.get_children():
+		if part.name in [&"Pigeons", &"Dog", &"Caretakers"]:
+			continue
 		if but.any(func(id: String) -> bool: return String(part.name).ends_with("_" + id)):
 			continue
 		for node: Node in [part] + part.find_children("*", "Node3D", true, false):
@@ -370,7 +371,7 @@ func _check_flips(center: Node3D, games: Array[SteamGame], by_tip: Dictionary[St
 	_fake.set_state(root, by_tip[tip][0], watch.State.NONE)
 	await _settle(center)
 	_check("quem instala e tira na mesma hora não deixa nada pela metade", not center.is_open(tip) and changes.size() == 2
-			and center.get_node_or_null("Garden_" + tip) != null and center.get_child_count() == 7)
+			and center.get_node_or_null("Garden_" + tip) != null and center.get_child_count() == 10)
 
 	# A conta chega sem RPG nenhum: a ponta do lugar próprio fecha.
 	var own: String = _plan.exits[0].tip.id
