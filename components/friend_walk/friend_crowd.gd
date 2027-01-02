@@ -227,12 +227,10 @@ func _ready() -> void:
 
 
 ## COM TODOS LONGE, a conta de todos espera juntar quase um passo inteiro (FriendSteps.LONGEST), como num
-## computador a 30 quadros por segundo. De perto, roda a 60 Hz (em taxas de 120+ FPS, evita atualizar
-## todos os corpos duas vezes por quadro do monitor; os testes chamam advance() direto).
+## computador a 30 quadros por segundo. Alguém chegou perto da câmera: já neste quadro, volta a ser a cada um.
 func _process(delta: float) -> void:
 	_owed += delta
-	var limit := FriendSteps.LONGEST if _is_far() else 1.0 / 60.0
-	if _owed + delta * 0.5 < limit:
+	if _owed + delta <= FriendSteps.LONGEST and _is_far():
 		return
 	advance(_owed)
 	_owed = 0.0
@@ -255,6 +253,25 @@ func where_is(steam_id: String) -> Vector3:
 	if person == null:
 		return Vector3.INF
 	return person.home.origin if person.is_moving else person.walker.spot
+
+
+## O destino de agora deste amigo (Vector3.INF = não está aqui).
+func home_of(steam_id: String) -> Vector3:
+	var person := _here(steam_id)
+	return person.home.origin if person != null else Vector3.INF
+
+
+## Ele tem um motivo novo para sair daqui (mudou de destino, ou ficou ausente em pé com banco livre)?
+func wants_to_leave(steam_id: String, saved_home: Vector3) -> bool:
+	var person := _here(steam_id)
+	if person == null:
+		return true
+	if person.home.origin.distance_to(saved_home) >= 0.5:
+		return true
+	if person.answer.kind == Kind.SEAT and person.berth != null and person.berth.stop.seat == 0.0:
+		return _berths.any(func(berth: Berth) -> bool:
+				return berth.place == person.answer.place and berth.stop.seat > 0.0 and berth.held_by.is_empty())
+	return false
 
 
 func body_of(steam_id: String) -> FriendNpc:

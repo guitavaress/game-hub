@@ -90,7 +90,7 @@ const LIFT_TIME: float = 0.1
 ## O detalhe: liga a menos de um (m da câmera) e desliga a mais do outro.
 const NEAR: float = 13.0
 const FAR: float = 15.0
-const MAX_BODIES: int = 2
+const MAX_BODIES: int = 4
 ## Quem já está ligado conta como mais perto (para dois corpos não trocarem de vez), e quem
 ## está atrás da câmera, a mais disto (m), fica para depois de todos os outros.
 const KEEP: float = 0.85

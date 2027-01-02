@@ -168,11 +168,15 @@ func _check_small() -> void:
 	await same.call("a conta relida com um jogo novo")
 
 	var address: String = config.get_home_theme()
-	var seen := {}
+	var in_tower := {}
+	var reserved := {}
 	for theme: String in ["cabana", "", address]:
 		config.set_home_theme(theme)
 		await create_timer(0.3).timeout
-		seen[city._plaza_reserved.size()] = true
+		in_tower[city.is_home_in_tower()] = true
+		reserved[city._plaza_reserved.size()] = true
 		await same.call("a casa em '%s'" % theme)
-	_check("a torre da casa entrou e saiu da praça %s" % [seen.keys()], seen.size() > 1)
+	_check("a casa mudou de endereço e a torre permaneceu reservada na praça %s" % [reserved.keys()],
+			in_tower.size() > 1 and reserved.size() == 1 and not city._tower_reserved.is_empty()
+			and city.get_home_tower() != null)
 	city.free()

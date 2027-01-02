@@ -153,7 +153,6 @@ var _retry: float = 0.0
 ## A figura descansa, longe? E o tempo (s) desde a última conta.
 var _rests: bool = false
 var _owed: float = 0.0
-var _pose_check_in: float = 0.0
 
 
 func _ready() -> void:
@@ -180,10 +179,7 @@ func _process(delta: float) -> void:
 	if _fade.alpha == 0.0:
 		return  # ninguém o vê: não olha nem acena
 	_update_attention(delta)
-	_pose_check_in -= delta
-	if _pose_check_in <= 0.0:
-		_pose_check_in = 0.05
-		_rest_when_far()
+	_rest_when_far()
 	if _strolls and _body.is_processing():
 		_body.move(_body.global_basis.inverse() * _velocity, true)
 

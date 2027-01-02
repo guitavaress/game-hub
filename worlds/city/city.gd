@@ -221,8 +221,10 @@ func _ready() -> void:
 	var village := await _build_village(districts)
 	_plan_field(districts)
 	await _build_metro(districts, village)
-	# A porta da casa vira um marco nos mapas (depois das estações: fica por
-	# cima). Ele anda com a casa (_publish_home_place).
+	# A torre do relógio (marco fixo ao sul da praça, 28.6) e a porta da casa (depois,
+	# para ficar por cima). A porta da casa anda com ela (_publish_home_place).
+	_map.set_landmark("marco", "Torre do relógio",
+			Vector2(_center.tower.place.origin.x, _center.tower.place.origin.z), TowerClock.DIAL_ALBEDO)
 	_publish_home_place()
 	await _keep_frame_light()
 	await _build_backdrop(districts)

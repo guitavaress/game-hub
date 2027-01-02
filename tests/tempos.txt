@@ -27,6 +27,10 @@ check_caretakers_144 34
 check_caretakers_144b 45
 check_caretakers_60 40
 check_castle 17
+check_center 61
+check_center_life 140
+check_center_life_144 150
+check_center_sound 14
 check_city_map 19
 check_compass 10
 check_compositor 2
@@ -40,6 +44,9 @@ check_desktop_apps_windows 2
 check_district_props 8
 check_district_title 13
 check_divisa 9
+check_dog 78
+check_dog_144 28
+check_dog_60 31
 check_door_charge 8
 check_door_light 4
 check_elevador 36

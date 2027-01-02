@@ -84,7 +84,7 @@ func _run() -> void:
 
 
 func _parts() -> PackedStringArray:
-	return ["pontos", "milho", "desvio", "4a", "4b", "60", "144a", "144b", "sozinhos", "custo"]
+	return ["pontos", "milho", "desvio", "4a", "4b", "60", "sozinhos", "custo"]
 
 
 func _check(what: String, passed: bool) -> void:
@@ -123,13 +123,15 @@ func _build_city(game_count: int) -> void:
 
 
 func _pause_realtime() -> void:
-	player.set_physics_process(false)
-	crowd.set_process(false)
-	if pigeons != null:
+	if player.is_physics_processing():
+		player.set_physics_process(false)
+	if crowd.is_processing():
+		crowd.set_process(false)
+	if pigeons != null and pigeons.is_processing():
 		pigeons.set_process(false)
-	if dog != null:
+	if dog != null and dog.is_processing():
 		dog.set_process(false)
-	if caretakers != null:
+	if caretakers != null and caretakers.is_processing():
 		caretakers.set_process(false)
 
 
@@ -519,8 +521,9 @@ func _simulate_life(fps: float, minutes: float, seed_number: int) -> void:
 
 		max_player_drift = maxf(max_player_drift, player.global_position.distance_to(player_spot))
 
-		# Coleta todos os corpos humanos/robôs visíveis no centro.
-		var humans: Array[Array] = [["você", player.global_position]]
+		# Coleta todos os corpos humanos/robôs visíveis no centro (sem alocar tuplas por quadro).
+		var human_pos := PackedVector3Array([player.global_position])
+		var human_names := PackedStringArray(["você"])
 		for id: String in crowd._people:
 			var person: RefCounted = crowd._people[id]
 			if person.is_moving or person.is_leaving or person.npc.get_alpha() <= 0.0:
@@ -528,7 +531,8 @@ func _simulate_life(fps: float, minutes: float, seed_number: int) -> void:
 				friend_prev.erase(id)
 				continue
 			var pos: Vector3 = person.npc.global_position
-			humans.append([person.npc.friend.name, pos])
+			human_pos.append(pos)
+			human_names.append(person.npc.friend.name)
 			if friend_prev.has(id):
 				friend_walked += _flat(pos, friend_prev[id])
 			friend_prev[id] = pos
@@ -546,7 +550,8 @@ func _simulate_life(fps: float, minutes: float, seed_number: int) -> void:
 				keeper_anchors.erase(idx)
 				continue
 			var kpos: Vector3 = keeper.robot.global_position
-			humans.append(["robô_%d" % idx, kpos])
+			human_pos.append(kpos)
+			human_names.append("robô_%d" % idx)
 			if keeper.is_working():
 				keeper_worked[idx] += delta
 				keeper_anchors.erase(idx)
@@ -557,12 +562,15 @@ func _simulate_life(fps: float, minutes: float, seed_number: int) -> void:
 					max_keeper_stuck = maxf(max_keeper_stuck, time - float(keeper_anchors[idx][1]))
 
 		# Distâncias entre humanos/robôs/você.
-		for i: int in humans.size():
-			for j: int in range(i + 1, humans.size()):
-				var gap := _flat(humans[i][1], humans[j][1])
+		var human_count := human_pos.size()
+		for i: int in human_count:
+			var pi := human_pos[i]
+			for j: int in range(i + 1, human_count):
+				var pj := human_pos[j]
+				var gap := Vector2(pi.x - pj.x, pi.z - pj.z).length()
 				if gap < min_human:
 					min_human = gap
-					min_human_who = "%s x %s aos %.1f s" % [humans[i][0], humans[j][0], time]
+					min_human_who = "%s x %s aos %.1f s" % [human_names[i], human_names[j], time]
 
 		# Cachorro contra todos e progresso dele.
 		if dog.visible:
@@ -576,16 +584,17 @@ func _simulate_life(fps: float, minutes: float, seed_number: int) -> void:
 			else:
 				dog_wait += delta
 				max_dog_stuck = maxf(max_dog_stuck, dog_wait)
-			for human: Array in humans:
-				var gap := _flat(dpos, human[1])
+			for i: int in human_count:
+				var pi := human_pos[i]
+				var gap := Vector2(dpos.x - pi.x, dpos.z - pi.z).length()
 				if gap < min_dog:
 					min_dog = gap
-					min_dog_who = "cachorro x %s aos %.1f s" % [human[0], time]
+					min_dog_who = "cachorro x %s aos %.1f s" % [human_names[i], time]
+			human_pos.append(dpos)
+			human_names.append("cachorro")
 
 		# Pombos no chão e no ar contra todos (amigos, robôs, você e cachorro).
-		var all_bodies := humans.duplicate()
-		if dog.visible:
-			all_bodies.append(["cachorro", dog.global_position])
+		var all_count := human_pos.size()
 		for b_idx: int in pigeons._birds.size():
 			var bird: RefCounted = pigeons._birds[b_idx]
 			if bird.act == pigeons.Act.GONE:
@@ -601,14 +610,16 @@ func _simulate_life(fps: float, minutes: float, seed_number: int) -> void:
 			if bird.act == pigeons.Act.GROUND:
 				if bird.doing == pigeons.Doing.PECK:
 					pigeon_pecks += 1
-				if not pigeons._is_free.call(bird.spot):
+				var bpos: Vector3 = bird.spot
+				if not pigeons._is_free.call(bpos):
 					if bad_pigeons.size() < 4:
-						bad_pigeons.append("pombo %d fora do piso livre em %v aos %.1f s" % [b_idx, bird.spot.snappedf(0.1), time])
-				for body_item: Array in all_bodies:
-					var gap := _flat(bird.spot, body_item[1])
+						bad_pigeons.append("pombo %d fora do piso livre em %v aos %.1f s" % [b_idx, bpos.snappedf(0.1), time])
+				for i: int in all_count:
+					var pi := human_pos[i]
+					var gap := Vector2(bpos.x - pi.x, bpos.z - pi.z).length()
 					if gap < min_pigeon:
 						min_pigeon = gap
-						min_pigeon_who = "pombo %d x %s aos %.1f s" % [b_idx, body_item[0], time]
+						min_pigeon_who = "pombo %d x %s aos %.1f s" % [b_idx, human_names[i], time]
 
 		# Checagem física contra bancos, fonte, canteiros e paredes a cada 0,5 s simulado.
 		if time >= next_physics:

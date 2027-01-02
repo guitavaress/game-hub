@@ -321,6 +321,10 @@ func _check_bell_chimes(app: Node, city: Node, clock: Node3D) -> void:
 	var day_night: Node = city._day_night
 	var dn_script: GDScript = load("res://worlds/city/day_night.gd")
 	var bell: AudioStreamPlayer3D = clock.get_bell_sound()
+	# Pausa o Timer de parede do DayNight enquanto este bloco dirige _tick() na mão:
+	# evita que a carga de 6 pistas cruze uma hora cheia no relógio real entre dois awaits.
+	var old_dn_timer_paused: bool = day_night._timer.paused
+	day_night._timer.paused = true
 
 	# 1. Ciclo de 1 hora: 13:57 -> 14:03 toca exatamente 1 vez, e 14:09 não repete.
 	app.set_time_of_day("ciclo")
@@ -450,6 +454,7 @@ func _check_bell_chimes(app: Node, city: Node, clock: Node3D) -> void:
 	fake_steam["running"] = BALATRO
 	await poll_launcher.call()
 	launcher._running_since_ms -= 60000
+	day_night._cycle_start_ms = Time.get_ticks_msec()
 	_pass_minutes(day_night, 0.25)  # cruza 17:00 com o jogo aberto
 	day_night._tick()
 	fake_steam["running"] = 0
@@ -475,10 +480,11 @@ func _check_bell_chimes(app: Node, city: Node, clock: Node3D) -> void:
 			fresh.get_bell_ring_count() == 0 and not fresh.get_bell_sound().playing)
 	fresh.free()
 
-	# Deixa de dia limpo para os próximos testes.
+	# Deixa de dia limpo para os próximos testes e devolve o Timer do DayNight.
 	day_night.hour_offset = 0.0
 	app.set_time_of_day("dia")
 	day_night._process(dn_script.PASSAGE_MAX_SECONDS)
+	day_night._timer.paused = old_dn_timer_paused
 
 
 func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: Node3D,
@@ -498,7 +504,7 @@ func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: No
 	player.set_indoors(false)
 	for i in 4:
 		await physics_frame
-	await process_frame
+	await _wait_process()
 	_check("na praça, fora de casa: a fonte toca sem abafado",
 			not player.is_indoors() and water.playing and not water.stream_paused and not _ambience_muffled())
 
@@ -507,7 +513,7 @@ func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: No
 	player.set_indoors(true)
 	for i in 4:
 		await physics_frame
-	await process_frame
+	await _wait_process()
 	var loft_dist: float = player.global_position.distance_to(water.global_position)
 	_check("dentro do loft (%.1f m): a fonte não toca, fica além do alcance (%.0f m) e o Ambiente abafa" % [loft_dist, water.max_distance],
 			city.is_home_in_tower() and player.is_indoors() and not water.playing
@@ -516,14 +522,14 @@ func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: No
 	# Dormir e acordar ainda dentro do loft: a fonte continua muda lá dentro.
 	window.sleep(false)
 	window.wake()
-	await process_frame
+	await _wait_process()
 	_check("acordar o hub dentro do loft mantém a fonte silenciosa",
 			player.is_indoors() and not water.playing)
 
 	# Dentro da cabana (na montanha): a fonte também não se ouve.
 	player.teleport_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 8.0)))
 	player.set_indoors(false)
-	await process_frame
+	await _wait_process()
 	app.set_home_theme("cabana")
 	for i in 4:
 		await physics_frame
@@ -531,7 +537,7 @@ func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: No
 	player.set_indoors(true)
 	for i in 4:
 		await physics_frame
-	await process_frame
+	await _wait_process()
 	var cabin_dist: float = player.global_position.distance_to(water.global_position)
 	_check("dentro da cabana (%.1f m): a fonte não toca, fica além do alcance e o Ambiente abafa" % cabin_dist,
 			not city.is_home_in_tower() and player.is_indoors() and not water.playing
@@ -545,7 +551,7 @@ func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: No
 	player.set_indoors(false)
 	for i in 4:
 		await physics_frame
-	await process_frame
+	await _wait_process()
 	_check("ao sair de casa para a praça, a fonte volta a tocar",
 			not player.is_indoors() and water.playing and not water.stream_paused)
 
@@ -571,21 +577,21 @@ func _check_indoors_and_sleep(app: Node, city: Node, fountain: Node3D, clock: No
 
 	# Acordar fora de casa: a fonte volta limpa, e os sons avulsos continuam quietos.
 	window.wake()
-	await process_frame
+	await _wait_process()
 	_check("ao acordar fora de casa, a fonte volta limpa e sem disparar sons avulsos",
 			not window.is_sleeping and water.playing and not water.stream_paused
 			and not bell.playing and not takeoff.playing and not coo.playing)
 
 	# Flag direta HubWindow.is_sleeping = true (como em testes unitários sem pause): também silencia tudo.
 	window.is_sleeping = true
-	await process_frame
+	await _wait_process()
 	clock.hour_struck.emit(15)
 	flock.took_off.emit(Vector3.ZERO)
 	flock.cooed.emit(Vector3.ZERO)
 	var direct_silent := not water.playing and not bell.playing and not takeoff.playing and not coo.playing
 	window.is_sleeping = false
 	window.woke_up.emit()
-	await process_frame
+	await _wait_process()
 	_check("HubWindow.is_sleeping = true direto também silencia tudo e a fonte volta no woke_up",
 			direct_silent and water.playing and not water.stream_paused)
 
@@ -684,6 +690,13 @@ func _check_pigeon_sounds(city: Node, flock: Node3D) -> void:
 
 
 # --- Ajudantes ----------------------------------------------------------------
+
+## Garante ao menos um ciclo completo de _process() na árvore (o sinal process_frame dispara
+## antes do _process dos nós; sob 6 pistas vários physics_frame podem rodar num único quadro).
+func _wait_process() -> void:
+	await process_frame
+	await process_frame
+
 
 func _ambience_muffled() -> bool:
 	var bus := AudioServer.get_bus_index(&"Ambiente")
