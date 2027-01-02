@@ -55,6 +55,7 @@ var _plan: CenterPlan
 var _level: String = "alta"
 var _plaza: CenterPart
 var _fountain: CenterFountain
+var _dressing: CenterDressing
 var _pigeons: PigeonFlock
 var _dog: Dog
 var _caretakers: Caretakers
@@ -74,6 +75,8 @@ func setup(plan: CenterPlan, level: String) -> void:
 	_plaza = _new_part("Plaza")
 	_fountain = CenterFountain.new()
 	add_child(_fountain)
+	_dressing = CenterDressing.new()
+	add_child(_dressing)
 	_steps = [_build_floor, _fountain.setup.bind(_plaza, level)]
 	var tiles := CenterKit.TILES.keys()
 	for i: int in plan.facades.size():
@@ -87,6 +90,8 @@ func setup(plan: CenterPlan, level: String) -> void:
 		_plan_corn,
 		_plan_leaves,
 		_plan_dog,
+		_setup_dressing,
+		_dressing.build_next,
 		_build_pigeons,
 		_build_dog,
 		_build_caretakers,
@@ -123,6 +128,10 @@ func get_fountain() -> CenterFountain:
 	return _fountain
 
 
+func get_dressing() -> CenterDressing:
+	return _dressing
+
+
 func get_pigeons() -> PigeonFlock:
 	return _pigeons
 
@@ -152,6 +161,8 @@ func open_tips() -> Array[String]:
 ## Todas as luzes do centro, acesas ou não.
 func get_lights() -> Array[OmniLight3D]:
 	var lights := _plaza.lights.duplicate()
+	if _dressing != null:
+		lights.append_array(_dressing.lights)
 	for gate: Gate in _gates:
 		if gate.part != null:
 			lights.append_array(gate.part.lights)
@@ -179,6 +190,8 @@ func _apply_night() -> void:
 		var glow := LIT if i == 0 else DIM
 		CenterPart.panes()[i].set_shader_parameter("glow", lerpf(glow.x, glow.y, evening))
 	_fountain.set_evening(evening)
+	if _dressing != null:
+		_dressing.set_evening(evening)
 	if _pigeons != null:
 		_pigeons.set_night(_night)
 	for part: CenterPart in _parts():
@@ -194,6 +207,8 @@ func _on_settings_changed(section: String, key: String) -> void:
 		return
 	_level = AppConfig.get_quality()
 	_fountain.set_level(_level)
+	if _dressing != null:
+		_dressing.set_level(_level)
 	for part: CenterPart in _parts():
 		part.set_level(_level)
 
@@ -257,6 +272,11 @@ func _plan_leaves() -> bool:
 
 func _plan_dog() -> void:
 	_life.plan_dog(_plan)
+
+
+func _setup_dressing() -> void:
+	_dressing.setup(_plan, _life, _level)
+	_dressing.set_evening(_evening())
 
 
 func _build_pigeons() -> void:

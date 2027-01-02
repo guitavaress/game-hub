@@ -58,6 +58,16 @@ static func build(part: CenterPart, facade: CenterPlan.Facade, tiles: StringName
 	house._build_solids()
 
 
+## Em qual módulo da frente (0..bays-1) fica a porta do térreo desta fachada.
+static func door_bay(facade: CenterPlan.Facade) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = facade.look_seed
+	rng.randi_range(0, PLASTERS.size() - 1)
+	if facade.finish == CenterPlan.Finish.PLASTER:
+		rng.randf()
+	return rng.randi_range(0, roundi(facade.size.x / MODULE) - 1)
+
+
 static func _at(spot: Vector3, turn: float = 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, turn), spot)
 
@@ -184,6 +194,13 @@ func _build_arcade() -> void:
 			_part.batch.add(&"Prop_MetalFence_Simple", front * _at(Vector3(side * (_facade.size.x / 2.0 - 0.06), CenterKit.ARCADE_BALCONY.x, RAIL_OUT / 2.0), PI / 2.0)
 					* _sized(Vector3(0.44, RAIL_SCALE.y, RAIL_SCALE.z)))
 	_part.add_light(front * GALLERY_LAMP, GALLERY_LIGHT.x, GALLERY_LIGHT.y, 1)
+	# A chuva para na laje da arcada e não cai dentro da galeria coberta.
+	var roof := GPUParticlesCollisionBox3D.new()
+	roof.name = "ArcadeRainRoof"
+	var cover_depth := CenterKit.ARCADE_GALLERY + CenterKit.ARCADE_BALCONY.y
+	roof.size = Vector3(_facade.size.x, 2.8, cover_depth)
+	roof.transform = front * _at(Vector3(0.0, FLOOR + 1.4, (CenterKit.ARCADE_BALCONY.y - CenterKit.ARCADE_GALLERY) / 2.0))
+	_part.add_child(roof)
 
 
 ## Da rua ninguém entra. Na arcada, sim: a galeria é funda como um passeio, com os pilares.

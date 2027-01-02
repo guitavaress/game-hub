@@ -170,6 +170,12 @@ func _init() -> void:
 	add_child(model)
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	_mesh = model.find_children("*", "MeshInstance3D", true, false)[0]
+	# O shiba.glb grava a pelagem na cor dos vértices (preparar_cachorro.py), sem textura.
+	var dog_mat := _mesh.get_active_material(0)
+	if dog_mat is StandardMaterial3D:
+		var colored := (dog_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		colored.vertex_color_use_as_albedo = true
+		_mesh.material_override = colored
 	var player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
 	for name: StringName in player.get_animation_list():
 		_library[name] = _read(name, player.get_animation(name))

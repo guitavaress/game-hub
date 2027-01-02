@@ -94,6 +94,7 @@ func _check_alone(level: String, games: Array[SteamGame]) -> void:
 	_check_standing(center, [first])
 	_check_heights(center)
 	_check_no_doors(center)
+	_check_dressing(center, level)
 	_check_lights(center, level)
 	if level == "alta":
 		await _check_flips(center, games, by_tip)
@@ -283,15 +284,168 @@ func _check_quality(center: Node3D) -> void:
 	var config := root.get_node("AppConfig")
 	var before: String = config.get_quality()
 	center.set_night(1.0)
+	var dressing: Node3D = center.get_dressing()
 	var counts: Array[int] = []
+	var dress_counts: Array[int] = []
+	var dress_shadows: Array[int] = []
+	var dress_lights: Array[int] = []
 	for level: String in ["leve", "alta"]:
 		config.set_quality(level)
 		await process_frame
 		counts.append(center.get_lights().filter(func(light: OmniLight3D) -> bool: return light.visible).size())
 		counts.append(center.get_lights().filter(func(light: OmniLight3D) -> bool: return light.visible and light.shadow_enabled).size())
+		dress_counts.append(dressing.get_visible_instance_count())
+		dress_shadows.append(dressing.get_shadow_casting_count())
+		dress_lights.append((dressing.lights as Array).filter(func(light: OmniLight3D) -> bool: return light.visible).size())
 	config.set_quality(before)
 	_check("trocar a qualidade vale na hora (luzes e sombras na Leve e na Alta: %s)" % [counts],
 			counts[0] < counts[2] and counts[1] == 0 and counts[3] > 0)
+	_check("o acabamento troca na hora (enfeites %s, sombras %s, luzes fonte %s)" % [dress_counts, dress_shadows, dress_lights],
+			dress_counts[0] > 0 and dress_counts[0] < dress_counts[1]
+			and dress_shadows[0] == 0 and dress_shadows[1] > 0
+			and dress_lights[0] == 0 and dress_lights[1] == dressing.lights.size())
+
+
+# --- O acabamento do centro (28.13) ------------------------------------------------
+
+func _check_dressing(center: Node3D, level: String) -> void:
+	var dressing: Node3D = center.get_dressing()
+	_check("CenterDressing montado em lotes MultiMesh (%s)" % level, dressing != null
+			and dressing.get_core_root().get_child_count() > 0
+			and dressing.get_extra_root().get_child_count() > 0
+			and dressing.get_core_root().get_children().all(func(n: Node) -> bool: return n is MultiMeshInstance3D)
+			and dressing.get_extra_root().get_children().all(func(n: Node) -> bool: return n is MultiMeshInstance3D))
+	if dressing == null:
+		return
+	var kinds: Dictionary[StringName, int] = {}
+	for item: Array in dressing.placed:
+		var kind: StringName = item[2]
+		kinds[kind] = kinds.get(kind, 0) + 1
+	var needed: Array[StringName] = [&"awning", &"cafe_table", &"cafe_chair", &"flower_box", &"vine", &"grass", &"leaves"]
+	var missing := needed.filter(func(k: StringName) -> bool: return kinds.get(k, 0) == 0)
+	_check("todas as famílias de enfeites existem (%s; faltam %s)" % [kinds, missing], missing.is_empty())
+
+	var visible_now: int = dressing.get_visible_instance_count()
+	var total_placed: int = dressing.placed.size()
+	var shadows_now: int = dressing.get_shadow_casting_count()
+	center.set_night(1.0)
+	var extra_lights: Array = dressing.lights
+	var lit_extra := extra_lights.filter(func(light: OmniLight3D) -> bool: return light.visible)
+	var shadow_extra := extra_lights.filter(func(light: OmniLight3D) -> bool: return light.shadow_enabled)
+	if level == "leve":
+		_check("na Leve reduz enfeites (%d de %d), zero luzes extras (%d) e zero sombras (%d)" % [visible_now, total_placed, lit_extra.size(), shadows_now],
+				visible_now > 0 and visible_now < total_placed and lit_extra.is_empty() and shadows_now == 0 and shadow_extra.is_empty())
+	else:
+		_check("na %s mostra todos os %d enfeites e %d luzes quentes perto da fonte sem sombra" % [level, visible_now, lit_extra.size()],
+				visible_now == total_placed and lit_extra.size() == extra_lights.size() and extra_lights.size() >= 2 and shadow_extra.is_empty())
+	center.set_night(0.0)
+	center.set_windows(0.0)
+	_check("de dia, nenhuma luz extra da fonte fica acesa", not extra_lights.any(func(light: OmniLight3D) -> bool: return light.visible))
+
+	# Conferência espacial contra caminhos, paradas, pombos, cachorro, robôs e portas.
+	var chores_script: GDScript = load("res://worlds/city/center/center_chores.gd")
+	var house_script: GDScript = load("res://worlds/city/center/center_house.gd")
+	var caretakers_script: GDScript = load("res://components/caretakers/caretakers.gd")
+	var life: RefCounted = chores_script.create(_plan)
+	var stops := PackedVector3Array()
+	for stop: FriendPlace.Stop in life.place.stops:
+		for spot: Transform3D in stop.spots:
+			stops.append(spot.origin)
+		for entry: Vector3 in stop.entries:
+			stops.append(entry)
+	var chores := PackedVector3Array()
+	for chore: RefCounted in life.chores:
+		chores.append(chore.spot.origin)
+		if chore.target.is_finite():
+			chores.append(chore.target)
+		if chore.kind == caretakers_script.Kind.LEAVES:
+			chores.append(chore.spot * Vector3(0.0, 0.0, caretakers_script.PILE_FROM))
+	var dog_spots := PackedVector3Array()
+	for sniff: Transform3D in life.dog_sniffs:
+		dog_spots.append(sniff.origin)
+	for rest: Transform3D in life.dog_rests:
+		dog_spots.append(rest.origin)
+
+	var facade_doors: Array[Vector3] = []
+	for facade: CenterPlan.Facade in _plan.facades:
+		var door_x: float = (float(house_script.door_bay(facade)) + 0.5) * float(house_script.MODULE) - facade.size.x / 2.0
+		facade_doors.append(facade.place * Vector3(door_x, 0.0, 0.6))
+		if facade.has_arcade:
+			facade_doors.append(facade.place * Vector3(door_x, 0.0, -CenterKit.ARCADE_GALLERY + 0.6))
+
+	var bad_cafe: Array[String] = []
+	var bad_awning: Array[String] = []
+	var bad_sky: Array[String] = []
+	var bad_ledge: Array[String] = []
+	for item: Array in dressing.placed:
+		var place: Transform3D = item[0]
+		var local_box: AABB = item[1]
+		var kind: StringName = item[2]
+		var box := place * local_box
+		var pos := place.origin
+		var flat_r := Vector2(pos.x, pos.z).length()
+
+		# Cilindro livre de voo dos pombos: raio 5..7,5 m e altura 4,6..7,4 m.
+		if kind not in [&"grass", &"leaves"]:
+			var box_r_min := INF
+			var box_r_max := 0.0
+			for cx: float in [box.position.x, box.end.x]:
+				for cz: float in [box.position.z, box.end.z]:
+					var cr := Vector2(cx, cz).length()
+					box_r_min = minf(box_r_min, cr)
+					box_r_max = maxf(box_r_max, cr)
+			if box.end.y >= 4.6 and box.position.y <= 7.4 and box_r_max >= 5.0 and box_r_min <= 7.5:
+				bad_sky.append("%s em %v" % [kind, pos.snappedf(0.1)])
+
+		if kind in [&"cafe_table", &"cafe_chair"]:
+			if _plan.is_on_path(pos, 0.5) or absf(flat_r - CenterStops.WALK_RADIUS) < CenterStops.WALK_HALF + 0.5:
+				bad_cafe.append("caminho:%v" % pos.snappedf(0.1))
+			if _min_flat(pos, stops) < 1.1:
+				bad_cafe.append("parada:%v" % pos.snappedf(0.1))
+			if _min_flat(pos, life.pigeon_points) < 1.2:
+				bad_cafe.append("pombo:%v" % pos.snappedf(0.1))
+			if _min_flat(pos, dog_spots) < 1.0:
+				bad_cafe.append("cachorro:%v" % pos.snappedf(0.1))
+			if _min_flat(pos, chores) < 1.0:
+				bad_cafe.append("robo:%v" % pos.snappedf(0.1))
+			if _min_flat_arr(pos, facade_doors) < 1.05 or _plan.tower.distance_to(pos) < 1.4 or _plan.metro.distance_to(pos) < 1.8:
+				bad_cafe.append("porta:%v" % pos.snappedf(0.1))
+			for exit: CenterPlan.Exit in _plan.exits:
+				if Vector2(pos.x - exit.arch.place.origin.x, pos.z - exit.arch.place.origin.z).length() < 3.0:
+					bad_cafe.append("arco:%v" % pos.snappedf(0.1))
+
+		if kind == &"awning":
+			# Nenhum toldo na frente de porta de fachada, torre, metrô ou arco.
+			var front_center := place * Vector3(0.0, 0.0, 0.6)
+			if _min_flat_arr(front_center, facade_doors) < 1.1 or _plan.tower.distance_to(front_center) < 1.2 or _plan.metro.distance_to(front_center) < 1.5:
+				bad_awning.append("porta:%v" % front_center.snappedf(0.1))
+			for exit: CenterPlan.Exit in _plan.exits:
+				if Vector2(front_center.x - exit.arch.place.origin.x, front_center.z - exit.arch.place.origin.z).length() < 3.2:
+					bad_awning.append("arco:%v" % front_center.snappedf(0.1))
+
+		if kind == &"flower_box":
+			for ledge: Transform3D in life.pigeon_ledges:
+				if pos.distance_to(ledge.origin) < 0.85:
+					bad_ledge.append("%v" % pos.snappedf(0.1))
+
+	_check("mesas e cadeiras livres de caminhos, paradas, bichos, robôs e portas %s" % [bad_cafe.slice(0, 4)], bad_cafe.is_empty())
+	_check("nenhum toldo na frente de porta, torre, metrô ou arco %s" % [bad_awning.slice(0, 4)], bad_awning.is_empty())
+	_check("nenhum enfeite invade o céu livre de 5–7,5 m dos pombos %s" % [bad_sky.slice(0, 4)], bad_sky.is_empty())
+	_check("nenhuma floreira ocupa um beiral noturno dos pombos %s" % [bad_ledge.slice(0, 4)], bad_ledge.is_empty())
+
+
+static func _min_flat(point: Vector3, list: PackedVector3Array) -> float:
+	var best := INF
+	for other: Vector3 in list:
+		best = minf(best, Vector2(point.x - other.x, point.z - other.z).length())
+	return best
+
+
+static func _min_flat_arr(point: Vector3, list: Array[Vector3]) -> float:
+	var best := INF
+	for other: Vector3 in list:
+		best = minf(best, Vector2(point.x - other.x, point.z - other.z).length())
+	return best
 
 
 # --- A biblioteca que muda ----------------------------------------------------------------
@@ -371,7 +525,7 @@ func _check_flips(center: Node3D, games: Array[SteamGame], by_tip: Dictionary[St
 	_fake.set_state(root, by_tip[tip][0], watch.State.NONE)
 	await _settle(center)
 	_check("quem instala e tira na mesma hora não deixa nada pela metade", not center.is_open(tip) and changes.size() == 2
-			and center.get_node_or_null("Garden_" + tip) != null and center.get_child_count() == 10)
+			and center.get_node_or_null("Garden_" + tip) != null and center.get_child_count() == 11)
 
 	# A conta chega sem RPG nenhum: a ponta do lugar próprio fecha.
 	var own: String = _plan.exits[0].tip.id

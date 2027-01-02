@@ -89,7 +89,7 @@ const MATERIALS: Dictionary[String, Dictionary] = {
 const METAL_COLOR: Color = Color(0.60, 0.63, 0.66)
 const PANEL_COLOR: Color = Color(0.045, 0.13, 0.16)
 ## O brilho do vidro das Torres (o prédio aceso por dentro) e do rasgo do arco: de dia e de noite.
-const PANEL_GLOW: Vector2 = Vector2(0.0, 0.5)
+const PANEL_GLOW: Vector2 = Vector2(0.0, 0.16)
 const STRIP_GLOW: Vector2 = Vector2(0.4, 3.0)
 
 static var _meshes: Dictionary[StringName, Mesh] = {}  # a peça do Blender, ou "peça|pele"
@@ -180,7 +180,7 @@ static func _make(name: String) -> Material:
 		"metal":
 			return TrailModels.metal(METAL_COLOR, 0.34, 0.75)
 		"panel":
-			var panel := _glowing(_gain(PANEL_COLOR), Color(0.55, 0.80, 0.85), PANEL_GLOW)
+			var panel := _glowing(_gain(PANEL_COLOR), Color(0.32, 0.52, 0.60), PANEL_GLOW)
 			panel.vertex_color_use_as_albedo = true
 			panel.metallic = 0.5
 			return panel

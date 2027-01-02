@@ -29,11 +29,11 @@ const CHAPTER_RING_OUTER: float = 1.475
 ## Maior salto de hora (em horas da cidade) que ainda conta como passagem natural do tempo.
 ## Cobre atrasos de quadro no Ciclo e no Relógio, e descarta pulos grandes ou volta no relógio.
 const MAX_NATURAL_STEP: float = 0.5
-## Cor e brilho do mostrador: creme quente de dia, iluminado por dentro à noite.
+## Cor e brilho do mostrador: creme quente de dia, iluminado por dentro à noite sem estourar os ponteiros.
 const DIAL_ALBEDO: Color = Color(0.95, 0.90, 0.78)
-const DIAL_EMISSION: Color = Color(1.0, 0.84, 0.52)
+const DIAL_EMISSION: Color = Color(0.68, 0.52, 0.28)
 const DIAL_DAY_GLOW: float = 0.14
-const DIAL_NIGHT_GLOW: float = 1.65
+const DIAL_NIGHT_GLOW: float = 1.12
 const BELL_SOUND: AudioStream = preload("res://assets/generated/tower_bell.wav")
 ## Badalada da hora cheia no alto da torre, no canal "Ambiente".
 const BELL_VOLUME_DB: float = -10.0
