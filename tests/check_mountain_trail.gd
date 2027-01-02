@@ -726,7 +726,7 @@ func _ray_down(p: Vector2, from_y: float) -> Dictionary:
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
-	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
 
 func _check(label: String, ok: bool) -> void:

@@ -933,9 +933,41 @@ func _finish_floor(where: Site) -> void:
 	var under := _under_merge.build(self, "Under0", _under_material(), 0.0)
 	if under != null:
 		under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add_arrival_ramp(where)
 	add_child(_floor_body)
 	_floor_merge = null
 	_under_merge = null
+
+
+## Rampa invisível na chegada da trilha ao deque: na qualidade Leve (malha de 4 m), o último
+## triângulo da neve pode ficar ~13 cm abaixo da borda do piso e travar a cápsula do jogador.
+func _add_arrival_ramp(where: Site) -> void:
+	if where.trail.points.is_empty():
+		return
+	var arrival_world := (where.trail.points[-1] - where.trail.lookout_center).normalized()
+	var aside_world := Vector2(-arrival_world.y, arrival_world.x)
+	var half_w := where.field.trail_width * 0.5
+	var r_end := 4.0
+	for offset: float in [-half_w, 0.0, half_w]:
+		var r := FLOOR_RADIUS
+		while r > r_end and not where.covers(where.trail.lookout_center + arrival_world * r + aside_world * offset):
+			r -= 0.1
+		r_end = maxf(r_end, r)
+	var arrival_local := where.local(where.trail.points[-1]).normalized()
+	var dir := Vector3(arrival_local.x, 0.0, arrival_local.y)
+	var p_top := dir * (r_end + 0.15)
+	var p_bot := dir * (r_end + 0.75) + Vector3.DOWN * 0.24
+	var span := p_bot - p_top
+	var along := span.normalized()
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	var up := side.cross(along).normalized()
+	var right := up.cross(along).normalized()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(where.field.trail_width + 0.4, THICKNESS, span.length())
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.transform = Transform3D(Basis(right, up, along), (p_top + p_bot) * 0.5 - up * (THICKNESS * 0.5))
+	_floor_body.add_child(collision)
 
 
 static var _under: StandardMaterial3D
