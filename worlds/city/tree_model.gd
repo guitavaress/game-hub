@@ -308,6 +308,9 @@ func _fill_cell(key: Vector2i, data: Dictionary) -> void:
 			instance.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			instance.multimesh.mesh = data[part + "_mesh"]
 			instance.material_override = data[part + "_material"]
+			if part == "impostor":
+				# Foto distante de árvore não entra nos mapas de sombra (Corte 4 da 28.14).
+				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cell.add_child(instance)
 	var local: Array[Transform3D] = []
 	var largest := 1.0

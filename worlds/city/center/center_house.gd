@@ -94,6 +94,8 @@ func _build_walls() -> void:
 			if is_gallery:
 				out -= CenterKit.ARCADE_GALLERY
 			var wall := _middle * _at(Vector3.UP * level * FLOOR, side * PI / 2.0)
+			# Corte 2 (Fase 28.14): paredes de trás e laterais (side != 0) não projetam sombra na praça.
+			var wall_shadow := side == 0
 			for i: int in roundi(length / MODULE):
 				var module := wall * _at(Vector3((i + 0.5) * MODULE - length / 2.0, 0.0, out))
 				# Embaixo do teto da galeria não chega a luz do chão da praça.
@@ -103,11 +105,11 @@ func _build_walls() -> void:
 				elif side == 0 and level == 1 and _facade.has_balcony and i == floori(bays / 2.0):
 					_add_door(module, tone, look, &"Door_8_Round")
 				elif side == 0 or _rng.randf() < SIDE_WINDOWS:
-					_add_window(module, tone, look, level, is_thin, side == 0)
+					_add_window(module, tone, look, level, is_thin, side == 0, wall_shadow)
 				elif level > 0 and _is_plaster:
-					_part.add(&"Wall_Plaster_Straight", module, tone)
+					_part.add(&"Wall_Plaster_Straight", module, tone, &"", false, wall_shadow)
 				else:
-					_part.add(&"Wall_UnevenBrick_Straight", module, tone, look)
+					_part.add(&"Wall_UnevenBrick_Straight", module, tone, look, false, wall_shadow)
 		_add_corners(level)
 
 
@@ -118,27 +120,29 @@ func _add_door(module: Transform3D, tone: Color, look: StringName, door: StringN
 			module * _at(Vector3(VillageHouse.DOOR_HINGE, 0.0, 0.0)), tone, &"", _rng.randf() < 0.6)
 
 
-func _add_window(module: Transform3D, tone: Color, look: StringName, level: int, is_thin: bool, is_front: bool) -> void:
+func _add_window(module: Transform3D, tone: Color, look: StringName, level: int, is_thin: bool, is_front: bool, casts_shadow: bool = true) -> void:
 	var is_lit := _rng.randf() < (LIT_FRONT if is_front else LIT_SIDE)
 	if level > 0 and _is_plaster:
-		_part.add(&"Wall_Plaster_Window_Wide_Flat", module, tone)
-		_part.add(&"Window_Wide_Flat1", module, tone, &"", is_lit)
+		_part.add(&"Wall_Plaster_Window_Wide_Flat", module, tone, &"", false, casts_shadow)
+		_part.add(&"Window_Wide_Flat1", module, tone, &"", is_lit, casts_shadow)
 	elif is_thin:
-		_part.add(&"Wall_UnevenBrick_Window_Thin_Round", module, tone, look)
-		_part.add(&"Window_Thin_Round1", module, tone, &"", is_lit)
+		_part.add(&"Wall_UnevenBrick_Window_Thin_Round", module, tone, look, false, casts_shadow)
+		_part.add(&"Window_Thin_Round1", module, tone, &"", is_lit, casts_shadow)
 	else:
-		_part.add(&"Wall_UnevenBrick_Window_Wide_Round", module, tone, look)
-		_part.add(&"Window_Wide_Round1", module, tone, &"", is_lit)
+		_part.add(&"Wall_UnevenBrick_Window_Wide_Round", module, tone, look, false, casts_shadow)
+		_part.add(&"Window_Wide_Round1", module, tone, &"", is_lit, casts_shadow)
 		# A veneziana aberta ocupa o módulo inteiro: só onde não encosta em outra.
 		if is_front and level > 0 and _facade.size.x <= 4.0 and _facade.finish == CenterPlan.Finish.BRICK:
-			_part.add(&"WindowShutters_Wide_Round_Open", module, tone)
+			_part.add(&"WindowShutters_Wide_Round_Open", module, tone, &"", false, casts_shadow)
 
 
 func _add_corners(level: int) -> void:
 	for corner: int in 4:
 		var spot := Vector2.ONE.rotated(-corner * PI / 2.0) * _facade.size / 2.0
+		var is_front_corner := spot.y > 0.0
 		_part.add(&"Corner_Exterior_Wood" if level > 0 and _is_plaster else &"Corner_Exterior_Brick",
-				_middle * _at(Vector3(spot.x, level * FLOOR, spot.y), (corner - 1) * PI / 2.0))
+				_middle * _at(Vector3(spot.x, level * FLOOR, spot.y), (corner - 1) * PI / 2.0),
+				Color.WHITE, &"", false, is_front_corner)
 
 
 # --- O telhado -----------------------------------------------------------------
@@ -153,7 +157,8 @@ func _build_roof() -> void:
 		var low := _sized(Vector3(1.0, GABLE_LOW if wide >= 6 else 1.0, 1.0))
 		_part.add(StringName("Roof_RoundTiles_%dx%d" % [wide, deep]), top * low, Color.WHITE, _tiles)
 		for turn: float in [0.0, PI]:
-			_part.add(StringName("Roof_Front_Brick%d" % wide), top * low * _at(Vector3.ZERO, turn) * _at(Vector3(0.0, 0.0, deep / 2.0)), plaster)
+			_part.add(StringName("Roof_Front_Brick%d" % wide), top * low * _at(Vector3.ZERO, turn) * _at(Vector3(0.0, 0.0, deep / 2.0)),
+					plaster, &"", false, turn == 0.0)
 		_add_chimney(top, Vector3(wide * 0.25, wide * 0.2, -deep * 0.2))
 		return
 	# O telhado deitado: a peça tem a cumeeira no Z dela, e aqui ela corre ao longo da praça. Cada
@@ -166,7 +171,8 @@ func _build_roof() -> void:
 			Color.WHITE, _tiles)
 	for side: float in [-1.0, 1.0]:
 		_part.add(StringName("Roof_Front_Brick%d" % deep),
-				top * low * _at(Vector3(side * wide / 2.0, 0.0, 0.0), side * PI / 2.0) * _sized(Vector3(1.0, 1.0, 0.25)), plaster)
+				top * low * _at(Vector3(side * wide / 2.0, 0.0, 0.0), side * PI / 2.0) * _sized(Vector3(1.0, 1.0, 0.25)),
+				plaster, &"", false, false)
 	if wide >= 8:
 		for x: float in [-wide / 4.0, wide / 4.0]:
 			_part.add(&"Roof_Dormer_RoundTile", top * _at(Vector3(x, 0.75, 0.95), -PI / 2.0) * _sized(Vector3.ONE * 0.8),
@@ -176,7 +182,7 @@ func _build_roof() -> void:
 
 func _add_chimney(top: Transform3D, spot: Vector3) -> void:
 	_part.add(&"Prop_Chimney", top * _sized(Vector3.ONE * CHIMNEY_SCALE, spot), Color.WHITE,
-			CenterKit.BRICK if _facade.finish != CenterPlan.Finish.STONE else &"")
+			CenterKit.BRICK if _facade.finish != CenterPlan.Finish.STONE else &"", false, false)
 
 
 # --- A arcada e o que é sólido ---------------------------------------------------
@@ -204,15 +210,23 @@ func _build_arcade() -> void:
 
 
 ## Da rua ninguém entra. Na arcada, sim: a galeria é funda como um passeio, com os pilares.
+## Cada casa também ganha um oclusor recuado por dentro das paredes opacas (Fase 28.14), para a
+## Godot não desenhar a vila nem os prédios que ficam atrás das fachadas da praça.
 func _build_solids() -> void:
 	var size := _facade.size + Vector2.ONE * VillageHouse.WALL_FACE * 2.0
 	var height := _facade.floors * FLOOR
 	if not _facade.has_arcade:
 		_part.add_solid(_middle * _at(Vector3.UP * height / 2.0), Vector3(size.x, height, size.y))
+		_part.add_occluder(_middle * _at(Vector3.UP * height / 2.0),
+				Vector3(_facade.size.x - 0.5, height - 0.3, _facade.size.y - 0.5))
 		return
 	var gallery := CenterKit.ARCADE_GALLERY
 	_part.add_solid(_middle * _at(Vector3(0.0, FLOOR / 2.0, -gallery / 2.0)), Vector3(size.x, FLOOR, size.y - gallery))
 	_part.add_solid(_middle * _at(Vector3(0.0, (height + FLOOR) / 2.0, 0.0)), Vector3(size.x, height - FLOOR, size.y))
+	_part.add_occluder(_middle * _at(Vector3(0.0, FLOOR / 2.0, -gallery / 2.0)),
+			Vector3(_facade.size.x - 0.5, FLOOR - 0.25, _facade.size.y - gallery - 0.5))
+	_part.add_occluder(_middle * _at(Vector3(0.0, (height + FLOOR) / 2.0, 0.0)),
+			Vector3(_facade.size.x - 0.5, height - FLOOR - 0.25, _facade.size.y - 0.5))
 	_part.add_solid(_facade.place * _at(Vector3(0.0, FLOOR + 0.03, CenterKit.ARCADE_BALCONY.y / 2.0)), Vector3(_facade.size.x, 0.2, CenterKit.ARCADE_BALCONY.y))
 	var bays := roundi(_facade.size.x / MODULE)
 	for i: int in bays + 1:

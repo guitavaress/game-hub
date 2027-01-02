@@ -65,6 +65,7 @@ func _build_frame(building: CityBuilding) -> void:
 	bulbs.multimesh = multimesh
 	bulbs.material_override = _material
 	bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bulbs.visibility_range_end = 90.0
 	building.add_child(bulbs)
 	bulbs.set_instance_shader_parameter("bulb_count", float(spots.size()))
 	_bulbs[building] = bulbs

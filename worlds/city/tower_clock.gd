@@ -253,40 +253,44 @@ func _build_dials() -> void:
 	var hour_hand_mesh := _build_hand_mesh(0.92, 0.15, 0.24, 0.05)
 	var minute_hand_mesh := _build_hand_mesh(1.36, 0.095, 0.28, 0.045)
 
+	# Os quatro fundos, quatro aros e quatro marcações fixas vão em 3 malhas só (Fase 28.14);
+	# os pivôs dos ponteiros continuam em Dial0..3/HourHand e MinuteHand.
+	var faces_tool := SurfaceTool.new()
+	var rims_tool := SurfaceTool.new()
+	var marks_tool := SurfaceTool.new()
+	var z := _face_offset + 0.06
 	for i: int in 4:
 		var face := Node3D.new()
 		face.name = "Dial%d" % i
 		face.rotation.y = i * PI / 2.0
 		add_child(face)
-		var z := _face_offset + 0.06
-
-		var disk := MeshInstance3D.new()
-		disk.name = "Face"
-		disk.mesh = disk_mesh
-		disk.material_override = _dial_material
-		disk.rotation.x = PI / 2.0
-		disk.position = Vector3(0.0, 0.0, z)
-		disk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		face.add_child(disk)
-
-		var rim := MeshInstance3D.new()
-		rim.name = "Rim"
-		rim.mesh = rim_mesh
-		rim.material_override = trim
-		rim.rotation.x = PI / 2.0
-		rim.position = Vector3(0.0, 0.0, z + 0.02)
-		face.add_child(rim)
-
-		var details := MeshInstance3D.new()
-		details.name = "Marks"
-		details.mesh = details_mesh
-		details.material_override = iron
-		details.position = Vector3(0.0, 0.0, z + 0.05)
-		details.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		face.add_child(details)
-
+		var rot_y := Basis(Vector3.UP, i * PI / 2.0)
+		faces_tool.append_from(disk_mesh, 0, Transform3D(rot_y * Basis(Vector3.RIGHT, PI / 2.0), rot_y * Vector3(0.0, 0.0, z)))
+		rims_tool.append_from(rim_mesh, 0, Transform3D(rot_y * Basis(Vector3.RIGHT, PI / 2.0), rot_y * Vector3(0.0, 0.0, z + 0.02)))
+		marks_tool.append_from(details_mesh, 0, Transform3D(rot_y, rot_y * Vector3(0.0, 0.0, z + 0.05)))
 		_hour_pivots.append(_add_hand_pivot(face, "HourHand", hour_hand_mesh, iron, z + 0.09))
 		_minute_pivots.append(_add_hand_pivot(face, "MinuteHand", minute_hand_mesh, iron, z + 0.14))
+
+	var all_faces := MeshInstance3D.new()
+	all_faces.name = "Faces"
+	all_faces.mesh = faces_tool.commit()
+	all_faces.material_override = _dial_material
+	all_faces.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(all_faces)
+
+	var all_rims := MeshInstance3D.new()
+	all_rims.name = "Rims"
+	all_rims.mesh = rims_tool.commit()
+	all_rims.material_override = trim
+	all_rims.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(all_rims)
+
+	var all_marks := MeshInstance3D.new()
+	all_marks.name = "Marks"
+	all_marks.mesh = marks_tool.commit()
+	all_marks.material_override = iron
+	all_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(all_marks)
 
 
 func _add_hand_pivot(face: Node3D, hand_name: String, mesh: Mesh, material: Material, z: float) -> Node3D:

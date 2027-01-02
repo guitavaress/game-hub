@@ -127,6 +127,7 @@ func _ready() -> void:
 		_build_install_target()
 		_last_state = get_state()
 		InstallWatch.state_changed.connect(_on_install_state_changed)
+	set_process(false)
 
 
 func _exit_tree() -> void:
@@ -142,7 +143,8 @@ func _process(delta: float) -> void:
 	elif _charge > 0.0:
 		_charge = maxf(0.0, _charge - delta * CANCEL_SPEED)  # saiu: clareia
 	else:
-		return  # ninguém aqui e nada acontecendo: não mexe na tela
+		set_process(false)
+		return  # ninguém aqui e nada acontecendo: desliga até alguém entrar
 
 	var ratio := _charge / enter_time
 	# Vinheta que fecha das bordas + anel em volta da mira, na cor do bairro.
@@ -358,6 +360,7 @@ func _teleport_player_to_door(player: Player) -> void:
 func _on_entry_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player"):
 		_player = body as Player
+		set_process(true)
 
 
 func _on_entry_body_exited(body: Node3D) -> void:

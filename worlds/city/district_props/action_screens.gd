@@ -42,6 +42,7 @@ func _ready() -> void:
 		frame_mesh.size = Vector3(SCREEN_SIZE.x + 0.2, SCREEN_SIZE.y + 0.2, 0.2)
 		frame.mesh = frame_mesh
 		frame.material_override = metal
+		frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		frame.position = Vector3(0.0, SCREEN_BOTTOM + SCREEN_SIZE.y / 2.0, -0.12)
 		screen_base.add_child(frame)
 

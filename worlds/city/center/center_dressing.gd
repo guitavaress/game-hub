@@ -74,6 +74,9 @@ var _core_root: Node3D
 var _extra_root: Node3D
 var _core_batch: CenterKit.Batch = CenterKit.Batch.new()
 var _extra_batch: CenterKit.Batch = CenterKit.Batch.new()
+## Floreiras de sacada e heras rentes à parede não projetam sombra útil nos lampiões (Fase 28.14).
+var _core_wall_detail: CenterKit.Batch = CenterKit.Batch.new()
+var _extra_wall_detail: CenterKit.Batch = CenterKit.Batch.new()
 var _core_ground: CenterKit.Batch = CenterKit.Batch.new()
 var _extra_ground: CenterKit.Batch = CenterKit.Batch.new()
 var _shadow_nodes: Array[MultiMeshInstance3D] = []
@@ -109,8 +112,11 @@ func setup(plan: CenterPlan, life: CenterChores, level: String) -> void:
 		_place_vines,
 		_place_ground_foliage,
 		_place_fountain_lights,
+		_build_core_shadow,
+		_build_extra_shadow,
 		_build_core_next,
 		_build_extra_next,
+		_build_wall_detail_next,
 		_build_ground_next,
 	] as Array[Callable]
 	_apply_level()
@@ -154,7 +160,8 @@ func get_visible_instance_count() -> int:
 			continue
 		for child: Node in root_node.get_children():
 			var mmi := child as MultiMeshInstance3D
-			if mmi != null and mmi.visible and mmi.multimesh != null:
+			if mmi != null and mmi.visible and mmi.multimesh != null \
+					and mmi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 				total += mmi.multimesh.instance_count
 	return total
 
@@ -545,7 +552,13 @@ func _add_prop(piece: StringName, place: Transform3D, tone: Color, kind: StringN
 	var mesh := CenterKit.mesh(piece)
 	if mesh == null:
 		return
-	if is_core:
+	var no_shadow := kind == &"flower_box" or kind == &"vine"
+	if no_shadow:
+		if is_core:
+			_core_wall_detail.add_mesh(mesh, place, tone)
+		else:
+			_extra_wall_detail.add_mesh(mesh, place, tone)
+	elif is_core:
 		_core_batch.add_mesh(mesh, place, tone)
 	else:
 		_extra_batch.add_mesh(mesh, place, tone)
@@ -560,17 +573,69 @@ func _add_ground(mesh: Mesh, place: Transform3D, kind: StringName, is_core: bool
 	placed.append([place, mesh.get_aabb(), kind, is_core])
 
 
+## Junta todas as cópias que projetam sombra de um lote num único proxy de 1 superfície (Fase 28.14),
+## cortando centenas de desenhos de sombra nas luzes da praça sem mudar a sombra na tela.
+func _build_shadow_proxy(src: CenterKit.Batch, parent: Node3D) -> void:
+	var entries: Array = []
+	for mesh: Mesh in src._copies:
+		var copies: Array = src._copies[mesh]
+		for s: int in mesh.get_surface_count():
+			for copy: Array in copies:
+				entries.append([mesh, s, copy[0]])
+	if entries.is_empty():
+		return
+	var job := CenterPart._begin_shadow_job(entries)
+	while not CenterPart._step_shadow_job(job):
+		pass
+	if int(job["total_v"]) == 0:
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = job["verts"]
+	arrays[Mesh.ARRAY_INDEX] = job["indices"]
+	var merged := ArrayMesh.new()
+	merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = merged
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	var node := MultiMeshInstance3D.new()
+	node.name = "ShadowProxy"
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	parent.add_child(node)
+	_shadow_nodes.append(node)
+
+
+func _build_core_shadow() -> void:
+	_build_shadow_proxy(_core_batch, _core_root)
+
+
+func _build_extra_shadow() -> void:
+	_build_shadow_proxy(_extra_batch, _extra_root)
+
+
 func _build_core_next() -> bool:
 	var made := _core_batch.build_mesh(_core_root, 0.0)
 	for node: MultiMeshInstance3D in made:
-		_shadow_nodes.append(node)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return not made.is_empty()
 
 
 func _build_extra_next() -> bool:
 	var made := _extra_batch.build_mesh(_extra_root, 0.0)
 	for node: MultiMeshInstance3D in made:
-		_shadow_nodes.append(node)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return not made.is_empty()
+
+
+func _build_wall_detail_next() -> bool:
+	var made := _core_wall_detail.build_mesh(_core_root, 0.0)
+	if made.is_empty():
+		made = _extra_wall_detail.build_mesh(_extra_root, 0.0)
+	for node: MultiMeshInstance3D in made:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return not made.is_empty()
 
 
@@ -590,7 +655,7 @@ func _apply_level() -> void:
 	var is_low := _level == "leve"
 	if _extra_root != null:
 		_extra_root.visible = not is_low
-	var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_low else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var shadow_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_low else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for node: MultiMeshInstance3D in _shadow_nodes:
 		if is_instance_valid(node):
 			node.cast_shadow = shadow_mode

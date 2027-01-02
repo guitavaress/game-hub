@@ -427,8 +427,8 @@ func _core_box(parent: Node3D, from: Vector3, to: Vector3, material: Material, b
 	return mesh
 
 
-## As quatro paredes de pedra do núcleo, do chão até embaixo da sala, com o vão em arco
-## na face norte (z = -3) para a porta de madeira.
+## As quatro paredes de pedra do núcleo juntas numa malha só (Fase 28.14), do chão até embaixo
+## da sala, com o vão em arco na face norte (z = -3) para a porta de madeira.
 func _build_core() -> void:
 	var body := StaticBody3D.new()
 	body.name = "CoreBody"
@@ -436,17 +436,31 @@ func _build_core() -> void:
 	var h := core_height()
 	var half := CORE_SIZE / 2.0
 	var inner := half - CORE_WALL
-	var m := _stone_material
+	var tool := SurfaceTool.new()
 	# Fundo (+Z), oeste (-X) e leste (+X) inteiros (leste e oeste encostam nas fachadas vizinhas).
-	_core_box(self, Vector3(-half, 0.0, inner), Vector3(half, h, half), m, body)
-	_core_box(self, Vector3(-half, 0.0, -inner), Vector3(-inner, h, inner), m, body)
-	_core_box(self, Vector3(inner, 0.0, -inner), Vector3(half, h, inner), m, body)
+	_append_box_range(tool, Vector3(-half, 0.0, inner), Vector3(half, h, half), body)
+	_append_box_range(tool, Vector3(-half, 0.0, -inner), Vector3(-inner, h, inner), body)
+	_append_box_range(tool, Vector3(inner, 0.0, -inner), Vector3(half, h, inner), body)
 	# Frente norte (-Z): pilares dos lados do vão e parede acima do topo do arco.
-	_core_box(self, Vector3(-half, 0.0, -half), Vector3(FRONT_OPENING.x, OPENING_HEIGHT, -inner), m, body)
-	_core_box(self, Vector3(FRONT_OPENING.y, 0.0, -half), Vector3(half, OPENING_HEIGHT, -inner), m, body)
-	_core_box(self, Vector3(-half, OPENING_HEIGHT, -half), Vector3(half, h, -inner), m, body)
+	_append_box_range(tool, Vector3(-half, 0.0, -half), Vector3(FRONT_OPENING.x, OPENING_HEIGHT, -inner), body)
+	_append_box_range(tool, Vector3(FRONT_OPENING.y, 0.0, -half), Vector3(half, OPENING_HEIGHT, -inner), body)
+	_append_box_range(tool, Vector3(-half, OPENING_HEIGHT, -half), Vector3(half, h, -inner), body)
 	# Tampa no alto do núcleo (fecha o poço do elevador embaixo da sala).
-	_core_box(self, Vector3(-half, h - 0.1, -half), Vector3(half, h, half), m)
+	_append_box_range(tool, Vector3(-half, h - 0.1, -half), Vector3(half, h, half))
+	var core_mesh := MeshInstance3D.new()
+	core_mesh.name = "CoreWalls"
+	core_mesh.mesh = tool.commit()
+	core_mesh.material_override = _stone_material
+	add_child(core_mesh)
+	# Oclusor interno no fuste acima do saguão (esconde prédios e mata atrás da torre).
+	var occ_h := h - LOBBY_HEIGHT - 0.6
+	if occ_h > 1.0:
+		var occ := OccluderInstance3D.new()
+		var occ_box := BoxOccluder3D.new()
+		occ_box.size = Vector3(CORE_SIZE - 0.5, occ_h, CORE_SIZE - 0.5)
+		occ.occluder = occ_box
+		occ.position = Vector3(0.0, LOBBY_HEIGHT + 0.3 + occ_h / 2.0, 0.0)
+		add_child(occ)
 	# Enchimento curvo (tímpanos) e arco de pedra talhada em volta do vão da porta.
 	_build_arch_surround()
 
@@ -507,6 +521,7 @@ func _build_arch_surround() -> void:
 	trim_node.name = "DoorArchTrim"
 	trim_node.mesh = trim_tool.commit()
 	trim_node.material_override = _trim_material
+	trim_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(trim_node)
 
 	# Dois lampiões de ferro nos lados da entrada e uma luz quente compartilhada.
@@ -517,6 +532,7 @@ func _build_arch_surround() -> void:
 		var holder := MeshInstance3D.new()
 		holder.mesh = lantern_mesh
 		holder.transform = Transform3D(Basis.from_scale(Vector3.ONE * 1.25), hook)
+		holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(holder)
 		var glass := _mesh(self, bounds.size * Vector3(0.55, 0.48, 0.55) * 1.25,
 				hook + bounds.get_center() * 1.25, _lantern_glass_material)
@@ -636,9 +652,10 @@ func _make_door_leaf(leaf_name: String, dir: float, width: float, straight_h: fl
 	hw_node.name = "IronHardware"
 	hw_node.mesh = hardware.commit()
 	hw_node.material_override = iron
+	hw_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	leaf.add_child(hw_node)
 
-	# Maçaneta à altura da mão (DOOR_HANDLE_HEIGHT = 1,05 m do chão), dos dois lados.
+	# Maçaneta à altura da mão (DOOR_HANDLE_HEIGHT = 1,05 m do chão), dos dois lados, numa malha só por lado.
 	var handle_local_y := DOOR_HANDLE_HEIGHT - LOBBY_FLOOR
 	var handle_x := dir * (width - 0.14)
 	for side_z: float in [-1.0, 1.0]:
@@ -646,10 +663,20 @@ func _make_door_leaf(leaf_name: String, dir: float, width: float, straight_h: fl
 		handle.name = "DoorHandle%s" % ("Out" if side_z < 0.0 else "In")
 		handle.position = Vector3(handle_x, handle_local_y, side_z * (DOOR_THICKNESS / 2.0 + 0.045))
 		leaf.add_child(handle)
-		# Espelho da maçaneta na madeira + haste + maçaneta em alavanca.
-		_mesh(handle, Vector3(0.055, 0.18, 0.012), Vector3(0.0, 0.0, -side_z * 0.04), iron)
-		_mesh(handle, Vector3(0.028, 0.028, 0.05), Vector3(0.0, 0.0, -side_z * 0.02), iron)
-		_mesh(handle, Vector3(0.13, 0.026, 0.026), Vector3(-dir * 0.045, 0.0, 0.0), iron)
+		var htool := SurfaceTool.new()
+		for spec: Array in [
+			[Vector3(0.0, 0.0, -side_z * 0.04), Vector3(0.055, 0.18, 0.012)],
+			[Vector3(0.0, 0.0, -side_z * 0.02), Vector3(0.028, 0.028, 0.05)],
+			[Vector3(-dir * 0.045, 0.0, 0.0), Vector3(0.13, 0.026, 0.026)],
+		]:
+			var b := BoxMesh.new()
+			b.size = spec[1]
+			htool.append_from(b, 0, Transform3D(Basis.IDENTITY, spec[0]))
+		var hmesh := MeshInstance3D.new()
+		hmesh.mesh = htool.commit()
+		hmesh.material_override = iron
+		hmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		handle.add_child(hmesh)
 		var grip := Node3D.new()
 		grip.name = "Grip"
 		grip.rotation.y = PI if side_z < 0.0 else 0.0
@@ -718,12 +745,15 @@ func _build_lobby() -> void:
 	var half := CORE_SIZE / 2.0
 	var inner := half - CORE_WALL
 	var floor_material := CityDecor.pbr_material("Tiles139", 2.0, Color(0.54, 0.50, 0.45))
-	_core_box(self, Vector3(-half, 0.0, -half), Vector3(half, LOBBY_FLOOR, half), floor_material, body)
+	_core_box(self, Vector3(-half, 0.0, -half), Vector3(half, LOBBY_FLOOR, half), floor_material, body).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ceiling := _triplanar("Concrete034", 2.0, Color(0.68, 0.64, 0.58), 0.85)
-	_core_box(self, Vector3(-inner, LOBBY_HEIGHT, -inner), Vector3(inner, LOBBY_HEIGHT + 0.2, inner), ceiling)
+	_core_box(self, Vector3(-inner, LOBBY_HEIGHT, -inner), Vector3(inner, LOBBY_HEIGHT + 0.2, inner), ceiling).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add_lamp(self, Vector3(0.4, LOBBY_HEIGHT - 0.35, -0.4), 7.5)
 	get_lobby_light().omni_attenuation = LOBBY_ATTENUATION
-	_mesh(self, Vector3(1.2, 0.03, 1.2), Vector3(0.4, LOBBY_HEIGHT - 0.015, -0.4), _lamp_panel())
+	_mesh(self, Vector3(1.2, 0.03, 1.2), Vector3(0.4, LOBBY_HEIGHT - 0.015, -0.4), _lamp_panel()).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A cabine de baixo, no fundo do saguão, com a porta (+Z da cabine) virada para o norte (-Z).
@@ -798,6 +828,7 @@ func _build_shaft_details() -> void:
 	trim_node.name = "ShaftMasonryTrim"
 	trim_node.mesh = trim_tool.commit()
 	trim_node.material_override = _trim_material
+	trim_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(trim_node)
 
 	# As 8 janelinhas em arco do fuste (2 andares × 4 lados), com as peças do CenterKit.
@@ -814,7 +845,8 @@ func _build_shaft_details() -> void:
 			if win_glass != null:
 				var is_lit := (side + int(wy)) % 3 != 0
 				(glass_lit if is_lit else glass_dim).add_mesh(win_glass, place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.12)))
-	frames.build(self, 0.0)
+	for fnode: MultiMeshInstance3D in frames.build(self, 0.0):
+		fnode.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for node: MultiMeshInstance3D in glass_lit.build(self, 0.0):
 		node.name = "ShaftGlassLit"
 		node.material_override = _shaft_glass_lit
@@ -854,45 +886,49 @@ func _upper_box(from: Vector3, to: Vector3, material: Material, body: StaticBody
 	return mesh
 
 
-func _clad_x_wall(z: float, x0: float, x1: float, hole: Rect2) -> void:
+func _clad_x_wall(tool: SurfaceTool, z: float, x0: float, x1: float, hole: Rect2) -> void:
 	var bottom := -Home.WALL_THICKNESS - SOFFIT
 	var top := Home.ROOM_SIZE.y + Home.WALL_THICKNESS + PARAPET
 	var t := CLADDING / 2.0
-	var m := _crown_material
 	if hole.size == Vector2.ZERO:
-		_upper_box(Vector3(x0, bottom, z - t), Vector3(x1, top, z + t), m)
+		_append_box_range(tool, Vector3(x0, bottom, z - t), Vector3(x1, top, z + t))
 		return
 	var hx0 := hole.position.x
 	var hx1 := hole.end.x
 	var hy0 := hole.position.y
 	var hy1 := hole.end.y
-	_upper_box(Vector3(x0, bottom, z - t), Vector3(hx0, top, z + t), m)
-	_upper_box(Vector3(hx1, bottom, z - t), Vector3(x1, top, z + t), m)
+	_append_box_range(tool, Vector3(x0, bottom, z - t), Vector3(hx0, top, z + t))
+	_append_box_range(tool, Vector3(hx1, bottom, z - t), Vector3(x1, top, z + t))
 	if hy0 > bottom:
-		_upper_box(Vector3(hx0, bottom, z - t), Vector3(hx1, hy0, z + t), m)
-	_upper_box(Vector3(hx0, hy1, z - t), Vector3(hx1, top, z + t), m)
+		_append_box_range(tool, Vector3(hx0, bottom, z - t), Vector3(hx1, hy0, z + t))
+	_append_box_range(tool, Vector3(hx0, hy1, z - t), Vector3(hx1, top, z + t))
 
 
-## O revestimento de pedra em volta da sala: forro, quatro paredes (com o vão da janela
-## e o da porta), mureta e laje do teto. Sem colisão: quem segura é a sala.
+## O revestimento de pedra em volta da sala numa malha só (Fase 28.14): forro, quatro paredes
+## (com o vão da janela e o da porta), mureta e laje do teto. Sem colisão: quem segura é a sala.
 func _build_crown() -> void:
 	var room := _room_half()
 	var crown := _crown_half()
 	var mid := room + Vector2.ONE * (CLADDING_GAP + CLADDING / 2.0)
-	var m := _crown_material
-	_upper_box(Vector3(-crown.x, -Home.WALL_THICKNESS - SOFFIT, -crown.y),
-			Vector3(crown.x, -Home.WALL_THICKNESS, crown.y), m)
+	var tool := SurfaceTool.new()
+	_append_box_range(tool, Vector3(-crown.x, -Home.WALL_THICKNESS - SOFFIT, -crown.y),
+			Vector3(crown.x, -Home.WALL_THICKNESS, crown.y))
 	var top := Home.ROOM_SIZE.y + Home.WALL_THICKNESS + PARAPET
 	for side: float in [-1.0, 1.0]:
-		_upper_box(Vector3(side * mid.x - CLADDING / 2.0, -Home.WALL_THICKNESS - SOFFIT, -crown.y),
-				Vector3(side * mid.x + CLADDING / 2.0, top, crown.y), m)
+		_append_box_range(tool, Vector3(side * mid.x - CLADDING / 2.0, -Home.WALL_THICKNESS - SOFFIT, -crown.y),
+				Vector3(side * mid.x + CLADDING / 2.0, top, crown.y))
 	var window := Rect2(Home.WINDOW_LEFT, Home.WINDOW_SILL_Y, Home.WINDOW_SIZE.x, Home.WINDOW_SIZE.y)
-	_clad_x_wall(-mid.y, -room.x - CLADDING_GAP, room.x + CLADDING_GAP, window)
+	_clad_x_wall(tool, -mid.y, -room.x - CLADDING_GAP, room.x + CLADDING_GAP, window)
 	var door := Rect2(Home.DOOR_X - Home.DOOR_CLEAR_WIDTH / 2.0, 0.0, Home.DOOR_CLEAR_WIDTH, Home.DOOR_CLEAR_HEIGHT)
-	_clad_x_wall(mid.y, -room.x - CLADDING_GAP, room.x + CLADDING_GAP, door)
+	_clad_x_wall(tool, mid.y, -room.x - CLADDING_GAP, room.x + CLADDING_GAP, door)
 	var roof_y := Home.ROOM_SIZE.y + Home.WALL_THICKNESS
-	_upper_box(Vector3(-room.x - CLADDING_GAP, roof_y, -room.y - CLADDING_GAP),
-			Vector3(room.x + CLADDING_GAP, roof_y + 0.1, room.y + CLADDING_GAP), m)
+	_append_box_range(tool, Vector3(-room.x - CLADDING_GAP, roof_y, -room.y - CLADDING_GAP),
+			Vector3(room.x + CLADDING_GAP, roof_y + 0.1, room.y + CLADDING_GAP))
+	var crown_node := MeshInstance3D.new()
+	crown_node.name = "CrownWalls"
+	crown_node.mesh = tool.commit()
+	crown_node.material_override = _crown_material
+	_upper.add_child(crown_node)
 
 
 ## O vidro de fora da janela da sala: só face externa (de dentro é invisível, uma janela só),
@@ -915,14 +951,19 @@ func _build_window() -> void:
 	var z := Home.WINDOW_Z - CLADDING_GAP - CLADDING / 2.0
 	glass.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_CENTER_Y, z))
 	_upper.add_child(glass)
-	_upper.add_child(Home.outer_window_frame(Home.WINDOW_BAR, z - WINDOW_FRAME_GAP, _metal()))
+	var outer_frame := Home.outer_window_frame(Home.WINDOW_BAR, z - WINDOW_FRAME_GAP, _metal())
+	for fchild: Node in outer_frame.find_children("*", "GeometryInstance3D", true, false):
+		(fchild as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_upper.add_child(outer_frame)
 	# Verga e peitoril de pedra estritamente FORA do vão (nunca aparecem de dentro da sala).
 	var outer_z := -_crown_half().y - 0.06
 	var head_y := Home.WINDOW_SILL_Y + Home.WINDOW_SIZE.y
 	_mesh(_upper, Vector3(Home.WINDOW_SIZE.x + 0.44, 0.18, 0.16),
-			Vector3(Home.WINDOW_CENTER_X, head_y + 0.12, outer_z), _trim_material)
+			Vector3(Home.WINDOW_CENTER_X, head_y + 0.12, outer_z), _trim_material).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh(_upper, Vector3(Home.WINDOW_SIZE.x + 0.44, 0.16, 0.22),
-			Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_SILL_Y - 0.11, outer_z - 0.02), _trim_material)
+			Vector3(Home.WINDOW_CENTER_X, Home.WINDOW_SILL_Y - 0.11, outer_z - 0.02), _trim_material).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Ameias de pedra em volta de toda a coroa, moldura de cornija e telhado piramidal de telha
@@ -1017,10 +1058,16 @@ func _build_annex() -> void:
 	var floor_material := CityDecor.pbr_material("Tiles139", 2.0, Color(0.56, 0.52, 0.47))
 	_upper_box(Vector3(ANNEX_WEST, -Home.WALL_THICKNESS - SOFFIT, room.y), Vector3(east, 0.0, ANNEX_SOUTH), floor_material, body)
 	var inner_north := _crown_half().y
-	_upper_box(Vector3(ANNEX_WEST, 0.0, ANNEX_SOUTH - w), Vector3(east, h + 0.2, ANNEX_SOUTH), m, body)
-	_upper_box(Vector3(east - w, 0.0, inner_north), Vector3(east, h + 0.2, ANNEX_SOUTH - w), m, body)
-	_upper_box(Vector3(ANNEX_WEST, 0.0, inner_north), Vector3(ANNEX_WEST + w, h + 0.2, ANNEX_SOUTH - w), m, body)
-	_upper_box(Vector3(ANNEX_WEST, h, room.y), Vector3(east, h + 0.2, ANNEX_SOUTH), m, body)
+	var wall_tool := SurfaceTool.new()
+	_append_box_range(wall_tool, Vector3(ANNEX_WEST, 0.0, ANNEX_SOUTH - w), Vector3(east, h + 0.2, ANNEX_SOUTH), body)
+	_append_box_range(wall_tool, Vector3(east - w, 0.0, inner_north), Vector3(east, h + 0.2, ANNEX_SOUTH - w), body)
+	_append_box_range(wall_tool, Vector3(ANNEX_WEST, 0.0, inner_north), Vector3(ANNEX_WEST + w, h + 0.2, ANNEX_SOUTH - w), body)
+	_append_box_range(wall_tool, Vector3(ANNEX_WEST, h, room.y), Vector3(east, h + 0.2, ANNEX_SOUTH), body)
+	var annex_walls := MeshInstance3D.new()
+	annex_walls.name = "AnnexWalls"
+	annex_walls.mesh = wall_tool.commit()
+	annex_walls.material_override = m
+	_upper.add_child(annex_walls)
 	# Moldura de pedra no topo e mísulas embaixo do patamar (para não parecer caixa solta).
 	_upper_box(Vector3(ANNEX_WEST - 0.08, h + 0.16, inner_north), Vector3(east + 0.08, h + 0.34, ANNEX_SOUTH + 0.08), _trim_material)
 	var support_tool := SurfaceTool.new()
@@ -1040,10 +1087,13 @@ func _build_annex() -> void:
 
 	var rail := _metal()
 	var landing_x := ANNEX_CAB.x + ElevatorCab.INTERIOR.z / 2.0 + 0.24
-	_mesh(_upper, Vector3(east - w - landing_x, 0.04, 0.04), Vector3((landing_x + east - w) / 2.0, HANDRAIL_HEIGHT, ANNEX_SOUTH - w - 0.06), rail)
-	_mesh(_upper, Vector3(0.04, 0.04, ANNEX_SOUTH - w - inner_north - 0.1), Vector3(east - w - 0.06, HANDRAIL_HEIGHT, (inner_north + ANNEX_SOUTH - w) / 2.0), rail)
+	_mesh(_upper, Vector3(east - w - landing_x, 0.04, 0.04), Vector3((landing_x + east - w) / 2.0, HANDRAIL_HEIGHT, ANNEX_SOUTH - w - 0.06), rail).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(_upper, Vector3(0.04, 0.04, ANNEX_SOUTH - w - inner_north - 0.1), Vector3(east - w - 0.06, HANDRAIL_HEIGHT, (inner_north + ANNEX_SOUTH - w) / 2.0), rail).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var lamp_spot := Vector3((landing_x + east) / 2.0, h - 0.02, (inner_north + ANNEX_SOUTH) / 2.0)
-	_mesh(_upper, Vector3(0.8, 0.03, 0.8), lamp_spot, _lamp_panel())
+	_mesh(_upper, Vector3(0.8, 0.03, 0.8), lamp_spot, _lamp_panel()).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add_lamp(_upper, lamp_spot - Vector3(0.0, 0.3, 0.0), 4.5)
 
 
@@ -1098,6 +1148,16 @@ func _add_lamp(parent: Node3D, at: Vector3, light_range: float) -> void:
 	lamp.position = at
 	parent.add_child(lamp)
 	_lamps.append(lamp)
+
+
+func _append_box_range(tool: SurfaceTool, from: Vector3, to: Vector3, body: StaticBody3D = null) -> void:
+	var center := (from + to) / 2.0
+	var box_size := (to - from).abs()
+	var b := BoxMesh.new()
+	b.size = box_size
+	tool.append_from(b, 0, Transform3D(Basis.IDENTITY, center))
+	if body != null:
+		_shape(body, box_size, center)
 
 
 func _mesh(parent: Node3D, box_size: Vector3, center: Vector3, material: Material) -> MeshInstance3D:

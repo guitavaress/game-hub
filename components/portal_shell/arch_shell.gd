@@ -16,6 +16,8 @@ const PILLAR_WIDTH: float = 0.9
 const LINTEL_HEIGHT: float = 0.9
 ## Espessura do arco (de frente para trás).
 const DEPTH: float = 1.6
+## Alcance dos detalhes pequenos do arco (filete e letreiros, m).
+const DETAIL_RANGE: float = 60.0
 const STONE_COLOR: Color = Color(0.42, 0.40, 0.37)
 const NAME_HEIGHT: float = 0.45
 ## Brilho do néon de dia e de noite.
@@ -61,11 +63,17 @@ func _ready() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Stone"
 	add_child(body)
+	var stone_tool := SurfaceTool.new()
 	for side in [-1.0, 1.0]:
-		_add_block(body, Vector3(side * pillar_x, OPENING.y / 2.0, middle_z),
-				Vector3(PILLAR_WIDTH, OPENING.y, DEPTH), stone)
-	_add_block(body, Vector3(0.0, OPENING.y + LINTEL_HEIGHT / 2.0, middle_z),
-			Vector3(outer_width, LINTEL_HEIGHT, DEPTH), stone)
+		_add_block(body, stone_tool, Vector3(side * pillar_x, OPENING.y / 2.0, middle_z),
+				Vector3(PILLAR_WIDTH, OPENING.y, DEPTH))
+	_add_block(body, stone_tool, Vector3(0.0, OPENING.y + LINTEL_HEIGHT / 2.0, middle_z),
+			Vector3(outer_width, LINTEL_HEIGHT, DEPTH))
+	var stone_mesh := MeshInstance3D.new()
+	stone_mesh.mesh = stone_tool.commit()
+	stone_mesh.material_override = stone
+	body.add_child(stone_mesh)
+	body.move_child(stone_mesh, 0)
 
 	# Filete de néon na borda de baixo da viga, na frente.
 	_neon_material = StandardMaterial3D.new()
@@ -78,6 +86,8 @@ func _ready() -> void:
 	strip_mesh.size = Vector3(OPENING.x, 0.06, 0.06)
 	strip.mesh = strip_mesh
 	strip.material_override = _neon_material
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	strip.visibility_range_end = DETAIL_RANGE
 	strip.position = Vector3(0.0, OPENING.y - 0.03, front + 0.03)
 	add_child(strip)
 
@@ -91,6 +101,7 @@ func _ready() -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Ancorado por baixo: um nome de duas linhas cresce para cima, sem cobrir a placa.
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.visibility_range_end = DETAIL_RANGE
 	label.position = Vector3(0.0, OPENING.y + LINTEL_HEIGHT + NAME_HEIGHT, front)
 	add_child(label)
 	_name_label = label
@@ -107,6 +118,7 @@ func _ready() -> void:
 	back.autowrap_mode = label.autowrap_mode
 	back.vertical_alignment = label.vertical_alignment
 	back.double_sided = false
+	back.visibility_range_end = DETAIL_RANGE
 	back.rotation.y = PI
 	back.position = label.position - Vector3(0.0, 0.0, 0.002)
 	add_child(back)
@@ -166,6 +178,7 @@ func _build_poster(front: float) -> void:
 	_poster.name = "Poster"
 	_poster.mesh = QuadMesh.new()
 	_poster.material_override = _poster_material
+	_poster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_poster.visible = false
 	_poster.position = Vector3(0.0, OPENING.y + LINTEL_HEIGHT + POSTER_GAP, front + 0.03)
 	add_child(_poster)
@@ -215,15 +228,11 @@ func _on_hero_ready(app_id: int, texture: Texture2D) -> void:
 		_show_hero(texture)
 
 
-## Um bloco de pedra que se vê e que bloqueia o jogador.
-func _add_block(body: StaticBody3D, center: Vector3, block_size: Vector3, material: Material) -> void:
-	var mesh_instance := MeshInstance3D.new()
+## Um bloco de pedra: entra na malha única do arco e ganha a colisão no corpo.
+func _add_block(body: StaticBody3D, stone_tool: SurfaceTool, center: Vector3, block_size: Vector3) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = block_size
-	mesh_instance.mesh = mesh
-	mesh_instance.material_override = material
-	mesh_instance.position = center
-	body.add_child(mesh_instance)
+	stone_tool.append_from(mesh, 0, Transform3D(Basis.IDENTITY, center))
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = block_size

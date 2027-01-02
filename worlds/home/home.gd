@@ -453,6 +453,7 @@ func move_to(address: Transform3D) -> void:
 	set_night(_night)
 	if _view_point != null:
 		_window_view.on_world_changed()
+	_sync_interior_visibility()
 	moved.emit()
 
 
@@ -1397,7 +1398,27 @@ func _apply_door_leaf() -> void:
 ## A porta abre sozinha: o jogador perto do vão (de dentro ou de fora) e a
 ## porta destrancada. Longe, ou trancada, ela fecha. De quem vem andando ela pede a
 ## mão (24.10). Pronto para VR: não há nada a apertar, e nada mexe na câmera.
+func _process(_delta: float) -> void:
+	_sync_interior_visibility()
+
+
+func _sync_interior_visibility() -> void:
+	# Fora de casa e longe das paredes fechadas (praça, ruas, vila), o interior fica atrás do
+	# prédio e do vidro opaco de fora: esconder economiza ~1.000 desenhos e 2 luzes com sombra.
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var near_sq := 16.0 * 16.0
+	var show := player == null or (player.has_method("is_indoors") and bool(player.call("is_indoors"))) \
+			or player.global_position.distance_squared_to(global_position) < near_sq
+	if not show:
+		var cam := get_viewport().get_camera_3d()
+		if cam != null and cam.global_position.distance_squared_to(global_position) < near_sq:
+			show = true
+	if visible != show:
+		visible = show
+
+
 func _physics_process(delta: float) -> void:
+	_sync_interior_visibility()
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var wanted := _player_near_door(player) and _front_door.locked_reason.is_empty()
 	if not wanted:

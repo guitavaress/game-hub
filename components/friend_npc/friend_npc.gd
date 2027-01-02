@@ -153,6 +153,7 @@ var _retry: float = 0.0
 ## A figura descansa, longe? E o tempo (s) desde a última conta.
 var _rests: bool = false
 var _owed: float = 0.0
+var _pose_check_in: float = 0.0
 
 
 func _ready() -> void:
@@ -179,7 +180,10 @@ func _process(delta: float) -> void:
 	if _fade.alpha == 0.0:
 		return  # ninguém o vê: não olha nem acena
 	_update_attention(delta)
-	_rest_when_far()
+	_pose_check_in -= delta
+	if _pose_check_in <= 0.0:
+		_pose_check_in = 0.05
+		_rest_when_far()
 	if _strolls and _body.is_processing():
 		_body.move(_body.global_basis.inverse() * _velocity, true)
 
@@ -328,9 +332,20 @@ func _pose_every() -> float:
 		return 0.0
 	var middle := to_global(Vector3(0.0, _gaze_height / 2.0, 0.0))
 	var away := camera.global_position.distance_to(middle)
+	# Sentado ou parado (só respirando): taxa reduzida e escalonada por amigo (Fase 28.14).
+	# Quem está andando preserva POSE_PER_METER (1/900) para manter os passos suaves e o contrato dos testes.
+	var idle_still := not _is_going and _velocity.length_squared() < 0.01 and not _turning \
+			and _body.get_gestures().shown == AvatarGestures.NONE
+	var idle_every := 0.0
+	if idle_still and _seated >= 1.0 and away > 4.0:
+		idle_every = 1.0 / 15.0
+	elif idle_still and away > 6.0:
+		idle_every = 1.0 / 20.0
 	var ahead := camera.global_position - camera.global_basis.z * away
 	if away > AvatarFace.BESIDE and not camera.is_position_in_frustum(middle.move_toward(ahead, BODY_REACH)):
-		return FAR_EVERY
+		return maxf(FAR_EVERY, idle_every)
+	if idle_every > 0.0:
+		return idle_every
 	return minf(away * POSE_PER_METER, FAR_EVERY) if away > POSES_BEYOND else 0.0
 
 
@@ -474,7 +489,9 @@ func get_status_color() -> Color:
 func _build_collision() -> void:
 	# Colisão: o jogador não atravessa o amigo (camada 1 = mundo; o raio da
 	# câmera também enxerga essa camada, então dá para "olhar" para ele).
-	var body := StaticBody3D.new()
+	# AnimatableBody3D herda de StaticBody3D e evita reconstruir a árvore estática da Jolt ao andar.
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
 	body.collision_layer = 1
 	body.collision_mask = 0
 	_collision = CollisionShape3D.new()
@@ -500,6 +517,7 @@ func _build_figure() -> void:
 		_body.spec = recipe
 	_body.model_changed.connect(_on_model_changed)
 	_figure.add_child(_body)
+	_body.stagger_pose(_phase / TAU)
 	_fade = AvatarFade.new(_body)
 	_fade.shadows = AppConfig.get_quality() != "leve"
 

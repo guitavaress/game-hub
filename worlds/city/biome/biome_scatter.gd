@@ -70,7 +70,9 @@ const TREE_SINK: float = 0.05
 ## Lado (m) das células em que as rochas de um terreno são repartidas: cada
 ## célula é uma MultiMesh, para a Godot cortar o que está fora da tela e
 ## escolher o detalhe (LOD) pela distância de cada célula.
-const GROUND_CELL: float = 32.0
+const GROUND_CELL: float = 64.0
+## Distância máxima (m) para desenhar rochas da encosta da montanha (fora da praça central).
+const GROUND_ROCK_RANGE: float = 220.0
 ## O BiomeBuilder (o material da rocha com neve), lido pelo caminho (_source).
 const BUILDER_PATH: String = "res://worlds/city/biome/biome_builder.gd"
 
@@ -474,4 +476,6 @@ func _add_ground_cells(index: int, source: Dictionary, transforms: Array[Transfo
 		if source["material"] != null:
 			instance.material_override = source["material"]
 		instance.extra_cull_margin = float(source["cull"]) * largest
+		instance.visibility_range_end = GROUND_ROCK_RANGE
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		family.add_child(instance)

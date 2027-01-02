@@ -32,8 +32,8 @@ const VERGE: float = 2.6
 const FOOTSTEP: String = "grass"
 
 const TREE_STEP: float = 5.0
-## Longe da parede, a árvore é só a foto (m): de perto ninguém chega.
-const PHOTO_BEYOND: float = 48.0
+## Longe da parede, a árvore é só a foto (m): de perto ninguém chega (Corte 4 da 28.14).
+const PHOTO_BEYOND: float = 45.5
 ## Quantas árvores há, de 0 a 1, em cada lugar.
 const HILL_TREES: float = 0.42
 const SHELTER_TREES: float = 0.8
@@ -63,7 +63,14 @@ var _material: ShaderMaterial
 var _chunks: Array[Vector2i] = []
 ## O que falta construir, na ordem.
 var _steps: Array[Callable] = []
+## As árvores de que se chega perto, por modelo, e as fotos distantes agrupadas em lotes largos.
+const FAR_CELL: float = 256.0
 var _trees: Dictionary[String, TreeModel] = {}
+var _far_trees: Dictionary[String, Array] = {}
+var _far_cells_queue: Array[Array] = []
+var _streets_asphalt: SurfaceTool
+var _streets_verge: SurfaceTool
+var _streets_body: StaticBody3D
 var _patches: FastNoiseLite = FastNoiseLite.new()
 
 
@@ -75,7 +82,7 @@ func setup(plan: FieldPlan, snow: BiomeSpec, level: String) -> void:
 	_patches.seed = SEED
 	_patches.frequency = 0.013
 	_material = _ground_material()
-	_steps = [_build_streets, _build_slab, _build_edge]
+	_steps = [_build_streets_blocks, _build_streets_roads, _build_streets_commit, _build_slab, _build_edge]
 	for path: String in HEIGHTS:
 		_steps.append(_plant_kind.bind(path))
 	var last := ceili(_plan.reach() / CHUNK)
@@ -86,13 +93,16 @@ func setup(plan: FieldPlan, snow: BiomeSpec, level: String) -> void:
 				_chunks.append(Vector2i(x, z))
 				_steps.append(_build_chunk.bind(Vector2i(x, z)))
 				_steps.append(_build_trees.bind(Vector2i(x, z)))
+	_steps.append(_prepare_far_trees)
+	_steps.append(_commit_far_trees_next)
 
 
 ## Constrói o próximo pedaço. Falso quando acabou.
 func build_next() -> bool:
 	if _steps.is_empty():
 		return false
-	(_steps.pop_front() as Callable).call()
+	if not _steps[0].call():
+		_steps.pop_front()
 	return not _steps.is_empty()
 
 
@@ -234,35 +244,45 @@ func _build_edge() -> void:
 
 # --- As ruas -----------------------------------------------------------------
 
-## O asfalto em volta de cada quarteirão e o das ruas entre eles, com a beira de terra.
-func _build_streets() -> void:
-	var asphalt := SurfaceTool.new()
-	var verge := SurfaceTool.new()
-	for tool: SurfaceTool in [asphalt, verge]:
+## O asfalto em volta de cada quarteirão e o das ruas entre eles, em 3 passos leves para não
+## estourar 50 ms num único quadro da montagem.
+func _build_streets_blocks() -> void:
+	_streets_asphalt = SurfaceTool.new()
+	_streets_verge = SurfaceTool.new()
+	for tool: SurfaceTool in [_streets_asphalt, _streets_verge]:
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		tool.set_normal(Vector3.UP)
 		tool.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
-	var body := _add_body("Streets")
+	_streets_body = _add_body("Streets")
 	for cell: Vector2i in _plan.blocks:
-		_add_flat_box(body, Vector2(cell) * CityLayout.BLOCK_PITCH, Vector2.ONE * CityLayout.BLOCK_SIZE)
+		_add_flat_box(_streets_body, Vector2(cell) * CityLayout.BLOCK_PITCH, Vector2.ONE * CityLayout.BLOCK_SIZE)
 	for part: Vector2i in _plan.streets:
 		for shape: PackedVector2Array in _plan.streets[part]:
-			_add_street(asphalt, verge, body, part, shape)
+			_add_street(_streets_asphalt, _streets_verge, _streets_body, part, shape)
+
+
+func _build_streets_roads() -> void:
 	for road: FieldPlan.Road in _plan.roads:
 		var ahead := (road.to - road.from) / 2.0
 		var middle := (road.from + road.to) / 2.0
 		var aside := ahead.normalized().orthogonal() * FieldPlan.ROAD_HALF
-		_add_quad(asphalt, middle, aside, ahead, 0.0)
+		_add_quad(_streets_asphalt, middle, aside, ahead, 0.0)
 		for side: float in [-1.0, 1.0]:
-			_add_verge(verge, middle + aside * side, ahead, aside.normalized() * side)
+			_add_verge(_streets_verge, middle + aside * side, ahead, aside.normalized() * side)
 		var box := BoxShape3D.new()
 		box.size = Vector3(FieldPlan.ROAD_HALF * 2.0, 1.0, ahead.length() * 2.0)
-		_add_shape(body, box, Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.y)), Vector3(middle.x, -0.5, middle.y)))
-	_add_mesh("Asphalt", asphalt.commit(), CityDecor.asphalt_material())
+		_add_shape(_streets_body, box, Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.y)), Vector3(middle.x, -0.5, middle.y)))
+
+
+func _build_streets_commit() -> void:
+	_add_mesh("Asphalt", _streets_asphalt.commit(), CityDecor.asphalt_material())
 	var dirt := ShaderMaterial.new()
 	dirt.shader = VERGE_SHADER
 	_set_texture(dirt, "dirt", DIRT)
-	_add_mesh("Verge", verge.commit(), dirt)
+	_add_mesh("Verge", _streets_verge.commit(), dirt)
+	_streets_asphalt = null
+	_streets_verge = null
+	_streets_body = null
 
 
 ## Um pedaço de rua de quarteirão: o asfalto, a colisão e, onde o asfalto acaba, a beira.
@@ -380,7 +400,8 @@ func _build_trees(chunk: Vector2i) -> void:
 	for path: String in near:
 		_trees[path].add(near[path])
 	for path: String in far:
-		_add_photos(path, far[path])
+		var bucket: Array = _far_trees.get_or_add(path, [])
+		bucket.append_array(far[path])
 	if trunks.is_empty():
 		return
 	var body := _add_body("Trunks")
@@ -431,8 +452,32 @@ func _kind_at(p: Vector2, pick: float) -> String:
 	return PINE if _patches.get_noise_2d(p.y + 400.0, p.x) > 0.12 + pick * 0.25 else TALL
 
 
-## As árvores de que ninguém chega perto: só a foto, um desenho por pedaço.
-func _add_photos(path: String, trees: Array[Transform3D]) -> void:
+## Agrupa todas as árvores distantes por espécie e célula larga (FAR_CELL m), criando um lote
+## por passo de build_next() para manter os quadros da montagem leves (Fase 28.14).
+func _prepare_far_trees() -> void:
+	for path: String in HEIGHTS:
+		var all: Array = _far_trees.get(path, [])
+		_far_trees.erase(path)
+		if all.is_empty():
+			continue
+		var by_cell: Dictionary[Vector2i, Array] = {}
+		for t: Transform3D in all:
+			var key := Vector2i(floori(t.origin.x / FAR_CELL), floori(t.origin.z / FAR_CELL))
+			by_cell.get_or_add(key, []).append(t)
+		for key: Vector2i in by_cell:
+			_far_cells_queue.append([path, by_cell[key]])
+
+
+func _commit_far_trees_next() -> bool:
+	if _far_cells_queue.is_empty():
+		return false
+	var item: Array = _far_cells_queue.pop_front()
+	_add_photos(item[0] as String, item[1] as Array)
+	return not _far_cells_queue.is_empty()
+
+
+## As árvores de que ninguém chega perto: só a foto, um desenho por célula larga.
+func _add_photos(path: String, trees: Array) -> void:
 	var species := TreeModel.species(path, _tint_of(path), true)
 	if species.is_empty():
 		return
@@ -440,9 +485,9 @@ func _add_photos(path: String, trees: Array[Transform3D]) -> void:
 	photos.transform_format = MultiMesh.TRANSFORM_3D
 	photos.mesh = species["impostor_mesh"]
 	photos.instance_count = trees.size()
-	var middle := trees[0].origin
+	var middle: Vector3 = (trees[0] as Transform3D).origin
 	for i: int in trees.size():
-		photos.set_instance_transform(i, trees[i].translated(-middle))
+		photos.set_instance_transform(i, (trees[i] as Transform3D).translated(-middle))
 	var instance := MultiMeshInstance3D.new()
 	instance.name = "FarTrees"
 	instance.multimesh = photos

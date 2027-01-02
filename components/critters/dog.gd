@@ -146,6 +146,7 @@ var _is_seen: bool = false
 var _is_low: bool = false
 var _look_in: float = 0.0
 var _poll: Timer
+var _owed: float = 0.0
 
 
 ## Chame antes do add_child.
@@ -176,7 +177,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	advance(delta)
+	# A 120+ FPS, 60 Hz de perto e 30 Hz além de 18 m economizam CPU sem perda visual.
+	_owed += delta
+	var viewer := _viewer()
+	var step := 1.0 / 60.0 if not viewer.is_finite() or viewer.distance_squared_to(_walker.spot) < 18.0 * 18.0 else 1.0 / 30.0
+	if _owed + delta * 0.5 < step:
+		return
+	advance(_owed)
+	_owed = 0.0
 
 
 ## A que velocidade ele anda agora (m/s), para quem divide o chão com ele.

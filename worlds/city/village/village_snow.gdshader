@@ -69,10 +69,12 @@ float noise(vec3 p) {
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	// O tom da casa vem na cópia da MultiMesh (VillageKit.Batch). O alfa do vértice é 1 no kit da
-	// vila; nas peças do Blender ele diz que parte o tom pinta (a listra da lona, a pétala).
-	instance_tint = mix(vec3(1.0), INSTANCE_CUSTOM.rgb, house_tint * COLOR.a);
-	open_sky = INSTANCE_CUSTOM.a;
+	// O tom da casa vem na cópia da MultiMesh (INSTANCE_CUSTOM) ou gravado nos vértices do lote
+	// mesclado por material (CUSTOM0, Fase 28.14). O alfa do vértice é 1 no kit da vila; nas peças
+	// do Blender ele diz que parte o tom pinta (a listra da lona, a pétala).
+	vec4 copy_tone = dot(INSTANCE_CUSTOM, INSTANCE_CUSTOM) > 0.0001 ? INSTANCE_CUSTOM : CUSTOM0;
+	instance_tint = mix(vec3(1.0), copy_tone.rgb, house_tint * COLOR.a);
+	open_sky = copy_tone.a;
 }
 
 void fragment() {

@@ -77,7 +77,13 @@ func setup(plan: CenterPlan, level: String) -> void:
 	add_child(_fountain)
 	_dressing = CenterDressing.new()
 	add_child(_dressing)
-	_steps = [_build_floor, _fountain.setup.bind(_plaza, level)]
+	_steps = [_build_floor]
+	for mat_name: String in ["stone", "rock", "brick", "wood", "moss", "bark"]:
+		_steps.append(_warm_material.bind(mat_name))
+	for piece: StringName in [&"fountain", &"arcade", &"bench", &"lamp_post", &"arch_vila", &"arch_mata", &"arch_galpoes", &"arch_torres", &"arch_sobrados", &"arch_gate", &"awning", &"cafe_table", &"cafe_chair", &"flower_box"]:
+		_steps.append(_warm_piece.bind(piece))
+	_steps.append(_fountain.setup_structure.bind(_plaza))
+	_steps.append(_fountain.setup_effects.bind(_plaza, level))
 	var tiles := CenterKit.TILES.keys()
 	for i: int in plan.facades.size():
 		_steps.append(CenterHouse.build.bind(_plaza, plan.facades[i], tiles[i % tiles.size()]))
@@ -239,6 +245,16 @@ func _build_floor() -> void:
 	disc.radius = CenterPlan.FLOOR_RADIUS - CenterFloor.SLOPE
 	disc.height = 0.5
 	_plaza.add_floor(disc, Transform3D.IDENTITY, disc.height)
+
+
+## Carrega um material PBR do CenterKit por quadro antes dos .glb, dividindo o custo da abertura.
+func _warm_material(mat_name: String) -> void:
+	CenterKit.material(mat_name)
+
+
+## Carrega um .glb do CenterKit por quadro antes da montagem, evitando engasgo > 50 ms na abertura.
+func _warm_piece(piece: StringName) -> void:
+	CenterKit.mesh(piece)
 
 
 ## Os bancos, os lampiões e as árvores nos canteiros.

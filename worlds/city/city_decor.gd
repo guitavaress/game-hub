@@ -64,6 +64,12 @@ const ASPHALT_WET_DARKEN: float = 0.45
 static var _fixed_materials: Dictionary = {}
 static var _pbr_materials: Dictionary = {}
 static var _pbr_textures: Dictionary = {}
+static var _bush_mesh: Mesh
+static var _bench_legs_mesh: ArrayMesh
+static var _bench_seat_mesh: BoxMesh
+static var _bench_wood_material: StandardMaterial3D
+static var _planter_soil_material: StandardMaterial3D
+static var _unit_box: BoxMesh
 ## Quanto é noite e quanto o chão está molhado (0 a 1), para o asfalto.
 static var _ground_night: float = 0.0
 static var _ground_wet: float = 0.0
@@ -204,12 +210,19 @@ static func add_planter(parent: Node3D, base: Vector3, rng: RandomNumberGenerato
 	planter.position = base + Vector3(0.0, 0.275, 0.0)
 	planter.material = pbr_material("Concrete034", 2.0, Color(0.7, 0.7, 0.7))
 	planter.use_collision = true
+	planter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	planter.visibility_range_end = VillageKit.DETAIL_RANGE
 	parent.add_child(planter)
-	add_pad(parent, base + Vector3(0.0, 0.5, 0.0), Vector2(1.6, 1.6), make_material(Color(0.1, 0.08, 0.06)), 0.06)
+	if _planter_soil_material == null:
+		_planter_soil_material = make_material(Color(0.1, 0.08, 0.06))
+	add_pad(parent, base + Vector3(0.0, 0.5, 0.0), Vector2(1.6, 1.6), _planter_soil_material, 0.06, VillageKit.DETAIL_RANGE)
 	if with_bushes:
+		var bushes: Array[Transform3D] = []
 		for spot in PLANTER_BUSH_SPOTS:
-			add_model(parent, BUSH, base + Vector3(spot.x, 0.55, spot.y),
-					BUSH_SCALE * rng.randf_range(0.8, 1.05), rng.randf() * TAU)
+			var sc := BUSH_SCALE * rng.randf_range(0.8, 1.05)
+			var pos := base + Vector3(spot.x, 0.55, spot.y)
+			bushes.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), pos))
+		_add_planter_bushes(parent, bushes)
 	var height := rng.randf_range(TREE_HEIGHT_RANGE.x, TREE_HEIGHT_RANGE.y)
 	var yaw := rng.randf() * TAU  # cada árvore mostra outro lado
 	var trees := street_trees(parent)
@@ -232,28 +245,64 @@ static func street_trees(parent: Node3D) -> TreeModel:
 	return trees if trees.model_height() > 0.0 else null
 
 
-## Banco simples: base de concreto e assento de madeira escura.
+## Banco simples: base de concreto (duas pernas juntas numa malha compartilhada) e assento de madeira.
 static func add_bench(parent: Node3D, where: Transform3D) -> void:
 	var bench := Node3D.new()
 	bench.transform = where
 	parent.add_child(bench)
-	for x in [-0.8, 0.8]:
-		var leg := MeshInstance3D.new()
-		var leg_mesh := BoxMesh.new()
-		leg_mesh.size = Vector3(0.25, 0.42, 0.5)
-		leg.mesh = leg_mesh
-		leg.position = Vector3(x, 0.21, 0.0)
-		leg.material_override = pbr_material("Concrete034", 2.0, Color(0.6, 0.6, 0.6))
-		bench.add_child(leg)
+	if _bench_legs_mesh == null:
+		var tool := SurfaceTool.new()
+		for x: float in [-0.8, 0.8]:
+			var leg_mesh := BoxMesh.new()
+			leg_mesh.size = Vector3(0.25, 0.42, 0.5)
+			tool.append_from(leg_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.21, 0.0)))
+		_bench_legs_mesh = tool.commit()
+	var legs := MeshInstance3D.new()
+	legs.mesh = _bench_legs_mesh
+	legs.material_override = pbr_material("Concrete034", 2.0, Color(0.6, 0.6, 0.6))
+	legs.visibility_range_end = VillageKit.DETAIL_RANGE
+	bench.add_child(legs)
+	if _bench_seat_mesh == null:
+		_bench_seat_mesh = BoxMesh.new()
+		_bench_seat_mesh.size = Vector3(2.0, 0.08, 0.55)
+	if _bench_wood_material == null:
+		_bench_wood_material = make_material(Color(0.24, 0.16, 0.1))
+		_bench_wood_material.roughness = 0.6
 	var seat := MeshInstance3D.new()
-	var seat_mesh := BoxMesh.new()
-	seat_mesh.size = Vector3(2.0, 0.08, 0.55)
-	seat.mesh = seat_mesh
+	seat.mesh = _bench_seat_mesh
 	seat.position = Vector3(0.0, 0.46, 0.0)
-	var wood := make_material(Color(0.24, 0.16, 0.1))
-	wood.roughness = 0.6
-	seat.material_override = wood
+	seat.material_override = _bench_wood_material
+	seat.visibility_range_end = VillageKit.DETAIL_RANGE
 	bench.add_child(seat)
+
+
+## Junta os arbustos das floreiras do mesmo pai num único MultiMeshInstance3D (Fase 28.14).
+static func _add_planter_bushes(parent: Node3D, transforms: Array[Transform3D]) -> void:
+	if _bush_mesh == null:
+		var holder := Node3D.new()
+		var model := add_model(holder, BUSH, Vector3.ZERO, 1.0, 0.0)
+		var node := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_bush_mesh = node.mesh.duplicate() as Mesh
+		for i: int in _bush_mesh.get_surface_count():
+			_bush_mesh.surface_set_material(i, node.get_active_material(i))
+		holder.free()
+	var mmi := parent.get_node_or_null("PlanterBushes") as MultiMeshInstance3D
+	var all: Array[Transform3D] = []
+	if mmi == null:
+		mmi = MultiMeshInstance3D.new()
+		mmi.name = "PlanterBushes"
+		mmi.multimesh = MultiMesh.new()
+		mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		mmi.multimesh.mesh = _bush_mesh
+		mmi.visibility_range_end = VillageKit.DETAIL_RANGE
+		parent.add_child(mmi)
+	else:
+		all = mmi.get_meta(&"transforms", [] as Array[Transform3D])
+	all.append_array(transforms)
+	mmi.set_meta(&"transforms", all)
+	mmi.multimesh.instance_count = all.size()
+	for i: int in all.size():
+		mmi.multimesh.set_instance_transform(i, all[i])
 
 
 # --- Utilidades --------------------------------------------------------------
@@ -286,19 +335,43 @@ static func _fix_materials(model: Node) -> void:
 			mesh_instance.set_surface_override_material(surface, _fixed_materials[original])
 
 
-## Placa fina de chão, só visual (a colisão é do chão de baixo).
-static func add_pad(parent: Node3D, center: Vector3, pad_size: Vector2, material: Material, height: float) -> void:
-	var pad := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(pad_size.x, height, pad_size.y)
-	pad.mesh = mesh
-	pad.position = center + Vector3(0.0, height / 2.0, 0.0)
-	pad.material_override = material
-	parent.add_child(pad)
+## Placa fina de chão, só visual (a colisão é do chão de baixo; sem sombra).
+## Junta placas do mesmo material e alcance num MultiMeshInstance3D do pai (Fase 28.14).
+static func add_pad(parent: Node3D, center: Vector3, pad_size: Vector2, material: Material,
+		height: float, range_end: float = 0.0) -> void:
+	if _unit_box == null:
+		_unit_box = BoxMesh.new()
+		_unit_box.size = Vector3.ONE
+	var pos := center + Vector3(0.0, height / 2.0, 0.0)
+	var xform := Transform3D(Basis.from_scale(Vector3(pad_size.x, height, pad_size.y)), pos)
+	var batches: Dictionary = parent.get_meta(&"_pad_batches", {})
+	var key := [material, range_end]
+	var mmi: MultiMeshInstance3D = batches.get(key)
+	var all: Array[Transform3D] = []
+	if mmi == null or not is_instance_valid(mmi):
+		mmi = MultiMeshInstance3D.new()
+		mmi.name = "Pads"
+		mmi.multimesh = MultiMesh.new()
+		mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		mmi.multimesh.mesh = _unit_box
+		mmi.material_override = material
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if range_end > 0.0:
+			mmi.visibility_range_end = range_end
+		parent.add_child(mmi, true)
+		batches[key] = mmi
+		parent.set_meta(&"_pad_batches", batches)
+	else:
+		all = mmi.get_meta(&"transforms", [] as Array[Transform3D])
+	all.append(xform)
+	mmi.set_meta(&"transforms", all)
+	mmi.multimesh.instance_count = all.size()
+	for i: int in all.size():
+		mmi.multimesh.set_instance_transform(i, all[i])
 	# A placa não tem colisão (4 a 7 cm não seguram ninguém): a sola do corpo pisa nela
 	# por uma superfície só dos pés. Num chão que já tem colisão, não precisa.
 	if center.y <= 0.0 and not parent is CollisionObject3D:
-		_add_feet_pad(parent, pad.position, mesh.size)
+		_add_feet_pad(parent, pos, Vector3(pad_size.x, height, pad_size.y))
 
 
 ## Uma caixa na superfície dos pés do "parent": um corpo só para todas as placas dele, e

@@ -91,8 +91,9 @@ func window_fraction() -> Vector2:
 	return WINDOW_FRACTIONS[window_style]
 
 
-## Acrescenta as peças ao prédio. "walls" é o material da fachada (o recuo
-## usa uma cópia dele), "metal" o das molduras e "neon" a cor do bairro.
+## Acrescenta as peças ao prédio, juntando por material numa malha só cada grupo (Fase 28.14).
+## "walls" é o material da fachada (o recuo usa uma cópia dele), "metal" o das molduras e "neon"
+## a cor do bairro.
 func build(building: Node3D, size: Vector3, walls: ShaderMaterial, metal: Material, neon: Color) -> void:
 	var roof_y := size.y
 	var roof_center := Vector3.ZERO
@@ -107,41 +108,87 @@ func build(building: Node3D, size: Vector3, walls: ShaderMaterial, metal: Materi
 		top_walls.set_shader_parameter("building_height", size.y + SETBACK_HEIGHT)
 		top_walls_material = top_walls
 		var top_center := Vector3(0.0, size.y + SETBACK_HEIGHT / 2.0, -SETBACK_BACK)
-		_add_box(building, top_center, top_size, top_walls, true)
+		_add_solid_box(building, "Setback", top_center, top_size, top_walls)
 		roof_y = size.y + SETBACK_HEIGHT
 		roof_center = Vector3(0.0, 0.0, -SETBACK_BACK)
 		roof_size = Vector2(top_size.x, top_size.z)
 
 	if parapet:
-		# Mureta em volta do telhado do corpo (o recuo fica dentro dela).
+		# As quatro paredes da mureta juntas numa malha só.
 		var half := Vector2(size.x, size.z) / 2.0
 		var y := size.y + PARAPET_HEIGHT / 2.0
 		var t := PARAPET_THICKNESS
-		_add_box(building, Vector3(0.0, y, half.y - t / 2.0), Vector3(size.x, PARAPET_HEIGHT, t), walls, false)
-		_add_box(building, Vector3(0.0, y, -half.y + t / 2.0), Vector3(size.x, PARAPET_HEIGHT, t), walls, false)
-		_add_box(building, Vector3(half.x - t / 2.0, y, 0.0), Vector3(t, PARAPET_HEIGHT, size.z - t * 2.0), walls, false)
-		_add_box(building, Vector3(-half.x + t / 2.0, y, 0.0), Vector3(t, PARAPET_HEIGHT, size.z - t * 2.0), walls, false)
+		var ptool := SurfaceTool.new()
+		_append_box(ptool, Vector3(0.0, y, half.y - t / 2.0), Vector3(size.x, PARAPET_HEIGHT, t))
+		_append_box(ptool, Vector3(0.0, y, -half.y + t / 2.0), Vector3(size.x, PARAPET_HEIGHT, t))
+		_append_box(ptool, Vector3(half.x - t / 2.0, y, 0.0), Vector3(t, PARAPET_HEIGHT, size.z - t * 2.0))
+		_append_box(ptool, Vector3(-half.x + t / 2.0, y, 0.0), Vector3(t, PARAPET_HEIGHT, size.z - t * 2.0))
+		_commit_mesh(building, "Parapet", ptool, walls)
+
+	var metal_tool := SurfaceTool.new()
+	var has_metal := false
+	var tank_tool := SurfaceTool.new()
+	var has_tank := false
+	var fan_tool := SurfaceTool.new()
+	var has_fan := false
 
 	if canopy:
 		var front := size.z / 2.0
-		_add_box(building, Vector3(0.0, CANOPY_HEIGHT, front + CANOPY_SIZE.z / 2.0), CANOPY_SIZE, metal, false)
-		# LED embaixo da marquise.
+		_append_box(metal_tool, Vector3(0.0, CANOPY_HEIGHT, front + CANOPY_SIZE.z / 2.0), CANOPY_SIZE)
+		has_metal = true
+		# LED embaixo da marquise (sem sombra).
 		_led_material = StandardMaterial3D.new()
 		_led_material.albedo_color = neon.lerp(Color.WHITE, 0.5)
 		_led_material.emission_enabled = true
 		_led_material.emission = neon.lerp(Color.WHITE, 0.5)
-		_add_box(building, Vector3(0.0, CANOPY_HEIGHT - CANOPY_SIZE.y / 2.0 - 0.01, front + CANOPY_SIZE.z / 2.0),
-				Vector3(CANOPY_SIZE.x - 0.3, 0.02, CANOPY_SIZE.z - 0.3), _led_material, false)
+		var led := MeshInstance3D.new()
+		led.name = "CanopyLed"
+		var led_mesh := BoxMesh.new()
+		led_mesh.size = Vector3(CANOPY_SIZE.x - 0.3, 0.02, CANOPY_SIZE.z - 0.3)
+		led.mesh = led_mesh
+		led.position = Vector3(0.0, CANOPY_HEIGHT - CANOPY_SIZE.y / 2.0 - 0.01, front + CANOPY_SIZE.z / 2.0)
+		led.material_override = _led_material
+		led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		led.visibility_range_end = VillageKit.DETAIL_RANGE
+		building.add_child(led)
 
-	# Objetos no telhado, em cantos diferentes.
+	# Objetos no telhado, em cantos diferentes, mesclados por material.
 	var spots: Array[Vector2] = [Vector2(-0.3, -0.3), Vector2(0.3, 0.25), Vector2(-0.3, 0.3)]
 	for i in roof_items.size():
 		var spot := Vector3(roof_center.x + spots[i].x * roof_size.x, roof_y,
 				roof_center.z + spots[i].y * roof_size.y)
 		if roof_items[i] == "caixa":
-			_add_water_tank(building, spot, metal)
+			for corner in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
+				_append_box(metal_tool, spot + Vector3(corner.x, 0.5, corner.y), Vector3(0.12, 1.0, 0.12))
+			has_metal = true
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 1.0
+			cyl.bottom_radius = 1.0
+			cyl.height = 1.6
+			cyl.radial_segments = 20
+			cyl.rings = 1
+			tank_tool.append_from(cyl, 0, Transform3D(Basis.IDENTITY, spot + Vector3(0.0, 1.8, 0.0)))
+			has_tank = true
 		else:
-			_add_condenser(building, spot, metal)
+			_append_box(metal_tool, spot + Vector3(0.0, 0.45, 0.0), Vector3(1.3, 0.9, 0.9))
+			has_metal = true
+			var fan := CylinderMesh.new()
+			fan.top_radius = 0.35
+			fan.bottom_radius = 0.35
+			fan.height = 0.05
+			fan.radial_segments = 16
+			fan.rings = 1
+			fan_tool.append_from(fan, 0, Transform3D(Basis.IDENTITY, spot + Vector3(0.0, 0.92, 0.0)))
+			has_fan = true
+
+	if has_metal:
+		_commit_mesh(building, "RoofMetal", metal_tool, metal)
+	if has_tank:
+		_commit_mesh(building, "RoofTanks", tank_tool, CityDecor.pbr_material("Concrete034", 2.0, Color(0.55, 0.56, 0.58)))
+	if has_fan:
+		var fans := _commit_mesh(building, "RoofFans", fan_tool, CityDecor.make_material(Color(0.05, 0.05, 0.06)))
+		fans.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fans.visibility_range_end = VillageKit.DETAIL_RANGE
 	set_night(0.0)
 
 
@@ -151,36 +198,36 @@ func set_night(night: float) -> void:
 		_led_material.emission_energy_multiplier = lerpf(0.3, 2.2, night)
 
 
-static func _add_box(parent: Node3D, center: Vector3, box_size: Vector3, material: Material,
-		collision: bool) -> void:
-	var box := CSGBox3D.new()
-	box.size = box_size
-	box.position = center
-	box.material = material
-	box.use_collision = collision
-	parent.add_child(box)
+static func _append_box(tool: SurfaceTool, center: Vector3, box_size: Vector3) -> void:
+	var b := BoxMesh.new()
+	b.size = box_size
+	tool.append_from(b, 0, Transform3D(Basis.IDENTITY, center))
 
 
-## Caixa d'água: um cilindro sobre quatro pernas.
-static func _add_water_tank(parent: Node3D, base: Vector3, metal: Material) -> void:
-	for corner in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
-		_add_box(parent, base + Vector3(corner.x, 0.5, corner.y), Vector3(0.12, 1.0, 0.12), metal, false)
-	var tank := CSGCylinder3D.new()
-	tank.radius = 1.0
-	tank.height = 1.6
-	tank.sides = 20
-	tank.position = base + Vector3(0.0, 1.0 + 0.8, 0.0)
-	tank.material = CityDecor.pbr_material("Concrete034", 2.0, Color(0.55, 0.56, 0.58))
-	parent.add_child(tank)
+static func _commit_mesh(parent: Node3D, node_name: String, tool: SurfaceTool, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	node.mesh = tool.commit()
+	node.material_override = material
+	parent.add_child(node)
+	return node
 
 
-## Condensador de ar: uma caixa com a "grade" do ventilador em cima.
-static func _add_condenser(parent: Node3D, base: Vector3, metal: Material) -> void:
-	_add_box(parent, base + Vector3(0.0, 0.45, 0.0), Vector3(1.3, 0.9, 0.9), metal, false)
-	var fan := CSGCylinder3D.new()
-	fan.radius = 0.35
-	fan.height = 0.05
-	fan.sides = 16
-	fan.position = base + Vector3(0.0, 0.92, 0.0)
-	fan.material = CityDecor.make_material(Color(0.05, 0.05, 0.06))
-	parent.add_child(fan)
+static func _add_solid_box(parent: Node3D, node_name: String, center: Vector3, box_size: Vector3, material: Material) -> void:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	var b := BoxMesh.new()
+	b.size = box_size
+	node.mesh = b
+	node.position = center
+	node.material_override = material
+	parent.add_child(node)
+	var body := StaticBody3D.new()
+	body.name = node_name + "Body"
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box_size
+	col.shape = shape
+	col.position = center
+	body.add_child(col)
+	parent.add_child(body)

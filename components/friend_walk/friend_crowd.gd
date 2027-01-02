@@ -227,10 +227,12 @@ func _ready() -> void:
 
 
 ## COM TODOS LONGE, a conta de todos espera juntar quase um passo inteiro (FriendSteps.LONGEST), como num
-## computador a 30 quadros por segundo. Alguém chegou perto da câmera: já neste quadro, volta a ser a cada um.
+## computador a 30 quadros por segundo. De perto, roda a 60 Hz (em taxas de 120+ FPS, evita atualizar
+## todos os corpos duas vezes por quadro do monitor; os testes chamam advance() direto).
 func _process(delta: float) -> void:
 	_owed += delta
-	if _owed + delta <= FriendSteps.LONGEST and _is_far():
+	var limit := FriendSteps.LONGEST if _is_far() else 1.0 / 60.0
+	if _owed + delta * 0.5 < limit:
 		return
 	advance(_owed)
 	_owed = 0.0

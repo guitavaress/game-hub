@@ -628,32 +628,44 @@ func _make_particles(node_name: String, lifetime: float, bounds: AABB) -> GPUPar
 	return particles
 
 
+static var _cached_crown: ImageTexture
+static var _cached_leaf: ImageTexture
+
+
 ## A coroinha do respingo, desenhada em memória: uma mancha achatada na base e
 ## gotinhas subindo em leque (o alfa é o desenho; a cor vem do material).
 static func _crown_texture() -> ImageTexture:
+	if _cached_crown != null:
+		return _cached_crown
 	var width := 64
 	var height := 48
 	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	var angles: Array[float] = [-58.0, -32.0, -12.0, 10.0, 30.0, 56.0]
+	var dirs: Array[Vector2] = []
+	for degrees: float in [-58.0, -32.0, -12.0, 10.0, 30.0, 56.0]:
+		dirs.append(Vector2(sin(deg_to_rad(degrees)), cos(deg_to_rad(degrees))))
 	for y in height:
+		var v := 1.0 - (y + 0.5) / height  # 0 = base, 1 = topo
+		var py := v * 1.3
+		var v_term := (v / 0.12) * (v / 0.12)
 		for x in width:
 			var u := (x + 0.5) / width * 2.0 - 1.0
-			var v := 1.0 - (y + 0.5) / height  # 0 = base, 1 = topo
-			var p := Vector2(u, v * 1.3)
-			var alpha := exp(-((u / 0.5) * (u / 0.5) + (v / 0.12) * (v / 0.12)) * 2.5) * 0.6
-			for degrees in angles:
-				var d := Vector2(sin(deg_to_rad(degrees)), cos(deg_to_rad(degrees)))
+			var p := Vector2(u, py)
+			var alpha := exp(-((u / 0.5) * (u / 0.5) + v_term) * 2.5) * 0.6
+			for d: Vector2 in dirs:
 				var along := p.dot(d)
 				if along > 0.0 and along < 0.7:
 					var across := absf(p.cross(d))
 					alpha += exp(-pow(across / 0.06, 2.0)) * (1.0 - along / 0.7) * 0.35
 			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(alpha, 0.0, 1.0)))
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	_cached_crown = ImageTexture.create_from_image(image)
+	return _cached_crown
 
 
 ## A folha, desenhada em memória: um losango arredondado (a cor vem da partícula).
 static func _leaf_texture() -> ImageTexture:
+	if _cached_leaf != null:
+		return _cached_leaf
 	var size := 32
 	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	for y in size:
@@ -663,4 +675,5 @@ static func _leaf_texture() -> ImageTexture:
 			var inside := absf(u) / (1.0 - absf(v) * 0.55) + absf(v) < 1.0
 			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0 if inside else 0.0))
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	_cached_leaf = ImageTexture.create_from_image(image)
+	return _cached_leaf

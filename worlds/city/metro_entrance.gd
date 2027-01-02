@@ -42,8 +42,8 @@ const MOUTH_PILLAR_Z: float = 0.04
 const MOUTH_LIGHT_COLOR: Color = Color(1.0, 0.66, 0.34)
 const MOUTH_LIGHT_ENERGY: float = 1.4
 const MOUTH_LIGHT_RANGE: float = 6.5
-const MOUTH_FADE_BEGIN: float = 70.0
-const MOUTH_FADE_LENGTH: float = 20.0
+const MOUTH_FADE_BEGIN: float = 35.0
+const MOUTH_FADE_LENGTH: float = 10.0
 const STAIRS_SHADER: Shader = preload("res://worlds/city/metro_stairs.gdshader")
 
 var _sign_material: StandardMaterial3D
@@ -211,13 +211,17 @@ func _build_rail_collisions(body: StaticBody3D) -> void:
 
 
 ## Guarda-corpo nos dois lados e no fundo: mureta, postes e corrimão (com o
-## filete da linha). A colisão é uma parede inteira, invisível: não dá para
-## pular para dentro do poço pelos lados.
+## filete da linha), mesclados por material (Fase 28.14). A colisão é uma parede
+## inteira, invisível: não dá para pular para dentro do poço pelos lados.
 func _build_rails(body: StaticBody3D, metal: Material) -> void:
 	_build_rail_collisions(body)
 	var curb := StandardMaterial3D.new()
 	curb.albedo_color = CURB_COLOR
 	curb.roughness = 0.9
+	var curb_tool := SurfaceTool.new()
+	var metal_tool := SurfaceTool.new()
+	var strip_tool := SurfaceTool.new()
+
 	var half := OPENING.x / 2.0 + RAIL_THICKNESS / 2.0
 	var length := OPENING.y + RAIL_THICKNESS
 	var sides: Array[Array] = [
@@ -232,15 +236,35 @@ func _build_rails(body: StaticBody3D, metal: Material) -> void:
 		var across: bool = side[2]
 		var size_of := func(along: float, height: float) -> Vector3:
 			return Vector3(along, height, RAIL_THICKNESS) if across else Vector3(RAIL_THICKNESS, height, along)
-		_add_mesh(center + Vector3(0.0, CURB_HEIGHT / 2.0, 0.0), size_of.call(run, CURB_HEIGHT) + Vector3(0.04, 0.0, 0.04), curb)
-		_add_mesh(center + Vector3(0.0, RAIL_HEIGHT - 0.03, 0.0), size_of.call(run, 0.06), metal)
-		_add_mesh(center + Vector3(0.0, RAIL_HEIGHT + 0.01, 0.0), size_of.call(run, 0.03) + Vector3(0.01, 0.0, 0.01), _strip_material)
+		_append_box(curb_tool, center + Vector3(0.0, CURB_HEIGHT / 2.0, 0.0), size_of.call(run, CURB_HEIGHT) + Vector3(0.04, 0.0, 0.04))
+		_append_box(metal_tool, center + Vector3(0.0, RAIL_HEIGHT - 0.03, 0.0), size_of.call(run, 0.06))
+		_append_box(strip_tool, center + Vector3(0.0, RAIL_HEIGHT + 0.01, 0.0), size_of.call(run, 0.03) + Vector3(0.01, 0.0, 0.01))
 		var posts := maxi(2, roundi(run / RAIL_POST_SPACING) + 1)
 		for i in posts:
 			var along := -run / 2.0 + run * float(i) / float(posts - 1)
 			var offset := Vector3(along, 0.0, 0.0) if across else Vector3(0.0, 0.0, along)
-			_add_mesh(center + offset + Vector3(0.0, (RAIL_HEIGHT + CURB_HEIGHT) / 2.0, 0.0),
-					Vector3(0.04, RAIL_HEIGHT - CURB_HEIGHT, 0.04), metal)
+			_append_box(metal_tool, center + offset + Vector3(0.0, (RAIL_HEIGHT + CURB_HEIGHT) / 2.0, 0.0),
+					Vector3(0.04, RAIL_HEIGHT - CURB_HEIGHT, 0.04))
+
+	_commit_tool("RailsCurb", curb_tool, curb, true)
+	_commit_tool("RailsMetal", metal_tool, metal, true)
+	_commit_tool("RailsStrip", strip_tool, _strip_material, false)
+
+
+static func _append_box(tool: SurfaceTool, center: Vector3, box_size: Vector3) -> void:
+	var b := BoxMesh.new()
+	b.size = box_size
+	tool.append_from(b, 0, Transform3D(Basis.IDENTITY, center))
+
+
+func _commit_tool(node_name: String, tool: SurfaceTool, material: Material, casts_shadow: bool) -> void:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	node.mesh = tool.commit()
+	node.material_override = material
+	if not casts_shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 
 
 ## Totem na quina da frente: poste, placa "M" (dos dois lados) e o nome.

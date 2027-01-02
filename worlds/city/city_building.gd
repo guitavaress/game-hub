@@ -154,21 +154,49 @@ func _build_door_decoration() -> void:
 	door_glow.position = Vector3(0.0, DOOR_HEIGHT / 2.0, _front_z() - DOOR_DEPTH + 0.01)
 	_door_glow_material = _make_door_glow_material()
 	door_glow.material_override = _door_glow_material
+	door_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	door_glow.visibility_range_end = VillageKit.DETAIL_RANGE
 	add_child(door_glow)
 
-	# Moldura de metal escuro, com um filete de néon por dentro.
+	# Moldura de metal escuro e filete de néon juntos numa malha por material (Fase 28.14).
 	var metal := _make_metal_material()
 	var neon := _make_glow_material(neon_color(), CityDecor.NEON_DAY)
 	_door_neon_material = neon
 	var post_size := Vector3(DOOR_POST, DOOR_HEIGHT + 0.22, 0.25)
 	var post_x := (DOOR_WIDTH + DOOR_POST) / 2.0
 	var z := _front_z() + 0.08
-	_add_box(Vector3(-post_x, post_size.y / 2.0, z), post_size, metal)
-	_add_box(Vector3(post_x, post_size.y / 2.0, z), post_size, metal)
-	_add_box(Vector3(0.0, DOOR_HEIGHT + 0.11, z), Vector3(DOOR_WIDTH + 0.66, 0.22, 0.25), metal)
-	_add_box(Vector3(-DOOR_WIDTH / 2.0 + 0.02, DOOR_HEIGHT / 2.0, z + 0.02), Vector3(0.04, DOOR_HEIGHT, 0.04), neon)
-	_add_box(Vector3(DOOR_WIDTH / 2.0 - 0.02, DOOR_HEIGHT / 2.0, z + 0.02), Vector3(0.04, DOOR_HEIGHT, 0.04), neon)
-	_add_box(Vector3(0.0, DOOR_HEIGHT - 0.02, z + 0.02), Vector3(DOOR_WIDTH, 0.04, 0.04), neon)
+	var metal_tool := SurfaceTool.new()
+	for spec: Array in [
+		[Vector3(-post_x, post_size.y / 2.0, z), post_size],
+		[Vector3(post_x, post_size.y / 2.0, z), post_size],
+		[Vector3(0.0, DOOR_HEIGHT + 0.11, z), Vector3(DOOR_WIDTH + 0.66, 0.22, 0.25)],
+	]:
+		var b := BoxMesh.new()
+		b.size = spec[1]
+		metal_tool.append_from(b, 0, Transform3D(Basis.IDENTITY, spec[0]))
+	var frame_node := MeshInstance3D.new()
+	frame_node.name = "DoorFrame"
+	frame_node.mesh = metal_tool.commit()
+	frame_node.material_override = metal
+	frame_node.visibility_range_end = VillageKit.DETAIL_RANGE
+	add_child(frame_node)
+
+	var neon_tool := SurfaceTool.new()
+	for spec: Array in [
+		[Vector3(-DOOR_WIDTH / 2.0 + 0.02, DOOR_HEIGHT / 2.0, z + 0.02), Vector3(0.04, DOOR_HEIGHT, 0.04)],
+		[Vector3(DOOR_WIDTH / 2.0 - 0.02, DOOR_HEIGHT / 2.0, z + 0.02), Vector3(0.04, DOOR_HEIGHT, 0.04)],
+		[Vector3(0.0, DOOR_HEIGHT - 0.02, z + 0.02), Vector3(DOOR_WIDTH, 0.04, 0.04)],
+	]:
+		var b := BoxMesh.new()
+		b.size = spec[1]
+		neon_tool.append_from(b, 0, Transform3D(Basis.IDENTITY, spec[0]))
+	var neon_node := MeshInstance3D.new()
+	neon_node.name = "DoorNeon"
+	neon_node.mesh = neon_tool.commit()
+	neon_node.material_override = neon
+	neon_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	neon_node.visibility_range_end = VillageKit.DETAIL_RANGE
+	add_child(neon_node)
 
 
 ## Letreiro acima da porta: o LOGO do jogo (PNG transparente); se o jogo não
@@ -185,6 +213,7 @@ func _build_sign() -> void:
 		_logo.pixel_size = minf(LOGO_MAX_SIZE.x / width, LOGO_MAX_SIZE.y / height)
 		_logo.position = Vector3(0.0, LOGO_BOTTOM + height * _logo.pixel_size / 2.0, _front_z() + 0.06)
 		_logo.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		_logo.visibility_range_end = VillageKit.DETAIL_RANGE
 		add_child(_logo)
 		return
 
@@ -199,14 +228,16 @@ func _build_sign() -> void:
 	name_sign.width = LOGO_MAX_SIZE.x / name_sign.pixel_size
 	name_sign.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	name_sign.position = Vector3(0.0, LOGO_BOTTOM, _front_z() + 0.06)
+	name_sign.visibility_range_end = VillageKit.DETAIL_RANGE
 	add_child(name_sign)
 
 
 func _build_poster() -> void:
-	# Moldura de metal escuro atrás da capa.
+	# Moldura de metal escuro atrás da capa (rente à parede: sem sombra).
 	_poster_frame = MeshInstance3D.new()
 	_poster_frame.mesh = QuadMesh.new()
 	_poster_frame.material_override = _make_metal_material()
+	_poster_frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_poster_frame)
 
 	# A capa em si. "Unshaded" = não é afetada por luz e sombra, como um painel
@@ -218,6 +249,7 @@ func _build_poster() -> void:
 	_poster.name = "Poster"
 	_poster.mesh = QuadMesh.new()
 	_poster.material_override = _poster_material
+	_poster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_poster)
 
 	# Placeholder: o nome do jogo escrito no painel, até a capa chegar.

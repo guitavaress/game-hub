@@ -725,6 +725,7 @@ func _build_biome_covers(districts: Array[Dictionary], player: Player) -> void:
 		if _place_of(id) == null:
 			blocks = _map.zone_rects(id)
 			covered = BiomeBuilder.covered_rects(blocks, biome.cover_streets)
+		await _keep_frame_light()
 		BiomeBuilder.add_cover(self, id, biome, covered)
 		await _keep_frame_light()
 		# Os enfeites só mudam ao abrir a cidade (não se refazem na troca da qualidade).
@@ -735,6 +736,7 @@ func _build_biome_covers(districts: Array[Dictionary], player: Player) -> void:
 		if _place_of(id) != null:
 			covered.append_array(_map.zone_rects(id))
 		BiomeBuilder.add_atmosphere(self, id, biome, covered, player, _day_night)
+		await _keep_frame_light()
 
 
 ## A montanha atrás do lugar próprio do primeiro bairro com terreno de fundo, um pedaço da
@@ -819,16 +821,40 @@ func _build_field(districts: Array[Dictionary]) -> void:
 ## volta, a vila e a montanha); e a chuva da cidade, em todo o resto (as outras ruas,
 ## a praça e a casa, que ouve a chuva pela janela).
 func _build_weather(districts: Array[Dictionary]) -> void:
+	# Pré-gera as texturas procedurais e o loop de chuva em quadros separados (evita pico > 50 ms).
+	if play_intro:
+		await get_tree().process_frame
+	DistrictWeather._crown_texture()
+	DistrictWeather._leaf_texture()
+	if play_intro:
+		await get_tree().process_frame
+	load(DistrictWeather.RAIN_SOUND)
+	if play_intro:
+		await get_tree().process_frame
 	var own: Array[Rect2] = []
 	for district in districts:
 		var profile := Profiles.district(district["id"])
 		var zones := _map.zone_rects(district["id"])
 		if profile == null or profile.effective_weather() == null or zones.is_empty():
 			continue
-		_add_weather("DistrictWeather_%s" % district["id"], profile.effective_weather(), zones.duplicate(), [])
 		own.append_array(zones)
-		await _keep_frame_light()
+	# A chuva da cidade vem primeiro para compilar o shader de gotas separado das folhas de Aventura.
 	_add_weather(CITY_WEATHER_NAME, WeatherSpec.new(), [], own)
+	if play_intro:
+		await get_tree().process_frame
+	else:
+		await _keep_frame_light()
+	for district in districts:
+		var profile := Profiles.district(district["id"])
+		var zones := _map.zone_rects(district["id"])
+		if profile == null or profile.effective_weather() == null or zones.is_empty():
+			continue
+		_add_weather("DistrictWeather_%s" % district["id"], profile.effective_weather(), zones.duplicate(), [])
+		if play_intro:
+			await get_tree().process_frame
+		else:
+			await _keep_frame_light()
+	await _keep_frame_light()
 	# Os que acabaram de nascer recebem o tempo de agora.
 	_weather_director.publish(true)
 	_tell_home_weather_kind()
@@ -1642,7 +1668,10 @@ func _build_center() -> void:
 	_center_node = center
 	center.setup(_center, AppConfig.get_quality())
 	while center.build_next():
-		await _keep_frame_light()
+		if play_intro:
+			await get_tree().process_frame
+		else:
+			await _keep_frame_light()
 	_streets.set_open_tips(center.open_tips())
 	center.exit_changed.connect(_streets.set_exit_open)
 

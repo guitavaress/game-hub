@@ -70,12 +70,22 @@ func _process(_delta: float) -> void:
 
 
 func setup(part: CenterPart, level: String) -> void:
+	setup_structure(part)
+	setup_effects(part, level)
+
+
+## Pedra, colisão e malhas da água (1º passo da fonte na montagem, Fase 28.14).
+func setup_structure(part: CenterPart) -> void:
 	name = "Fountain"
 	part.add(&"fountain", Transform3D.IDENTITY)
 	_build_solids(part)
 	_add_mirror(CenterKit.FOUNTAIN_WATER[0], FALL_TO.x, 1.0)
 	_add_mirror(CenterKit.FOUNTAIN_WATER[1], 0.06, 0.6)
 	_add_fall()
+
+
+## Gotas, luz e som da fonte (2º passo, evitando juntar shaders e áudio no mesmo quadro).
+func setup_effects(part: CenterPart, level: String) -> void:
 	_jet = _add_drops("Jet", NOZZLE, sqrt(2.0 * 9.8 * JET_HEIGHT), 7.0, Vector2(0.03, 0.0))
 	_splash = _add_drops("Splash", FALL_TO.y, 1.1, 38.0, Vector2(FALL_TO.x + 0.05, FALL_TO.x - 0.08))
 	set_level(level)

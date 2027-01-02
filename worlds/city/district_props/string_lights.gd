@@ -199,6 +199,7 @@ func _make_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3
 	instance.multimesh = multimesh
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visibility_range_end = 90.0
 	add_child(instance)
 	return instance
 

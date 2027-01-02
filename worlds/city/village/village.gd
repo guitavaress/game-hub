@@ -1069,14 +1069,14 @@ static func _hits_any(points: PackedVector3Array, blocks: Array[Array]) -> bool:
 	return false
 
 
-## Vira nós o que as casas, o castelo e a rua juntaram, uma malha por chamada.
+## Vira nós o que as casas, o castelo e a rua juntaram, mesclando peças grandes por (material, célula).
 func _build_batches() -> bool:
-	if not _batch.build_mesh(self).is_empty():
+	if _batch.build_merged_next(self, VillageKit.CELL, null, true, true):
 		return true
-	for glass: Array in [[_window_batch, _window_glass], [_lamp_batch, _lamp_glass]]:
-		for pane: MultiMeshInstance3D in (glass[0] as VillageKit.Batch).build(self):
-			pane.material_override = glass[1]
-			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _window_batch.build_merged_next(self, VillageKit.CELL, _window_glass, false, false):
+		return true
+	if _lamp_batch.build_merged_next(self, VillageKit.CELL, _lamp_glass, false, false):
+		return true
 	return false
 
 

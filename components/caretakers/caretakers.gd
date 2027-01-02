@@ -158,6 +158,7 @@ var _puff: GPUParticles3D
 var _corn: MeshInstance3D
 var _corn_size: float = 0.0
 var _corn_puff: GPUParticles3D
+var _owed: float = 0.0
 
 
 ## Chame antes do add_child. "pile" é o monte de neve do lugar, de raio e altura 1.
@@ -185,7 +186,23 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	advance(delta)
+	# Em taxas muito altas (>120 FPS), 60 Hz de perto e 30 Hz além de 18 m mantêm o movimento suave
+	# sem gastar CPU em todo quadro. Os testes continuam chamando advance(delta) direto.
+	_owed += delta
+	var step := 1.0 / 60.0
+	var viewer := _viewer()
+	if viewer.is_finite():
+		var near := false
+		for keeper: Keeper in _keepers:
+			if keeper.is_here and keeper.robot.global_position.distance_squared_to(viewer) < 18.0 * 18.0:
+				near = true
+				break
+		if not near:
+			step = 1.0 / 30.0
+	if _owed + delta * 0.5 < step:
+		return
+	advance(_owed)
+	_owed = 0.0
 
 
 ## Uma luz acendeu aqui: quem está perto para o que faz e comemora.

@@ -221,6 +221,12 @@ func _process(delta: float) -> void:
 	_owed = 0.0
 
 
+## Desencontra a fase de pose entre corpos diferentes (0 a 1), evitando que todos os amigos da
+## praça recalculam o esqueleto no mesmo quadro (Fase 28.14).
+func stagger_pose(phase_01: float) -> void:
+	_owed = fposmod(phase_01, 1.0) * maxf(pose_every, 1.0 / 30.0)
+
+
 ## Troca a RECEITA, a qualquer hora. No mesmo modelo, as cores mudam já; noutro, tudo muda
 ## quando ele chega (o Clássico e o que outro corpo já usa chegam na hora).
 func apply_spec(new_spec: AvatarSpec) -> void:

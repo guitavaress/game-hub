@@ -201,6 +201,7 @@ var _sound_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _sound_seed_source: int = 0
 var _sound_seeded: bool = false
 var _last_coo: int = -1
+var _owed: float = 0.0
 
 
 ## Chame antes do add_child.
@@ -246,7 +247,14 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
-	advance(delta)
+	# A 120+ FPS, 60 Hz de perto e 30 Hz além de 18 m mantêm o voo suave com menos CPU.
+	_owed += delta
+	var viewer := _viewer()
+	var step := 1.0 / 60.0 if not viewer.is_finite() or viewer.distance_squared_to(_middle) < 18.0 * 18.0 else 1.0 / 30.0
+	if _owed + delta * 0.5 < step:
+		return
+	advance(_owed)
+	_owed = 0.0
 
 
 ## 0 = dia, 1 = noite (grupo "city_night").

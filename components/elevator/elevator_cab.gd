@@ -112,6 +112,9 @@ func build(label: String) -> void:
 	_build_door_displays()
 	_build_sounds()
 	_apply_doors()
+	# As duas cabines moram dentro do fuste/patamar fechado da torre e não projetam sombra na praça.
+	for geom: Node in find_children("*", "GeometryInstance3D", true, false):
+		(geom as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- O que o Elevator pede ------------------------------------------------------

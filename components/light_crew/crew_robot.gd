@@ -428,8 +428,12 @@ func set_bulb_visible(on: bool) -> void:
 
 
 func set_shadows(on: bool) -> void:
+	# Só as peças maiores da silhueta projetam sombra (corpo, cabeça, braços e pernas), evitando
+	# dezenas de desenhos de sombra por robô nos lampiões da praça (Fase 28.14).
+	const SHADOW_PARTS: Array[String] = ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
 	for node: Node in find_children("*", "GeometryInstance3D", true, false):
-		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
+		var cast := on and String(node.name) in SHADOW_PARTS
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
