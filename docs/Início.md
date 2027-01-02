@@ -5,11 +5,12 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
 **Painel visual, ao vivo:** com o Docker aberto, `docker compose -f painel/compose.yaml up -d` na pasta do projeto e abra http://localhost:4170 ([como funciona](../painel/README.md)).
 
 ## Agora
-- **Em andamento:** [Fase 28, O centro](plans/fase-28.md). O plano foi aprovado em 2026-12-29. Tem o [spec](plans/fase-28-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-centro).
-  - **Agora:** a planta está pronta (28.1), e os bairros já moram nas pontas da estrela (28.3). A faixa, o mapa e o metrô seguem a estrela (28.4). A 28.5 (a praça de pedra) em andamento. As peças, os pombos, o cachorro e os sons têm o código pronto. As fotos e as medidas esperam o PC livre.
-  - **O que vai mudar:** a praça vira um centro pequeno de pedra e tijolo, com cinco arcos, um para cada lugar. A torre do loft vira a torre do relógio, e o vazio em volta vira campo e mata.
-  - **A vida:** 12 amigos em volta da fonte, pombos, um cachorro e dois robozinhos.
-  - **As fotos que você viu:** `C:\Projetos\game-hub-referencias\fase-28\comparacao-rodada-2.jpg`.
+- **Pronta para revisão (2027-01-02, branch `fase-28-neon`):** [Fase 28, O centro](plans/fase-28.md). Tem o [spec](plans/fase-28-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-centro). **Ainda não subiu para a `main`** nem gerou Release 0.28.0 (aguardando revisão do dono).
+  - **O que muda:** a praça virou um centro pequeno e fechado de pedra e tijolo, com fonte baixa, toldos, mesas de café, floreiras e hera, e cinco arcos em estrela (Vila, Mata, Galpões, Torres e Sobrados). A torre do loft virou a torre do relógio permanente, o metrô ganhou boca de pedra, os bairros antigos ficaram mais quentes à noite, os letreiros no céu saíram e o vazio em volta virou campo, colinas e mata fechada.
+  - **A vida e o som:** 12 amigos nos bancos e na beira da fonte, um bando de pombos, um cachorro Shiba Inu, dois robozinhos (varrendo folhas e jogando milho), água da fonte, revoada e badalada na hora cheia.
+  - **A medida e os testes:** Alta 1440p com 17 amigos entre **170,6–256,2 FPS às 13h** e **147,7–237,9 FPS às 22h** nos 23 pontos (`MEDIDA_CENTRO 225,4 / 207,6 FPS`; 0 quadros > 50 ms na montagem). Bateria completa (`184/184`), `--matriz` e `provar_troca_de_casa.sh` todos verdes.
+  - **Fotos, vídeo e som:** `C:\Projetos\game-hub-referencias\fase-28-neon\28.13\ABRA_PRIMEIRO.jpg`, `C:\Projetos\game-hub-referencias\fase-28-neon\28.15\centro-30s.mp4` e os 6 `.wav` em `C:\Projetos\game-hub-referencias\fase-28\28.12\ouvir\`.
+  - **Espera você:** o teste manual no fim do [plano](plans/fase-28.md#checklist-de-teste-manual-fim-da-fase), ouvir os sons e autorizar o merge da `fase-28-neon` na `main`.
 - **Feita (2026-12-28):** [Fase 27, Amigos vivos](plans/fase-27.md), na `main` pelo PR #23, com o [Release 0.27.0](https://github.com/guitavaress/game-hub/releases/tag/v0.27.0). Tem o [spec](plans/fase-27-spec.md) e as palavras novas no [glossário](GLOSSARIO.md#o-corpo).
   - **O que muda:** não há mais hologramas. Os amigos têm corpo de verdade e passeiam pela vila e pela praça: andam, sentam, conversam em dupla e acenam para você.
   - **A Steam no mundo:** quem abre um jogo vai até a porta dele, quem fica online aparece aos poucos e quem sai some.
@@ -26,8 +27,8 @@ O painel do cofre. Daqui se chega a tudo o que organiza o projeto.
   - **Espera você:** o teste manual, no fim do [plano](plans/fase-26.md#checklist-de-teste-manual-fim-da-fase), com uma noite jogando pela vila, e a pergunta em [Decisões que esperam você](plans/fase-26.md#decisões-que-esperam-você).
 - **O rumo novo (2026-12-27):** o mundo inteiro no nível da vila, e as pessoas de verdade por último. São seis fases, uma por vez, na [ROADMAP](ROADMAP.md#próximas-fases):
   - **27, [amigos vivos](plans/fase-27.md): feita em 2026-12-28.** Os amigos ganham corpo de verdade, passeiam pela vila e pela praça, e a porta mostra quem jogou ali há pouco.
-  - **28, [o centro](plans/fase-28.md): é a de agora, em andamento.** Uma praça pequena e fechada, com um caminho para cada lugar.
-  - **29, [galpões e telões](ROADMAP.md#15-galpões-e-telões):** Ação e Esportes, com uma arena no fim.
+  - **28, [o centro](plans/fase-28.md): pronta na branch `fase-28-neon` em 2027-01-02 (aguardando merge na `main`).** Uma praça pequena e fechada de pedra e tijolo, com cinco arcos em estrela, torre do relógio, campo com mata e vida própria.
+  - **29, [galpões e telões](ROADMAP.md#15-galpões-e-telões): é a próxima.** Ação e Esportes, com uma arena no fim.
   - **30, [sobrados coloridos](ROADMAP.md#16-sobrados-coloridos):** Casual, Cartas e Outros, com a roda-gigante.
   - **31, [a cidade tomada pela mata](ROADMAP.md#17-a-cidade-tomada-pela-mata):** Aventura e Sobrevivência, com uma torre em ruínas.
   - **32, [torres de vidro](ROADMAP.md#18-torres-de-vidro):** Estratégia e Simulação. A grade antiga some.
@@ -212,10 +213,14 @@ gantt
     section Vila
     Fase 26 A vila do RPG            :done, f26, 2026-12-26, 2026-12-27
 
+    section Amigos vivos
+    Fase 27 Amigos vivos             :done, f27, 2026-12-27, 2026-12-28
+
+    section Centro
+    Fase 28 O centro                 :done, f28, 2026-12-29, 2027-01-02
+
     section Próximas, sem data
-    Amigos vivos                     :u27, after f26, 5d
-    O centro                         :u28, after u27, 7d
-    Galpões e telões                 :u29, after u28, 7d
+    Galpões e telões                 :u29, after f28, 7d
     Sobrados coloridos               :u30, after u29, 5d
     A cidade tomada pela mata        :u31, after u30, 5d
     Torres de vidro                  :u32, after u31, 5d
