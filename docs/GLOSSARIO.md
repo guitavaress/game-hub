@@ -5,7 +5,7 @@ As palavras do mundo do hub, como o dono e os agentes as usam. Cada palavra tem 
 ## A cidade
 
 **Centro**:
-A praça do meio do mundo, fechada por fachadas, de onde sai um caminho para cada **Lugar**.
+A praça do meio do mundo, fechada por **Fachadas**, de onde sai um caminho para cada **Lugar**. Ela não muda com os jogos.
 _Evite_: cidade, praça central
 
 **Lugar**:
@@ -52,15 +52,33 @@ _Evite_: endereço (é o da casa do jogador), dono
 Uma casa de um **Lugar** sem **Morador**: tem luz na janela, mas não tem placa nem porta que abre.
 _Evite_: casa vazia, casa falsa
 
+## O centro
+
+**Ponta**:
+Uma das cinco direções que saem do **Centro**, sempre no mesmo rumo. Cada uma tem um **Lugar**, ou os bairros que esperam por ele.
+_Evite_: saída, braço, setor
+
+**Arco**:
+A passagem do **Centro** para uma **Ponta**, com o material do **Lugar** de lá e uma placa com o nome. Sem nenhum jogo na **Ponta**, ele tem um portão fechado.
+_Evite_: portão (é o da entrada de um **Lugar**), pórtico (é o de néon, dos bairros)
+
+**Fachada**:
+Uma construção do **Centro**, só de cenário: tem luz na janela, mas a porta não abre.
+_Evite_: loja, prédio, casa de cenário (é a de um **Lugar**)
+
+**Campo**:
+O chão verde em volta do **Centro** e das **Pontas**, com árvores e colinas, até a mata que fecha o mundo.
+_Evite_: vazio, subúrbio, horizonte
+
 ## A vila
 
 **Vila**:
-O **Lugar** do RPG, na neve, entre a mureta e a montanha.
+O **Lugar** do RPG, na neve, entre o **Centro** e a montanha.
 _Evite_: bairro medieval, aldeia
 
 **Largo do portão**:
-O espaço aberto ao norte da praça, sem prédios, de onde se entra na **Vila**.
-_Evite_: praça (é só a do meio da cidade), entrada
+O espaço aberto depois do **Arco** do norte, sem prédios, de onde se entra na **Vila**.
+_Evite_: praça (é só a do **Centro**), entrada
 
 **Tabuleta**:
 A placa de madeira com a capa do jogo, pendurada ao lado da porta. Colorida na **Porta acesa**, com geada na **Porta apagada**.
@@ -85,7 +103,7 @@ O jeito da **Casa** que o jogador escolhe na aba CASA (hoje, o loft e a cabana).
 _Evite_: tipo de casa, estilo
 
 **Endereço**:
-Onde o **Prédio da casa** fica na cidade, decidido pelo **Tema**: a **Torre da casa** para o loft, o pé da trilha do RPG para a cabana.
+Onde a **Casa** fica no mundo, decidido pelo **Tema**: no alto da **Torre da casa** para o loft, no pé da trilha do RPG para a cabana.
 _Evite_: posição, lugar, spot
 
 **Prédio da casa**:
@@ -93,7 +111,7 @@ O que se vê da **Casa** por fora, na cidade: a **Torre da casa** ou a cabana na
 _Evite_: fachada (é só uma parte dele), quiosque
 
 **Torre da casa**:
-O **Prédio da casa** do loft: uma torre na beira da praça, com o saguão no térreo, o elevador e a **Casa** no alto.
+O **Prédio da casa** do loft: a torre do relógio, ao sul do **Centro**, com o saguão no térreo, o elevador e a **Casa** no alto. Com a cabana, ela continua de pé, com a porta fechada.
 _Evite_: prédio do loft, cobertura (a cobertura é o andar da **Casa**, e não a torre)
 
 ## A janela

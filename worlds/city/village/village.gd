@@ -1,7 +1,7 @@
 class_name Village
 extends Node3D
-## A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre a
-## mureta e a montanha. Um portão, um caminho em curva com lampiões, as casas dos
+## A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre o
+## centro e a montanha. Um portão, um caminho em curva com lampiões, as casas dos
 ## jogos, as de cenário, a mata e o castelo (VillageCastle).
 ##
 ## Onde cada coisa fica é conta do VillagePlan; aqui se constrói. A cidade cria a
@@ -27,7 +27,7 @@ extends Node3D
 ## Uso:
 ##   var village := Village.new()
 ##   add_child(village)
-##   village.setup(profile.place, half, "rpg", biome, "alta")
+##   village.setup(profile.place, "rpg", biome, "alta")
 ##   (o primeiro build_next() decide os moradores: só depois dele get_game_ids() responde)
 ##   while village.build_next():
 ##       await get_tree().process_frame
@@ -48,23 +48,12 @@ const PATH_TOP: float = 0.03
 const PATH_DRAWN: float = 7.8
 const PATH_END: float = 3.6
 const PATH_TAPER: float = 9.0
-## A neve do chão escurece até a cor do chão de fora nesta faixa, e a borda entra e sai até
-## este tanto (m). A malha do chão tem quadrados deste lado.
-const SNOW_FADE: float = 30.0
-const SNOW_WOBBLE: float = 34.0
-const GROUND_CELL: float = 8.0
-## A cor média da textura da neve (Snow010A, linear).
-const SNOW_TEXTURE_LIGHT: Color = Color(0.735, 0.86, 0.973)
-## A encosta dos lados: onde ela começa, a que distância dali fica o alto, e a altura (m).
-const SLOPE_FROM: float = 64.0
-const SLOPE_CREST: float = 42.0
-const SLOPE_HEIGHT: float = 13.0
-## A neve do largo sobre o asfalto: quanto a faixa entra na neve e na rua, e a altura (m).
+## A neve do largo sobre o asfalto e o piso da praça (que está a 0,045): quanto a faixa entra na
+## neve e no piso, e a altura (m).
 const YARD_EDGE_IN: float = 2.4
 const YARD_EDGE: float = 3.4
-const YARD_EDGE_TOP: float = 0.045
-## O vão da mureta, entre as duas torres do portão (m).
-const GATE_OPENING: float = 8.4
+const YARD_EDGE_TOP: float = 0.055
+## As duas torres do portão: o meio de cada uma, de cada lado, e a altura da viga (m).
 const GATE_TOWER_X: float = 6.4
 const GATE_BEAM_Y: float = 5.2
 
@@ -92,10 +81,6 @@ const WOOD_TINT: Color = Color(0.55, 0.38, 0.26)
 
 ## A mata: uma árvore por quadrado deste lado (m), sorteada dentro dele.
 const FOREST_STEP: float = 5.0
-## Até onde ela vai, para fora da mureta de pedra, subindo a encosta (m do meio), e quanto dela
-## sobra lá no alto.
-const FOREST_REACH: float = 112.0
-const FOREST_FAR: float = 0.55
 ## Quantos metros da mata entram por chamada: uma fileira de células do TreeModel.
 const FOREST_ROW: float = 32.0
 const TREE_PATH_GAP: float = 7.5
@@ -157,6 +142,7 @@ var category_id: String = ""
 
 var _spec: PlaceSpec
 var _plan: VillagePlan
+## Do centro até o portão (m).
 var _half: float = 0.0
 var _biome: BiomeSpec
 var _level: String = "alta"
@@ -234,8 +220,8 @@ func _receive() -> bool:
 	return not _asked.is_empty()
 
 
-## Faz as contas e prepara a construção. "half" é a borda da cidade (m).
-func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: String) -> void:
+## Faz as contas e prepara a construção.
+func setup(place: PlaceSpec, id: String, biome: BiomeSpec, level: String) -> void:
 	category_id = id
 	name = "Village_%s" % id
 	add_to_group(GROUP)
@@ -244,11 +230,11 @@ func setup(place: PlaceSpec, half: float, id: String, biome: BiomeSpec, level: S
 	add_to_group("city_windows")
 	add_to_group(DistrictLandmark.KEEP_OUT_GROUP)
 	_spec = place
-	_half = half
+	_half = CenterPlan.GATE_RADIUS
 	_biome = biome
 	_level = level
 	_amount = GraphicsQuality.scatter_amount(level)
-	_plan = VillagePlan.create(place, half)
+	_plan = VillagePlan.create(place)
 	set_process(false)  # já aqui: entre este quadro e o primeiro passo ainda não há moradores
 
 	_stone = BiomeBuilder.snow_cover_material(biome, biome.path_folder, STONE_TINT, BiomeBuilder.ARCH_METERS)
@@ -295,11 +281,6 @@ func build_next() -> bool:
 
 func get_plan() -> VillagePlan:
 	return _plan
-
-
-## Onde a mureta da cidade se abre: um retângulo no chão, no meio do portão.
-func get_openings() -> Array[Rect2]:
-	return [Rect2(-GATE_OPENING / 2.0, -_half - 1.0, GATE_OPENING, 2.0)]
 
 
 ## O meio do largo fica livre das árvores que a cidade espalha (o grupo
@@ -663,51 +644,16 @@ static func _glass_material(albedo: Color, glow: Color) -> StandardMaterial3D:
 
 # --- O chão ------------------------------------------------------------------
 
-## A neve da mureta até a montanha, abrindo para os lados como ela, com colisão e a
-## marca dos passos. No meio ela é plana; depois da mureta de pedra sobe a ENCOSTA, coberta
-## de pinheiros, que esconde o fim do mundo de quem está na vila (26.14). Nas pontas, a cor
-## chega à do chão de fora numa borda torta: sem corte reto.
+## A neve de dentro da mureta de pedra, plana, com colisão e a marca dos passos. Do lado
+## de fora dela, o campo do mundo continua a neve e sobe a encosta.
 func _build_ground() -> void:
-	var near_z := -_half
-	var far_z := _plan.trail_start.z
-	var last := ceili((-far_z + SNOW_FADE + SNOW_WOBBLE) / GROUND_CELL)
-	var rows := ceili((near_z - far_z) / GROUND_CELL)
-	var wobble := FastNoiseLite.new()
-	wobble.seed = LAYOUT_SEED
-	wobble.frequency = 0.02
-	# A cor do vértice é linear e multiplica a da neve: descontada, a borda fica igual ao chão de fora.
-	var snow_color := BiomeBuilder.snow_tint(_biome.ground_tint).srgb_to_linear() * SNOW_TEXTURE_LIGHT
-	var outside := CitySkyline.OUTSKIRTS_COLOR.srgb_to_linear()
-	var dark := Color(outside.r / snow_color.r, outside.g / snow_color.g, outside.b / snow_color.b)
-	# Os pontos já sem neve e sem encosta: um quadrado só deles não entra na malha.
-	var bare: Array[bool] = []
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row: int in rows + 1:
-		var z := lerpf(near_z, far_z, float(row) / rows)
-		for column: int in range(-last, last + 1):
-			var at := Vector2(column * GROUND_CELL, z)
-			var slope := Vector2(slope_height(at + Vector2(1.0, 0.0)) - slope_height(at - Vector2(1.0, 0.0)),
-					slope_height(at + Vector2(0.0, 1.0)) - slope_height(at - Vector2(0.0, 1.0))) / 2.0
-			tool.set_normal(Vector3(-slope.x, 1.0, -slope.y).normalized())
-			var white := _snow_left(at, wobble.get_noise_2dv(at) * SNOW_WOBBLE)
-			tool.set_color(dark.lerp(Color.WHITE, white))
-			bare.append(white == 0.0 and slope_height(at) == 0.0)
-			tool.add_vertex(Vector3(at.x, GROUND_TOP + slope_height(at), at.y))
-	var width := last * 2 + 1
-	for row: int in rows:
-		for column: int in width - 1:
-			var corner := row * width + column
-			if bare[corner] and bare[corner + 1] and bare[corner + width] and bare[corner + width + 1]:
-				continue
-			for index: int in [0, width, 1, 1, width, width + 1]:
-				tool.add_index(corner + index)
-	var snow := BiomeBuilder.ground_material(_biome).duplicate() as StandardMaterial3D
-	snow.vertex_color_use_as_albedo = true
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(LIMIT_X * 2.0, _plan.area.size.y)
 	var ground := MeshInstance3D.new()
 	ground.name = "Snow"
-	ground.mesh = tool.commit()
-	ground.material_override = snow
+	ground.mesh = plane
+	ground.position = Vector3(0.0, GROUND_TOP, _plan.area.get_center().y)
+	ground.material_override = BiomeBuilder.ground_material(_biome)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground)
 
@@ -722,29 +668,6 @@ func _build_ground() -> void:
 	shape.position = Vector3(0.0, GROUND_TOP - 0.5, _plan.area.get_center().y)
 	body.add_child(shape)
 	add_child(body)
-
-
-## Quanto de neve há neste ponto: 1 = branco, 0 = a cor do chão de fora. Só a frente da cidade
-## é branca na linha da mureta; os lados abrem com a montanha. "push" entorta a borda (m).
-func _snow_left(at: Vector2, push: float) -> float:
-	var share := inverse_lerp(-_half, _plan.trail_start.z, at.y)
-	var side := lerpf(maxf(_half, FOREST_REACH), -_plan.trail_start.z, share)
-	var white := 1.0 - smoothstep(0.0, SNOW_FADE, absf(at.x) - side + push)
-	if absf(at.x) > _half + 1.0:
-		white *= smoothstep(0.0, SNOW_FADE, -_half - at.y + push * 0.5)
-	return white
-
-
-## A altura da encosta dos lados acima do chão da vila (m): 0 na vila, na mureta da cidade e no
-## pé da montanha.
-func slope_height(at: Vector2) -> float:
-	var out := absf(at.x) - SLOPE_FROM
-	if out <= 0.0:
-		return 0.0
-	var rise := smoothstep(0.0, SLOPE_CREST, out) * (1.0 - smoothstep(SLOPE_CREST + 8.0, SLOPE_CREST + 44.0, out))
-	var along := smoothstep(4.0, 34.0, -_half - at.y) * smoothstep(6.0, 46.0, at.y - _plan.trail_start.z)
-	var waves := 1.0 + 0.22 * sin(at.y * 0.061 + signf(at.x) * 1.9) + 0.12 * sin(at.y * 0.137 + at.x * 0.05)
-	return SLOPE_HEIGHT * rise * along * waves
 
 
 ## A neve do largo entrando no asfalto das três ruas em volta: uma faixa por cima do encontro.
@@ -846,8 +769,8 @@ func add_banners(spots: Array[Transform3D], node_name: String) -> void:
 	add_child(banners)
 
 
-## A mureta de pedra dos dois lados e no fundo, com o vão da trilha: o limite da
-## vila se vê. Em cima dela, uma parede invisível, como na mureta da cidade.
+## A mureta de pedra em volta da vila, com o vão do portão na frente e o da trilha no
+## fundo: o limite da vila se vê. Em cima dela, uma parede invisível.
 func _build_limits() -> void:
 	var far_z := _plan.trail_start.z
 	var middle := (-_half + far_z) / 2.0
@@ -857,6 +780,9 @@ func _build_limits() -> void:
 		var from := TrailDressing.WALL_OFFSET
 		var width := LIMIT_X + LIMIT_WALL.x / 2.0 - from
 		_build_limit(Vector3(side * (from + width / 2.0), 0.0, far_z + LIMIT_WALL.x / 2.0), Vector2(width, LIMIT_WALL.x))
+		from = GATE_TOWER_X + VillageKit.MODULE
+		width = LIMIT_X + LIMIT_WALL.x / 2.0 - from
+		_build_limit(Vector3(side * (from + width / 2.0), 0.0, -_half), Vector2(width, LIMIT_WALL.x))
 
 
 func _build_limit(middle: Vector3, size: Vector2) -> void:
@@ -1143,14 +1069,14 @@ static func _hits_any(points: PackedVector3Array, blocks: Array[Array]) -> bool:
 	return false
 
 
-## Vira nós o que as casas, o castelo e a rua juntaram, uma malha por chamada.
+## Vira nós o que as casas, o castelo e a rua juntaram, mesclando peças grandes por (material, célula).
 func _build_batches() -> bool:
-	if not _batch.build_mesh(self).is_empty():
+	if _batch.build_merged_next(self, VillageKit.CELL, null, true, true):
 		return true
-	for glass: Array in [[_window_batch, _window_glass], [_lamp_batch, _lamp_glass]]:
-		for pane: MultiMeshInstance3D in (glass[0] as VillageKit.Batch).build(self):
-			pane.material_override = glass[1]
-			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _window_batch.build_merged_next(self, VillageKit.CELL, _window_glass, false, false):
+		return true
+	if _lamp_batch.build_merged_next(self, VillageKit.CELL, _lamp_glass, false, false):
+		return true
 	return false
 
 
@@ -1172,23 +1098,20 @@ func _build_forest(from_z: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([LAYOUT_SEED, roundi(from_z + _half)])
 	var trees: Array[Transform3D] = []
-	var trunks: Array[Transform3D] = []
 	var to_z := maxf(from_z - FOREST_ROW, _plan.trail_start.z)
 	var z := from_z
 	while z > to_z:
-		var x := -FOREST_REACH
-		while x < FOREST_REACH:
+		var x := -LIMIT_X
+		while x < LIMIT_X:
 			var spot := Vector2(x + rng.randf() * FOREST_STEP, z - rng.randf() * FOREST_STEP)
 			var tree := _make_tree(rng, spot, pine)
-			var keep := rng.randf() < _amount * lerpf(1.0, FOREST_FAR, smoothstep(LIMIT_X, FOREST_REACH, absf(spot.x)))
+			var keep := rng.randf() < _amount
 			x += FOREST_STEP
 			if keep and _is_free(spot, to_z, tree.basis.x.length() * _trees.crown_radius()):
 				trees.append(tree)
-				if absf(spot.x) < LIMIT_X:
-					trunks.append(tree)
 		z -= FOREST_STEP
 	_trees.add(trees)
-	_add_trunks(trunks, pine)
+	_add_trunks(trees, pine)
 
 
 func _pine() -> ScatterSpec:
@@ -1201,7 +1124,7 @@ func _pine() -> ScatterSpec:
 func _make_tree(rng: RandomNumberGenerator, spot: Vector2, pine: ScatterSpec) -> Transform3D:
 	var height := rng.randf_range(pine.height_range.x, pine.height_range.y)
 	var turn := Basis(Vector3.UP, rng.randf() * TAU)
-	return Transform3D(turn * Basis.from_scale(Vector3.ONE * height / _trees.model_height()), Vector3(spot.x, slope_height(spot), spot.y))
+	return Transform3D(turn * Basis.from_scale(Vector3.ONE * height / _trees.model_height()), Vector3(spot.x, 0.0, spot.y))
 
 
 ## As duas fileiras do largo. A estação do metrô fica no começo dele, sem árvore.
@@ -1224,7 +1147,7 @@ func _yard_trees(pine: ScatterSpec) -> Array[Transform3D]:
 ## Cabe um pinheiro aqui? Fora do caminho e da mureta de pedra, e com a copa fora das
 ## casas, do castelo e da frente das portas.
 func _is_free(spot: Vector2, far_z: float, crown: float) -> bool:
-	if spot.y < far_z + 1.0 or spot.y > -_half - 4.0 or absf(absf(spot.x) - LIMIT_X) < 1.5:
+	if spot.y < far_z + 1.0 or spot.y > -_half - 4.0 or absf(spot.x) > LIMIT_X - 1.5:
 		return false
 	return not _is_taken(spot, crown) and _plan.distance_to_path(spot) > TREE_PATH_GAP
 

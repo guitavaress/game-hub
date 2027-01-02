@@ -112,6 +112,9 @@ func build(label: String) -> void:
 	_build_door_displays()
 	_build_sounds()
 	_apply_doors()
+	# As duas cabines moram dentro do fuste/patamar fechado da torre e não projetam sombra na praça.
+	for geom: Node in find_children("*", "GeometryInstance3D", true, false):
+		(geom as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- O que o Elevator pede ------------------------------------------------------
@@ -131,6 +134,13 @@ func set_doors_open(open: bool) -> void:
 func close_doors_now() -> void:
 	_door_target = 0.0
 	_door_open = 0.0
+	_apply_doors()
+
+
+## Abre as portas na hora, sem som (quando uma viagem é cancelada porque a casa mudou).
+func open_doors_now() -> void:
+	_door_target = 1.0
+	_door_open = 1.0
 	_apply_doors()
 
 
@@ -200,6 +210,10 @@ func show_floor(text: String, arrow: int, reason: String) -> void:
 ## O zumbido da viagem e o "plim" da chegada.
 func play_hum() -> void:
 	_hum_player.play()
+
+
+func stop_hum() -> void:
+	_hum_player.stop()
 
 
 func play_chime() -> void:

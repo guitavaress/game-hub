@@ -58,17 +58,30 @@ func _build_base(neon: Color) -> void:
 	metal.roughness = 0.35
 
 	var slab_y := FLOOR_Y + TABLE_HEIGHT - SLAB_THICKNESS / 2.0
-	_add_box(Vector3(2.8, 0.1, 2.8), Vector3(0.0, FLOOR_Y + 0.05, 0.0), metal)   # sapata
-	_add_box(Vector3(2.2, TABLE_HEIGHT - SLAB_THICKNESS - 0.1, 2.2),             # pedestal
-			Vector3(0.0, FLOOR_Y + 0.1 + (TABLE_HEIGHT - SLAB_THICKNESS - 0.1) / 2.0, 0.0), metal)
-	_add_box(Vector3(TABLE_SIZE, SLAB_THICKNESS, TABLE_SIZE), Vector3(0.0, slab_y, 0.0), metal)  # tampo
+	var base_tool := SurfaceTool.new()
+	for spec: Array in [
+		[Vector3(2.8, 0.1, 2.8), Vector3(0.0, FLOOR_Y + 0.05, 0.0)],
+		[Vector3(2.2, TABLE_HEIGHT - SLAB_THICKNESS - 0.1, 2.2),
+				Vector3(0.0, FLOOR_Y + 0.1 + (TABLE_HEIGHT - SLAB_THICKNESS - 0.1) / 2.0, 0.0)],
+		[Vector3(TABLE_SIZE, SLAB_THICKNESS, TABLE_SIZE), Vector3(0.0, slab_y, 0.0)],
+	]:
+		var b := BoxMesh.new()
+		b.size = spec[0]
+		base_tool.append_from(b, 0, Transform3D(Basis.IDENTITY, spec[1]))
+	var base_mesh := MeshInstance3D.new()
+	base_mesh.mesh = base_tool.commit()
+	base_mesh.material_override = metal
+	base_mesh.visibility_range_end = VillageKit.DETAIL_RANGE
+	add_child(base_mesh)
 
 	# Filete de néon: uma faixa 1 cm maior que o tampo, que só aparece nas laterais.
 	_neon_material = StandardMaterial3D.new()
 	_neon_material.albedo_color = neon
 	_neon_material.emission_enabled = true
 	_neon_material.emission = neon
-	_add_box(Vector3(TABLE_SIZE + 0.02, 0.03, TABLE_SIZE + 0.02), Vector3(0.0, slab_y, 0.0), _neon_material)
+	var neon_strip := _add_box(Vector3(TABLE_SIZE + 0.02, 0.03, TABLE_SIZE + 0.02), Vector3(0.0, slab_y, 0.0), _neon_material)
+	neon_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	neon_strip.visibility_range_end = VillageKit.DETAIL_RANGE
 
 	var body := StaticBody3D.new()
 	body.name = "Collision"
@@ -95,6 +108,7 @@ func _build_hologram(neon: Color) -> void:
 	plane.mesh = plane_mesh
 	plane.material_override = _grid_material
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plane.visibility_range_end = VillageKit.DETAIL_RANGE
 	plane.position = Vector3(0.0, _plane_y(), 0.0)
 	add_child(plane)
 
@@ -114,6 +128,7 @@ func _build_boxes(center: Vector3) -> void:
 		box.mesh = box_mesh
 		box.material_override = _box_material
 		box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box.visibility_range_end = VillageKit.DETAIL_RANGE
 		box.position = Vector3(offset.x, _plane_y() + BOX_FLOAT + box_size.y / 2.0, offset.z)
 		box.rotation.y = building.rotation.y
 		add_child(box)
@@ -144,7 +159,7 @@ func _plane_y() -> float:
 
 
 ## Caixa só visual (sem colisão).
-func _add_box(box_size: Vector3, box_position: Vector3, material: Material) -> void:
+func _add_box(box_size: Vector3, box_position: Vector3, material: Material) -> MeshInstance3D:
 	var box := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = box_size
@@ -152,3 +167,4 @@ func _add_box(box_size: Vector3, box_position: Vector3, material: Material) -> v
 	box.position = box_position
 	box.material_override = material
 	add_child(box)
+	return box

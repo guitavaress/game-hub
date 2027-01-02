@@ -13,7 +13,7 @@ name: Bateria
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, main-neon]
   workflow_dispatch:
     inputs:
       matriz:

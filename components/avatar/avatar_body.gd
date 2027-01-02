@@ -90,7 +90,7 @@ const REFLECTION_LAYER: int = 19
 ## Camadas do seu corpo que só a câmera do jogador enxerga (Fase 20.3): a do
 ## espelho e as das janelas (WindowView) não. Uma para fora de casa (o sol do
 ## mundo acende) e outra para dentro (o sol do mundo NÃO acende, para não
-## atravessar o telhado). A 18 já é das placas dos bairros (DistrictSign).
+## atravessar o telhado).
 const VIEW_LAYER: int = 17
 const INDOOR_VIEW_LAYER: int = 16
 ## Quanto (s) as mãos levam para abrir no chão e voltar: menos que a saída do gesto.
@@ -219,6 +219,12 @@ func _process(delta: float) -> void:
 		return
 	advance(_owed)
 	_owed = 0.0
+
+
+## Desencontra a fase de pose entre corpos diferentes (0 a 1), evitando que todos os amigos da
+## praça recalculam o esqueleto no mesmo quadro (Fase 28.14).
+func stagger_pose(phase_01: float) -> void:
+	_owed = fposmod(phase_01, 1.0) * maxf(pose_every, 1.0 / 30.0)
 
 
 ## Troca a RECEITA, a qualquer hora. No mesmo modelo, as cores mudam já; noutro, tudo muda

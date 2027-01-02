@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TipSpec" format=3]
+
+[ext_resource type="Script" path="res://profiles/tip_spec.gd" id="1_aww0r"]
+
+[resource]
+script = ExtResource("1_aww0r")
+id = "galpoes"
+display_name = "Galpões"
+heading = 144.0
+categories = Array[String](["acao", "esportes"])
+arch = &"arch_galpoes"

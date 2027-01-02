@@ -63,7 +63,7 @@ func _run() -> void:
 		if part[0] in only:
 			(part[1] as Callable).call()
 	if "praca" in only:
-		await _bring_friends(8, false)
+		await _bring_friends(12, false)
 		var vanished := 0
 		for seed_number: int in range(51, 63):
 			vanished += _stroll(30.0, seed_number, false, true)
@@ -147,12 +147,17 @@ func _stroll(fps: float, seed_number: int, you_walk: bool, in_plaza: bool = fals
 	if not you_walk:
 		you = road.length * 0.45
 	player.global_position = road.at(you, 1.0).origin
+	var along := place.reach.x + fposmod(seed_number * 5.0, place.reach.y - place.reach.x)
 	if in_plaza:
-		player.global_position = place.path.sample_baked(place.reach.x + fposmod(seed_number * 5.0, place.reach.y - place.reach.x)) * Vector3(1, 0, 1)
+		player.global_position = place.path.sample_baked(along) * Vector3(1, 0, 1)
 	# Ninguém surge em cima de ninguém: se há um amigo ali, você fica um pouco adiante.
 	while _bodies(false).any(func(body: Array) -> bool: return _flat(body[1], player.global_position) < 1.0):
-		you += 0.5
-		player.global_position = road.at(you, 1.0).origin
+		if in_plaza:
+			along = place.reach.x + fposmod(along - place.reach.x + 0.5, place.reach.y - place.reach.x)
+			player.global_position = place.path.sample_baked(along) * Vector3(1, 0, 1)
+		else:
+			you += 0.5
+			player.global_position = road.at(you, 1.0).origin
 	# As casas perto de você: de longe, a equipe não vem.
 	var houses: Array = village._houses.filter(func(house: Node3D) -> bool: return house.game != null)
 	houses.sort_custom(func(a: Node3D, b: Node3D) -> bool:
@@ -362,18 +367,50 @@ func _check_surrounded() -> void:
 	_check("reapareceu no lugar dele, fora da roda", not person.is_moving and person.npc.get_alpha() == 1.0
 			and _flat(person.walker.spot, middle) > 2.0)
 
-	# Com a rua aberta, quem chega aos 5 s preso troca de caminho já, e não aos 6.
+	# Com a rua aberta, quem chega aos 5 s preso troca de caminho já, e não aos 6. Só fica no
+	# mesmo quem não tem para onde ir: nenhuma parada livre à distância de um passeio. São dez
+	# momentos, de 3 em 3 s.
 	var asked := 0
-	var changed := 0
-	for other: RefCounted in crowd._people.values():
-		if other.is_going() and other.berth != null and other.walker.act == FriendSteps.Act.WALKING and other.walker.left() > 15.0:
-			var route: FriendPlace.Route = other.walker._route
-			other.walker.stuck = crowd.GIVE_UP + 0.1
-			crowd._give_turns()
-			asked += 1
-			changed += 1 if other.walker._route != route else 0
-			other.walker.stuck = 0.0
-	_check("aos 5 s preso, ele tenta outro caminho (%d de %d trocaram)" % [changed, asked], asked > 0 and changed > 0)
+	var could := 0
+	var stayed: Array[String] = []
+	for moment: int in 10:
+		for other: RefCounted in crowd._people.values():
+			if other.is_going() and other.berth != null and other.walker.act == FriendSteps.Act.WALKING and other.walker.left() > 15.0:
+				var route: FriendPlace.Route = other.walker._route
+				var has_choice := _has_choice(other)
+				other.walker.stuck = crowd.GIVE_UP + 0.1
+				crowd._give_turns()
+				asked += 1
+				could += int(has_choice)
+				if has_choice and other.walker._route == route:
+					stayed.append("%s no momento %d" % [other.npc.friend.name, moment])
+				other.walker.stuck = 0.0
+		for i: int in 30:
+			crowd.advance(0.1)
+	_check("aos 5 s preso, quem tem para onde ir troca de caminho (%d de %d tinham) %s" % [could, asked, stayed],
+			stayed.is_empty() and could > asked / 2)
+
+
+## Há uma parada boa para ele agora? Vazia, sem ninguém a 3 m dela, a 8 m ou mais e a 90 m ou
+## menos daqui, e com o começo do caminho livre. O ausente só quer um banco.
+func _has_choice(person: RefCounted) -> bool:
+	var from: Vector3 = crowd._steps.start_of(person.walker)
+	var open := 0
+	var closed := 0
+	for berth: RefCounted in crowd._berths:
+		var entry: Vector3 = berth.entry()
+		if berth.place != person.answer.place or not berth.held_by.is_empty() or berth.stop.kind == FriendPlace.Kind.PAIR \
+				or (person.answer.kind == crowd.Kind.SEAT and berth.stop.seat == 0.0) \
+				or _flat(from, entry) < 8.0 or _flat(from, entry) > 90.0:
+			continue
+		var route: FriendPlace.Route = berth.place.route(from, entry)
+		if route == null or not crowd._steps.is_open(person.walker, route):
+			closed += 1
+		elif _bodies(true).all(func(body: Array) -> bool:
+				return body[0] == person.npc.friend.name or (_flat(body[1], entry) > 3.0 and _flat(body[1], berth.spot().origin) > 3.0)):
+			open += 1
+	# Ele só tenta quatro: com quatro caminhos fechados, pode não chegar ao aberto.
+	return open > 0 and closed < crowd.CHOICES
 
 
 ## O passeio com mais gente em volta do que o crowd conhece.

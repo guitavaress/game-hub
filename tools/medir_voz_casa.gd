@@ -52,7 +52,7 @@ func _run() -> void:
 	var player: Node3D = city.get_node("Player")
 	var home: Node3D = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(true, home.outside_hidden_layers)
+	player.set_indoors(true)
 	await _wait(3.0)
 
 	var packets := await _make_packets()

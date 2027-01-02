@@ -14,6 +14,7 @@ const PLATE_DEPTH: float = 0.04
 const PLATE_COLOR: Color = Color("1A1D22")
 const TEXT_COLOR: Color = Color("F2F3F5")
 
+static var _shared_plate_material: StandardMaterial3D
 var _strip_material: StandardMaterial3D
 
 
@@ -25,16 +26,19 @@ func setup(district_name: String, neon: Color, arrow_right: bool) -> void:
 	var text_width := HubFonts.SIGN.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x * pixel_size
 	var plate_size := Vector2(text_width + PLATE_PADDING.x * 2.0, TEXT_HEIGHT + PLATE_PADDING.y * 2.0)
 
+	if _shared_plate_material == null:
+		_shared_plate_material = StandardMaterial3D.new()
+		_shared_plate_material.albedo_color = PLATE_COLOR
+		_shared_plate_material.metallic = 0.8
+		_shared_plate_material.roughness = 0.35
 	var plate := MeshInstance3D.new()
 	var plate_mesh := BoxMesh.new()
 	plate_mesh.size = Vector3(plate_size.x, plate_size.y, PLATE_DEPTH)
 	plate.mesh = plate_mesh
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = PLATE_COLOR
-	metal.metallic = 0.8
-	metal.roughness = 0.35
-	plate.material_override = metal
+	plate.material_override = _shared_plate_material
 	plate.position = Vector3(0.0, HEIGHT, 0.0)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plate.visibility_range_end = VillageKit.DETAIL_RANGE
 	add_child(plate)
 
 	var strip := MeshInstance3D.new()
@@ -47,6 +51,8 @@ func setup(district_name: String, neon: Color, arrow_right: bool) -> void:
 	_strip_material.emission = neon
 	strip.material_override = _strip_material
 	strip.position = Vector3(0.0, HEIGHT - plate_size.y / 2.0 - 0.015, 0.0)
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	strip.visibility_range_end = VillageKit.DETAIL_RANGE
 	add_child(strip)
 
 	var label := Label3D.new()
@@ -58,6 +64,7 @@ func setup(district_name: String, neon: Color, arrow_right: bool) -> void:
 	label.double_sided = false
 	label.modulate = TEXT_COLOR
 	label.position = Vector3(0.0, HEIGHT, PLATE_DEPTH / 2.0 + 0.01)
+	label.visibility_range_end = VillageKit.DETAIL_RANGE
 	add_child(label)
 	set_night(0.0)
 

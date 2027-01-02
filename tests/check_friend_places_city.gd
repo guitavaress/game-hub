@@ -48,8 +48,8 @@ func _report(what: String, wrong: Array[String]) -> void:
 	_check("%s%s" % [what, "" if wrong.is_empty() else " (%d) %s" % [wrong.size(), wrong.slice(0, 6)]], wrong.is_empty())
 
 
-func _make_city(count: int, without_place: bool = false) -> Node:
-	var games: Array = fake.install(root, count, true, true)
+func _make_city(count: int, without_place: bool = false, with_hours: bool = true) -> Node:
+	var games: Array = fake.install(root, count, with_hours, true)
 	if without_place:
 		var store := root.get_node("StoreInfo")
 		for game: SteamGame in games:
@@ -67,11 +67,17 @@ func _make_city(count: int, without_place: bool = false) -> Node:
 
 
 func _check_empty() -> void:
-	print("\n== nenhum jogo do bairro da vila ==")
-	var city := await _make_city(12, true)
+	print("\n== nenhum jogo do bairro da vila (sem horas) ==")
+	var city := await _make_city(12, true, false)
 	var places: Array = city.get_friend_places()
-	_check("só a praça, com oito lugares, para quem vier de qualquer jogo", places.size() == 1 and places[0].capacity() == 8
+	_check("só o centro, com 12 lugares (18 pontos em 11 paradas), para quem vier de qualquer jogo",
+			places.size() == 1 and places[0].capacity() == 12 and places[0].stops.size() == 11
 			and places[0].categories.is_empty())
+	var rpg_fake_id := FIRST_ID + 777
+	root.get_node("StoreInfo")._cache[str(rpg_fake_id)] = {"fetched": int(Time.get_unix_time_from_system()),
+			"hero": "", "header": "", "tags": [Profiles.district(PLACE_ID).tags[0]], "capsule": "", "capsule_2x": ""}
+	_check("sem jogos na ponta da vila, o arco dela está fechado e exit_for devolve INF",
+			places[0].exit_for(rpg_fake_id) == Vector3.INF)
 	_check_places(city, "sem vila")
 	city.free()
 
@@ -87,9 +93,22 @@ func _check_big() -> void:
 func _check_places(city: Node, what: String) -> void:
 	var places: Array = city.get_friend_places()
 	var world: World3D = root.world_3d
-	var hops: Array[int] = [1, 2, 3, 4]
-	_report("%s: as paradas da praça livres" % what, Probe.bad_stops(world, places[0]))
-	_report("%s: a volta da praça, ida e volta" % what, Probe.bad_walks(world, places[0], hops))
+	var center_place: FriendPlace = places[0]
+	var center_node: Node3D = city.get_node("Center")
+	var plan: CenterPlan = center_node.get_plan()
+	var hops: Array[int] = [1, 2, 4, 7]
+	_report("%s: as paradas do centro livres" % what, Probe.bad_stops(world, center_place))
+	_report("%s: a volta do centro, ida e volta" % what, Probe.bad_walks(world, center_place, hops))
+	var exit_wrong: Array[String] = []
+	for exit: CenterPlan.Exit in plan.exits:
+		if not center_node.is_open(exit.tip.id):
+			continue
+		var out := CenterStops.exit_spot(plan, exit.tip.id)
+		for idx: int in [0, 5, 9]:
+			var stop := center_place.stops[idx]
+			exit_wrong.append_array(Probe.bad_walk(world, center_place, stop.entries[0], out,
+					"%s → arco %s" % [Probe.label(center_place, idx), exit.tip.id]))
+	_report("%s: das paradas até cada arco aberto, sem bater em nada" % what, exit_wrong)
 	if places.size() < 2:
 		return
 	var yard: FriendPlace = places[1]
@@ -98,7 +117,7 @@ func _check_places(city: Node, what: String) -> void:
 	var south := yard.path.sample_baked(yard.reach.x) + Vector3.UP * yard.ground
 	for i: int in yard.stops.size():
 		var entry := yard.stops[i].entries[0]
-		if entry.z > -city._backdrop_half - 12.0:  # as do largo e as primeiras de dentro
+		if entry.z > -CenterPlan.GATE_RADIUS - 12.0:  # as do largo e as primeiras de dentro
 			wrong.append_array(Probe.bad_walk(world, yard, south, entry, "praça → " + Probe.label(yard, i)))
 	_report("%s: do começo do largo até elas, longe do metrô" % what, wrong)
 	_check("%s: nenhum ponto é dos dois lugares" % what, places[0].stops.all(func(stop: FriendPlace.Stop) -> bool:
@@ -149,11 +168,15 @@ func _check_small() -> void:
 	await same.call("a conta relida com um jogo novo")
 
 	var address: String = config.get_home_theme()
-	var seen := {}
+	var in_tower := {}
+	var reserved := {}
 	for theme: String in ["cabana", "", address]:
 		config.set_home_theme(theme)
 		await create_timer(0.3).timeout
-		seen[city._plaza_reserved.size()] = true
+		in_tower[city.is_home_in_tower()] = true
+		reserved[city._plaza_reserved.size()] = true
 		await same.call("a casa em '%s'" % theme)
-	_check("a torre da casa entrou e saiu da praça %s" % [seen.keys()], seen.size() > 1)
+	_check("a casa mudou de endereço e a torre permaneceu reservada na praça %s" % [reserved.keys()],
+			in_tower.size() > 1 and reserved.size() == 1 and not city._tower_reserved.is_empty()
+			and city.get_home_tower() != null)
 	city.free()

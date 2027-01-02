@@ -57,8 +57,8 @@ func _run() -> void:
 	# 23.2: a casa mora no endereço do tema (o loft, no alto da torre da praça);
 	# o lugar exato é do check_endereco_casa.
 	_check("a casa existe, no grupo home, no alto da torre da praça", home != null and home.is_in_group("home")
-			and is_equal_approx(home.global_position.y, city.HOME_TOWER_FLOOR)
-			and absf(home.global_position.x) < 14.0 and absf(home.global_position.z) < 14.0)
+			and is_equal_approx(home.global_position.y, CenterPlan.TOWER_ROOM)
+			and Vector2(home.global_position.x, home.global_position.z).is_equal_approx(Vector2(0.0, CenterPlan.TOWER_RADIUS)))
 	var sun: DirectionalLight3D = city.get_node("Sun")
 	_check("o sol não ilumina a camada do interior", sun.light_cull_mask & INTERIOR_MASK == 0)
 	_check("o sol continua iluminando a cidade (camada 1)", sun.light_cull_mask & 1 == 1)
@@ -89,11 +89,10 @@ func _run() -> void:
 	_check("chegou no ponto de nascer da casa", player.global_position.distance_to(spawn.origin) < 0.5)
 	_check("está em casa", player.is_indoors())
 	# Fase 23.5 (um ambiente só): a câmera continua com o ambiente, a exposição e
-	# o alcance da cidade; o que muda é a oclusão e as placas escondidas.
+	# o alcance da cidade; o que muda é a oclusão.
 	_check("a câmera continua com o ambiente e a exposição da cidade (sem os dela)",
 			camera.environment == null and camera.attributes == null)
 	_check("a câmera continua enxergando longe (o vidro mostra a cidade)", is_equal_approx(camera.far, outdoor_far))
-	_check("em casa, a câmera não vê as placas dos bairros", camera.cull_mask & DistrictSign.RENDER_LAYER_MASK == 0)
 	_check("em casa, o viewport usa a oclusão", camera.get_viewport().use_occlusion_culling)
 	_check("sem bússola", not hud.get_compass().visible)
 	_check("sem minimapa", not hud.get_minimap().visible)
@@ -119,7 +118,6 @@ func _run() -> void:
 	_check("não está mais em casa", not player.is_indoors())
 	_check("a câmera continua com o ambiente e os atributos da cidade", camera.environment == null
 			and camera.attributes == null and is_equal_approx(camera.far, outdoor_far))
-	_check("fora, a câmera volta a ver as placas", camera.cull_mask & DistrictSign.RENDER_LAYER_MASK != 0)
 	_check("fora, o viewport deixa a oclusão", not camera.get_viewport().use_occlusion_culling)
 	_check("a bússola volta (se a opção estiver ligada)", hud.get_compass().visible == show_map)
 	_check("o minimapa volta (se a opção estiver ligada)", hud.get_minimap().visible == show_map)
@@ -130,6 +128,7 @@ func _run() -> void:
 	await _check_door_sound(home, player)
 	_check_anchors(home)
 	await _check_loft(home, player)
+	_check_loft_corner_sconces(home)
 	await _check_layouts(home, player)
 	await _check_cabin(home, player)
 
@@ -282,6 +281,72 @@ func _check_loft(home: Node3D, player: CharacterBody3D, title: String = "O loft"
 	_check("a luz ambiente da sonda vai da cor do dia para a da noite do tema",
 			day_ambient.is_equal_approx(home.get_profile().ambient_day_color)
 			and probe.ambient_color.is_equal_approx(home.get_profile().ambient_night_color))
+	home.set_night(night_before)
+
+
+## Fase 28.7: no loft montado na cidade, os 4 cantos têm luz quente à noite com fonte
+## visível, as 3 arandelas não batem nos móveis de nenhuma disposição, nenhuma luz nova
+## faz sombra, e na Leve ficam só as cúpulas (sem luz extra).
+func _check_loft_corner_sconces(home: Node3D) -> void:
+	print("== Os cantos do loft à noite (28.7) ==")
+	var app := root.get_node("AppConfig")
+	var old_quality: String = app.get_quality()
+	var night_before: float = home.get_night()
+	app.set_quality("alta")
+	home.set_night(1.0)
+
+	var sconces: Array[Node3D] = []
+	var corner_lights: Array[OmniLight3D] = []
+	for child: Node in home.get_children():
+		if child is Node3D and child.get_meta("loft_piece", "") == "arandela":
+			sconces.append(child as Node3D)
+			var cl: OmniLight3D = child.get_node_or_null("CornerLight")
+			if cl != null:
+				corner_lights.append(cl)
+	var half := Vector2(home.ROOM_SIZE.x, home.ROOM_SIZE.z) / 2.0
+	var corners: Array[Vector2] = [
+		Vector2(-half.x, -half.y), Vector2(half.x, -half.y),
+		Vector2(-half.x, half.y), Vector2(half.x, half.y),
+	]
+	var omnis: Array[Node] = home.find_children("*", "OmniLight3D", true, false)
+	var lit := 0
+	for corner: Vector2 in corners:
+		for n: Node in omnis:
+			var l := n as OmniLight3D
+			var p := home.to_local(l.global_position)
+			var d := Vector2(p.x, p.z).distance_to(corner)
+			if l.visible and l.light_energy > 0.1 and d < 1.0 and d < l.omni_range * 0.35 \
+					and l.light_color.r > l.light_color.g and l.light_color.g > l.light_color.b:
+				lit += 1
+				break
+	_check("os 4 cantos da sala têm luz quente acesa à noite (%d de 4)" % lit, lit == 4)
+	_check("nenhuma das 3 luzes novas dos cantos faz sombra",
+			corner_lights.size() == 3 and corner_lights.all(func(l: OmniLight3D) -> bool: return not l.shadow_enabled))
+
+	var clashes: Array[String] = []
+	var desk_box := _bounds(home.get_node("ComputerDesk"), home)
+	var door_box := _door_zone(home)
+	var win_box := _window_zone(home)
+	for sconce: Node3D in sconces:
+		var box := _bounds(sconce, home)
+		if box.intersects(desk_box) or box.intersects(door_box) or box.intersects(win_box):
+			clashes.append("%s: mesa/porta/janela" % sconce.name)
+		for layout in Profiles.home_catalog().layouts:
+			for id: String in layout.placements:
+				var furniture: Node3D = home.get_furniture(id)
+				if furniture == null:
+					continue
+				furniture.transform = home.get_anchor_transform(layout.placements[id])
+				if box.intersects(_bounds(furniture, home)):
+					clashes.append("%s x %s (%s)" % [sconce.name, id, layout.id])
+	home._place_furniture()
+	_check("as 3 arandelas ficam livres dos móveis nas 3 disposições, da porta e da janela %s" % str(clashes),
+			sconces.size() == 3 and clashes.is_empty())
+
+	app.set_quality("leve")
+	_check("na Leve, nenhuma luz extra nos cantos fica acesa",
+			corner_lights.all(func(l: OmniLight3D) -> bool: return not l.visible))
+	app.set_quality(old_quality)
 	home.set_night(night_before)
 
 

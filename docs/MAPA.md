@@ -81,6 +81,9 @@
 - `components/camera_block/camera_block.gd` — VOLUME SÓ DA CÂMERA (Fase 20.5). Há enfeites que o jogador atravessa (ou nem
 - `components/camera_finish/camera_finish.gd` — O acabamento de câmera (Fase 22.4): vinheta, grão animado e franja de cor
 - `components/caretakers/caretakers.gd` — OS ROBOZINHOS QUE CUIDAM DE UM LUGAR (Fase 27.11): um para cada tipo de tarefa que o lugar tem.
+- `components/critters/dog.gd` — O CACHORRO DE UM LUGAR (Fase 28.10): passeia, cheira um banco, senta ou deita, levanta, olha para
+- `components/critters/dog_body.gd` — O CORPO DO CACHORRO (Fase 28.10): a malha, os movimentos e as quatro patas. Quem decide aonde ele
+- `components/critters/pigeon_flock.gd` — UM BANDO DE POMBOS (Fase 28.9): ciscam, abrem caminho para quem anda e levantam voo quando
 - `components/desk_monitor_3d/desk_monitor_3d.gd` — UM MONITOR DA MESA (Fase 14.28): uma Screen3D que mostra uma SAÍDA do
 - `components/desk_monitor_3d/desk_monitor_source.gd` — FONTE DE MONITOR (Fase 14.28): o que um monitor da mesa (DeskMonitor3D)
 - `components/desk_monitor_3d/desk_monitor_view.gd` — O CONTEÚDO de um monitor da mesa (Fase 14.19, 14.28): desenha a imagem da
@@ -151,7 +154,7 @@
 
 ## worlds/
 
-- `worlds/city/biome/backdrop_terrain.gd` — A montanha de fundo de um bairro (Fase 15.9), atrás da mureta, na cunha
+- `worlds/city/biome/backdrop_terrain.gd` — A montanha de fundo de um bairro (Fase 15.9), atrás do lugar próprio
 - `worlds/city/biome/biome_atmosphere.gd` — Névoa e som de fundo de um bioma, sem conhecer a cidade que o montou.
 - `worlds/city/biome/biome_builder.gd` — O bioma de um bairro na cidade (Fase 15.6). A cidade só chama isto quando o
 - `worlds/city/biome/biome_scatter.gd` — Pinheiros e rochas espalhados no bairro de um bioma (Fase 15.7).
@@ -167,9 +170,24 @@
 - `worlds/city/biome/trail_models.gd` — Os modelos da trilha feitos no Blender (Fase 17.7.1): a fogueira, o
 - `worlds/city/biome/trail_props.gd` — Peças da trilha da montanha (Fase 17.7), sem nó: pedras irregulares prontas
 - `worlds/city/building_variant.gd` — O "jeito" de cada prédio da cidade, sorteado pelo App ID do jogo (o mesmo
+- `worlds/city/center/center.gd` — O CENTRO DE PEDRA (Fase 28.5): a praça redonda com a fonte, as onze fachadas, os cinco arcos e
+- `worlds/city/center/center_arch.gd` — OS CINCO ARCOS do centro (Fase 28.5) e o que há atrás de cada um. O arco é sempre o mesmo e
+- `worlds/city/center/center_chores.gd` — A VIDA DA PRAÇA (Fase 28.11): onde os robozinhos varrem folhas e jogam milho, onde os pombos
+- `worlds/city/center/center_dressing.gd` — O ACABAMENTO DO CENTRO (Fase 28.13): toldos, mesas e cadeiras de café, floreiras nas sacadas e
+- `worlds/city/center/center_floor.gd` — O PISO DE PEDRA do centro (Fase 28.5): o círculo da praça e a faixa de cada rua curta. O
+- `worlds/city/center/center_fountain.gd` — A FONTE da praça (Fase 28.5): a pedra é do CenterKit; aqui ficam a água, a luz e o que é
+- `worlds/city/center/center_house.gd` — UMA CASA DE PEDRA, TIJOLO OU REBOCO do centro (Fase 28.5): as 11 fachadas da praça e as casas
+- `worlds/city/center/center_kit.gd` — AS PEÇAS DO CENTRO (Fase 28.2): a porta única para tudo o que a praça de pedra usa. As
+- `worlds/city/center/center_masonry.gd` — AS PEDRAS EMPILHADAS do centro (Fase 28.5): o canteiro redondo das árvores e o muro baixo das
+- `worlds/city/center/center_part.gd` — UM PEDAÇO DO CENTRO (Fase 28.5): a praça, a rua curta de uma ponta ou o jardim atrás de um arco
+- `worlds/city/center/center_plan.gd` — A PLANTA DO CENTRO (Fase 28.1): só contas, nenhum nó. Entra o mundo (as cinco pontas do
+- `worlds/city/center/center_stops.gd` — AS PARADAS DO CENTRO (Fase 28.8): onde os amigos sentam, conversam em dupla e passeiam em
+- `worlds/city/center/center_ways.gd` — POR ONDE SE ANDA NA ESTRELA (Fase 28.4): só contas, nenhum nó. Uma rede pequena de caminhos:
+- `worlds/city/center/field.gd` — O CAMPO (Fase 28.3): o chão entre a praça, os quarteirões e o fim do mundo. Um terreno
+- `worlds/city/center/field_plan.gd` — A PLANTA DO CAMPO (Fase 28.3): só contas, nenhum nó. Entram os quarteirões de cada
 - `worlds/city/city.gd` — Mundo 1: a cidade, gerada a partir da biblioteca Steam.
 - `worlds/city/city_building.gd` — Prédio de um jogo na cidade:
-- `worlds/city/city_decor.gd` — Decoração da cidade: calçadas, faixas das ruas, postes, praças de bolso,
+- `worlds/city/city_decor.gd` — Decoração da cidade: calçadas, postes, praças de bolso,
 - `worlds/city/city_layout.gd` — Matemática da grade de ruas da cidade: só contas, nenhum nó.
 - `worlds/city/city_map.gd` — A PLANTA da cidade como dado (Fase 8): quem ocupa cada quarteirão, onde
 - `worlds/city/city_route_guide.gd` — Faixa de luz no chão até a porta de um jogo (busca com Tab).
@@ -196,22 +214,19 @@
 - `worlds/city/district_props/strategy_table.gd` — Bairro Estratégia: uma MESA HOLOGRÁFICA de 4 x 4 m, como a mesa de guerra de
 - `worlds/city/district_props/string_lights.gd` — Bairro Casual e Festa: VARAL DE LÂMPADAS. Fios em curva ("barriga" de 0,8 m)
 - `worlds/city/district_props/terror_mood.gd` — Bairro Sobrevivência e Terror: o néon dos prédios FALHA (apaga e pisca em
-- `worlds/city/district_sector.gd` — Plano espacial de um bairro. O primeiro bloco recebe o pórtico.
-- `worlds/city/district_sign.gd` — Letreiro de um bairro: o nome em néon sobre uma PLACA grafite, com um filete
+- `worlds/city/district_sector.gd` — Os quarteirões de um bairro (SectorLayout.of_world). O primeiro recebe o pórtico.
 - `worlds/city/district_weather.gd` — O que CAI num lugar quando o mundo chove (Fase 7.6; chuva refeita na 19.5;
 - `worlds/city/door_light.gd` — A LUZ DA PORTA MAIS PERTO (Fase 27.12): à noite, a fachada dos prédios da grade é preta, e o
 - `worlds/city/home_cabin.gd` — A CABANA POR FORA (Fase 23.8): o prédio da casa da cabana, visto de fora, no
-- `worlds/city/home_tower.gd` — A TORRE DA CASA (Fase 23.4): o prédio da casa do loft, visto de fora, na
+- `worlds/city/home_tower.gd` — A TORRE DO RELÓGIO / TORRE DA CASA (Fase 23.4; pedra, relógios e separação da casa na 28.6):
 - `worlds/city/metro_entrance.gd` — Estação de METRÔ da cidade (Fase 8): a BOCA da estação em volta de uma
-- `worlds/city/plaza_clock_tower.gd` — A torre do relógio da praça (Fase 11.5): o ponto alto que se vê de longe.
-- `worlds/city/plaza_stops.gd` — AS PARADAS DA PRAÇA (Fase 27.4): oito, em volta do chafariz e da torre do relógio, viradas para
-- `worlds/city/sector_layout.gd` — Planta da cidade em SETORES (Fase 15.3): cada bairro ganha uma fatia que vai
-- `worlds/city/skyline.gd` — O horizonte da cidade: um anel de silhuetas de prédios a 400 m, que cobre
+- `worlds/city/sector_layout.gd` — Planta dos bairros em ESTRELA (Fase 28.1; em uso desde a 28.3): cada bairro espera na
 - `worlds/city/street_light.gd` — Poste de rua moderno, feito por código: haste fina de metal escuro, braço
 - `worlds/city/street_sign.gd` — Placa de rua presa num poste de esquina: nome curto do bairro em branco
+- `worlds/city/tower_clock.gd` — O RELÓGIO DA TORRE (Fase 28.6): os quatro mostradores da torre do relógio, um em cada face,
 - `worlds/city/tree_impostor.gd` — As árvores "impostoras": só um retângulo com a foto da árvore
 - `worlds/city/tree_model.gd` — Árvores de VERDADE de perto e a foto delas de longe (Fase 19.2; em uso desde a 19.3).
-- `worlds/city/village/village.gd` — A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre a
+- `worlds/city/village/village.gd` — A VILA (Fase 26.5): o lugar próprio de um bairro que mora fora da grade, entre o
 - `worlds/city/village/village_castle.gd` — O CASTELO DA VILA por fora (Fase 26.5): quatro torres em volta da passagem por onde
 - `worlds/city/village/village_hall.gd` — O SALÃO DO CASTELO (Fase 26.10): a passagem entre as quatro torres, agora com teto,
 - `worlds/city/village/village_house.gd` — UMA CASA DA VILA (Fase 26.3), montada com as peças do VillageKit a partir da
@@ -263,6 +278,7 @@
 - `profiles/profiles.gd` — Profiles: a porta de entrada para os perfis (Fase 7). NÃO é um autoload:
 - `profiles/scatter_spec.gd` — Uma família de elementos espalhados. Alturas e folgas em metros.
 - `profiles/terrain_spec.gd` — Dimensões em metros e materiais do terreno. Não conhece o gerador do mundo.
+- `profiles/tip_spec.gd` — Uma PONTA do centro (Fase 28): uma das cinco direções da estrela, como dado. Um .tres
 - `profiles/weather_spec.gd` — Como um lugar mostra o tempo do mundo (parte do DistrictProfile, Fase 7.6, e
 - `profiles/world_profile.gd` — Um MUNDO: a lista dos bairros, em ordem (Fase 7). Hoje existe um só, a
 
@@ -288,6 +304,7 @@
 - `tools/gerar_lut.gd` — Gera o LUT de cor da cidade (Fase 22.3): assets/generated/lut_cidade.png.
 - `tools/gerar_miniaturas_montar.gd` — Tira as MINIATURAS da aba Montar (Fase 25.15): uma foto pequena por peça do catálogo
 - `tools/gerar_perfis_casa.gd` — Gera profiles/homes/loft.tres (o tema loft) pela própria Godot, para não
+- `tools/gerar_pontas.gd` — Gera as cinco pontas do centro como dado (Fase 28.1): profiles/tips/<id>.tres, e a
 - `tools/gerar_retratos.gd` — Tira os RETRATOS da galeria (Fase 25.3): uma foto de meio corpo por personagem, no estúdio
 - `tools/gerar_steam_bateria.gd` — Gera a Steam de TESTE da bateria (Fase Ambiente, E.9) em
 - `tools/jev/capturas/gerar_capturas.gd` — Spike do Jev nas capturas (C.2): as capturas do capturar_pontos.gd com um DEFEITO

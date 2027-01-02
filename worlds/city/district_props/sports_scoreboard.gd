@@ -140,7 +140,7 @@ func set_night(night: float) -> void:
 # --- Lugar -------------------------------------------------------------------
 
 ## Meio da rua ao lado do quarteirão, do lado da praça, na altura do meio do
-## quarteirão (a mesma conta do letreiro flutuante do bairro, na cidade).
+## quarteirão.
 func _street_spot() -> Vector3:
 	var reach := CityLayout.BLOCK_SIZE / 2.0 + CityLayout.STREET_WIDTH / 2.0
 	var toward_plaza := Vector3(0.0, 0.0, _toward_center(cell.y)) if cell.x == 0 \
@@ -178,19 +178,21 @@ func _build_gantry(pivot: Node3D) -> void:
 		post.material = metal
 		post.use_collision = true
 		pivot.add_child(post, true)
-	var beam := MeshInstance3D.new()
-	var beam_mesh := BoxMesh.new()
-	beam_mesh.size = Vector3(post_x * 2.0 + POST_SIZE, 0.18, POST_SIZE)
-	beam.mesh = beam_mesh
-	beam.material_override = metal
-	beam.position = Vector3(0.0, POST_HEIGHT - 0.09, 0.0)
-	pivot.add_child(beam)
-
-	# Plaquinha da legenda, e em cima dela o placar (moldura escura).
+	# Viga de cima, plaquinha da legenda e moldura do placar juntos numa única malha (Fase 28.14).
 	var board_center_y := CAPTION_BOTTOM + CAPTION_HEIGHT + BOARD_SIZE.y / 2.0
-	_add_box(pivot, Vector3(0.0, CAPTION_BOTTOM + CAPTION_HEIGHT / 2.0, 0.0),
-			Vector3(BOARD_SIZE.x, CAPTION_HEIGHT, BOARD_DEPTH), metal)
-	_add_box(pivot, Vector3(0.0, board_center_y, 0.0), Vector3(BOARD_SIZE.x, BOARD_SIZE.y, BOARD_DEPTH), metal)
+	var metal_tool := SurfaceTool.new()
+	for spec: Array in [
+		[Vector3(0.0, POST_HEIGHT - 0.09, 0.0), Vector3(post_x * 2.0 + POST_SIZE, 0.18, POST_SIZE)],
+		[Vector3(0.0, CAPTION_BOTTOM + CAPTION_HEIGHT / 2.0, 0.0), Vector3(BOARD_SIZE.x, CAPTION_HEIGHT, BOARD_DEPTH)],
+		[Vector3(0.0, board_center_y, 0.0), Vector3(BOARD_SIZE.x, BOARD_SIZE.y, BOARD_DEPTH)],
+	]:
+		var b := BoxMesh.new()
+		b.size = spec[1]
+		metal_tool.append_from(b, 0, Transform3D(Basis.IDENTITY, spec[0]))
+	var frame := MeshInstance3D.new()
+	frame.mesh = metal_tool.commit()
+	frame.material_override = metal
+	pivot.add_child(frame)
 
 	# A tela de LEDs, nas duas faces (a de trás gira 180° e continua legível).
 	_material = ShaderMaterial.new()
@@ -219,6 +221,7 @@ func _build_gantry(pivot: Node3D) -> void:
 		caption.pixel_size = caption_pixel_size
 		caption.outline_size = 0
 		caption.double_sided = false
+		caption.visibility_range_end = VillageKit.DETAIL_RANGE
 		caption.position = Vector3(0.0, CAPTION_BOTTOM + CAPTION_HEIGHT / 2.0, BOARD_DEPTH / 2.0 + 0.01)
 		face.add_child(caption)
 		_captions.append(caption)

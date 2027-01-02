@@ -20,11 +20,24 @@ extends Node3D
 ## neve numa tarefa mais perto. Sem nenhum à vista, nada roda por quadro: um relógio pergunta duas
 ## vezes por segundo se você voltou. Com o hub dormindo a árvore está em pausa, e o relógio também.
 
-## O que há para fazer num ponto: varrer a neve do chão, ou limpar um lampião.
-enum Kind { SNOW, LAMP }
+## Um punhado de milho acabou de cair neste ponto do chão (quem ouve são os pombos).
+signal fed(at: Vector3)
 
-const ACTS: Dictionary[Kind, CrewRobot.Act] = {Kind.SNOW: CrewRobot.Act.SWEEP, Kind.LAMP: CrewRobot.Act.DUST}
-const ROLES: Dictionary[Kind, CrewRobot.Role] = {Kind.SNOW: CrewRobot.Role.SWEEPER, Kind.LAMP: CrewRobot.Role.DUSTER}
+## O que há para fazer num ponto: varrer neve ou folhas, limpar um lampião ou jogar milho.
+enum Kind { SNOW, LAMP, LEAVES, CORN }
+
+const ACTS: Dictionary[Kind, CrewRobot.Act] = {
+	Kind.SNOW: CrewRobot.Act.SWEEP,
+	Kind.LAMP: CrewRobot.Act.DUST,
+	Kind.LEAVES: CrewRobot.Act.SWEEP,
+	Kind.CORN: CrewRobot.Act.FEED,
+}
+const ROLES: Dictionary[Kind, CrewRobot.Role] = {
+	Kind.SNOW: CrewRobot.Role.SWEEPER,
+	Kind.LAMP: CrewRobot.Role.DUSTER,
+	Kind.LEAVES: CrewRobot.Role.SWEEPER,
+	Kind.CORN: CrewRobot.Role.FEEDER,
+}
 
 ## Até onde eles existem (m), como a equipe da luz, e a folga para não piscar na divisa.
 const REACH: float = 60.0
@@ -78,7 +91,16 @@ const STEP_SOUNDS: Array[AudioStream] = [
 	preload("res://assets/kenney/impact-sounds/footstep_snow_002.ogg"),
 	preload("res://assets/kenney/impact-sounds/footstep_snow_004.ogg"),
 ]
+const STONE_STEP_SOUNDS: Array[AudioStream] = [
+	preload("res://assets/kenney/impact-sounds/footstep_concrete_000.ogg"),
+	preload("res://assets/kenney/impact-sounds/footstep_concrete_002.ogg"),
+	preload("res://assets/kenney/impact-sounds/footstep_concrete_004.ogg"),
+]
 const SOUND_REACH: float = 12.0
+## Os grãos de milho no chão: quantos, até que raio se espalham (m) e quanto duram (s).
+const CORN_GRAINS: int = 24
+const CORN_SPREAD: float = 0.52
+const CORN_FADES: float = 11.0
 
 
 ## UMA TAREFA. "spot" é onde ele fica: a origem no chão, e o +Z para o serviço. "target" é o ponto
@@ -128,10 +150,15 @@ var _you: FriendSteps.Someone = null
 var _look_in: float = 0.0
 var _poll: Timer
 var _is_low: bool = false
+var _has_snow: bool = true
 var _pile: MeshInstance3D
 var _pile_mesh: Mesh
 var _pile_size: float = 0.0
 var _puff: GPUParticles3D
+var _corn: MeshInstance3D
+var _corn_size: float = 0.0
+var _corn_puff: GPUParticles3D
+var _owed: float = 0.0
 
 
 ## Chame antes do add_child. "pile" é o monte de neve do lugar, de raio e altura 1.
@@ -159,7 +186,23 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	advance(delta)
+	# Em taxas muito altas (>120 FPS), 60 Hz de perto e 30 Hz além de 18 m mantêm o movimento suave
+	# sem gastar CPU em todo quadro. Os testes continuam chamando advance(delta) direto.
+	_owed += delta
+	var step := 1.0 / 60.0
+	var viewer := _viewer()
+	if viewer.is_finite():
+		var near := false
+		for keeper: Keeper in _keepers:
+			if keeper.is_here and keeper.robot.global_position.distance_squared_to(viewer) < 18.0 * 18.0:
+				near = true
+				break
+		if not near:
+			step = 1.0 / 30.0
+	if _owed + delta * 0.5 < step:
+		return
+	advance(_owed)
+	_owed = 0.0
 
 
 ## Uma luz acendeu aqui: quem está perto para o que faz e comemora.
@@ -225,9 +268,12 @@ func _leave(keeper: Keeper) -> void:
 	keeper.cheering = INF
 	keeper.robot.buried = 1.0  # para quem divide a rua, ele não está mais nela
 	keeper.robot.visible = false
-	if keeper.kind == Kind.SNOW:
+	if _is_sweeper(keeper):
 		_pile_size = 0.0
 		_advance_pile(0.0)
+	elif keeper.kind == Kind.CORN:
+		_corn_size = 0.0
+		_advance_corn(0.0)
 
 
 ## Brota da neve numa tarefa dele, já trabalhando: ao alcance de você, mas não em cima.
@@ -323,6 +369,10 @@ func _look_around(delta: float) -> void:
 	for node: Node in get_tree().get_nodes_in_group(FriendNpc.GROUP):
 		if (node as FriendNpc).get_alpha() > 0.0:
 			_meet(node as Node3D, before, delta, false).velocity = (node as FriendNpc).get_velocity()
+	for node: Node in get_tree().get_nodes_in_group(Dog.GROUP):
+		var dog := node as Dog
+		if dog.visible:
+			_meet(dog, before, delta, false).velocity = dog.get_velocity()
 	for keeper: Keeper in _keepers:
 		if keeper.is_here:
 			_steps.around.append(keeper.walker)
@@ -376,7 +426,7 @@ func _show(keeper: Keeper, delta: float) -> void:
 	if keeper.is_leaving and robot.buried >= 1.0:
 		_blow(keeper.walker.spot)
 		_leave(keeper)
-	elif keeper.kind == Kind.SNOW and is_working and not is_admiring:
+	elif _is_sweeper(keeper) and is_working and not is_admiring:
 		_pile.position = keeper.chore.spot * Vector3(0.0, 0.0, PILE_FROM)
 		_pile_size = minf(_pile_size + delta / PILE_GROWS, 1.0)
 
@@ -398,18 +448,37 @@ func _notice(keeper: Keeper, delta: float) -> void:
 
 ## O monte cresce enquanto ele varre, e a rua o desmancha depois que ele vai embora.
 func _advance_pile(delta: float) -> void:
-	var sweeper: Keeper = _keepers.filter(func(keeper: Keeper) -> bool: return keeper.kind == Kind.SNOW).front()
+	var sweeper: Keeper = _keepers.filter(_is_sweeper).front()
 	if sweeper == null or not sweeper.is_working():
 		_pile_size = maxf(_pile_size - delta / PILE_FADES, 0.0)
 	_pile.visible = _pile_size > 0.02
 	if _pile.visible:
 		_pile.scale = PILE_SIZE * Vector3(sqrt(_pile_size), _pile_size, sqrt(_pile_size))
+	_advance_corn(delta)
+
+
+## Os grãos de milho ficam no chão enquanto os pombos comem, e vão sumindo aos poucos.
+func _advance_corn(delta: float) -> void:
+	if _corn == null:
+		return
+	var feeder: Keeper = _keepers.filter(func(keeper: Keeper) -> bool: return keeper.kind == Kind.CORN).front()
+	var rate := CORN_FADES * (2.5 if feeder != null and feeder.is_here and feeder.is_working() else 1.0)
+	_corn_size = maxf(_corn_size - delta / rate, 0.0)
+	_corn.visible = _corn_size > 0.02
+	if _corn.visible:
+		var spread := 0.55 + 0.45 * sqrt(_corn_size)
+		_corn.scale = Vector3(spread, 0.5 + 0.5 * _corn_size, spread)
+
+
+static func _is_sweeper(keeper: Keeper) -> bool:
+	return keeper.kind in [Kind.SNOW, Kind.LEAVES]
 
 
 # --- As peças ----------------------------------------------------------------------------------
 
 ## Nascem com o lugar, escondidos: nada se cria com você andando.
 func _bring_robots() -> void:
+	_has_snow = not _chores.any(func(chore: Chore) -> bool: return chore.kind in [Kind.LEAVES, Kind.CORN])
 	for kind: Kind in ACTS:
 		if not _chores.any(func(chore: Chore) -> bool: return chore.kind == kind):
 			continue
@@ -428,13 +497,23 @@ func _bring_robots() -> void:
 		keeper.voice.max_distance = 35.0
 		add_child(keeper.voice)
 		_keepers.append(keeper)
-	_puff = LightCrew.particles(14, 0.7, Color(0.93, 0.96, 1.0, 0.8), 0.11, Vector2(0.5, 1.3), 50.0, -3.0, false)
+	var puff_color := Color(0.93, 0.96, 1.0, 0.8) if _has_snow else Color(0.76, 0.54, 0.24, 0.75)
+	_puff = LightCrew.particles(14, 0.7, puff_color, 0.11, Vector2(0.5, 1.3), 50.0, -3.0, false)
 	add_child(_puff)
 	_pile = MeshInstance3D.new()
 	_pile.mesh = _pile_mesh
 	_pile.visible = false
 	_pile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pile)
+	if _chores.any(func(chore: Chore) -> bool: return chore.kind == Kind.CORN):
+		_corn = MeshInstance3D.new()
+		_corn.name = "Corn"
+		_corn.mesh = _corn_mesh()
+		_corn.visible = false
+		_corn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_corn)
+		_corn_puff = LightCrew.particles(12, 0.55, Color(0.98, 0.80, 0.18, 0.95), 0.032, Vector2(2.6, 3.8), 22.0, -9.8, false)
+		add_child(_corn_puff)
 
 
 func _on_settings_changed(section: String, key: String) -> void:
@@ -444,15 +523,32 @@ func _on_settings_changed(section: String, key: String) -> void:
 			keeper.robot.set_shadows(not _is_low)
 
 
-## A vassoura chegou ao fim de uma passada (ou o espanador, de uma volta).
+## A vassoura chegou ao fim de uma passada, o espanador deu uma volta, ou um punhado de milho saiu da mão.
 func _on_brushed(at: Vector3, keeper: Keeper) -> void:
-	if keeper.kind == Kind.SNOW:
+	if _is_sweeper(keeper):
 		_blow(at)
 		_play(keeper, -17.0, rng.randf_range(0.7, 0.85))
+	elif keeper.kind == Kind.CORN and keeper.chore != null and keeper.chore.target.is_finite():
+		_toss_corn(at, keeper)
+
+
+func _toss_corn(from_hand: Vector3, keeper: Keeper) -> void:
+	var target := keeper.chore.target
+	if _corn != null:
+		_corn.position = target
+		_corn_size = minf(_corn_size + 0.42, 1.0)
+		_advance_corn(0.0)
+	if not _is_low and _corn_puff != null:
+		var way := (target - from_hand + Vector3.UP * 0.9).normalized()
+		(_corn_puff.process_material as ParticleProcessMaterial).direction = way
+		_corn_puff.global_position = from_hand
+		_corn_puff.restart()
+	_play(keeper, -20.0, rng.randf_range(1.5, 1.8))
+	fed.emit(target)
 
 
 func _on_stepped(landed: bool, keeper: Keeper) -> void:
-	if landed:
+	if landed and _has_snow:
 		_blow(keeper.walker.spot)
 	_play(keeper, -14.0 if landed else -24.0, rng.randf_range(1.35, 1.6))
 
@@ -460,7 +556,29 @@ func _on_stepped(landed: bool, keeper: Keeper) -> void:
 func _play(keeper: Keeper, volume_db: float, pitch: float) -> void:
 	if _you == null or _you.spot.distance_to(keeper.walker.spot) > SOUND_REACH:
 		return
-	LightCrew._play_voice(keeper.voice, STEP_SOUNDS[rng.randi_range(0, STEP_SOUNDS.size() - 1)], keeper.walker.spot, volume_db, pitch)
+	var sounds := STEP_SOUNDS if _has_snow else STONE_STEP_SOUNDS
+	LightCrew._play_voice(keeper.voice, sounds[rng.randi_range(0, sounds.size() - 1)], keeper.walker.spot, volume_db, pitch)
+
+
+## Os grãos dourados espalhados numa roda no chão, numa malha só.
+static func _corn_mesh() -> Mesh:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.96, 0.76, 0.14)
+	material.roughness = 0.65
+	var grain := BoxMesh.new()
+	grain.size = Vector3(0.022, 0.014, 0.016)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_material(material)
+	var maker := RandomNumberGenerator.new()
+	maker.seed = 2811
+	for i: int in CORN_GRAINS:
+		var away := sqrt((i + 0.5) / CORN_GRAINS) * CORN_SPREAD
+		var angle := i * 2.39996 + maker.randf_range(-0.2, 0.2)
+		var place := Transform3D(Basis(Vector3.UP, maker.randf() * TAU),
+				Vector3(cos(angle) * away, 0.008, sin(angle) * away))
+		tool.append_from(grain, 0, place)
+	return tool.commit()
 
 
 ## A neve que levanta. Na Leve, não.

@@ -5,6 +5,10 @@ fire_crackle.wav, rain_loop.wav, elevator_hum.wav, elevator_chime.wav).
 Dedicados ao domínio público (CC0 1.0 Universal):
 https://creativecommons.org/publicdomain/zero/1.0/
 
+fountain_loop.wav, pigeon_takeoff.wav, pigeon_coo_1..3.wav e tower_bell.wav (os
+sons do centro, Fase 28.12) são gerados por tools/gerar_sons_centro.py, também
+CC0.
+
 Os arquivos sky_starfield.png e sky_starmap.png (estrelas do céu Sky3D) são
 gerados por tools/gerar_estrelas.gd, também CC0.
 

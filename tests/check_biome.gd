@@ -1,8 +1,7 @@
 extends SceneTree
 ## Teste do bioma no chão (Fase 15.6): com 200 jogos falsos, só os bairros com
-## bioma mudam. O RPG (a montanha) fica com a fatia no norte, arcos no
-## lugar dos prédios, neve nos quarteirões e nas ruas (setor coberto com a
-## marca "snow"), e as faixas e poças da cidade pulam as zonas dele.
+## bioma mudam. O RPG (a montanha) fica no norte, fora da grade, com neve no largo do
+## portão (setor coberto com a marca "snow"). Fora dos bairros, o chão é a grama do campo.
 ## 19.8: a Sobrevivência é o deserto (areia, passos de neve, poeira no lugar da
 ## chuva, vento, névoa quente, sem árvores), pelas mesmas conferências.
 ## 19.7: a Aventura é a floresta (grama, passos "grass", folhas na chuva,
@@ -61,14 +60,10 @@ func _run() -> void:
 	_check("o RPG mora fora da grade, sem arcos, e cada bairro tem a casca do perfil",
 			rpg_doors + on_shelf == int(city.get_node("CityMap").area_games("rpg")) and rpg_doors > 0 and wrong_shell == 0)
 
-	print("\n== a fatia no norte ==")
-	var cells: Array = city._sectors["rpg"].territory  # 26.5: o largo do portão
-	var middle := Vector2.ZERO
-	for cell: Vector2i in cells:
-		middle += Vector2(cell)
-	middle /= float(cells.size())
-	print("   meio do largo do RPG: ", middle)
-	_check("o RPG fica ao norte da praça (z < 0)", middle.y < 0.0 and absf(middle.x) <= absf(middle.y))
+	print("\n== o largo no norte ==")
+	var yard: Rect2 = city.get_node("CityMap").zone_rects("rpg")[0]
+	print("   largo do RPG: ", yard)
+	_check("o largo do RPG fica logo ao norte da praça", yard.get_center().y < 0.0 and absf(yard.get_center().x) < 0.01)
 
 	print("\n== setor coberto ==")
 	var cover: StaticBody3D = city.get_node_or_null("BiomeCover_rpg")
@@ -80,24 +75,17 @@ func _run() -> void:
 				and String(child.name) not in ["BiomeCover_aventura", "BiomeCover_sobrevivencia"]:
 			others += 1
 	_check("nenhum bairro sem bioma tem setor coberto", others == 0)
-	var half: float = (city.get_node("CityMap").get_map_data()["bounds"] as Rect2).size.x / 2.0
 	# (BiomeBuilder e BiomeAtmosphere usam autoloads: no teste vão por load(), sem o nome da classe.)
 	var builder: GDScript = load("res://worlds/city/biome/biome_builder.gd")
-	# Só as zonas dentro da mureta: a da montanha (15.9) não ganha chão de neve.
-	var bounds := Rect2(-half, -half, half * 2.0, half * 2.0)
-	var town: Array[Rect2] = []
-	town.assign(city.get_node("CityMap").zone_rects("rpg").filter(func(r: Rect2) -> bool: return bounds.encloses(r)))
-	var rects: Array[Rect2] = builder.covered_rects(town, half, true)
+	# Só o largo: a vila e a montanha têm o chão delas.
+	var rects: Array[Rect2] = [VillagePlan.yard()]
 	var shapes := 0
 	if cover != null:
 		for child: Node in cover.get_children():
 			if child is CollisionShape3D:
 				shapes += 1
-	_check("uma colisão por zona do RPG (%d)" % rects.size(), shapes == rects.size() and not rects.is_empty())
-	var reaches_wall := false
-	for rect in rects:
-		reaches_wall = reaches_wall or is_equal_approx(rect.position.y, -half)
-	_check("a neve da borda vai até a mureta do norte", reaches_wall)
+	_check("uma colisão, a do largo (%d)" % shapes, shapes == 1)
+	_check("a neve do largo vai até o portão", is_equal_approx(rects[0].position.y, -CenterPlan.GATE_RADIUS))
 
 	print("\n== neve debaixo do jogador ==")
 	var player = city.get_node("Player")
@@ -123,34 +111,18 @@ func _run() -> void:
 	_check("a neve não passa do albedo %.2f" % albedo_max,
 			maxf(snow_color.r, maxf(snow_color.g, snow_color.b)) <= albedo_max)
 
-	player.global_position = Vector3(0.0, 0.5, 40.0)
-	player.velocity = Vector3.ZERO
-	for i in 30:
-		await physics_frame
-	_check("ao sul da praça (fora do RPG) continua \"concrete\"", player.get_surface() == "concrete")
+	# Na rua da praça é concreto; no campo, longe de tudo, é grama.
+	for place: Array in [[Vector3(0.0, 0.5, 19.0), "concrete"], [Vector3(40.0, 0.5, 45.0), "grass"]]:
+		player.global_position = place[0]
+		player.velocity = Vector3.ZERO
+		for i in 30:
+			await physics_frame
+		_check("em %s a superfície é \"%s\" (%s)" % [place[0], place[1], player.get_surface()], player.get_surface() == place[1])
 	if atmosphere != null:
 		atmosphere.update_now()
 		_check("longe do RPG o peso da névoa é 0", atmosphere.get_weight() == 0.0)
 
-	print("\n== faixas e poças ==")
-	var dashes_in := 0
-	var markings: MultiMeshInstance3D = city.get_node("LaneMarkings")
-	var dashes: Array = markings.get_meta("dashes", [])
-	var dashes_real := dashes.size() == markings.multimesh.instance_count
-	for dash: Transform3D in dashes:
-		if _inside(Vector2(dash.origin.x, dash.origin.z), rects):
-			dashes_in += 1
-	var puddles_in := 0
-	var puddles := 0
-	for child: Node in city.get_children():
-		if child is Decal:
-			puddles += 1
-			if _inside(Vector2(child.position.x, child.position.z), rects):
-				puddles_in += 1
-	print("   faixas: %d (na neve: %d); poças: %d (na neve: %d)" % [markings.multimesh.instance_count, dashes_in, puddles, puddles_in])
-	_check("nenhuma faixa na zona do bioma (conferidas %d)" % dashes.size(),
-			dashes_real and dashes_in == 0 and markings.multimesh.instance_count > 0)
-	_check_divisa(town, rects, half, dashes)
+	_check_divisa(city, builder)
 
 	# 15.13.5: a neve reflete mais luz, então os postes do RPG acendem mais fracos.
 	var scale: float = builder.biome_of("rpg").street_light_scale
@@ -159,7 +131,7 @@ func _run() -> void:
 	var wrong_lights := 0
 	for node: Node in city.find_children("*", "StreetLight", true, false):
 		var light := node as StreetLight
-		var inside := _inside(Vector2(light.global_position.x, light.global_position.z), town)
+		var inside := _inside(Vector2(light.global_position.x, light.global_position.z), rects)
 		if inside and is_equal_approx(light.strength, scale):
 			weak += 1
 		elif inside != is_equal_approx(light.strength, scale):
@@ -168,7 +140,6 @@ func _run() -> void:
 	# nenhum outro bairro ficou com a força do RPG.
 	_check("nenhum poste da cidade no largo do RPG (%d) nem com a força dele fora de lá (%d)" % [weak, wrong_lights],
 			weak == 0 and wrong_lights == 0)
-	_check("nenhuma poça na zona do bioma", puddles_in == 0 and puddles > 0)
 
 	print("\n== clima ==")
 	_check("o clima do RPG é neve", city.get_node_or_null("DistrictWeather_rpg") != null
@@ -177,41 +148,41 @@ func _run() -> void:
 	# (O espalhamento nos quarteirões do RPG saiu na 26.5: o largo é livre para o caminho,
 	# e a mata da vila é conferida no check_village. As contas daqui seguem na floresta e
 	# no deserto.)
-	await _check_forest(city, builder, half)
+	await _check_forest(city, builder)
 	_check_scatter(city, builder, "aventura")
-	await _check_desert(city, builder, half)
+	await _check_desert(city, builder)
 	_check_scatter(city, builder, "sobrevivencia")
 
 	print("\nRESULTADO: %s" % ("TUDO OK" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(0 if failures == 0 else 1)
 
 
-## A divisa com outro bairro (15.13.1): a neve para no meio-fio, e a rua fica de
-## asfalto inteira (com as faixas), sem a linha reta no meio dela.
-func _check_divisa(town: Array[Rect2], rects: Array[Rect2], half: float, dashes: Array) -> void:
-	print("
-== divisa com outro bairro (15.13.1) ==")
+## A divisa (15.13.1): onde não há outro quarteirão do bairro, a neve, a grama ou a areia
+## dele para no meio-fio, e a rua fica de asfalto inteira, sem a linha reta no meio dela.
+func _check_divisa(city: Node, builder: GDScript) -> void:
+	print("\n== a divisa (15.13.1) ==")
 	var curb := CityLayout.STREET_WIDTH / 2.0
+	var town: Array[Rect2] = city.get_node("CityMap").zone_rects("sobrevivencia")
+	var rects: Array[Rect2] = builder.covered_rects(town, true)
 	var receded := 0
 	var wrong := 0
 	for i in town.size():
 		var zone := town[i]
-		var rect := rects[i]
-		# Só os lados que não são mureta: aí a rua é do outro bairro, ou de ninguém.
-		if zone.position.x > -(half - CityLayout.STREET_WIDTH) and rect.position.x > zone.position.x + 0.01:
-			receded += 1
-			if not is_equal_approx(rect.position.x, zone.position.x + curb):
-				wrong += 1
+		var gaps: Array[float] = [rects[i].position.x - zone.position.x, rects[i].position.y - zone.position.y,
+				zone.end.x - rects[i].end.x, zone.end.y - rects[i].end.y]
+		var sides: Array[Vector2] = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]
+		for side in 4:
+			var is_alone := not _inside(zone.get_center() + sides[side] * CityLayout.BLOCK_PITCH, town)
+			receded += int(is_alone)
+			wrong += int(not is_equal_approx(gaps[side], curb if is_alone else 0.0))
 	_check("alguma zona recua ao meio-fio na divisa (%d lados)" % receded, receded > 0)
-	_check("o recuo é a meia rua, sem sobra (%d fora)" % wrong, wrong == 0)
+	_check("o recuo é a meia rua, só na divisa (%d fora)" % wrong, wrong == 0)
 	# Nenhuma zona perde o próprio quarteirão (o recuo só tira a rua).
 	var block_kept := true
 	for i in town.size():
 		block_kept = block_kept and rects[i].encloses(town[i].grow(-curb))
 	_check("o quarteirão de cada zona continua coberto", block_kept)
 	# Entre dois quarteirões do bairro a rua continua coberta inteira.
-	# Conta só a neve DENTRO das zonas (revisão da 19.9): a neve até a mureta e
-	# os cantos côncavos da 19.11 ficam fora delas e não entram na comparação.
 	# Os retângulos não se sobrepõem, e as zonas também não.
 	var covered_area := 0.0
 	for rect in rects:
@@ -223,14 +194,6 @@ func _check_divisa(town: Array[Rect2], rects: Array[Rect2], half: float, dashes:
 	for zone in town:
 		total += zone.get_area()
 	_check("a neve cobre menos que as zonas inteiras (as ruas da divisa saíram)", covered_area < total)
-	# A rua da divisa volta a ter faixas: alguma faixa fora da neve, dentro de uma zona do bairro.
-	var dashes_on_border := 0
-	for dash: Transform3D in dashes:
-		var point := Vector2(dash.origin.x, dash.origin.z)
-		if _inside(point, town) and not _inside(point, rects):
-			dashes_on_border += 1
-	_check("a rua da divisa tem faixas (%d)" % dashes_on_border, dashes_on_border > 0)
-
 
 ## Pinheiros e rochas (15.7): uma MultiMesh por família do bairro, nada nas
 ## calçadas, nas portas, nas passagens dos arcos nem nas estações; pinheiros a
@@ -239,7 +202,7 @@ func _check_divisa(town: Array[Rect2], rects: Array[Rect2], half: float, dashes:
 ## no pinheiro, o vértice mais longe na rocha), a cópia inteira fica fora da
 ## faixa da porta, a estação é a boca inteira e cada cilindro é conferido.
 ## A floresta da Aventura (19.7): o chão, os passos, o clima e o som de fundo.
-func _check_forest(city: Node, builder: GDScript, half: float) -> void:
+func _check_forest(city: Node, builder: GDScript) -> void:
 	print("\n== a floresta (19.7) ==")
 	var biome = builder.biome_of("aventura")
 	_check("a Aventura usa o bioma da floresta", biome != null and biome.id == "floresta")
@@ -252,10 +215,7 @@ func _check_forest(city: Node, builder: GDScript, half: float) -> void:
 			cover != null and cover.get_meta("footstep", "") == "grass")
 	var surfaces: Dictionary = load("res://player/player.gd").FOOTSTEP_SURFACES
 	_check("o jogador conhece os passos de grama", surfaces.has("grass") and surfaces["grass"].size() == 5)
-	var bounds := Rect2(-half, -half, half * 2.0, half * 2.0)
-	var town: Array[Rect2] = []
-	town.assign(city.get_node("CityMap").zone_rects("aventura").filter(func(r: Rect2) -> bool: return bounds.encloses(r)))
-	var rects: Array[Rect2] = builder.covered_rects(town, half, biome.cover_streets)
+	var rects: Array[Rect2] = builder.covered_rects(city.get_node("CityMap").zone_rects("aventura"), biome.cover_streets)
 	var player = city.get_node("Player")
 	var spot := rects[0].position + Vector2(1.5, 1.5)
 	player.global_position = Vector3(spot.x, 0.5, spot.y)
@@ -279,7 +239,7 @@ func _check_forest(city: Node, builder: GDScript, half: float) -> void:
 
 ## O deserto da Sobrevivência (19.8): o chão, os passos, o clima, o som de
 ## fundo, a névoa e as rochas sem árvores.
-func _check_desert(city: Node, builder: GDScript, half: float) -> void:
+func _check_desert(city: Node, builder: GDScript) -> void:
 	print("\n== o deserto (19.8) ==")
 	var biome = builder.biome_of("sobrevivencia")
 	_check("a Sobrevivência usa o bioma do deserto", biome != null and biome.id == "deserto")
@@ -290,10 +250,7 @@ func _check_desert(city: Node, builder: GDScript, half: float) -> void:
 	var cover: StaticBody3D = city.get_node_or_null("BiomeCover_sobrevivencia")
 	_check("o setor coberto da Sobrevivência tem a marca \"snow\" (passos da neve, sem som de areia)",
 			cover != null and cover.get_meta("footstep", "") == "snow")
-	var bounds := Rect2(-half, -half, half * 2.0, half * 2.0)
-	var town: Array[Rect2] = []
-	town.assign(city.get_node("CityMap").zone_rects("sobrevivencia").filter(func(r: Rect2) -> bool: return bounds.encloses(r)))
-	var rects: Array[Rect2] = builder.covered_rects(town, half, biome.cover_streets)
+	var rects: Array[Rect2] = builder.covered_rects(city.get_node("CityMap").zone_rects("sobrevivencia"), biome.cover_streets)
 	_check("o deserto cobre ao menos uma zona", not rects.is_empty())
 	if not rects.is_empty():
 		var player = city.get_node("Player")
@@ -340,11 +297,7 @@ func _check_scatter(city: Node, builder: GDScript, id: String) -> void:
 	if scatter == null:
 		return
 
-	# Só as zonas dentro da mureta (a da montanha, 15.9, não ganha os enfeites da cidade).
-	var bounds: Rect2 = city.get_node("CityMap").get_map_data()["bounds"]
-	var town: Array[Rect2] = []
-	town.assign(city.get_node("CityMap").zone_rects(id).filter(func(r: Rect2) -> bool: return bounds.encloses(r)))
-	var regions: Array[Rect2] = builder.scatter_regions(town)
+	var regions: Array[Rect2] = builder.scatter_regions(city.get_node("CityMap").zone_rects(id))
 	var keep_out: Array[Vector3] = builder.keep_out_points(city)
 	var stations: Array[Rect2] = builder.keep_out_areas(city)
 	var scatter_script: GDScript = load("res://worlds/city/biome/biome_scatter.gd")

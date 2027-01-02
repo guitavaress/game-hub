@@ -135,7 +135,7 @@ func _run() -> void:
 	# Fase 23.5: e sem as camadas que o mundo esconde de quem está em casa (as
 	# placas dos bairros). O ambiente e a exposição são os do mundo (a câmera
 	# fica sem os dela, como a do jogador em casa).
-	camera.cull_mask = player_camera.cull_mask & ~int(home.get("outside_hidden_layers"))
+	camera.cull_mask = player_camera.cull_mask
 	frame.add_child(camera)
 	camera.make_current()
 	# A gêmea na janela (a câmera "do jogador" para o espelho e o vidro).
@@ -161,7 +161,7 @@ func _run() -> void:
 			var spawn: Transform3D = home.call("get_spawn_transform")
 			var feet: Vector3 = eye - home.global_basis.y * (EYE_HEIGHT - home.to_local(spawn.origin).y)
 			player.call("teleport_to", Transform3D(spawn.basis, feet))
-			player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
+			player.call("set_indoors", true)
 			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(target, home.global_basis.y)
 			twin.global_transform = camera.global_transform
 			for i: int in SETTLE_FRAMES:

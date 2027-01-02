@@ -10,7 +10,6 @@ extends SceneTree
 ## castelo levam à estante, na página deles; nada é aberto nem pedido à Steam.
 
 const BALATRO := 2379780
-const PITCH := 38.0  # CityLayout.BLOCK_PITCH
 const CONFIG: String = "user://config.cfg"
 const RouteWalls: GDScript = preload("res://tests/route_walls.gd")
 const Pins := preload("res://tests/friend_pins.gd")
@@ -82,19 +81,17 @@ func _run() -> void:
 	var portal = city.get_node("Building_%d/GamePortal" % BALATRO)
 	var points: PackedVector3Array = guide.route_points(player.global_position, portal)
 	print("   rota: ", points)
-	var straight := true
-	for i in range(1, points.size() - 2):
-		var a := points[i]
-		var b := points[i + 1]
-		if absf(a.x - b.x) > 0.01 and absf(a.z - b.z) > 0.01:
-			straight = false
-	_check("trechos pelas ruas só em linha reta (norte-sul ou leste-oeste)", straight)
+	# Os caminhos da estrela (28.4): o meio de uma rua ou de um caminho do centro, os mesmos do mapa.
+	var streets: Array = get_first_node_in_group("world_map").get_map_data()["streets"]
 	var on_streets := true
-	for i in range(1, points.size() - 1):
-		var p := points[i]
-		if not (_on_street(p.x) or _on_street(p.z)):
-			on_streets = false
-	_check("pontos do meio no meio de uma rua", on_streets)
+	for i in range(1, points.size() - 2):
+		var p := Vector2(points[i].x, points[i].z)
+		on_streets = on_streets and (p.length() < CenterPlan.PLAZA_RADIUS or streets.any(func(street: Dictionary) -> bool:
+			for k: int in street["line"].size() - 1:
+				if Geometry2D.get_closest_point_to_segment(p, street["line"][k], street["line"][k + 1]).distance_to(p) < 0.2:
+					return true
+			return false))
+	_check("pontos do meio no meio de uma rua", on_streets and points.size() > 4)
 	var length: float = 0.0
 	for i in points.size() - 1:
 		length += points[i].distance_to(points[i + 1])
@@ -368,7 +365,7 @@ func _check_village(city: Node, player: Node3D, guide: Node) -> void:
 			if not points[0].is_equal_approx(from[start]) or not points[-1].is_equal_approx(to[goal].origin):
 				lost.append(label)
 			if from[start].z > plan.gate.place.origin.z:
-				if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING):
+				if not RouteWalls.crosses_gate_once(points, plan):
 					wrong_gate.append(label)
 				if goal == "castelo" and RouteWalls.share_on_path(points, plan) < 0.98:
 					off_path.append(label)
@@ -394,7 +391,7 @@ func _check_village(city: Node, player: Node3D, guide: Node) -> void:
 				town += 1
 			for hit: String in RouteWalls.hits(root.world_3d, points.slice(0, town + 1)):
 				walls.append("%s: %s" % [label, hit])
-			if not RouteWalls.crosses_gate_once(points, plan, village.GATE_OPENING):
+			if not RouteWalls.crosses_gate_once(points, plan):
 				wrong_gate.append(label)
 			if Vector2(points[-1].x - portal.global_position.x, points[-1].z - portal.global_position.z).length() > 0.01:
 				lost.append(label)
@@ -708,11 +705,6 @@ func _report(label: String, wrong: Array[String]) -> void:
 	for line: String in wrong.slice(0, 6):
 		print("   ", line)
 	_check("%s (erros: %d)" % [label, wrong.size()], wrong.is_empty())
-
-
-func _on_street(value: float) -> bool:
-	var k := value / PITCH - 0.5
-	return absf(k - roundf(k)) < 0.001
 
 
 func _press(action: String) -> void:

@@ -10,8 +10,8 @@ extends Node3D
 ## a foto dele longe), com a tinta do perfil; o tipo "impostor" (só a foto,
 ## TreeImpostor, como os pinheiros até a 19.2) continua valendo.
 ##
-## Onde pode: só nas "regiões", o miolo de neve de cada quarteirão e de cada
-## vaga, onde não passa calçada nem rua. Cada família fica a
+## Onde pode: só nas "regiões", o miolo de neve de cada quarteirão,
+## onde não passa calçada nem rua. Cada família fica a
 ## walkable_clearance metros da beira da região (a calçada), dos pontos
 ## "keep_out" (as portas, cada uma com o seu raio livre) e das áreas
 ## "keep_out_areas" (a boca de cada estação do metrô). As distâncias contam da
@@ -70,7 +70,9 @@ const TREE_SINK: float = 0.05
 ## Lado (m) das células em que as rochas de um terreno são repartidas: cada
 ## célula é uma MultiMesh, para a Godot cortar o que está fora da tela e
 ## escolher o detalhe (LOD) pela distância de cada célula.
-const GROUND_CELL: float = 32.0
+const GROUND_CELL: float = 64.0
+## Distância máxima (m) para desenhar rochas da encosta da montanha (fora da praça central).
+const GROUND_ROCK_RANGE: float = 220.0
 ## O BiomeBuilder (o material da rocha com neve), lido pelo caminho (_source).
 const BUILDER_PATH: String = "res://worlds/city/biome/biome_builder.gd"
 
@@ -91,7 +93,7 @@ func get_transforms(index: int) -> Array[Transform3D]:
 
 
 ## Monta as famílias do bioma que vão no bairro. "regions": o miolo de neve
-## dos quarteirões e vagas; "keep_out": pontos livres (x, z, raio);
+## dos quarteirões; "keep_out": pontos livres (x, z, raio);
 ## "keep_out_areas": retângulos livres (no chão).
 ## "amount" (15.14): quanto da densidade do perfil fica (GraphicsQuality.scatter_amount).
 func setup(category_id: String, biome: BiomeSpec, regions: Array[Rect2], keep_out: Array[Vector3],
@@ -474,4 +476,6 @@ func _add_ground_cells(index: int, source: Dictionary, transforms: Array[Transfo
 		if source["material"] != null:
 			instance.material_override = source["material"]
 		instance.extra_cull_margin = float(source["cull"]) * largest
+		instance.visibility_range_end = GROUND_ROCK_RANGE
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		family.add_child(instance)

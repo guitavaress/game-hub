@@ -113,6 +113,9 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var camera := get_viewport().get_camera_3d()
+	if camera != null and shown and _alpha == 1.0 and not covered \
+			and camera.global_position.distance_squared_to(global_position) > max_distance * max_distance:
+		return
 	covered = camera != null and _is_covered(camera)
 	var target := 0.0 if not shown else COVERED_ALPHA if covered else 1.0
 	if _alpha != target:

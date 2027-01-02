@@ -75,9 +75,9 @@ const LAMP_GLOW_NIGHT: float = 6.0
 const LIGHT_COLOR: Color = Color(1.0, 0.66, 0.34)
 const LIGHT_ENERGY: float = 3.0
 const LIGHT_RANGE: float = 8.0
-## Longe, a luz do lampião não se nota e é desligada aos poucos (m).
-const LIGHT_FADE_BEGIN: float = 70.0
-const LIGHT_FADE_LENGTH: float = 20.0
+## Longe, a luz do lampião não se nota e é desligada aos poucos (Corte 3 da 28.14: até 45 m).
+const LIGHT_FADE_BEGIN: float = 35.0
+const LIGHT_FADE_LENGTH: float = 10.0
 const LAMP_SCALE: float = 1.35
 
 ## A luz própria da capa e da placa: de dia, de noite e na casa apagada.
@@ -238,9 +238,9 @@ func _ready() -> void:
 	_build_collision()
 	_build_hearth()
 
-	for pane: MultiMeshInstance3D in _glass_batch.build(self, 0.0):
-		pane.material_override = _glass_material
-		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Todos os vidros desta casa viram uma única malha (em vez de 2–3 MultiMeshes por casa, Fase 28.14).
+	while _glass_batch.build_merged_next(self, 0.0, _glass_material, false, false):
+		pass
 	if own_batch:
 		batch.build(self, 0.0)
 	GameArt.art_ready.connect(_on_art_ready)
@@ -678,12 +678,13 @@ func _own(node: Node3D) -> void:
 	_resident_nodes.append(node)
 
 
-## Uma peça do morador. A miúda some de longe, como as do lote da vila.
+## Uma peça do morador. A miúda some de longe, como as do lote da vila, e não entra em sombras.
 func _own_mesh(mesh: Mesh, place: Transform3D, material: Material = null) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.transform = place
 	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var reach: Vector3 = mesh.get_aabb().size * place.basis.get_scale()
 	if reach[reach.max_axis_index()] < VillageKit.DETAIL_SIZE:
 		node.visibility_range_end = VillageKit.DETAIL_RANGE
@@ -775,6 +776,7 @@ func _add_name(place: Transform3D, space: Vector2) -> Label3D:
 		pixel *= 0.94
 	label.pixel_size = pixel
 	label.width = space.x / pixel
+	label.visibility_range_end = VillageKit.DETAIL_RANGE
 	_own(label)
 	_name_labels.append(label)
 	return label
@@ -861,6 +863,7 @@ func _build_smoke(top: Vector3) -> void:
 	_smoke.draw_pass_1 = quad
 	_smoke.material_override = material
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_smoke.visibility_range_end = 90.0
 	_smoke.visibility_aabb = AABB(Vector3(-3.0, -1.0, -3.0), Vector3(10.0, 13.0, 6.0))
 	_smoke.position = top
 	add_child(_smoke)

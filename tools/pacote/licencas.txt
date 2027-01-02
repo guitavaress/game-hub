@@ -9,6 +9,7 @@
 LICENSE                                                    game-hub.txt
 assets/brand/LICENSE.txt                                   game-hub-icone.txt
 assets/models/home/LICENSE                                 game-hub-modelos-casa.txt
+assets/models/center/LICENSE                               game-hub-modelos-centro.txt
 assets/models/avatar/LICENSE.txt                           game-hub-movimentos-avatar.txt
 assets/models/avatar/personagens/LICENSE.txt               game-hub-personagens.txt
 assets/models/avatar/montar/LICENSE.txt                    game-hub-pecas-avatar.txt
@@ -16,6 +17,7 @@ assets/avatar_montar/LICENSE.txt                           game-hub-miniaturas-a
 assets/ambientcg/LICENSE.txt                               ambientcg.txt
 assets/polyhaven/LICENSE.txt                               polyhaven.txt
 assets/quaternius/LICENSE.txt                              quaternius.txt
+assets/quaternius/animated_animals/LICENSE                 quaternius-animais.txt
 assets/quaternius/medieval_village/LICENSE                 quaternius-vila.txt
 assets/generated/LICENSE.txt                               sons-gerados.txt
 assets/fonts/barlow/OFL.txt                                fonte-barlow-ofl.txt

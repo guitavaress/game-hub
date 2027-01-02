@@ -110,6 +110,7 @@ func _run() -> void:
 	_check("a casa não tem ambiente próprio (23.5: usa o do mundo)", not home.has_method("get_environment")
 			and home.get_probe() != null and home.get_probe().interior)
 	_check_loft_objects(home)
+	_check_loft_corners(home, app)
 	_check_daylight(home, "o dia no loft (17.9.1)")
 	home.queue_free()
 	await process_frame
@@ -159,9 +160,9 @@ func _check_loft_objects(home: Node3D) -> void:
 	for kind in pieces:
 		counts[kind] = pieces[kind].size()
 	print("    peças: ", counts)
-	_check("sofá, mesinha, tapete, aparador, quadro e 4 plantas", counts.get("sofa", 0) == 1 and counts.get("mesinha", 0) == 1
+	_check("sofá, mesinha, tapete, aparador, quadro, 4 plantas e 3 arandelas", counts.get("sofa", 0) == 1 and counts.get("mesinha", 0) == 1
 			and counts.get("tapete", 0) == 1 and counts.get("aparador", 0) == 1 and counts.get("quadro", 0) == 1
-			and counts.get("planta", 0) == 4)
+			and counts.get("planta", 0) == 4 and counts.get("arandela", 0) == 3)
 	_check("a manta está no sofá", home.find_child("SofaThrow", true, false) != null
 			and (home.find_child("SofaThrow", true, false) as Node).get_meta("loft_piece", "") == "manta")
 	var leaves := home.find_children("PlantLeaves", "MeshInstance3D", true, false)
@@ -213,6 +214,111 @@ func _check_loft_objects(home: Node3D) -> void:
 				if bounds.intersects(zone):
 					blocking.append("%s em %s" % [piece.name, zone])
 	_check("nada tampa a passagem (%d zonas) %s" % [zones.size(), str(blocking)], zones.size() >= 6 and blocking.is_empty())
+
+
+## Fase 28.7: os 4 cantos do loft têm luz suave à noite com fonte visível (o abajur no
+## noroeste e 3 arandelas nos outros cantos), nenhuma luz nova faz sombra, sem reflexo
+## extra na janela e, na Leve, sem luz extra (trocando na hora e ao remontar).
+func _check_loft_corners(home: Node3D, app: Node) -> void:
+	print("== os quatro cantos do loft à noite (28.7) ==")
+	var night_before: float = home.get_night()
+	var old_quality: String = app.get_quality()
+	app.set_quality("alta")
+	home.set_night(1.0)
+
+	var sconces: Array[Node3D] = []
+	var corner_lights: Array[OmniLight3D] = []
+	for child: Node in home.get_children():
+		if child is Node3D and child.get_meta("loft_piece", "") == "arandela":
+			sconces.append(child as Node3D)
+			var cl: OmniLight3D = child.get_node_or_null("CornerLight")
+			if cl != null:
+				corner_lights.append(cl)
+	var corner_props_ok := sconces.size() == 3 and corner_lights.size() == 3
+	for l: OmniLight3D in corner_lights:
+		corner_props_ok = corner_props_ok and not l.shadow_enabled \
+				and l.light_cull_mask == home.light_layers() \
+				and float(l.get_meta(home.NIGHT_ENERGY_META, 1.0)) < 0.5
+	_check("3 arandelas com 3 CornerLight sem sombra e só na camada da sala", corner_props_ok)
+
+	# Cada um dos 4 cantos tem uma OmniLight3D quente acesa a < 1,0 m e uma cúpula visível junto dela.
+	var half := Vector2(home.ROOM_SIZE.x, home.ROOM_SIZE.z) / 2.0
+	var corners: Array[Vector2] = [
+		Vector2(-half.x, -half.y),
+		Vector2(half.x, -half.y),
+		Vector2(-half.x, half.y),
+		Vector2(half.x, half.y),
+	]
+	var all_omnis: Array = _lights(home).filter(func(l: Light3D) -> bool: return l is OmniLight3D)
+	var unshaded_shades: Array[MeshInstance3D] = []
+	for node: Node in home.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var mat := mi.material_override as StandardMaterial3D
+		if mat != null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and mi.is_visible_in_tree():
+			unshaded_shades.append(mi)
+	var lit_corners := 0
+	for corner: Vector2 in corners:
+		var corner_ok := false
+		for l: OmniLight3D in all_omnis:
+			if not l.visible or l.light_energy <= 0.1:
+				continue
+			if not (l.light_color.r > l.light_color.g and l.light_color.g > l.light_color.b):
+				continue
+			var pos3 := home.to_local(l.global_position)
+			var pos2 := Vector2(pos3.x, pos3.z)
+			var dist := pos2.distance_to(corner)
+			if dist < 1.0 and dist < l.omni_range * 0.35:
+				var has_source := false
+				for s: MeshInstance3D in unshaded_shades:
+					var sp := home.to_local(s.global_position)
+					if Vector2(sp.x, sp.z).distance_to(pos2) < 0.25:
+						has_source = true
+						break
+				if has_source:
+					corner_ok = true
+					break
+		if corner_ok:
+			lit_corners += 1
+	_check("os 4 cantos do loft estão iluminados à noite com fonte visível (%d de 4)" % lit_corners,
+			lit_corners == 4)
+
+	# Não estoura o reflexo da janela: nenhuma CornerLight entra em reflection_lights.
+	var glass_mat: ShaderMaterial = home.get_glass_material()
+	var reflected: PackedVector4Array = glass_mat.get_shader_parameter("reflection_lights")
+	var window_glass: Node3D = home.get_node("WindowView")
+	var leaked_to_window := false
+	for cl: OmniLight3D in corner_lights:
+		var in_glass := window_glass.to_local(cl.global_position)
+		for item: Vector4 in reflected:
+			if item.w > 0.5 and Vector3(item.x, item.y, item.z).distance_to(in_glass) < 0.2:
+				leaked_to_window = true
+	_check("as luzes novas dos cantos não entram nos reflexos do vidro", not leaked_to_window)
+
+	# Troca ao vivo para Leve e remontagem já na Leve: sem luz extra, só o brilho da cúpula.
+	app.set_quality("leve")
+	var shades_visible := true
+	for s: Node3D in sconces:
+		var sh: Node3D = s.get_node_or_null("SconceShade")
+		shades_visible = shades_visible and sh != null and sh.is_visible_in_tree()
+	_check("na Leve as 3 luzes novas apagam na hora e as cúpulas continuam visíveis",
+			corner_lights.all(func(l: OmniLight3D) -> bool: return not l.visible) and shades_visible)
+	home._apply_choices()
+	var rebuilt_lights: Array[OmniLight3D] = []
+	for child: Node in home.get_children():
+		if child is Node3D and child.get_meta("loft_piece", "") == "arandela":
+			var cl: OmniLight3D = child.get_node_or_null("CornerLight")
+			if cl != null:
+				rebuilt_lights.append(cl)
+	_check("remontando a casca já na Leve, as 3 luzes nascem desligadas",
+			rebuilt_lights.size() == 3 and rebuilt_lights.all(func(l: OmniLight3D) -> bool: return not l.visible))
+	app.set_quality("media")
+	_check("na Média as 3 luzes dos cantos acendem na hora, sem sombra",
+			rebuilt_lights.all(func(l: OmniLight3D) -> bool: return l.visible and not l.shadow_enabled))
+	app.set_quality("alta")
+	_check("voltando à Alta continuam acesas e sem sombra",
+			rebuilt_lights.all(func(l: OmniLight3D) -> bool: return l.visible and not l.shadow_enabled))
+	app.set_quality(old_quality)
+	home.set_night(night_before)
 
 
 ## A área no chão (x, z, nas coordenadas da casa) que um objeto ocupa.

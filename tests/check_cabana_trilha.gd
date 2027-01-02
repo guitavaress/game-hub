@@ -251,9 +251,9 @@ func _check_clear(city: Node3D) -> void:
 			if _rect_distance(footprint, _local(home, Vector3(p.x, 0.0, p.y))) < CABIN_GAP:
 				stops_near += 1
 	_check("as paradas da trilha longe da cabana (%d pontos perto)" % stops_near, stops_near == 0)
-	# A janela: a parede dela fica longe da linha da mureta (a grade fica baixa
-	# na vista), e olha a praça.
-	var half: float = city._map.get_map_data()["bounds"].size.x / 2.0
+	# A janela: a parede dela fica longe da mureta do fundo da vila, onde a montanha
+	# começa (a grade fica baixa na vista), e olha a praça.
+	var half: float = field.half
 	var nearest := INF
 	for x: float in [_home_script.WINDOW_LEFT, _home_script.WINDOW_RIGHT]:
 		var p: Vector3 = home.to_global(Vector3(x, 0.0, -_home_script.ROOM_SIZE.z / 2.0 - _home_script.WALL_THICKNESS))
@@ -540,7 +540,8 @@ func _check_theme(city: Node3D, app: Node) -> void:
 	await _physics(3)
 	var room: GPUParticlesCollisionBox3D = home.get_rain_roof()
 	var room_top := room.position.y + room.size.y / 2.0
-	_check("com o loft, a cabana sai", city.get_home_cabin() == null and city.get_home_tower() != null)
+	_check("com o loft, a cabana sai", city.get_home_cabin() == null and city.get_home_tower() != null
+			and city.get_home_tower().is_home_here())
 	_check("o portão da trilha fecha", not terrain.get_dressing().is_side_gate_open())
 	_check("e a caixa da chuva da sala volta ao padrão (%.2f m)" % room_top,
 			room_top > _home_script.ROOM_SIZE.y + _home_script.WALL_THICKNESS + 0.5)
@@ -563,7 +564,8 @@ func _check_theme(city: Node3D, app: Node) -> void:
 		await _physics(3)
 	var on_trail: Vector3 = terrain.trail_frame_point(Vector2(0.0, 5.0))
 	_check("quem está na trilha não está no quintal", not city.get_home_cabin().holds_yard(on_trail))
-	_check("com a cabana, ela volta", city.get_home_cabin() != null and city.get_home_tower() == null)
+	_check("com a cabana, ela volta e a torre fica fechada", city.get_home_cabin() != null
+			and city.get_home_tower() != null and not city.get_home_tower().is_home_here())
 	_check_settled(city, "de volta")
 
 

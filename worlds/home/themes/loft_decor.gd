@@ -122,6 +122,15 @@ const PENDANT_CAMERA_HEIGHT: float = 0.36
 const FLOOR_LAMP_SHADE: Color = Color(1.5, 0.95, 0.5)
 const FLOOR_LAMP_ENERGY: float = 2.4
 const FLOOR_LAMP_RANGE: float = 5.0
+## As três arandelas dos cantos sem abajur (Fase 28.7: nordeste, sudoeste e
+## sudeste; o noroeste já tem o abajur de pé). A força fica abaixo de 0,5 para
+## não entrar nos reflexos da janela nem lavar o meio-tom frio da sala; sem
+## sombra, e na qualidade Leve fica só o brilho da cúpula (sem luz extra).
+const CORNER_SCONCE_Y: float = 1.95
+const CORNER_SCONCE_FROM_END: float = 0.45
+const CORNER_LAMP_ENERGY: float = 0.45
+const CORNER_LAMP_RANGE: float = 3.4
+const CORNER_LAMP_ATTENUATION: float = 0.65
 
 
 func build() -> void:
@@ -140,6 +149,7 @@ func build() -> void:
 	_add_picture(Vector3(SOFA_SPOT.x, PICTURE_Y, inner_z))
 	_add_sideboard(Vector3(Home.WINDOW_CENTER_X, 0.0, inner_z + SIDEBOARD_SIZE.z / 2.0 + 0.02))
 	_add_plants()
+	_add_corner_sconces()
 	_dress_bed()
 
 
@@ -632,6 +642,73 @@ func _add_floor_lamp(at: Vector3) -> void:
 	light.shadow_blur = 1.5
 	light.position = at + Vector3(0.0, 1.5, 0.0)
 	add_node(light)
+
+
+## Arandelas quentes nas paredes oeste e leste, junto aos três cantos que não
+## têm o abajur de pé (nordeste, sudoeste e sudeste). Ficam fora do alcance dos
+## móveis nas três disposições e das zonas de passagem.
+func _add_corner_sconces() -> void:
+	var z_end := Home.ROOM_SIZE.z / 2.0 - CORNER_SCONCE_FROM_END
+	var spots: Array[Array] = [
+		["CornerSconceNE", 1.0, -z_end],
+		["CornerSconceSW", -1.0, z_end],
+		["CornerSconceSE", 1.0, z_end],
+	]
+	var steel := HomeMaterials.metal(STEEL_COLOR)
+	var brass := HomeMaterials.metal(BRASS_COLOR, 0.3)
+	var cloth := StandardMaterial3D.new()
+	cloth.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cloth.albedo_color = FLOOR_LAMP_SHADE * 0.85
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for spec: Array in spots:
+		var side: float = spec[1]
+		var wall_x := side * (Home.ROOM_SIZE.x / 2.0)
+		var sconce := _piece(spec[0], "arandela", Vector3(wall_x, CORNER_SCONCE_Y, float(spec[2])))
+		var metal_batch := HomeShapes.Batch.new()
+		metal_batch.add_box(Vector3(0.012, 0.24, 0.07), _at(-side * 0.006, 0.0, 0.0), Color.WHITE)
+		metal_batch.add_box(Vector3(0.045, 0.018, 0.018), _at(-side * 0.032, 0.0, 0.0), Color.WHITE)
+		var bracket := _mesh(sconce, "SconceBracket", metal_batch.commit(), steel)
+		bracket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		var rings := HomeShapes.Batch.new()
+		var ring_mesh := CylinderMesh.new()
+		ring_mesh.top_radius = 0.034
+		ring_mesh.bottom_radius = 0.034
+		ring_mesh.height = 0.012
+		ring_mesh.radial_segments = 16
+		for ring_y: float in [-0.085, 0.085]:
+			rings.add_mesh(ring_mesh, _at(-side * 0.055, ring_y, 0.0), Color.WHITE)
+		var trim := _mesh(sconce, "SconceTrim", rings.commit(), brass)
+		trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		var shade_mesh := CylinderMesh.new()
+		shade_mesh.top_radius = 0.032
+		shade_mesh.bottom_radius = 0.032
+		shade_mesh.height = 0.16
+		shade_mesh.radial_segments = 16
+		shade_mesh.cap_top = false
+		shade_mesh.cap_bottom = false
+		var shade := _mesh(sconce, "SconceShade", shade_mesh, cloth, _at(-side * 0.055, 0.0, 0.0))
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		var light := OmniLight3D.new()
+		light.name = "CornerLight"
+		light.light_color = profile.lamp_color
+		light.light_energy = CORNER_LAMP_ENERGY
+		light.omni_range = CORNER_LAMP_RANGE
+		light.omni_attenuation = CORNER_LAMP_ATTENUATION
+		light.shadow_enabled = false
+		light.light_cull_mask = Home.light_layers()
+		light.position = Vector3(-side * 0.14, 0.0, 0.0)
+		light.visible = AppConfig.get_quality() != "leve"
+		sconce.add_child(light)
+		var sync_quality := func(section: String, key: String) -> void:
+			if section == "video" and key == "quality" and is_instance_valid(light):
+				light.visible = AppConfig.get_quality() != "leve"
+		AppConfig.settings_changed.connect(sync_quality)
+		light.tree_exited.connect(func() -> void:
+			if AppConfig.settings_changed.is_connected(sync_quality):
+				AppConfig.settings_changed.disconnect(sync_quality), CONNECT_ONE_SHOT)
 
 
 ## A folhagem que passaria da parede (ou do vidro) é achatada só nesse eixo, a

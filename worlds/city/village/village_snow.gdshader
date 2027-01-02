@@ -11,6 +11,11 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float roughness = 0.9;
 // Quantas vezes a textura repete em cada volta do UV da peça.
 uniform float uv_scale = 1.0;
+// A textura que não é quadrada (28.2, o centro): quanto ela repete a mais em cada lado.
+uniform vec2 uv_shape = vec2(1.0);
+// 1 = a cor do vértice é o tom de cada pedra e os cantos escuros (as peças do Blender, no
+// CenterKit). 0 = ela só diz onde a neve não pousa (o kit da vila).
+uniform float vertex_tone = 0.0;
 // O claro e escuro do entalhe da peça (em cinza, no UV original) e quanto dele fica.
 uniform sampler2D shade_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float shade_amount = 0.0;
@@ -30,6 +35,8 @@ uniform float bounce = 0.0;
 
 // Uma face mais em pé que isto (ou virada para baixo) não segura neve nenhuma.
 const float STEEPEST = 0.12;
+// O Blender grava a cor do vértice dividida por isto (TrailModels.VERTEX_GAIN).
+const float VERTEX_GAIN = 1.6;
 // O cinza do meio do entalhe: o que é mais claro que ele clareia, o resto escurece.
 const float SHADE_MIDDLE = 0.36;
 // A que altura (m) a luz devolvida pela neve já caiu à metade, mais ou menos.
@@ -62,15 +69,18 @@ float noise(vec3 p) {
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	// O tom da casa vem na cópia da MultiMesh (VillageKit.Batch).
-	instance_tint = mix(vec3(1.0), INSTANCE_CUSTOM.rgb, house_tint);
-	open_sky = INSTANCE_CUSTOM.a;
+	// O tom da casa vem na cópia da MultiMesh (INSTANCE_CUSTOM) ou gravado nos vértices do lote
+	// mesclado por material (CUSTOM0, Fase 28.14). O alfa do vértice é 1 no kit da vila; nas peças
+	// do Blender ele diz que parte o tom pinta (a listra da lona, a pétala).
+	vec4 copy_tone = dot(INSTANCE_CUSTOM, INSTANCE_CUSTOM) > 0.0001 ? INSTANCE_CUSTOM : CUSTOM0;
+	instance_tint = mix(vec3(1.0), copy_tone.rgb, house_tint * COLOR.a);
+	open_sky = copy_tone.a;
 }
 
 void fragment() {
 	vec3 normal = normalize(world_normal);
-	vec2 uv = UV * uv_scale;
-	vec3 color = texture(albedo_map, uv).rgb * tint * instance_tint;
+	vec2 uv = UV * uv_scale * uv_shape;
+	vec3 color = texture(albedo_map, uv).rgb * tint * instance_tint * mix(vec3(1.0), COLOR.rgb * VERTEX_GAIN, vertex_tone);
 	color *= mix(1.0, clamp(texture(shade_map, UV).r / SHADE_MIDDLE, 0.35, 1.5), shade_amount);
 
 	// A normal suavizada mente nas quinas: embaixo do beiral, a ponta da telha

@@ -248,8 +248,6 @@ func _check_opening(city: Node, level: String) -> void:
 		_check("o ponto fica no meio do vidro", point.global_position.distance_to(glass_center) < 0.05)
 		_check("o ponto olha para fora, para onde a janela olha",
 				(-point.global_basis.z).dot(-home.global_basis.z) > 0.999)
-		_check("o ponto esconde as placas dos bairros (o mundo pediu)",
-				point.hidden_layers == DistrictSign.RENDER_LAYER_MASK and home.outside_hidden_layers == DistrictSign.RENDER_LAYER_MASK)
 	# A entrada: no meio dela o vidro ainda não abriu de todo; no fim, sim.
 	await create_timer(home.GLASS_FADE_SECONDS * 0.4).timeout
 	var halfway: float = home.get_glass_mix()
@@ -288,8 +286,8 @@ func _check_glass(city: Node, level: String) -> void:
 	_check("%s: a foto é tirada do meio do vidro, virada para fora" % level, camera != null
 			and camera.global_position.distance_to(glass_center) < 0.05
 			and (-camera.global_basis.z).dot(-home.global_basis.z) > 0.999)
-	_check("%s: a foto não vê a casa, o corpo do jogador nem as placas" % level, camera != null
-			and camera.cull_mask & (home.INTERIOR_LAYER_MASK | AvatarBody.player_layers() | DistrictSign.RENDER_LAYER_MASK) == 0
+	_check("%s: a foto não vê a casa nem o corpo do jogador" % level, camera != null
+			and camera.cull_mask & (home.INTERIOR_LAYER_MASK | AvatarBody.player_layers()) == 0
 			and camera.cull_mask & 1 != 0)
 	for i in 20:
 		if view.is_settled():
@@ -346,7 +344,6 @@ func _check_inside(city: Node, level: String) -> void:
 	_check("%s: o automático %s (como na rua)" % [level, "ligado" if level != "leve" else "desligado"],
 			attributes.auto_exposure_enabled == (level != "leve"))
 	_check("%s: em casa, o mesmo alcance da rua (%.0f m)" % [level, camera.far], camera.far == far_outside)
-	_check("%s: em casa, a câmera não vê as placas dos bairros" % level, camera.cull_mask & DistrictSign.RENDER_LAYER_MASK == 0)
 	_check("%s: em casa, o viewport usa a oclusão" % level, camera.get_viewport().use_occlusion_culling)
 	_check("%s: entrar não mudou nenhuma chave do Environment %s" % [level, _changed(switches_before, environment)],
 			_changed(switches_before, environment).is_empty())
@@ -356,7 +353,6 @@ func _check_inside(city: Node, level: String) -> void:
 	player.teleport_to(outside)
 	await _until(func() -> bool: return not player.is_indoors())
 	_check("%s: saiu de casa" % level, not player.is_indoors())
-	_check("%s: na rua, a câmera volta a ver as placas" % level, camera.cull_mask & DistrictSign.RENDER_LAYER_MASK != 0)
 	_check("%s: na rua, o viewport deixa a oclusão" % level, not camera.get_viewport().use_occlusion_culling)
 	_check("%s: sair não mudou nenhuma chave do Environment %s" % [level, _changed(switches_before, environment)],
 			_changed(switches_before, environment).is_empty() and _changed(attribute_switches, attributes).is_empty())

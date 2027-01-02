@@ -42,6 +42,7 @@ var _talker: Player
 var _crowd: FriendCrowd
 var _sheet: FriendSheet
 var _friend_spot: Vector3
+var _friend_home: Vector3
 var _talker_spot: Vector3
 var _renew_in: float = 0.0
 var _released: bool = false
@@ -64,6 +65,7 @@ static func open(player: Player, npc: FriendNpc) -> void:
 
 func _ready() -> void:
 	_friend_spot = _crowd.where_is(_friend_id)
+	_friend_home = _crowd.home_of(_friend_id)
 	_talker_spot = _talker.global_position
 	resolution = PIXELS
 	_place()
@@ -154,6 +156,7 @@ func _may_stay() -> bool:
 	return is_instance_valid(_crowd) and is_instance_valid(_friend) and is_instance_valid(_talker) \
 			and _crowd.body_of(_friend_id) == _friend and _friend.is_shown() \
 			and _crowd.where_is(_friend_id).distance_to(_friend_spot) < STRAYED \
+			and not _crowd.wants_to_leave(_friend_id, _friend_home) \
 			and _talker.global_position.distance_to(_talker_spot) < STRAYED
 
 
@@ -229,12 +232,24 @@ func _place() -> void:
 				clampf(-tan(camera.global_rotation.x) / pixel, -most.y, most.y)))
 	if _covers(spots[0], friend, depth, pixel) > _covers(spots[1], friend, depth, pixel) + 1.0:
 		spots.reverse()
+	var fallback := Transform3D.IDENTITY
+	var fallback_size := Vector2.ZERO
 	for distance: float in DISTANCES:
 		for spot: Vector2 in spots:
 			screen_size = Vector2(PIXELS) * pixel * distance
 			global_transform = _facing(camera.global_transform, Vector3(spot.x * pixel, spot.y * pixel, -1.0) * distance)
-			if _is_free(camera.global_position, distance * ROOM):
+			if not _is_free(camera.global_position, distance * ROOM):
+				continue
+			# Olhando muito para baixo (amigo sentado de perto, na 3ª pessoa), aproxima o painel
+			# para mantê-lo perto da altura dos olhos sem sair da janela.
+			if absf(global_position.y - camera.global_position.y) <= 0.5:
 				return
+			if fallback_size == Vector2.ZERO:
+				fallback = global_transform
+				fallback_size = screen_size
+	if fallback_size != Vector2.ZERO:
+		screen_size = fallback_size
+		global_transform = fallback
 
 
 ## Quantos pixels do amigo o painel cobriria neste ponto da janela.

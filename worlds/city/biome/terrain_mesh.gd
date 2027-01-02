@@ -8,7 +8,7 @@ extends RefCounted
 ## trilha (cobertura 0 nos quatro cantos) são descartados.
 ##
 ## Cada vértice leva, na cor (COLOR, lida pelo terrain.gdshader):
-##   r = quanto é trilha ou mirante; g = quanto escurece no pé da montanha.
+##   r = quanto é trilha ou mirante.
 ##
 ## O tamanho do quadrado da grade vem da qualidade gráfica (4 m na Leve,
 ## 3 m na Média, 2 m na Alta). A montagem é de um pedaço por quadro.
@@ -51,7 +51,7 @@ static func build_chunk(field: Heightfield, coord: Vector2i, cell_meters: float,
 	# Amostras com uma volta a mais em cada lado: a normal de um vértice da
 	# beirada usa o vizinho do pedaço ao lado (assim a luz não marca a emenda).
 	var side := cells + 3
-	var samples: Array[Vector4] = []
+	var samples: Array[Vector3] = []
 	samples.resize(side * side)
 	for j in side:
 		for i in side:
@@ -69,7 +69,7 @@ static func build_chunk(field: Heightfield, coord: Vector2i, cell_meters: float,
 			var corners := [Vector2i(qx, qz), Vector2i(qx + 1, qz), Vector2i(qx, qz + 1), Vector2i(qx + 1, qz + 1)]
 			var covered := false
 			for corner: Vector2i in corners:
-				if samples[(corner.y + 1) * side + corner.x + 1].w > 0.0:
+				if samples[(corner.y + 1) * side + corner.x + 1].z > 0.0:
 					covered = true
 					break
 			if not covered:
@@ -87,7 +87,7 @@ static func build_chunk(field: Heightfield, coord: Vector2i, cell_meters: float,
 					var north := samples[corner.y * side + corner.x + 1].x
 					var south := samples[(corner.y + 2) * side + corner.x + 1].x
 					normals.append(Vector3(west - east, 2.0 * cell_meters, north - south).normalized())
-					colors.append(Color(s.y, s.z, 0.0, 1.0))
+					colors.append(Color(s.y, 0.0, 0.0, 1.0))
 				ids.append(vertex_of[slot])
 			# Dois triângulos no sentido horário visto de cima (a frente na Godot).
 			indices.append_array([ids[0], ids[1], ids[3], ids[0], ids[3], ids[2]])

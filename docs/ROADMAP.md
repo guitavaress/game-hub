@@ -64,7 +64,7 @@ O segundo é o mais importante: se você não usa todo dia, ainda não é hora d
 | De | Para | Passa quando |
 |---|---|---|
 | A Fase 25 (feita) | A vila do RPG (feita) | feito em 2026-12-27 |
-| A vila do RPG (feita) | O mundo no nível da vila (Fases 27 a 32) | **em andamento:** a 27 está feita (2026-12-28). Os seus 4 de 7 dias abrindo jogos pela vila correm junto |
+| A vila do RPG (feita) | O mundo no nível da vila (Fases 27 a 32) | **em andamento:** a 27 está feita (2026-12-28) e a 28 está concluída na branch `fase-28-neon` (2027-01-02, aguardando revisão para merge na `main`). Os seus 4 de 7 dias abrindo jogos pela vila correm junto |
 | **O mundo no nível da vila** | As pessoas de verdade | os quatro sinais de [Pronto para chamar as pessoas](#pronto-para-chamar-as-pessoas) |
 | **As pessoas de verdade** (a visita pela internet) | [Horizonte](#horizonte-sem-compromisso) | duas pessoas, cada uma na sua casa, passam meia hora juntas e querem voltar |
 
@@ -74,7 +74,7 @@ O segundo é o mais importante: se você não usa todo dia, ainda não é hora d
 |---|---|---|
 | **V1** Cidade e categorias | A biblioteca vira uma cidade com bairros | ✅ fases 1–6 |
 | **V2** Mundo pessoal | Casa, avatar e amigos | ✅ fases 9 e 13 |
-| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc--feita-na-fase-19), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo--feita-na-fase-26)); a seguir, o [centro](#14-o-centro) e mais quatro lugares |
+| **V3** Mundo dinâmico | O que você joga molda o lugar | 🟡 primeiro bioma na Fase 15; floresta, deserto, clima e bairros que crescem com as horas na Fase 19 ([biomas baratos](#3-biomas-baratos-poc--feita-na-fase-19), feita); a vila do RPG, com a conta inteira, na Fase 26 ([o mundo novo](#13-o-mundo-novo--feita-na-fase-26)); o [centro](#14-o-centro) concluído na branch `fase-28-neon` (Fase 28); a seguir, mais quatro lugares |
 | **V4** Amigos | Encontrar e visitar os amigos | 🟡 [Visitar amigos](#4-visitar-amigos--feita-na-fase-21-na-mesma-rede) na mesma rede, com voz, feita na Fase 21; os [amigos vivos](#6-amigos-vivos), passeando pela vila e pela praça, na Fase 27. [Pela internet](#9-visitar-amigos-pela-internet) fica por último |
 | **V5** Desktop | O hub como ambiente de desktop | ⏸️ mesa com três monitores na Fase 14 (só Linux); [parado](#parados) |
 | **V6** Plataforma | Mundos criados pela comunidade, loja | ⏸️ [parado](#parados) |
@@ -91,8 +91,8 @@ Nesta ordem, até alguém decidir mudar. **O número é dado quando a fase come�
 
 **A ordem de agora** (2026-12-27). A lista abaixo segue o número de cada item, e não a ordem:
 1. o [item 6](#6-amigos-vivos), os amigos vivos: a [Fase 27](plans/fase-27.md), **feita em 2026-12-28**;
-2. o [item 14](#14-o-centro), o centro: Fase 28. **É a próxima**;
-3. o [item 15](#15-galpões-e-telões), os galpões e telões: Fase 29;
+2. o [item 14](#14-o-centro), o centro: a [Fase 28](plans/fase-28.md), **concluída na branch `fase-28-neon` em 2027-01-02** (aguardando revisão para merge na `main`);
+3. o [item 15](#15-galpões-e-telões), os galpões e telões: **é a próxima**, Fase 29;
 4. o [item 16](#16-sobrados-coloridos), os sobrados coloridos: Fase 30;
 5. o [item 17](#17-a-cidade-tomada-pela-mata), a cidade tomada pela mata: Fase 31;
 6. o [item 18](#18-torres-de-vidro), as torres de vidro: Fase 32;
@@ -400,26 +400,30 @@ O que a fase tem de resolver (o plano decide):
 
 **Falta só o que é do dono:** uma noite jogando pela vila e, depois, jogos abertos por ela em 4 de 7 dias.
 
-### 14. O centro
-**Será a Fase 28.** O tamanho é grande: muda a planta do mundo. Depende do [item 6](#6-amigos-vivos), que diz do que os amigos precisam para andar e sentar.
+### 14. O centro — concluída na Fase 28 (branch `fase-28-neon`)
+**Concluída na branch `fase-28-neon` em 2027-01-02** (aguardando revisão do dono para merge na `main` e Release 0.28.0). É a [Fase 28](plans/fase-28.md), com o [spec](plans/fase-28-spec.md). Todas as 15 subetapas foram entregues e validadas: centro de pedra e tijolo com fonte baixa, cinco pontas em estrela com arcos temáticos, campo/colinas/mata no lugar do vazio, torre do relógio permanente (loft ou cabana), metrô de pedra e luz quente nos bairros antigos, 12 amigos em volta da fonte, pombos, cachorro Shiba Inu, dois robozinhos (folhas e milho), sons do centro e acabamento completo (toldos, mesas de café, floreiras, hera e proteção de chuva nas arcadas). Medida final em Alta 1440p (17 amigos, sem vsync): **170,6–256,2 FPS às 13h** e **147,7–237,9 FPS às 22h** nos 23 pontos (`MEDIDA_CENTRO 225,4 / 207,6 FPS`, `MEDIDA_VILA 180,8 / 152,2 FPS`, 0 quadros > 50 ms na montagem). Bateria completa (`184/184`), `--matriz` (22 testes × 8 combinações) e `provar_troca_de_casa.sh` verdes (`TUDO OK` / `PROVA OK`). Vídeo de 30 s em `C:\Projetos\game-hub-referencias\fase-28-neon\28.15\centro-30s.mp4`. **Falta só o que é do dono:** o teste manual (incluindo ouvir os 6 `.wav` em `...\fase-28\28.12\ouvir\`), uma noite jogando a partir do centro e autorizar o merge na `main`.
+
+**Plano original (2026-12-29):** o tamanho é grande: muda a planta do mundo. Depende do [item 6](#6-amigos-vivos), que diz do que os amigos precisam para andar e sentar.
 
 **Objetivo:** a primeira coisa que se vê passa na régua da vila: a praça vira um centro pequeno e fechado, de onde sai um caminho para cada lugar.
 
 **O que você vai ver:**
 - **uma praça aconchegante:** fachadas baixas em volta, fonte, bancos, árvores e lampiões, sem asfalto e sem letreiro no céu;
-- **cinco saídas, como as pontas de uma estrela:** a vila ao norte e as outras quatro com a direção já reservada;
+- **cinco pontas, como uma estrela:** a vila ao norte e, no sentido do relógio, a mata, os galpões, as torres e os sobrados. Cada saída tem um arco com o material do lugar;
 - **os amigos** em volta da fonte, sentados e conversando;
-- **bichos** e robozinhos;
-- **a sua casa:** a torre do loft faz parte das fachadas, e os cantos do loft ficam menos escuros à noite.
+- **bichos** e robozinhos: um bando de pombos, um cachorro, um robozinho que varre e outro que joga milho;
+- **a sua casa:** a torre do loft vira a torre do relógio, de pedra, de frente para o castelo, e os cantos do loft ficam menos escuros à noite.
 
-**Decidido pelo dono em 2026-12-27:** o centro é refeito, e o metrô continua como atalho. Os bairros antigos ficam entre as pontas até a vez deles.
+**Decidido pelo dono em 2026-12-27:** o centro é refeito, e o metrô continua como atalho.
 
-**O que a fase tem de resolver (o plano decide):**
-- **a planta em estrela:** hoje só o norte tem lugar reservado. O mapa, o minimapa, a rota, a busca, o metrô e a volta do jogo na mesma porta precisam conhecer as cinco direções;
-- **o vazio em volta:** de cima e das pontas, não se vê mais o quadrado cinza;
-- **os bichos:** pedem modelos novos. O nome, a origem, o tamanho e a licença vêm no plano, para o seu sim.
+**Decidido pelo dono em 2026-12-29:** cada bairro antigo espera **na ponta do lugar que vai trocá-lo** (antes, ficariam entre as pontas). As pontas não mudam mais de posição. As outras escolhas estão no [plano](plans/fase-28.md#decisões-tomadas-durante-a-fase).
 
-**Pronto quando:** com só 10 jogos instalados, o centro parece completo de dia e de noite; dele se vê o caminho da vila; um lugar novo entra na sua ponta sem mudar os outros de posição; e a meta de desempenho vale.
+**O que a fase resolve:**
+- **a planta em estrela:** hoje só o norte tem lugar reservado. O mapa, o minimapa, a rota, a busca, o metrô e a volta do jogo na mesma porta passam a conhecer as cinco direções;
+- **o vazio em volta:** o quadrado cinza vira campo, colinas e mata;
+- **os bichos:** o pombo é feito no Blender, e o cachorro é um modelo CC0, já aprovado pelo dono.
+
+**Pronto quando:** com só 10 jogos instalados, o centro parece completo de dia e de noite; dele se vê o caminho da vila; um lugar novo entra na sua ponta sem mudar os outros de posição; e a meta de desempenho vale. A lista inteira está no [plano](plans/fase-28.md#pronto-quando).
 
 ### 15. Galpões e telões
 **Será a Fase 29.** O tamanho é grande: é o maior lugar, e dele sai o molde dos seguintes. Depende do [item 14](#14-o-centro), que reserva a direção.
@@ -517,6 +521,8 @@ Nada aqui anda sem uma decisão nova sua.
 | 20 Primeira e terceira pessoa | O seu corpo no mundo: olhando para baixo você vê o avatar andando, com sombra; V (ou R3) passa à terceira pessoa, com a câmera atrás do ombro que não atravessa parede, árvore nem teto; o espelho mostra o seu corpo; telas, luneta, provador, portas e viagem funcionam nas duas visões | [fase-20](plans/fase-20.md) |
 | 21 Visitar amigos | Abrir a casa para um amigo na mesma rede (endereço e código): cada um vê o avatar do outro na sala e no espelho, até 4 pessoas; voz por proximidade (TwoVoIP), com o microfone fechado por padrão e um aviso na tela; o menu do Esc em lista | [fase-21](plans/fase-21.md) |
 | 22 Luz de cinema | Na Alta e na Média, a cidade ganha luz de filme: halo largo nos néons e postes a partir do pôr do sol, exposição automática (a neve não estoura de dia), um LUT de cor gerado por código (`tools/gerar_lut.gd`) e vinheta, grão e franja leves, desligáveis em "Efeito de câmera"; a Leve e a casa ficam iguais; custa cerca de 2% de FPS na Alta | [fase-22](plans/fase-22.md) |
+| 23–27 | Casa na cidade com janela transparente e cama (23), corpo com peso, IK e gestos (24), provador com personagens, editor e VRM (25), vila do RPG na neve com conta inteira e instalação (26), amigos vivos passeando com ficha, mapa e robozinhos (27) | [fase-23](plans/fase-23.md) a [fase-27](plans/fase-27.md) |
+| 28 O centro | Centro pequeno de pedra e tijolo com fonte baixa, cinco arcos em estrela, campo/colinas/mata sem vazio, torre do relógio permanente, metrô de pedra, 12 amigos, pombos, cachorro Shiba Inu, dois robozinhos, sons da praça, acabamento de café/toldos/hera e 147–256 FPS em Alta 1440p (concluída na branch `fase-28-neon`, aguardando merge na `main`) | [fase-28](plans/fase-28.md) |
 | Ambiente (2026-12-13) | Para os agentes, não para o hub: o git recusa o commit errado (e-mail, `config.cfg`, chave, SteamID, print, `.gd` sem `.uid`); a bateria roda com uma Steam de teste e num `user://` só dela (nunca toca o `config.cfg` do dono), repete e conta os instáveis, e tem a matriz qualidade × horas × vista (`--matriz`); o AGENTS.md caiu de 239 para 97 linhas (fluxo em `docs/FLUXO.md`, revisor em `docs/INVARIANTES.md`) | [fase-ambiente](plans/fase-ambiente.md) |
 | Linux | O hub roda no Linux; a plataforma fica isolada em `autoload/platform/` ([PLATAFORMA](PLATAFORMA.md)) | [fase-linux](plans/fase-linux.md) |
 

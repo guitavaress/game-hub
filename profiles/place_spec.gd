@@ -1,13 +1,13 @@
 class_name PlaceSpec
 extends Resource
 ## O LUGAR PRÓPRIO de um bairro que mora fora da grade de ruas (Fase 26), como
-## dado: a faixa entre a mureta e a montanha, com um caminho em curva, as casas
+## dado: a faixa entre o portão e a montanha, com um caminho em curva, as casas
 ## e um castelo no fim. Fica no campo "place" do DistrictProfile; vazio quer
 ## dizer que o bairro mora na grade, como os outros.
 ##
 ## Quem transforma isto em posições é o VillagePlan (worlds/city/village/).
 
-## Quanto o lugar avança para fora da mureta, até o pé da montanha (m).
+## Quanto o lugar avança do portão até o pé da montanha (m).
 @export var depth: float = 182.0
 ## As curvas do caminho, do portão ao castelo. Em cada uma, x é a parte do
 ## caminho em linha reta (0 = no portão, 1 = na frente do castelo; em ordem

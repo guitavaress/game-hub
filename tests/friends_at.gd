@@ -43,11 +43,14 @@ static func lone_crowd(root: Node) -> Node3D:
 
 static func stand(tree: SceneTree, steam_id: String) -> void:
 	var person: RefCounted = crowd(tree)._people[steam_id]
+	var chosen: RefCounted = null
 	for berth: RefCounted in crowd(tree)._berths:
-		if berth.stop.kind == FriendPlace.Kind.VIEW and berth.stop.seat == 0.0 and berth.held_by.is_empty() \
-				and berth.place == person.answer.place:
-			crowd(tree)._take(person, berth)
-			break
+		if berth.stop.seat == 0.0 and berth.held_by.is_empty() and berth.place == person.answer.place:
+			chosen = berth
+			if berth.stop.kind == FriendPlace.Kind.VIEW:
+				break
+	if chosen != null:
+		crowd(tree)._take(person, chosen)
 	crowd(tree)._place_now(person)
 	crowd(tree).hold(steam_id, 100000.0)
 

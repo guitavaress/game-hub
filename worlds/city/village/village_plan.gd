@@ -1,10 +1,9 @@
 class_name VillagePlan
 extends RefCounted
 ## A PLANTA DA VILA (Fase 26.1): só contas, nenhum nó. Entram o lugar do bairro
-## (PlaceSpec) e a borda da cidade; saem o portão, o caminho, os lugares das
+## (PlaceSpec) e o portão do norte (CenterPlan); saem o portão, o caminho, os lugares das
 ## casas, o castelo e o começo da trilha. A mesma entrada dá sempre a mesma
-## planta, e a vila tem sempre a mesma forma: quando a cidade cresce, ela só vai
-## mais para o norte.
+## planta.
 ##
 ## Tudo o que precisa saber onde as coisas da vila ficam pergunta aqui: a
 ## construção, o mapa, a rota, a busca e os testes.
@@ -17,12 +16,12 @@ extends RefCounted
 ##          []  /  []
 ##         []  (  []        24 casas, 12 de cada lado, de frente para o caminho
 ##          []  \  []
-##     ====[ portão ]====   a mureta (a borda da cidade)
-##               |          o largo do portão (a coluna do norte, SectorLayout)
+##     ====[ portão ]====   a mureta de pedra (Village)
+##               |          o largo do portão (VillagePlan.yard)
 ##             praça
 ##
 ## Uso:
-##   var plan := VillagePlan.create(profile.place, half)
+##   var plan := VillagePlan.create(profile.place)
 ##   plan.houses[0].front()                  # a frente da casa mais perto do portão
 ##   plan.path.sample_baked(plan.gate.offset)  # o caminho, no portão
 
@@ -124,9 +123,9 @@ var _path_points: PackedVector2Array = PackedVector2Array()
 var _path_ground: PackedVector3Array = PackedVector3Array()
 
 
-## A planta da vila de "place" numa cidade que vai até "half" metros do centro
-## (a mureta; CityLayout.half_extent).
-static func create(place: PlaceSpec, half: float) -> VillagePlan:
+## A planta da vila de "place", a partir do portão do norte (CenterPlan.GATE_RADIUS).
+static func create(place: PlaceSpec) -> VillagePlan:
+	var half := CenterPlan.GATE_RADIUS
 	var plan := VillagePlan.new()
 	plan.area = Rect2(-AREA_WIDTH / 2.0, -half - place.depth, AREA_WIDTH, place.depth)
 	plan.trail_start = Vector3(0.0, 0.0, -half - place.depth)
@@ -134,6 +133,11 @@ static func create(place: PlaceSpec, half: float) -> VillagePlan:
 	plan._place_houses(place.house_count)
 	plan._place_background()
 	return plan
+
+
+## O largo do portão, no chão (x, z): da rua da praça até o portão.
+static func yard() -> Rect2:
+	return Rect2(-CityLayout.BLOCK_SIZE / 2.0, -CenterPlan.GATE_RADIUS, CityLayout.BLOCK_SIZE, CenterPlan.GATE_RADIUS + PATH_START_Z)
 
 
 ## O caminho: reto no largo, em curva entre as casas e reto de novo dentro do

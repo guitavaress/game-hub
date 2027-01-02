@@ -70,13 +70,19 @@ func _check_city(city: Node) -> void:
 	_check("as três partes com todas as árvores de rua (%s)" % str(counts),
 			counts["Bark"] == transforms.size() and counts["Leaves"] == transforms.size()
 			and counts["Impostor"] == transforms.size())
-	# Nenhuma árvore só de foto: nenhuma MultiMesh fora de um TreeModel usa o shader da impostora.
+	# Árvore só de foto, só onde ninguém chega: nas colinas do campo (28.3), bem depois da
+	# parede da mata. Cada desenho fica no lugar da primeira árvore dele.
+	var plan: FieldPlan = city.get_node("Field").get_plan()
 	var photos := 0
+	var near_photos := 0
 	for node in city.find_children("*", "GeometryInstance3D", true, false):
 		var material := (node as GeometryInstance3D).material_override as ShaderMaterial
 		if material != null and material.shader == TreeImpostor.SHADER and not node.get_parent().get_parent() is TreeModel:
 			photos += 1
-	_check("nenhuma árvore que seja só a foto (%d)" % photos, photos == 0)
+			var spot := Vector2(node.global_position.x, node.global_position.z)
+			near_photos += int(spot.length() < plan.wall_at(spot) or plan.wall_gap(spot) < 45.0)
+	_check("árvore só de foto, só a 45 m ou mais da parede (%d desenhos, %d perto)" % [photos, near_photos],
+			photos > 0 and near_photos == 0)
 	var models := 0
 	for node in city.find_children("*", "Node3D", true, false):
 		if node.scene_file_path.contains("tree"):

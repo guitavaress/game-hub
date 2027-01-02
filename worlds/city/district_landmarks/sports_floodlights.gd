@@ -6,7 +6,7 @@ extends DistrictLandmark
 
 const MAST_SIZE: float = 0.9
 const PANEL_SIZE: Vector2 = Vector2(8.0, 4.0)
-const LAMP_COLOR: Color = Color(1.0, 0.97, 0.88)
+const LAMP_COLOR: Color = Color(1.0, 0.84, 0.58)
 const PANEL_TILT_DEGREES: float = 12.0
 
 var _lamp_material: StandardMaterial3D

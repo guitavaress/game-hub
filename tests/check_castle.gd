@@ -18,7 +18,6 @@ extends SceneTree
 ## Um caso só: ... -s res://tests/check_castle.gd -- salao
 
 const PLACE_ID: String = "rpg"
-const HALF: float = 62.0
 const FIRST_ID: int = 9600000
 const NOWHERE_ID: int = 999999001
 const EMPTY_TEXT: String = "Por enquanto, todos os seus RPGs têm casa na vila"
@@ -86,7 +85,7 @@ func _games(count: int, on_disk: int) -> Array[SteamGame]:
 func _build(level: String = "alta") -> Node3D:
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
-	village.setup(Profiles.district(PLACE_ID).place, HALF, PLACE_ID, Profiles.district(PLACE_ID).biome, level)
+	village.setup(Profiles.district(PLACE_ID).place, PLACE_ID, Profiles.district(PLACE_ID).biome, level)
 	while village.build_next():
 		pass
 	return village

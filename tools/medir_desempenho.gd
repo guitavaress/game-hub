@@ -40,6 +40,11 @@ extends SceneTree
 ## Sai MEDIDA_MONTANHA; sem trilha integrada, sai apenas "| sem montanha".
 ## Um quinto trecho (Fase 26.1) anda a 9 m/s do portão da vila até o castelo.
 ## Sai MEDIDA_VILA; enquanto a cidade não tem vila, sai apenas "| sem vila".
+## Um sexto trecho (Fase 28.1) mede O CENTRO: uma volta no lugar, ao lado da fonte, e
+## depois a 9 m/s em linha reta da fonte até cada portão, a 62 m, nos cinco rumos da
+## estrela. O que está no meio do caminho (na cidade em grade, os quarteirões) é pulado,
+## e a linha MEDIDA_CENTRO diz quantos metros foram andados de verdade. A régua mora
+## aqui, e não na planta do centro: ela serve igual antes e depois da estrela.
 ## Antes de tudo sai MEDIDA_AMBIENTE (janela, Hz, vsync, placa, CPU, Godot). Depois,
 ## MEDIDA_MONTAGEM: quanto o add_child da cidade travou, o 1º quadro (a janela
 ## desenha pela primeira vez e compila shaders), o pior quadro depois dele (meta
@@ -50,6 +55,13 @@ const SPEED: float = 9.0
 const WARMUP_FRAMES: int = 60
 ## O tamanho do 3D da opção "1440p": a tela da meta do desktop.
 const TARGET_3D_HEIGHT: float = 1440.0
+## O trecho do centro: os cinco rumos (graus, do norte no sentido horário), de onde até
+## onde se anda e de quanto em quanto se confere se há algo no caminho (m).
+const CENTER_HEADINGS: Array[float] = [0.0, 72.0, 144.0, 216.0, 288.0]
+const CENTER_FROM: float = 6.0
+const CENTER_TO: float = 62.0
+const CENTER_STEP: float = 0.5
+const CENTER_SKY: float = 80.0
 
 
 func _initialize() -> void:
@@ -167,7 +179,7 @@ func _run() -> void:
 	# Trecho dentro de casa: gira no lugar, uma volta completa em ~3 s.
 	var home = city.get_home()
 	player.teleport_to(home.get_spawn_transform())
-	player.set_indoors(true, home.outside_hidden_layers)
+	player.set_indoors(true)
 	for i in WARMUP_FRAMES:
 		await process_frame
 	var home_deltas: Array[float] = []
@@ -217,6 +229,7 @@ func _run() -> void:
 	_report("MEDIDA_ESPELHO", games, quality, hour, build_ms, mirror_deltas, mirror_draws, mirror_samples)
 	await _measure_mountain(city, player, games, quality, hour, build_ms)
 	await _measure_village(city, player, games, quality, hour, build_ms)
+	await _measure_center(player, games, quality, hour, build_ms)
 	config.set_quality(original_quality)
 	config.set_view(original_view)
 	# Desmonta a cidade antes de sair: com ela montada, a Godot cai ao fechar
@@ -336,6 +349,73 @@ func _stand_on_path(player: Node3D, path: Curve3D, along: float) -> void:
 	player.call("teleport_to", Transform3D(Basis.looking_at(heading), at + Vector3.UP * 0.1))
 
 
+## O centro (Fase 28.1): gira ao lado da fonte e anda até os cinco portões.
+func _measure_center(player: Node3D, games: int, quality: String, hour: float, build_ms: int) -> void:
+	player.set_indoors(false)
+	# A física precisa de um quadro dela para enxergar quem acabou de nascer.
+	await physics_frame
+	var walk: Array[Transform3D] = []
+	for heading: float in CENTER_HEADINGS:
+		walk.append_array(_free_spots(player.get_world_3d().direct_space_state, heading))
+	var side := Vector3(0.0, 0.1, CENTER_FROM)
+	player.teleport_to(Transform3D(Basis.IDENTITY, side))
+	for i in WARMUP_FRAMES:
+		await process_frame
+	var deltas: Array[float] = []
+	var draws: int = 0
+	var samples: int = 0
+	var turned: float = 0.0
+	var walked: float = 0.0
+	var last_us: int = Time.get_ticks_usec()
+	while turned < TAU or walked < walk.size() * CENTER_STEP:
+		await process_frame
+		var now_us: int = Time.get_ticks_usec()
+		var delta: float = (now_us - last_us) / 1000000.0
+		last_us = now_us
+		deltas.append(delta)
+		if turned < TAU:
+			turned += delta * TAU / 3.0
+			player.teleport_to(Transform3D(Basis(Vector3.UP, -turned), side))
+		else:
+			walked += delta * SPEED
+			player.teleport_to(walk[mini(int(walked / CENTER_STEP), walk.size() - 1)])
+		if deltas.size() % 10 == 0:
+			draws += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			samples += 1
+	_report("MEDIDA_CENTRO", games, quality, hour, build_ms, deltas, draws, samples)
+	print("MEDIDA_CENTRO_TRECHO uma volta ao lado da fonte e %.0f m andados, de %.0f m em %d rumos (o resto está ocupado)" % [
+		walk.size() * CENTER_STEP, (CENTER_TO - CENTER_FROM) * CENTER_HEADINGS.size(), CENTER_HEADINGS.size()])
+
+
+## Os lugares livres da reta que vai da fonte ao portão, de CENTER_STEP em CENTER_STEP,
+## olhando para o portão. Amigo no caminho não conta: ele sai de lá. A parede de um prédio
+## é uma casca oca: quem está dentro dela só se acha pelo telhado, olhando do céu.
+func _free_spots(space: PhysicsDirectSpaceState3D, heading: float) -> Array[Transform3D]:
+	var friend: Script = load("res://components/friend_npc/friend_npc.gd")
+	var person := CapsuleShape3D.new()
+	person.radius = 0.35
+	person.height = 1.3
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = person
+	query.collision_mask = 1
+	var facing := Basis(Vector3.UP, -deg_to_rad(heading))
+	var spots: Array[Transform3D] = []
+	var away: float = CENTER_FROM
+	while away < CENTER_TO:
+		var spot := facing * Vector3(0.0, 0.1, -away)
+		# Do joelho à cabeça: um degrau de calçada não fecha o caminho.
+		query.transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 1.1)
+		var is_free: bool = space.intersect_shape(query).all(func(hit: Dictionary) -> bool:
+			return (hit["collider"] as Node).get_parent().get_script() == friend)
+		var roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				spot + Vector3.UP * CENTER_SKY, spot + Vector3.UP * 2.0, 1))
+		is_free = is_free and roof.is_empty()
+		if is_free:
+			spots.append(Transform3D(facing, spot))
+		away += CENTER_STEP
+	return spots
+
+
 func _report(label: String, games: int, quality: String, hour: float, build_ms: int, deltas: Array[float], draw_calls: int, samples: int) -> void:
 	var total := 0.0
 	var worst := 0.0
@@ -393,11 +473,7 @@ func _print_environment() -> void:
 		Engine.get_version_info().string])
 
 
-## Rua mais longe do mapa (a de fora, entre o último anel e a borda).
+## Rua mais longe do mapa (a de fora do último quarteirão).
 func _far_street(city: Node) -> float:
-	var half: float = city.get("_half_extent") if city.get("_half_extent") != null else 0.0
-	if half <= 0.0:
-		var games: int = root.get_node("SteamLibrary").get_installed_games().size()
-		half = CityLayout.half_extent(CityLayout.block_cells(maxi(1, int(ceil(games / 4.0)))))
-	var ring := roundi((half - CityLayout.BLOCK_SIZE / 2.0 - CityLayout.STREET_WIDTH) / CityLayout.BLOCK_PITCH)
-	return maxf(CityLayout.BLOCK_PITCH * (ring - 1) + CityLayout.BLOCK_PITCH / 2.0, CityLayout.BLOCK_PITCH / 2.0)
+	var bounds: Rect2 = city.get_node("CityMap").get_map_data()["bounds"]
+	return bounds.end.x - CityLayout.STREET_WIDTH / 2.0

@@ -50,14 +50,15 @@ func _run() -> void:
 	player.set_indoors(false)
 	_check("set_indoors(false) desliga o eco", not reverb_on.call())
 
-	print("\n== chão da cidade: concreto ==")
+	print("\n== o chão de fora: concreto na rua, grama no campo ==")
 	player.teleport_to(city.get_node("Player").global_transform)
-	player.global_position = Vector3(0.0, 0.5, 40.0)
-	player.velocity = Vector3.ZERO
-	for i in 30:
-		await physics_frame
-	print("   superfície: ", player.get_surface())
-	_check("na rua a superfície é \"concrete\"", player.get_surface() == "concrete")
+	# A rua em volta da praça e, logo depois dela, o campo (28.3).
+	for place: Array in [["na rua", 19.0, "concrete"], ["no campo", 40.0, "grass"]]:
+		player.global_position = Vector3(0.0, 0.5, place[1])
+		player.velocity = Vector3.ZERO
+		for i in 30:
+			await physics_frame
+		_check("%s a superfície é \"%s\" (%s)" % [place[0], place[2], player.get_surface()], player.get_surface() == place[2])
 
 	print("\n== chão de neve (15.6) ==")
 	_check("a neve tem passos próprios", player.FOOTSTEP_SURFACES.has("snow")

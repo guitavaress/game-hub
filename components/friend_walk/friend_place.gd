@@ -4,7 +4,7 @@ extends RefCounted
 ## contas, nenhum nó: depois de publicado, o passeio inteiro cabe num teste sem cidade.
 ##
 ## O LUGAR PUBLICA, E QUEM CUIDA DOS AMIGOS DECIDE. Aqui não se sabe quem está em cada parada,
-## nem se ela está ocupada. A vila (VillageStops) e a praça (PlazaStops) são os dois primeiros;
+## nem se ela está ocupada. A vila (VillageStops) e o centro (CenterStops) são os dois primeiros;
 ## um lugar novo só preenche os dados da primeira parte.
 ##
 ## O que se pergunta a ele:
@@ -136,6 +136,10 @@ class Route extends RefCounted:
 ## As categorias do hub (DistrictProfile.id) que trazem alguém para cá. Vazio = qualquer uma.
 var categories: Array[String] = []
 var stops: Array[Stop] = []
+## Quantos amigos no máximo ficam neste lugar (0 = todos os lugares das paradas).
+var limit: int = 0
+## Onde se sai a pé deste lugar para um jogo de fora: exit_of(app_id: int) -> Vector3 (INF = não há).
+var exit_of: Callable
 ## O meio do caminho, no chão, e de que metro a que metro dele se passeia.
 var path: Curve3D
 var reach: Vector2 = Vector2.ZERO
@@ -158,7 +162,12 @@ func capacity() -> int:
 	var count := 0
 	for stop: Stop in stops:
 		count += stop.spots.size()
-	return count
+	return mini(count, limit) if limit > 0 else count
+
+
+## O ponto de saída a pé deste lugar para quem abriu um jogo de fora (Vector3.INF = não há).
+func exit_for(app_id: int) -> Vector3:
+	return exit_of.call(app_id) if exit_of.is_valid() else Vector3.INF
 
 
 func holds(point: Vector3) -> bool:

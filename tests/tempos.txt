@@ -27,6 +27,10 @@ check_caretakers_144 34
 check_caretakers_144b 45
 check_caretakers_60 40
 check_castle 17
+check_center 61
+check_center_life 140
+check_center_life_144 150
+check_center_sound 14
 check_city_map 19
 check_compass 10
 check_compositor 2
@@ -40,6 +44,9 @@ check_desktop_apps_windows 2
 check_district_props 8
 check_district_title 13
 check_divisa 9
+check_dog 78
+check_dog_144 28
+check_dog_60 31
 check_door_charge 8
 check_door_light 4
 check_elevador 36
@@ -48,6 +55,7 @@ check_export_presets 1
 check_exported_build 2
 check_fast_travel 9
 check_feedback 2
+check_field 50
 check_first_run 29
 check_first_time 7
 check_footsteps 11
@@ -129,6 +137,7 @@ check_player_avatar 45
 check_portal_regression 8
 check_portal_shell 15
 check_portal_state 26
+check_primeiro_jogo 88
 check_profiles 4
 check_remote_avatar 50
 check_scale 8
@@ -139,7 +148,6 @@ check_session_summary 13
 check_settings_view 2
 check_shelf 26
 check_sky3d 13
-check_skyline 7
 check_stats_wall 4
 check_steam_linux 2
 check_steam_windows 2

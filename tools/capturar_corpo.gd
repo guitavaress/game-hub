@@ -100,7 +100,7 @@ func _run() -> void:
 		await _shots("praca", tag, plaza, _sky_travel(city), plaza.origin)
 		# Em casa, a partir do ponto de nascer.
 		_player.call("teleport_to", home.call("get_spawn_transform"))
-		_player.call("set_indoors", true, int(home.get("outside_hidden_layers")))
+		_player.call("set_indoors", true)
 		var spawn: Transform3D = home.call("get_spawn_transform")
 		var travel: Vector3 = home.call("sun_travel_local")
 		# O meio da mancha de sol no chão (o mesmo cálculo do rebote, em Home._update_sun).

@@ -80,6 +80,10 @@ func _check_places() -> void:
 	print("== A cama em todas as versões da casa ==")
 	var catalog: Resource = load("res://profiles/home_catalog.tres")
 	var room: Vector3 = home.ROOM_SIZE
+	var was_indoors: bool = player.is_indoors()
+	# O interior da casa fica oculto quando o jogador está longe na praça (28.14); aqui
+	# conferimos a cama dentro da sala.
+	player.set_indoors(true)
 	for theme in ["loft", "cabana"]:
 		for layout in catalog.layouts:
 			home.set_choices({"theme": theme, "layout": layout.id, "wall": "", "neon": ""})
@@ -116,6 +120,7 @@ func _check_places() -> void:
 			for mesh in bed.find_children("*", "MeshInstance3D", true, false):
 				layers_ok = layers_ok and mesh.layers == home.INTERIOR_LAYER_MASK
 			_check("[%s] é desenhada na camada do interior" % tag, layers_ok)
+	player.set_indoors(was_indoors)
 
 
 # --- Deitar -------------------------------------------------------------------------

@@ -149,7 +149,7 @@ func _check_places(terrain, scatter, field: Heightfield, trail: MountainTrail, b
 		for item: Transform3D in built[index]:
 			var spot := Vector2(item.origin.x, item.origin.z)
 			var sample := field.sample(spot)
-			if field.square_distance(spot) <= 0.0 or sample.w < 0.5 or sample.x < 1.0:
+			if field.square_distance(spot) <= 0.0 or sample.z < 0.5 or sample.x < 1.0:
 				outside += 1
 			var distance := _trail_distance(trail, spot)
 			closest = minf(closest, distance)
@@ -305,7 +305,7 @@ func _new_mountain(terrain, city: Node):
 	var twin = load("res://worlds/city/biome/backdrop_terrain.gd").new()
 	twin.biome = terrain.biome
 	twin.scatter_amount = terrain.scatter_amount
-	var ok: bool = twin.setup(terrain.biome.backdrop, city._sectors["rpg"], city._backdrop_half, Profiles.district("rpg").place)
+	var ok: bool = twin.setup(terrain.biome.backdrop, Profiles.district("rpg").place)
 	ok = ok and twin.reserve_trailhead(load("res://worlds/city/home_cabin.gd").yard())
 	_check("outra montanha igual, com a clareira", ok)
 	return twin

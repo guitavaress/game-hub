@@ -62,13 +62,20 @@ var _to_body: Transform3D
 ## A altura da cabeça e o giro dela no descanso, no espaço do corpo.
 var _rest_height: float
 var _rest_basis: Basis
+## Índices em cache dos ossos de BONES (evita 10 find_bone por quadro em cada amigo, Fase 28.14).
+var _bone_ids: PackedInt32Array = PackedInt32Array()
+var _head_bone: int = -1
 
 
 ## Lê o esqueleto do corpo. De novo quando ele troca de modelo (25.1): o olhar segue o mesmo.
 func setup(owner_body: AvatarBody, skeleton: Skeleton3D) -> void:
 	body = owner_body
 	_to_body = body.global_transform.affine_inverse() * skeleton.global_transform
-	var rest := _to_body * skeleton.get_bone_global_rest(skeleton.find_bone(AvatarClips.HEAD))
+	_head_bone = skeleton.find_bone(AvatarClips.HEAD)
+	_bone_ids.resize(BONES.size())
+	for i: int in BONES.size():
+		_bone_ids[i] = skeleton.find_bone(BONES[i])
+	var rest := _to_body * skeleton.get_bone_global_rest(_head_bone)
 	_rest_height = rest.origin.y
 	_rest_basis = rest.basis.orthonormalized()
 	walk_head = Vector3.INF
@@ -146,7 +153,7 @@ func read_walk() -> void:
 	walk_head = Vector3.INF
 	if body.get_rest() < AvatarRest.BLEND_TO and body.get_gestures().weight <= 0.0:
 		var skeleton := get_skeleton()
-		walk_head = _to_body * skeleton.get_bone_global_pose(skeleton.find_bone(AvatarClips.HEAD)).origin
+		walk_head = _to_body * skeleton.get_bone_global_pose(_head_bone).origin
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -157,22 +164,27 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var weight := (1.0 - (0.0 if body.greets_anywhere else rested)) * (1.0 - body.get_gestures().head_share())
 	if skeleton == null or weight <= 0.0 or _fresh:
 		return
-	# O giro de cada osso parte da pose de agora, e não da que o osso de baixo já virou.
-	var before: Array[Basis] = []
-	for bone in BONES:
-		before.append(_basis_of(skeleton, skeleton.find_bone(bone)))
 	# Quem cumprimenta sentado vira a cabeça, e quase nada do tronco: as mãos estão nas coxas.
 	var trunk := Vector2(_relative(_trunk.x), _trunk.y) * weight * lerpf(1.0, SEATED_TRUNK, rested)
 	var gaze := Vector2(_relative(_head.x), _head.y) * weight
-	if body.is_head_hidden():
+	var hide_head := body.is_head_hidden()
+	if hide_head:
 		trunk.y = 0.0  # olhando para baixo, o peito iria para a frente da câmera
-	for i in BONES.size():
+	# Se não há giro nenhum de olhar/tronco nem cabeça escondida, evita reescrever os 5 ossos.
+	if not hide_head and trunk.length_squared() < 0.000001 and gaze.length_squared() < 0.000001 \
+			and _steady <= 0.0001 and absf(_hips_turn) < 0.0001:
+		return
+	# O giro de cada osso parte da pose de agora, e não da que o osso de baixo já virou.
+	var before: Array[Basis] = []
+	for idx: int in _bone_ids:
+		before.append(_basis_of(skeleton, idx))
+	for i: int in _bone_ids.size():
 		var angle := trunk * (i + 1.0) / TRUNK_BONES if i < TRUNK_BONES else trunk.lerp(gaze, 0.5 * (i - TRUNK_BONES + 1.0))
 		var turned := _aim(_hips_turn + angle.x, angle.y) * Basis(Vector3.UP, -_hips_turn) * before[i]
-		if BONES[i] == AvatarClips.HEAD:
+		if _bone_ids[i] == _head_bone:
 			turned = turned.slerp(_aim(_hips_turn + angle.x, angle.y) * _rest_basis, HEAD_STEADY * _steady * weight)
-		_turn_to(skeleton, skeleton.find_bone(BONES[i]), turned)
-	if body.is_head_hidden():
+		_turn_to(skeleton, _bone_ids[i], turned)
+	if hide_head:
 		for side: float in [1.0, -1.0]:
 			_calm_arm(skeleton, side, _hips_turn + trunk.x, weight * (1.0 - body.get_gestures().clip_share()))
 

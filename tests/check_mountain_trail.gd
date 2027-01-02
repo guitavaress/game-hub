@@ -1,12 +1,12 @@
 extends SceneTree
 ## Teste da montanha atrás do bairro (Fase 15.9). Desde a 15.9.1b (greybox):
 ## com 200 jogos falsos, o bairro com terreno de fundo (o RPG) ganha uma
-## montanha só, atrás da mureta do norte, com a trilha do vão até o mirante.
+## montanha só, atrás da vila dele, com a trilha do vão até o mirante.
 ## Confere:
 ##   - a trilha começa na mureta e termina na altura do mirante;
 ##   - raio para baixo em 50 pontos da trilha bate com os triângulos
 ##     desenhados (±5 cm), no corpo com a marca "snow";
-##   - a mureta tem um vão só, onde a trilha passa, e o chão continua ali;
+##   - a mureta do fundo da vila se abre onde a trilha passa, e o chão continua ali;
 ##   - 15.10: a torre do RPG no mirante; a plataforma de madeira na beirada
 ##     virada para a praça (piso "wood", guarda-corpo, banco, e a cápsula não
 ##     cai da ponta);
@@ -14,10 +14,9 @@ extends SceneTree
 ##   - 15.9.3: paredes dos dois lados e em volta do mirante, estacas, lampiões,
 ##     placa, marco no mapa, neve e rocha, e uma subida de verdade até 10 m;
 ##   - 23.8.1: a neve cobre o chão da montanha até a mureta e o portão, na
-##     malha das três qualidades (sem buraco para o chão cinza de fora);
+##     malha das três qualidades (sem buraco para o campo);
 ##     E o barranco em volta da clareira da cabana é neve, sem um risco de rocha;
-##   - sem espaço (cidade grande demais), não há montanha (com a cidade
-##     inteira: check_mountain_fallback).
+##   - sem espaço (o lugar guarda pouco chão para ela), não há montanha.
 ## (Scripts que usam autoloads vão por load(), sem o nome da classe: em -s,
 ## o nome puxa os autoloads antes da hora.)
 ## Liga as horas falsas (o RPG no nível 3). Revisão de risco da 19.9: o
@@ -73,8 +72,6 @@ func _run() -> void:
 	_check_collision(terrain, points)
 
 	print("\n== o vão da mureta ==")
-	var openings: Array[Rect2] = terrain.get_openings()
-	_check("um vão só", openings.size() == 1)
 	var start := Vector2(first.x, first.z)
 	var out := trail.outward
 	var across := _ray(Vector3(start.x - out.x * 2.0, 0.6, start.y - out.y * 2.0),
@@ -84,11 +81,6 @@ func _run() -> void:
 	var blocked := _ray(Vector3(beside.x - out.x * 2.0, 0.6, beside.y - out.y * 2.0),
 			Vector3(beside.x + out.x * 2.0, 0.6, beside.y + out.y * 2.0))
 	_check("ao lado do vão, a mureta continua", not blocked.is_empty())
-	var barriers := 0
-	for child: Node in city.get_children():
-		if String(child.name).begins_with("Barrier"):
-			barriers += 1
-	_check("a barreira de um lado vira dois trechos (5 no total)", barriers == 5)
 	var floor_hits := 0
 	for step: float in [-1.5, 0.0, 1.5, 4.0]:
 		var hit := _ray_down(start + out * step, 2.0)
@@ -127,7 +119,7 @@ func _run() -> void:
 	for zone: Rect2 in map.zone_rects("rpg"):
 		if not inside.encloses(zone):
 			mountain_zones.append(zone)
-	_check("uma zona fora da mureta, a da montanha", mountain_zones.size() == 1)
+	_check("uma zona só depois da vila, a da montanha", mountain_zones.size() == 1)
 	if mountain_zones.size() == 1:
 		var outside_points := 0
 		var covered_points := 0
@@ -173,26 +165,23 @@ func _run() -> void:
 	await _check_swap_during_build(city)
 
 	print("\n== sem espaço, sem montanha ==")
-	var sector: DistrictSector = city._sectors["rpg"]
-	var spec: TerrainSpec = Profiles.district("rpg").biome.backdrop
+	var tight: PlaceSpec = Profiles.district("rpg").place.duplicate()
+	tight.mountain_room = 60.0
 	var crowded = load("res://worlds/city/biome/backdrop_terrain.gd").new()
-	_check("com a borda a 300 m, a montanha não cabe", not crowded.setup(spec, sector, 300.0))
+	_check("com 60 m guardados atrás da vila, a montanha não cabe", not crowded.setup(Profiles.district("rpg").biome.backdrop, tight))
 	crowded.free()
 	_finish()
 
 
 ## 23.8.1: a faixa plana entre a mureta e a montanha é neve. Olha os triângulos
 ## da malha (os mesmos da colisão), com o quadrado de cada qualidade, ao longo da
-## mureta toda do bairro: nenhum triângulo falta, nenhum mergulha embaixo do chão
-## cinza de fora (o Outskirts) e nenhum é pintado da cor dele. E a neve nova não
+## mureta toda do bairro: nenhum triângulo falta e nenhum mergulha embaixo do campo que
+## passa por ali (o Field). E a neve nova não
 ## planta árvores: a faixa não conta como encosta.
 func _check_snow_to_wall(city: Node, terrain: Node) -> void:
 	print("\n== a neve até a mureta (23.8.1) ==")
 	var field: Heightfield = terrain.field
-	var outskirts := city.find_child("Outskirts", true, false) as Node3D
-	_check("o chão de fora existe", outskirts != null)
-	if outskirts == null:
-		return
+	_check("o campo existe", city.get_node_or_null("Field") != null)
 	# A mureta do bairro inteira, em blocos de 12 m (linhas da grade nos três
 	# passos), menos os últimos metros da cunha, onde a neve some; 12 m para fora.
 	var trail: MountainTrail = terrain.trail
@@ -217,7 +206,7 @@ func _check_snow_to_wall(city: Node, terrain: Node) -> void:
 		var p: Vector2 = strip.position + side * (i + 0.5) + trail.outward.abs() * 6.0
 		if trail.ramp_at(p).x <= 0.0 and field.clearing_weight(p) <= 0.0:
 			only_snow += 1
-			plantable += 1 if field.sample(p).w >= terrain.SLOPE_MIN_COVER else 0
+			plantable += 1 if field.sample(p).z >= terrain.SLOPE_MIN_COVER else 0
 	_check("a neve do pé não vira encosta para plantar (%d de %d pontos)" % [plantable, only_snow],
 			only_snow > 0 and plantable == 0)
 	for cell: float in [4.0, 3.0, 2.0]:
@@ -225,18 +214,14 @@ func _check_snow_to_wall(city: Node, terrain: Node) -> void:
 		var faces := shape.get_faces() if shape != null else PackedVector3Array()
 		var area := 0.0
 		var lowest := INF
-		var grayest := 0.0
 		for i in range(0, faces.size(), 3):
 			var a := Vector2(faces[i].x, faces[i].z)
 			area += absf((Vector2(faces[i + 1].x, faces[i + 1].z) - a).cross(Vector2(faces[i + 2].x, faces[i + 2].z) - a)) / 2.0
 		for v in faces:
 			lowest = minf(lowest, v.y)
-			grayest = maxf(grayest, field.sample(Vector2(v.x, v.z)).z)
 		_check("quadrados de %.0f m: a malha cobre a faixa toda (%.0f de %.0f m²)" % [cell, area, strip.get_area()],
 				absf(area - strip.get_area()) < 0.5)
-		_check("e fica acima do chão de fora (%.2f m; ele está em %.2f)" % [lowest, outskirts.global_position.y],
-				lowest > outskirts.global_position.y + 0.02)
-		_check("e é neve, sem o cinza do pé da montanha (%.2f)" % grayest, grayest < 0.15)
+		_check("e fica acima do campo (%.2f m; ele está em %.2f)" % [lowest, -FieldPlan.SINK], lowest > -FieldPlan.SINK + 0.01)
 
 
 ## 23.8.1: onde a clareira da cabana corta o morro, o barranco é neve. O shader
@@ -741,7 +726,7 @@ func _ray_down(p: Vector2, from_y: float) -> Dictionary:
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
-	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
 
 func _check(label: String, ok: bool) -> void:

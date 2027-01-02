@@ -82,6 +82,9 @@ static var _shared_pool_texture: Texture2D
 static var _shared_flicker_noise: FastNoiseLite
 static var _shared_iron_mesh: ArrayMesh
 static var _shared_iron_material: StandardMaterial3D
+static var _shared_led_pole_mesh: ArrayMesh
+static var _shared_led_metal_material: StandardMaterial3D
+static var _shared_led_box_mesh: BoxMesh
 
 
 func _ready() -> void:
@@ -124,59 +127,36 @@ func _build() -> void:
 	_pool.texture_emission = _pool_texture()
 	_pool.modulate = LANTERN_COLOR if lantern else LIGHT_COLOR
 	_pool.cull_mask = 1  # só o mundo (camada 1)
+	_pool.distance_fade_enabled = true
+	_pool.distance_fade_begin = 35.0
+	_pool.distance_fade_length = 10.0
 	_pool.position = pool_position
 	_add_part(_pool)
 	set_night(_last_night)
 
 
-## Poste moderno: haste, braço horizontal e luminária de LED. Devolve onde fica
-## o círculo de luz no chão.
+## Poste moderno: haste, braço e luminária numa malha compartilhada (Fase 28.14) e a lente de
+## LED à parte, sem sombra. Devolve onde fica o círculo de luz no chão.
 func _build_led_arm() -> Vector3:
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = METAL_COLOR
-	metal.metallic = 0.8
-	metal.roughness = 0.35
-
-	# Haste (um pouco mais fina em cima).
 	var pole := MeshInstance3D.new()
-	var pole_mesh := CylinderMesh.new()
-	pole_mesh.top_radius = 0.055
-	pole_mesh.bottom_radius = 0.09
-	pole_mesh.height = POLE_HEIGHT
-	pole_mesh.radial_segments = 12
-	pole.mesh = pole_mesh
-	pole.position = Vector3(0.0, POLE_HEIGHT / 2.0, 0.0)
-	pole.material_override = metal
+	pole.mesh = _led_pole_mesh()
+	pole.material_override = _led_metal_material()
 	_add_part(pole)
 
-	# Braço horizontal e a luminária na ponta.
-	var arm := MeshInstance3D.new()
-	var arm_mesh := BoxMesh.new()
-	arm_mesh.size = Vector3(0.08, 0.08, ARM_LENGTH)
-	arm.mesh = arm_mesh
-	arm.position = Vector3(0.0, POLE_HEIGHT - 0.05, -ARM_LENGTH / 2.0)
-	arm.material_override = metal
-	_add_part(arm)
-
-	var head := MeshInstance3D.new()
-	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.32, 0.07, 0.8)
-	head.mesh = head_mesh
-	head.position = Vector3(0.0, POLE_HEIGHT - 0.06, -ARM_LENGTH + 0.2)
-	head.material_override = metal
-	_add_part(head)
-
-	# A "lente" de LED embaixo da luminária (brilha à noite).
+	var head_pos := Vector3(0.0, POLE_HEIGHT - 0.06, -ARM_LENGTH + 0.2)
+	# A "lente" de LED embaixo da luminária (brilha à noite, sem sombra).
 	_led_material = StandardMaterial3D.new()
 	_led_material.albedo_color = LIGHT_COLOR
 	_led_material.emission_enabled = true
 	_led_material.emission = LIGHT_COLOR
+	if _shared_led_box_mesh == null:
+		_shared_led_box_mesh = BoxMesh.new()
+		_shared_led_box_mesh.size = Vector3(0.24, 0.01, 0.68)
 	var led := MeshInstance3D.new()
-	var led_mesh := BoxMesh.new()
-	led_mesh.size = Vector3(0.24, 0.01, 0.68)
-	led.mesh = led_mesh
-	led.position = head.position - Vector3(0.0, 0.04, 0.0)
+	led.mesh = _shared_led_box_mesh
+	led.position = head_pos - Vector3(0.0, 0.04, 0.0)
 	led.material_override = _led_material
+	led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add_part(led)
 
 	# Spot apontado para baixo (por padrão ele aponta para -Z; giramos -90° em X).
@@ -185,6 +165,9 @@ func _build_led_arm() -> Vector3:
 	_light.spot_range = LIGHT_RANGE
 	_light.spot_angle = LIGHT_ANGLE
 	_light.spot_attenuation = 0.8
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 35.0
+	_light.distance_fade_length = 10.0
 	_light.position = led.position - Vector3(0.0, 0.05, 0.0)
 	_light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_add_part(_light)
@@ -222,6 +205,9 @@ func _build_lantern() -> Vector3:
 	_light.spot_range = LANTERN_RANGE
 	_light.spot_angle = LANTERN_ANGLE
 	_light.spot_attenuation = 0.8
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 35.0
+	_light.distance_fade_length = 10.0
 	_light.position = glass_center
 	_light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_add_part(_light)
@@ -291,6 +277,30 @@ static func _flicker_noise() -> FastNoiseLite:
 		_shared_flicker_noise.frequency = 1.0
 		_shared_flicker_noise.seed = 2200
 	return _shared_flicker_noise
+
+
+static func _led_metal_material() -> StandardMaterial3D:
+	if _shared_led_metal_material == null:
+		_shared_led_metal_material = StandardMaterial3D.new()
+		_shared_led_metal_material.albedo_color = METAL_COLOR
+		_shared_led_metal_material.metallic = 0.8
+		_shared_led_metal_material.roughness = 0.35
+	return _shared_led_metal_material
+
+
+static func _led_pole_mesh() -> ArrayMesh:
+	if _shared_led_pole_mesh != null:
+		return _shared_led_pole_mesh
+	var builder := SurfaceTool.new()
+	_append_cylinder(builder, 0.055, 0.09, POLE_HEIGHT, Vector3(0.0, POLE_HEIGHT / 2.0, 0.0))
+	var arm := BoxMesh.new()
+	arm.size = Vector3(0.08, 0.08, ARM_LENGTH)
+	builder.append_from(arm, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, POLE_HEIGHT - 0.05, -ARM_LENGTH / 2.0)))
+	var head := BoxMesh.new()
+	head.size = Vector3(0.32, 0.07, 0.8)
+	builder.append_from(head, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, POLE_HEIGHT - 0.06, -ARM_LENGTH + 0.2)))
+	_shared_led_pole_mesh = builder.commit()
+	return _shared_led_pole_mesh
 
 
 static func _lantern_iron_material() -> StandardMaterial3D:

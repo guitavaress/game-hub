@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TipSpec" format=3]
+
+[ext_resource type="Script" path="res://profiles/tip_spec.gd" id="1_lo56a"]
+
+[resource]
+script = ExtResource("1_lo56a")
+id = "vila"
+display_name = "Vila"
+categories = Array[String](["rpg"])
+arch = &"arch_vila"

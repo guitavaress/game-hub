@@ -71,43 +71,6 @@ var _band_top: float = 0.0
 var _buckets: Dictionary = {}
 
 
-## A célula de borda mais perto da bissetriz (o meio da cunha).
-static func border_cell_nearest(cells: Array[Vector2i], bisector: float) -> Vector2i:
-	var best := cells[0]
-	var best_offset := INF
-	for cell in cells:
-		var offset := absf(wrapf(Heightfield.angle_of(Vector2(cell)) - bisector, -PI, PI))
-		if offset < best_offset - 0.0001:
-			best = cell
-			best_offset = offset
-	return best
-
-
-## Traça a trilha saindo do meio do lado de fora da célula de borda "cell".
-## Numa célula de canto (dois lados para fora), usa o lado mais virado para a bissetriz.
-## "aim" é o ângulo da linha em volta da qual o zigue-zague sobe (NAN = a
-## bissetriz). Fora da bissetriz, o mirante sai da linha praça–obelisco.
-static func plan_from_cell(field: Heightfield, cell: Vector2i, aim: float = NAN) -> MountainTrail:
-	var bisector_dir := Heightfield.direction_of(field.wedge_center if is_nan(aim) else aim)
-	var sides: Array[Vector2] = []
-	var ring := maxi(absi(cell.x), absi(cell.y))
-	if absi(cell.x) == ring:
-		sides.append(Vector2(signf(cell.x), 0.0))
-	if absi(cell.y) == ring:
-		sides.append(Vector2(0.0, signf(cell.y)))
-	var out_dir := sides[0]
-	for side in sides:
-		if side.dot(bisector_dir) > out_dir.dot(bisector_dir):
-			out_dir = side
-	# O ponto da borda (a mureta) na frente da célula.
-	var from := Vector2(cell) * CityLayout.BLOCK_PITCH
-	if out_dir.x != 0.0:
-		from.x = out_dir.x * field.half
-	else:
-		from.y = out_dir.y * field.half
-	return plan(field, from, out_dir, aim)
-
-
 ## Traça a trilha a partir de "from" (na borda da cidade), saindo na direção
 ## "out_dir". Devolve uma trilha com valid = false se ela não couber na cunha.
 static func plan(field: Heightfield, from: Vector2, out_dir: Vector2, aim: float = NAN) -> MountainTrail:

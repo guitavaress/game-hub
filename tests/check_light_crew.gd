@@ -1142,7 +1142,7 @@ func _new_village(count: int, on_disk: int) -> void:
 	village = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
 	var rpg := Profiles.district("rpg")
-	village.setup(rpg.place, 62.0, "rpg", rpg.biome, "alta")
+	village.setup(rpg.place, "rpg", rpg.biome, "alta")
 	call_group("city_night", "set_night", 1.0)
 	while village.build_next():
 		pass

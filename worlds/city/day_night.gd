@@ -248,6 +248,7 @@ var _mode: String = "relogio"
 var _cycle_start_hour: float = 0.0
 var _cycle_start_ms: int = 0
 var _cycle_step: bool = false
+var _natural_tick: bool = false
 var _timer: Timer
 ## Sobe a cada settle_exposure: só o último pedido devolve a velocidade normal.
 var _settle_generation: int = 0
@@ -272,9 +273,17 @@ func _ready() -> void:
 ## de horas, quem refaz é ela, a cada quadro.
 func _tick() -> void:
 	if not HubWindow.is_sleeping and not is_advancing():
+		_natural_tick = true
 		_cycle_step = _mode == "ciclo"
 		update_now()
 		_cycle_step = false
+		_natural_tick = false
+
+
+## true durante os avisos de um passo natural do relógio (o tempo passou sozinho,
+## sem menu, sem F8 e sem acordar o hub). O TowerClock usa para a hora cheia.
+func is_natural_tick() -> bool:
+	return _natural_tick
 
 
 ## true durante os avisos de um passo normal do Ciclo: a hora andou só um
@@ -483,8 +492,9 @@ func get_moment() -> DayMoment:
 
 
 ## Põe a cidade na hora dada (0 a 24): o update_now usa a hora do relógio; um
-## teste pode chamar direto, minuto a minuto.
-func apply_hour(hour: float) -> void:
+## teste pode chamar direto, minuto a minuto. Com emit_applied = false (ex.:
+## set_weather_overlay, que só fecha o céu sem mudar a hora), não avisa hour_applied.
+func apply_hour(hour: float, emit_applied: bool = true) -> void:
 	var night := night_amount(hour)
 	var moment := get_cycle().sample(hour)
 	_moment = moment
@@ -526,7 +536,8 @@ func apply_hour(hour: float) -> void:
 		_moment_id = id
 		if not first:
 			moment_changed.emit(id)
-	hour_applied.emit()
+	if emit_applied:
+		hour_applied.emit()
 
 
 ## A forma do glow (Fase 22.1): na Alta e na Média, o glow_spread do momento
@@ -668,7 +679,7 @@ func set_weather_overlay(cover: float) -> void:
 		return
 	_overcast = cover
 	if environment != null:
-		apply_hour(current_hour())
+		apply_hour(current_hour(), false)
 
 
 ## Quanto o tempo fecha o céu agora (0 a 1).

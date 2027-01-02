@@ -2,13 +2,15 @@ class_name Compass
 extends Control
 ## BÚSSOLA (Fase 8): uma faixa no topo da tela com os pontos cardeais (N, L,
 ## S, O) que correm conforme o jogador gira, e o marcador do DESTINO da busca
-## (a porta que a faixa de luz mostra), com a distância.
+## (a porta que a faixa de luz mostra), com a distância. Embaixo dos pontos cardeais, o nome de
+## cada ponta da estrela, para o lado do portão dela (28.4).
 ##
 ## Ela não conhece a cidade: o destino vem de quem estiver no grupo
-## "route_guide" (get_target_position, has_route). Norte = -Z do mundo.
+## "route_guide" (get_target_position, has_route), e as pontas, do "world_map" (get_tips).
+## Norte = -Z do mundo.
 ## Some junto com o minimapa pela opção "Bússola e mapa" do menu de pausa.
 
-const SIZE_PX: Vector2 = Vector2(480.0, 30.0)
+const SIZE_PX: Vector2 = Vector2(480.0, 44.0)
 const TOP: float = 12.0
 ## Quantos graus cabem na faixa, de ponta a ponta.
 const SPAN_DEGREES: float = 160.0
@@ -16,11 +18,17 @@ const TICK_COLOR: Color = Color(0.72, 0.75, 0.8, 0.7)
 const LABEL_COLOR: Color = HubTheme.SECONDARY_COLOR
 const NORTH_COLOR: Color = Color("FF6B6B")
 const NOTCH_COLOR: Color = Color.WHITE
+## O nome de uma ponta: a linha dele (px do alto), a cor e a folga até o nome vizinho (px).
+const TIP_LINE: float = 31.0
+const TIP_COLOR: Color = Color(0.93, 0.88, 0.74)
+const TIP_GAP: float = 10.0
 const MARK_STEP: int = 15
 const CARDINALS: Dictionary = {0: "N", 45: "NE", 90: "L", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO"}
 
 var _heading: float = 0.0
 var _target: Dictionary = {"visible": false}
+## As pontas, da mais perto à mais longe: {"name", "bearing": graus, "distance": m}.
+var _tips: Array[Dictionary] = []
 var _last_signature: String = ""
 
 
@@ -42,7 +50,8 @@ func _process(_delta: float) -> void:
 		return
 	_heading = bearing_of(-player.global_basis.z)
 	_target = _read_target(player)
-	var signature := "%d|%s|%d" % [roundi(_heading * 2.0), str(_target.get("visible")), roundi(float(_target.get("bearing", 0.0)) * 2.0) + int(_target.get("distance", 0.0))]
+	_tips = _read_tips(player)
+	var signature := "%d|%s|%s|%d" % [roundi(_heading * 2.0), player.global_position.snapped(Vector3.ONE), str(_target.get("visible")), roundi(float(_target.get("bearing", 0.0)) * 2.0) + int(_target.get("distance", 0.0))]
 	if signature != _last_signature:
 		_last_signature = signature
 		queue_redraw()
@@ -84,6 +93,23 @@ func _read_target(player: Node3D) -> Dictionary:
 	return {"visible": false}
 
 
+## As pontas vistas daqui, como são desenhadas (veja _tips).
+func get_tips() -> Array[Dictionary]:
+	return _tips
+
+
+func _read_tips(player: Node3D) -> Array[Dictionary]:
+	var tips: Array[Dictionary] = []
+	var map := get_tree().get_first_node_in_group("world_map")
+	if map == null or not map.has_method("get_tips"):
+		return tips
+	for tip: Dictionary in map.get_tips():
+		var delta := Vector3(tip["gate"].x - player.global_position.x, 0.0, tip["gate"].y - player.global_position.z)
+		tips.append({"name": tip["name"], "bearing": bearing_of(delta), "distance": delta.length()})
+	tips.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["distance"] < b["distance"])
+	return tips
+
+
 ## Diferença entre um rumo e o olhar do jogador, de -180 a 180.
 func _signed_offset(bearing: float) -> float:
 	return fposmod(bearing - _heading + 180.0, 360.0) - 180.0
@@ -107,6 +133,17 @@ func _draw() -> void:
 		var font_size := HubTheme.SIZE_BODY if is_main else HubTheme.SIZE_CAPTION
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_string(font, Vector2(x - width / 2.0, 18.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	# De longe, as pontas caem quase no mesmo rumo: o nome que cairia em cima de outro não vai.
+	var taken: Array[Vector2] = []
+	for tip: Dictionary in _tips:
+		var x := x_for_bearing(tip["bearing"])
+		var width := font.get_string_size(tip["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, HubTheme.SIZE_CAPTION).x
+		var span := Vector2(x - width / 2.0, x + width / 2.0)
+		if span.x < 4.0 or span.y > size.x - 4.0 or taken.any(func(other: Vector2) -> bool:
+				return span.x < other.y + TIP_GAP and other.x < span.y + TIP_GAP):
+			continue
+		taken.append(span)
+		draw_string(font, Vector2(span.x, TIP_LINE), tip["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, HubTheme.SIZE_CAPTION, TIP_COLOR)
 	# Marca do olhar: um triângulo branco embaixo, no meio.
 	draw_colored_polygon(PackedVector2Array([Vector2(mid - 5.0, size.y), Vector2(mid + 5.0, size.y), Vector2(mid, size.y - 6.0)]), NOTCH_COLOR)
 

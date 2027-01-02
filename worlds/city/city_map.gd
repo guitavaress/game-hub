@@ -9,14 +9,16 @@ extends Node
 ## Tudo é em metros no plano do chão: Vector2(x, z), norte = -Z.
 ##
 ## get_map_data() devolve:
-##   {"bounds": Rect2,                      a cidade: um quadrado que vai até a mureta
-##    "extent": Rect2,                      tudo o que o mapa grande mostra: a cidade e, se
-##                                          houver, o bairro que mora fora dela (26.9)
-##    "plaza":  Rect2,                      a praça
+##   {"bounds": Rect2,                      a cidade: um quadrado até a rua do último quarteirão
+##    "extent": Rect2,                      tudo o que o mapa grande mostra: o campo até a borda
+##                                          e, se houver, o bairro com lugar próprio (26.9)
+##    "plaza":  Rect2,                      a praça: o quadrado em volta do círculo dela
+##    "tips":   [{"name", "gate": Vector2}],   as cinco pontas da estrela e o portão de cada uma (28.4)
+##    "streets": [{"line": PackedVector2Array, "width": float}],   os caminhos do centro e as ruas
+##    "edge":   PackedVector2Array,         a borda do mundo, em volta do campo (vazia até ele existir)
 ##    "areas":  [{"id", "name", "color", "neon", "games": int,
 ##                "rects": Array[Rect2],    quarteirões (com meia rua em volta)
-##                "zones": Array[Rect2],    o território todo: quarteirões e vagas (Fase 15.4)
-##                                          e a montanha atrás da mureta (15.9, fora de "bounds")
+##                "zones": Array[Rect2],    os quarteirões, a vila e a montanha atrás dela (15.9)
 ##                "gate": Vector2,          pórtico (Vector2.INF = sem)
 ##                "place": Dictionary}],    só do bairro que mora fora da grade (veja set_place);
 ##                                          vazio nos outros
@@ -37,6 +39,8 @@ const PATH_STEP: float = 3.0
 ## Até esta distância (m) do primeiro lugar da porta, o amigo está "na porta". Mais longe, ele
 ## ainda está a caminho, e vale o bairro.
 const DOOR_REACH: float = 12.0
+## Até onde, para cada lado do caminho, a rua entre o centro e um portão leva o nome da ponta (m).
+const TIP_REACH: float = 9.0
 
 var _bounds: Rect2 = Rect2()
 var _plaza: Rect2 = Rect2()
@@ -44,6 +48,11 @@ var _plaza: Rect2 = Rect2()
 var _areas: Array[Dictionary] = []
 var _area_index: Dictionary[String, int] = {}
 var _landmarks: Array[Dictionary] = []
+## A estrela (set_field).
+var _tips: Array[Dictionary] = []
+var _streets: Array[Dictionary] = []
+var _edge: PackedVector2Array = PackedVector2Array()
+var _field_box: Rect2 = Rect2()
 ## A planta de cada bairro que mora fora da grade, por id.
 var _plans: Dictionary[String, VillagePlan] = {}
 
@@ -56,6 +65,28 @@ func _ready() -> void:
 func set_bounds(half: float) -> void:
 	_bounds = Rect2(-half, -half, half * 2.0, half * 2.0)
 	_plaza = block_rect(Vector2i.ZERO)
+
+
+## A estrela (28.4): as pontas, as ruas e a borda, lidas das plantas do centro e do campo.
+func set_field(plan: FieldPlan) -> void:
+	_tips.clear()
+	_streets.clear()
+	for exit: CenterPlan.Exit in plan.center.exits:
+		_tips.append({"name": exit.tip.display_name, "gate": _flat(exit.gate.origin)})
+	for lane: CenterPlan.Lane in plan.center.lanes:
+		_streets.append({"line": PackedVector2Array([_flat(lane.from), _flat(lane.to)]), "width": lane.half * 2.0})
+	for road: FieldPlan.Road in plan.roads:
+		_streets.append({"line": PackedVector2Array([road.from, road.to]), "width": FieldPlan.ROAD_HALF * 2.0})
+	for line: PackedVector2Array in plan.street_lines():
+		_streets.append({"line": line, "width": CityLayout.STREET_WIDTH})
+	_edge = plan.edge_line()
+	# Atrás de um lugar próprio, a borda é a montanha: o mapa vai só até o fundo dele.
+	var top := -INF
+	for place: Rect2 in plan.places:
+		top = maxf(top, place.position.y)
+	_field_box = Rect2(_edge[0].max(Vector2(-INF, top)), Vector2.ZERO)
+	for p: Vector2 in _edge:
+		_field_box = _field_box.expand(p.max(Vector2(-INF, top)))
 
 
 ## A área de um quarteirão: ele e metade da rua em volta. Os quarteirões
@@ -79,14 +110,14 @@ func set_games(id: String, games: int) -> void:
 	_area(id)["games"] = games
 
 
-## Uma ZONA do bairro "id": um pedaço do território dele (quarteirão ou vaga;
-## na Fase 15.9, também a montanha). O clima e a névoa do bairro valem nas
+## Uma ZONA do bairro "id": um pedaço do chão dele (um quarteirão, a vila ou,
+## na Fase 15.9, a montanha). O clima e a névoa do bairro valem nas
 ## zonas. O título do bairro não: ele continua só nos quarteirões (area_id_at).
 func add_zone(id: String, cell: Vector2i) -> void:
 	add_zone_rect(id, block_rect(cell))
 
 
-## Uma zona com forma livre (a montanha da 15.9, atrás da mureta).
+## Uma zona com forma livre (a montanha da 15.9).
 func add_zone_rect(id: String, rect: Rect2) -> void:
 	(_area(id)["zones"] as Array[Rect2]).append(rect)
 
@@ -190,12 +221,17 @@ func set_landmark(kind: String, landmark_name: String, position: Vector2, color:
 
 
 func get_map_data() -> Dictionary:
-	var extent := _bounds
+	var extent := _field_box if _field_box.has_area() else _bounds
 	for id: String in _plans:
 		extent = extent.merge(_plans[id].area)
 		_area(id)["place"]["houses"] = _house_marks(_plans[id])
 	return {"bounds": _bounds, "extent": extent, "plaza": _plaza, "areas": _areas, "landmarks": _landmarks,
-			"gap": CityLayout.STREET_WIDTH, "friends": get_map_friends()}
+			"gap": CityLayout.STREET_WIDTH, "tips": _tips, "streets": _streets, "edge": _edge, "friends": get_map_friends()}
+
+
+## Só as pontas (a bússola pergunta a cada quadro).
+func get_tips() -> Array[Dictionary]:
+	return _tips
 
 
 ## Os amigos com corpo no mundo. O escondido e o offline não vêm na lista do FriendsService.
@@ -269,11 +305,16 @@ func area_id_at(position: Vector3) -> String:
 	return ""
 
 
-## O nome para mostrar no ponto: o bairro, "Praça" ou "" (fora do mapa).
+## O nome para mostrar no ponto: o bairro, "Praça", a ponta (na rua entre a praça e o portão
+## dela) ou "" (o campo).
 func area_name_at(position: Vector3) -> String:
 	var id := area_id_at(position)
 	if not id.is_empty():
 		return _areas[_area_index[id]]["name"]
-	if _plaza.has_point(Vector2(position.x, position.z)):
+	var point := _flat(position)
+	if _plaza.has_point(point):
 		return PLAZA_NAME
+	for tip: Dictionary in _tips:
+		if point.distance_to(Geometry2D.get_closest_point_to_segment(point, Vector2.ZERO, tip["gate"])) < TIP_REACH:
+			return tip["name"]
 	return ""

@@ -11,8 +11,6 @@ extends SceneTree
 ##   - um shader sem o retrato (sem view_mix) não tira retrato nenhum;
 ##   - o enquadramento de quem usa a janela (17.9.2, set_framing): a lente fecha
 ##     com o zoom e o olhar sobe, do mesmo ponto; sem mudança, nada é refeito;
-##   - as camadas escondidas pelo ponto (WindowViewPoint.hidden_layers) também
-##     somem da câmera do retrato, junto com a da casa;
 ##   - na cidade: um ponto só, posto quando ela fica pronta; desde a 23.5, é o
 ##     da casa, no próprio vidro, virado para a montanha (o endereço olha para
 ##     ela); a casa tira um retrato só;
@@ -28,8 +26,6 @@ const POINT_SCRIPT := "res://components/window_view/window_view_point.gd"
 const CITY_SHADER := "res://worlds/home/home_window.gdshader"
 ## A camada da casa (Home.INTERIOR_LAYER = 20).
 const HOME_LAYER_MASK: int = 1 << 19
-## Uma camada que o MUNDO esconde do retrato (aqui a 18, como as placas da cidade).
-const WORLD_HIDDEN_MASK: int = 1 << 17
 
 var failures := 0
 ## O que o teste viu no momento em que o quadro do retrato entrou na cena.
@@ -89,7 +85,6 @@ func _check_component() -> void:
 	print("== com ponto ==")
 	var point = load(POINT_SCRIPT).new()
 	point.zoom = 1.2
-	point.hidden_layers = WORLD_HIDDEN_MASK
 	point.position = Vector3(0.0, 60.0, 150.0)
 	world.add_child(point)
 	await _frames(3)
@@ -98,9 +93,7 @@ func _check_component() -> void:
 		var first: Dictionary = _seen[0]
 		_check("o quadro do retrato desenha uma vez só (UPDATE_ONCE)", first["mode"] == SubViewport.UPDATE_ONCE)
 		_check("o quadro divide o mundo da cena", first["shares_world"])
-		_check("a câmera do retrato não vê a camada da casa", first["mask"] & HOME_LAYER_MASK == 0 and first["mask"] != 0)
-		_check("a câmera do retrato não vê as camadas que o ponto esconde (e segue sem a da casa)",
-				first["mask"] & WORLD_HIDDEN_MASK == 0 and first["mask"] & HOME_LAYER_MASK == 0 and first["mask"] & 1 == 1)
+		_check("a câmera do retrato não vê a camada da casa", first["mask"] & HOME_LAYER_MASK == 0 and first["mask"] & 1 == 1)
 		_check("a câmera fica no ponto e fecha a lente com o zoom",
 				first["origin"].is_equal_approx(point.global_position) and first["fov"] < view.FOV_X_DEGREES)
 	_check("depois do retrato, o quadro é desfeito", _portrait_viewports(view) == 0)
@@ -290,8 +283,6 @@ func _check_city() -> void:
 		var point: Node3D = points[0]
 		var glass_center: Vector3 = home.to_global(Vector3(home.WINDOW_CENTER_X, home.WINDOW_CENTER_Y, home.WINDOW_Z))
 		_check("o ponto fica no vidro da casa", point.global_position.distance_to(glass_center) < 0.05)
-		_check("o ponto esconde a camada das placas dos bairros (o mundo pede à casa)",
-				point.hidden_layers == DistrictSign.RENDER_LAYER_MASK)
 		var trails := get_nodes_in_group(&"mountain_trail")
 		if not trails.is_empty():
 			var tower: Vector3 = trails[0].tower_spot()
@@ -324,27 +315,8 @@ func _check_city() -> void:
 	await _frames(3)
 	home.set_weather_rain(0.0)
 	_check("sem chuva, o vidro volta a 0", float(home.get_glass_material().get_shader_parameter("rain")) == 0.0)
-	_check_sign_layers(city)
 	city.queue_free()
 	await _frames(3)
-
-
-## Toda a geometria de uma placa de bairro fica só na camada das placas.
-func _check_sign_layers(city: Node) -> void:
-	var signs := city.find_children("DistrictSign_*", "Node3D", false, false)
-	var meshes := 0
-	var all_on_layer := true
-	for district_sign in signs:
-		for node in district_sign.get_children():
-			if node is GeometryInstance3D:
-				meshes += 1
-				if (node as GeometryInstance3D).layers != DistrictSign.RENDER_LAYER_MASK:
-					all_on_layer = false
-	_check("há placas de bairro, cada uma com placa, filete e nome (3 peças)", not signs.is_empty() and meshes == signs.size() * 3)
-	_check("toda a geometria das placas fica só na camada das placas",
-			all_on_layer and DistrictSign.RENDER_LAYER_MASK == 1 << 17)
-	_check("a camada das placas não é a da casa nem a do espelho",
-			DistrictSign.RENDER_LAYER_MASK & (HOME_LAYER_MASK | (1 << 18)) == 0)
 
 
 # --- A regra 1 ------------------------------------------------------------------

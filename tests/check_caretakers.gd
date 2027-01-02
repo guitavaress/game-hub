@@ -194,6 +194,16 @@ func _check_chores() -> bool:
 				if not chores.any(func(chore: RefCounted) -> bool: return chore.kind == kind and _flat(chore.spot.origin, at) < 35.0):
 					alone += 1
 		_check("de qualquer ponto da rua se vê uma de cada (%d buracos)" % alone, alone == 0)
+		var center_keepers: Node3D = city.get_node("Center").get_caretakers()
+		var center_chores: Array = center_keepers._chores
+		var center_counts := [0, 0]
+		for chore: RefCounted in center_chores:
+			if chore.kind == 2:
+				center_counts[0] += 1
+			elif chore.kind == 3:
+				center_counts[1] += 1
+		_check("no centro, o outro par cuida das folhas (%d) e do milho (%d)" % center_counts,
+				center_keepers._keepers.size() == 2 and center_counts[0] >= 5 and center_counts[1] >= 4)
 	return true
 
 

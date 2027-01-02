@@ -47,7 +47,7 @@ func _run() -> void:
 	await _make_city(true)
 	_meet_city()
 	var only := _parts()
-	for part: Array in [["abre", _check_opening], ["tabela", _check_table], ["chegada", _check_arrivals], ["juntos", _check_together], ["voce", _check_you_there],
+	for part: Array in [["abre", _check_opening], ["tabela", _check_table], ["centro", _check_center_exit], ["chegada", _check_arrivals], ["juntos", _check_together], ["voce", _check_you_there],
 			["casa", _check_house], ["sono", _check_waking], ["leve", _check_quality], ["cidade", _check_new_city]]:
 		if part[0] in only:
 			await (part[1] as Callable).call()
@@ -62,7 +62,7 @@ func _run() -> void:
 
 func _parts() -> PackedStringArray:
 	var only := OS.get_cmdline_user_args()
-	return only if not only.is_empty() else PackedStringArray(["abre", "tabela", "chegada", "juntos", "voce", "casa", "sono", "leve", "cidade"])
+	return only if not only.is_empty() else PackedStringArray(["abre", "tabela", "centro", "chegada", "juntos", "voce", "casa", "sono", "leve", "cidade"])
 
 
 func _meet_city() -> void:
@@ -809,3 +809,136 @@ func _check_new_city() -> void:
 	var there := await _until(func() -> bool: return _is_settled() and _who().berth == null)
 	_check("  e ainda vai às portas da grade", there and jump < 0.02
 			and _flat(_who().npc.global_position, other_door.friend_spot_at(0).origin) < 0.05)
+
+
+# --- Quem abre um jogo de uma ponta sai andando pelo arco do centro (Fase 28.8) --------------------
+
+func _check_center_exit() -> void:
+	print("\n== saindo pelo arco do centro ==")
+	var center_node: Node3D = city.get_node("Center")
+	var plan: CenterPlan = center_node.get_plan()
+	var center_place: FriendPlace = city.get_friend_places()[0]
+
+	# 1) Amigo no centro (sem RPG recente) abre um jogo de uma ponta da grade: sai andando pelo arco dela.
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	_check("amigo 0 está sentado no centro", center_place.holds(_who().npc.global_position) and _who().walker.seated == 1.0)
+	var other_cat: String = root.get_node("GameCategories").get_category_id(other_door.app_id)
+	var other_tip: TipSpec = Profiles.world().tip_of(other_cat)
+	var arch_pos: Vector3 = plan.exits.filter(func(e: CenterPlan.Exit) -> bool: return e.tip.id == other_tip.id)[0].arch.place.origin
+	_one(other_door.app_id)
+	_look()
+	var min_to_arch := [INF]
+	var faded_r := [0.0]
+	var left_center := await _until(func() -> bool:
+			var spot: Vector3 = _who().npc.global_position
+			if not was_gone and _who().npc.get_alpha() > 0.0:
+				min_to_arch[0] = minf(min_to_arch[0], _flat(spot, arch_pos))
+				if _who().is_moving and faded_r[0] == 0.0:
+					faded_r[0] = Vector2(spot.x, spot.z).length()
+			return _is_settled())
+	_check("jogo da grade (%s): saiu andando pelo arco dela (a %.1f m do meio, sumiu a %.1f m) e chegou na porta" % [other_tip.id, min_to_arch[0], faded_r[0]],
+			left_center and min_to_arch[0] < 1.5 and faded_r[0] > CenterPlan.ARCH_RADIUS
+			and _flat(_who().npc.global_position, other_door.friend_spot_at(0).origin) < 0.05 and jump < 0.02)
+
+	# 2) Amigo no centro abre um jogo da vila: sai pelo arco da vila e surge ~15 m antes da porta (27.7).
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	var vila_arch: Vector3 = plan.exits[0].arch.place.origin
+	_one(rpg_door.app_id)
+	_look()
+	min_to_arch[0] = INF
+	var reached_rpg := await _until(func() -> bool:
+			if not was_gone and _who().npc.get_alpha() > 0.0:
+				min_to_arch[0] = minf(min_to_arch[0], _flat(_who().npc.global_position, vila_arch))
+			return _is_settled())
+	var rpg_walk := place.route(back_at, rpg_door.friend_spot_at(0).origin) if back_at.is_finite() and place.holds(back_at) else null
+	_check("jogo da vila: saiu pelo arco da vila (a %.1f m), surgiu a %.1f m da porta e foi a pé" % [min_to_arch[0], rpg_walk.length if rpg_walk != null else -1.0],
+			reached_rpg and min_to_arch[0] < 1.5 and was_gone and rpg_walk != null and rpg_walk.length > 11.0 and rpg_walk.length < 19.5
+			and _flat(_who().npc.global_position, rpg_door.friend_spot_at(0).origin) < 0.05 and jump < 0.02)
+
+	# 3) Fecha o jogo no meio do caminho até o arco: volta para o centro sem sumir.
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	_one(other_door.app_id)
+	_look()
+	await _until(func() -> bool: return _who().is_exiting and _who().walker.act == FriendSteps.Act.WALKING and _who().walker._walked > 2.0)
+	_one()
+	var back_in_center := await _until(func() -> bool: return _is_settled() and _who().berth != null and center_place.holds(_who().npc.global_position))
+	_check("fechou o jogo no meio da saída pelo arco: voltou ao centro sem sumir", back_in_center and not was_gone and jump < 0.02)
+
+	# 4) Troca de jogo no meio da saída para outro de outra ponta: desvia para o outro arco.
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	_one(other_door.app_id)
+	_look()
+	await _until(func() -> bool: return _who().is_exiting and _who().walker.act == FriendSteps.Act.WALKING and _who().walker._walked > 2.0)
+	_one(rpg_door.app_id)
+	min_to_arch[0] = INF
+	var switched := await _until(func() -> bool:
+			if not was_gone and _who().npc.get_alpha() > 0.0:
+				min_to_arch[0] = minf(min_to_arch[0], _flat(_who().npc.global_position, vila_arch))
+			return _is_settled())
+	_check("trocou para jogo de outra ponta no meio: foi pelo arco da vila (a %.1f m) e chegou" % min_to_arch[0],
+			switched and min_to_arch[0] < 1.5 and _flat(_who().npc.global_position, rpg_door.friend_spot_at(0).origin) < 0.05 and jump < 0.02)
+
+	# 5) Arco fechado: não tenta atravessar a grade; some no lugar e surge na porta.
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	var saved_exit := center_place.exit_of
+	center_place.exit_of = func(_app_id: int) -> Vector3: return Vector3.INF
+	_one(other_door.app_id)
+	_look()
+	var closed_ok := await _until(_is_settled)
+	center_place.exit_of = saved_exit
+	_check("com o arco fechado, some sem ir contra a grade e chega na porta",
+			closed_ok and was_gone and _flat(_who().npc.global_position, other_door.friend_spot_at(0).origin) < 0.05 and jump < 0.02)
+
+	# 6) Acordando do sono (is_late): pula a caminhada pelo arco e já surge na porta.
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	var hub := root.get_node("HubWindow")
+	hub.is_sleeping = true
+	hub.is_sleeping = false
+	hub.woke_up.emit()
+	_who().rest = 1000.0
+	_one(other_door.app_id)
+	_look()
+	var walked_late := false
+	for i: int in 30:
+		_tick()
+		walked_late = walked_late or _who().is_exiting or _who().is_going()
+	_check("ao acordar do sono, pula o arco e surge direto na porta",
+			not walked_late and _is_settled() and _flat(_who().npc.global_position, other_door.friend_spot_at(0).origin) < 0.05 and jump < 0.02)
+
+	# 7) Segurado no banco do centro: espera ser solto para sair andando pelo arco.
+	await _start_over()
+	recents._recent.clear()
+	_one()
+	await _until(_is_settled)
+	crowd.hold(_id(0), 5.0)
+	var held_at: Vector3 = _who().npc.global_position
+	_one(other_door.app_id)
+	_look()
+	_wait(4.5)
+	var stayed_held: bool = _flat(_who().npc.global_position, held_at) < 0.01
+	min_to_arch[0] = INF
+	var exited_after := await _until(func() -> bool:
+			if not was_gone and _who().npc.get_alpha() > 0.0:
+				min_to_arch[0] = minf(min_to_arch[0], _flat(_who().npc.global_position, arch_pos))
+			return _is_settled())
+	_check("segurado no centro, só sai pelo arco depois de solto (a %.1f m do meio)" % min_to_arch[0],
+			stayed_held and exited_after and min_to_arch[0] < 1.5
+			and _flat(_who().npc.global_position, other_door.friend_spot_at(0).origin) < 0.05 and jump < 0.02)

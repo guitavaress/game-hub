@@ -28,6 +28,7 @@ func _run() -> void:
 	load("res://tests/quiet_friends.gd").install(root)  # sem os amigos de verdade
 	print("== biblioteca de verdade ==")
 	var city: Node = await _new_city()
+	_check_central_stone_mouth(city)
 	await _check_ride(city)
 	_check_reach(city)
 	print("== praça cheia de amigos ==")
@@ -181,7 +182,7 @@ func _check_village_alone(library_script: GDScript, count: int) -> void:
 	var bounds: Rect2 = get_first_node_in_group("world_map").get_map_data()["bounds"]
 	for stop: Node3D in by_color[neon]:
 		var out: Vector3 = stop.get_exit_transform().origin
-		_check("a saída fica dentro da mureta da cidade", bounds.has_point(Vector2(out.x, out.z)))
+		_check("a saída fica dentro do mapa da cidade", bounds.has_point(Vector2(out.x, out.z)))
 		var highest := -INF
 		for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
 			var ray := PhysicsRayQueryParameters3D.create(out + side + Vector3.UP * 100.0, out + side + Vector3.DOWN * 5.0, 1)
@@ -396,6 +397,112 @@ func _check_plaza_friends(city: Node) -> void:
 			worst_total == 0)
 	service._set_friends(before)
 	await physics_frame
+
+
+## Fase 28.7: a Central usa a boca de pedra e ferro (CenterKit.metro_mouth) no lugar
+## do CenterPlan.metro, com a escada livre até 2,25 m e duas luzes quentes sem sombra
+## (desligadas na qualidade Leve, trocando na hora); as dos bairros continuam modernas.
+func _check_central_stone_mouth(city: Node) -> void:
+	var stops := _stops()
+	var central: Node3D = stops[0]
+	var plan_metro: Transform3D = city._center.metro.place
+	_check("a Central fica exatamente onde o CenterPlan.metro manda",
+			central.is_central()
+			and central.global_position.distance_to(plan_metro.origin) < 0.01
+			and central.global_basis.z.is_equal_approx(plan_metro.basis.z))
+	_check("as estações dos bairros não são centrais",
+			stops.slice(1).all(func(s: Node) -> bool: return not s.is_central()))
+
+	var mouth_mesh := CenterKit.mesh(&"metro_mouth")
+	var glass_mesh := CenterKit.glass(&"metro_mouth")
+	var has_mouth := false
+	var has_glass_no_shadow := false
+	var box_meshes := 0
+	for child: Node in central.get_children():
+		if child is MultiMeshInstance3D:
+			var mm := (child as MultiMeshInstance3D).multimesh
+			if mm != null and mm.mesh == mouth_mesh and mm.instance_count == 1:
+				has_mouth = true
+			elif mm != null and mm.mesh == glass_mesh and mm.instance_count == 1:
+				has_glass_no_shadow = (child as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif child is MeshInstance3D and (child as MeshInstance3D).mesh is BoxMesh:
+			box_meshes += 1
+	_check("a Central usa metro_mouth e o vidro sem sombra, sem o guarda-corpo antigo",
+			has_mouth and has_glass_no_shadow and box_meshes == 0)
+	var front_sign: Label3D = central.get_node_or_null("StationName")
+	var back_sign: Label3D = central.get_node_or_null("StationNameBack")
+	_check("a placa esmaltada da Central tem o nome dos dois lados",
+			front_sign != null and back_sign != null
+			and front_sign.text.contains("CENTRAL") and back_sign.text == front_sign.text)
+
+	var district_modern := true
+	for stop: Node3D in stops.slice(1):
+		var has_totem_boxes := false
+		for child: Node in stop.find_children("*", "MeshInstance3D", true, false):
+			if (child as MeshInstance3D).mesh is BoxMesh:
+				has_totem_boxes = true
+		var has_stone := not stop.find_children("*", "MultiMeshInstance3D", true, false).is_empty()
+		var has_lights := not stop.find_children("*", "Light3D", true, false).is_empty()
+		district_modern = district_modern and has_totem_boxes and not has_stone and not has_lights
+	_check("as estações dos bairros continuam modernas e sem luz extra", district_modern)
+
+	# Escada da Central livre até 2,25 m: tanto na malha montada quanto na física (Body e cidade).
+	var metro_script: GDScript = load("res://worlds/city/metro_entrance.gd")
+	var opening: Vector2 = metro_script.OPENING
+	var solid_faces := mouth_mesh.get_faces()
+	for idx: int in solid_faces.size():
+		solid_faces[idx] *= 100.0
+	var tri := TriangleMesh.new()
+	tri.create_from_faces(solid_faces)
+	var space := central.get_world_3d().direct_space_state
+	var blocked_mesh := 0
+	var blocked_phys := 0
+	for ix: int in 12:
+		var x := lerpf(-opening.x / 2.0 + 0.03, opening.x / 2.0 - 0.03, float(ix) / 11.0)
+		for iz: int in 20:
+			var z := lerpf(-opening.y + 0.17, 0.5, float(iz) / 19.0)
+			if not tri.intersect_segment(Vector3(x, 0.02, z) * 100.0, Vector3(x, 2.25, z) * 100.0).is_empty():
+				blocked_mesh += 1
+			var from_w := central.to_global(Vector3(x, 0.12, z))
+			var to_w := central.to_global(Vector3(x, 2.25, z))
+			var ray := PhysicsRayQueryParameters3D.create(from_w, to_w, 1)
+			ray.hit_from_inside = true
+			if not space.intersect_ray(ray).is_empty():
+				blocked_phys += 1
+	_check("escada da Central livre até 2,25 m na malha (%d) e na colisão (%d)" % [blocked_mesh, blocked_phys],
+			blocked_mesh == 0 and blocked_phys == 0)
+
+	# Luzes da boca da Central: 2 quentes, sem sombra, apagadas de dia e na Leve (ao vivo).
+	var lights: Array = central.find_children("*", "OmniLight3D", false, false)
+	_check("a Central tem 2 luzes quentes nos botões de vidro, sem sombra",
+			lights.size() == CenterKit.METRO_LIGHTS.size()
+			and lights.all(func(l: OmniLight3D) -> bool:
+				return not l.shadow_enabled and l.light_color.r > l.light_color.g and l.light_color.g > l.light_color.b))
+	var app := root.get_node("AppConfig")
+	var backup := FileAccess.get_file_as_string("user://config.cfg")
+	var old_quality: String = app.get_quality()
+	var old_night: float = city._day_night.get_night()
+	app.set_quality("alta")
+	city._on_night_changed(0.0)
+	_check("de dia as luzes da Central ficam apagadas",
+			lights.all(func(l: OmniLight3D) -> bool: return not l.visible))
+	city._on_night_changed(1.0)
+	_check("à noite na Alta as 2 luzes da Central acendem sem sombra",
+			lights.all(func(l: OmniLight3D) -> bool: return l.visible and l.light_energy > 0.5 and not l.shadow_enabled))
+	app.set_quality("media")
+	_check("à noite na Média continuam acesas sem sombra",
+			lights.all(func(l: OmniLight3D) -> bool: return l.visible and not l.shadow_enabled))
+	app.set_quality("leve")
+	_check("na Leve as luzes da Central apagam na hora (sem luz extra)",
+			lights.all(func(l: OmniLight3D) -> bool: return not l.visible))
+	app.set_quality("alta")
+	_check("voltando à Alta reacendem na hora",
+			lights.all(func(l: OmniLight3D) -> bool: return l.visible and not l.shadow_enabled))
+	city._on_night_changed(old_night)
+	app.set_quality(old_quality)
+	var restore := FileAccess.open("user://config.cfg", FileAccess.WRITE)
+	restore.store_string(backup)
+	restore.close()
 
 
 func _new_city() -> Node:

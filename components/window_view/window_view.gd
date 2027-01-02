@@ -27,10 +27,8 @@ extends Node
 ## view_mix e view_tan_half_fov (veja worlds/home/home_window.gdshader). Um
 ## shader sem view_texture (a floresta da cabana) deixa o componente parado.
 ##
-## A câmera do retrato não vê duas listas de camadas: as de quem usa a janela
-## (hidden_layers: a casa passa a camada dela, para não aparecer no retrato do
-## mundo) e as do ponto de vista (WindowViewPoint.hidden_layers: o que o mundo
-## não quer no retrato, como letreiros que só valem para quem anda na rua).
+## A câmera do retrato não vê as camadas de quem usa a janela (hidden_layers: a
+## casa passa a camada dela, para não aparecer no retrato do mundo).
 
 ## Um retrato novo ficou pronto (o primeiro ou o de uma fase nova do dia).
 signal portrait_ready
@@ -258,8 +256,6 @@ func _capture(point: Node3D) -> void:
 	_camera.near = NEAR
 	_camera.far = FAR
 	_camera.cull_mask &= ~hidden_layers
-	if point is WindowViewPoint:
-		_camera.cull_mask &= ~(point as WindowViewPoint).hidden_layers
 	# O olhar levantado gira em volta do lado da câmera (o x dela).
 	_camera.transform = point.global_transform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(frame_pitch_degrees)), Vector3.ZERO)
 	_viewport.add_child(_camera)

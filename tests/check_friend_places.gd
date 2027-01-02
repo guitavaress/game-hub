@@ -5,7 +5,7 @@ extends SceneTree
 ## Cobre:
 ##   - só a conta, num lugar de brinquedo: rota de qualquer ponto, pelo lado mais curto da roda,
 ##     o ponto a 15 m da porta, e o que não tem caminho;
-##   - da menor à maior cidade, nas três qualidades: seis bancos de dois lugares, as vistas, as
+##   - a vila, nas três qualidades: seis bancos de dois lugares, as vistas, as
 ##     duplas e 24 ou mais em pé; nenhum em porta, poste, caixote, carroça ou caminho da equipe
 ##     da luz, conferido pela COLISÃO da vila montada;
 ##   - a pé entre as paradas, o portão, as portas e a estante, ida e volta na mão direita, sem
@@ -14,7 +14,7 @@ extends SceneTree
 ##     e em toda qualidade;
 ##   - os bancos se veem, têm colisão e altura de gente, e ficam na luz.
 ##
-## Um caso só (ou alguns): ... -s res://tests/check_friend_places.gd -- contas vila62
+## Um caso só (ou alguns): ... -s res://tests/check_friend_places.gd -- contas vila
 
 const PLACE_ID: String = "rpg"
 const FIRST_ID: int = 9500000
@@ -33,8 +33,7 @@ func _run() -> void:
 	load("res://tests/quiet_friends.gd").install(root)
 	fake = load("res://tests/fake_library.gd")
 	var only := OS.get_cmdline_user_args()
-	for part: Array in [["contas", _check_maths], ["vila62", _check_villages.bind(62.0)],
-			["vila138", _check_villages.bind(138.0)], ["vila214", _check_villages.bind(214.0)], ["jogos", _check_games]]:
+	for part: Array in [["contas", _check_maths], ["vila", _check_villages], ["jogos", _check_games]]:
 		if only.is_empty() or part[0] in only:
 			await (part[1] as Callable).call()
 	print("\nRESULTADO: ", "TUDO OK" if failures == 0 else "%d FALHA(S)" % failures)
@@ -51,11 +50,11 @@ func _report(what: String, wrong: Array[String]) -> void:
 	_check("%s%s" % [what, "" if wrong.is_empty() else " (%d) %s" % [wrong.size(), wrong.slice(0, 6)]], wrong.is_empty())
 
 
-func _build(half: float, level: String) -> Node3D:
+func _build(level: String) -> Node3D:
 	var village: Node3D = load("res://worlds/city/village/village.gd").new()
 	root.add_child(village)
 	var profile := Profiles.district(PLACE_ID)
-	village.setup(profile.place, half, PLACE_ID, profile.biome, level)
+	village.setup(profile.place, PLACE_ID, profile.biome, level)
 	while village.build_next():
 		pass
 	return village
@@ -104,27 +103,82 @@ func _check_maths() -> void:
 		var way := street.route(spot.origin, door)
 		_check("surge a 15 m da porta em z=%d (%.1f), virado para ela" % [door.z, way.length], absf(way.length - 15.0) < 0.8
 				and spot.basis.z.dot(way.at(1.0).basis.z) > 0.7)
-	var plaza := PlazaStops.publish()
-	var spots: Array = plaza.stops.map(func(stop: FriendPlace.Stop) -> Vector3: return stop.entries[0])
-	_check("na praça, oito paradas viradas para o meio", plaza.capacity() == 8 and plaza.stops.all(func(stop: FriendPlace.Stop) -> bool:
-			return stop.place.basis.z.dot(-Vector3(stop.place.origin.x, 0.0, stop.place.origin.z).normalized()) > 0.99))
+	# O limite do lugar pode ser menor que o número de pontos das paradas.
+	var capped := _toy_street()
+	for z: float in [-10.0, -20.0, -30.0]:
+		capped.stops.append(FriendPlace.Stop.create(FriendPlace.Kind.STAND, Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, z)), [Transform3D.IDENTITY]))
+	_check("sem limit, capacity conta todas as paradas", capped.capacity() == 3)
+	capped.limit = 2
+	_check("com limit, capacity respeita o limite", capped.capacity() == 2)
+
+	var plan := CenterPlan.create(Profiles.world())
+	var open_map: Dictionary[String, bool] = {}
+	for exit: CenterPlan.Exit in plan.exits:
+		open_map[exit.tip.id] = true
+	var center := CenterStops.publish(plan, func(tip_id: String) -> bool: return open_map.get(tip_id, false),
+			func(app_id: int) -> String: return plan.exits[app_id % plan.exits.size()].tip.categories[0])
+	var bench_spots := 0
+	var fountain_spots := 0
+	var pair_spots := 0
+	var good_seats := true
+	var good_pairs := true
+	for stop: FriendPlace.Stop in center.stops:
+		if stop.kind == FriendPlace.Kind.BENCH:
+			good_seats = good_seats and is_equal_approx(stop.seat, CenterStops.SEAT_HEIGHT)
+			if stop.spots.size() == 2:
+				bench_spots += 2
+				# Banco olha para a fonte.
+				good_seats = good_seats and stop.place.basis.z.dot(-Vector3(stop.place.origin.x, 0.0, stop.place.origin.z).normalized()) > 0.9
+			elif stop.spots.size() == 1:
+				fountain_spots += 1
+				# Beira da fonte: de costas para a água.
+				good_seats = good_seats and stop.place.basis.z.dot(Vector3(stop.place.origin.x, 0.0, stop.place.origin.z).normalized()) > 0.99
+		elif stop.kind == FriendPlace.Kind.PAIR:
+			pair_spots += stop.spots.size()
+			var apart := stop.spots[0].origin.distance_to(stop.spots[1].origin)
+			var facing := stop.spots[0].basis.z.dot((stop.spots[1].origin - stop.spots[0].origin).normalized())
+			good_pairs = good_pairs and stop.seat == 0.0 and absf(apart - CenterStops.PAIR_GAP) < 0.01 and facing > 0.99
+	var village_seat: float = load("res://worlds/city/village/village_stops.gd").BENCH_SEAT
+	_check("no centro: 10 assentos em 5 bancos, 4 na beira da fonte e 2 cantos de dupla, para 12 amigos",
+			center.capacity() == 12 and bench_spots == 10 and fountain_spots == 4 and pair_spots == 4
+			and good_seats and good_pairs and is_equal_approx(CenterStops.SEAT_HEIGHT, village_seat))
+	var entries: Array[Vector3] = []
+	for stop: FriendPlace.Stop in center.stops:
+		for entry: Vector3 in stop.entries:
+			entries.append(entry)
 	var longest := 0.0
-	for a: Vector3 in spots:
-		for b: Vector3 in spots:
+	var missing_routes := 0
+	for a: Vector3 in entries:
+		for b: Vector3 in entries:
 			if a != b:
-				longest = maxf(longest, plaza.route(a, b).length)
-	_check("e a volta é pelo lado mais curto (a maior, %.1f m)" % longest, longest < PI * PlazaStops.WALK_RADIUS + 5.0)
-	_check("a mesma entrada, as mesmas paradas", Probe.print_of(plaza) == Probe.print_of(PlazaStops.publish()))
+				var route := center.route(a, b)
+				if route == null:
+					missing_routes += 1
+				else:
+					longest = maxf(longest, route.length)
+	_check("há rota entre todas as paradas, pelo lado mais curto (a maior, %.1f m)" % longest,
+			missing_routes == 0 and longest < PI * CenterStops.WALK_RADIUS + 18.0)
+	var exits_ok := true
+	for i: int in plan.exits.size():
+		var exit_at := center.exit_for(i + 1)
+		var tip := plan.exits[(i + 1) % plan.exits.size()].tip
+		var expected := CenterStops.exit_spot(plan, tip.id)
+		exits_ok = exits_ok and exit_at.distance_to(expected) < 0.01 and center.route(entries[0], exit_at) != null
+		open_map[tip.id] = false
+		exits_ok = exits_ok and center.exit_for(i + 1) == Vector3.INF
+		open_map[tip.id] = true
+	_check("exit_for aponta para o arco certo quando aberto e INF quando fechado", exits_ok and center.exit_for(0) == Vector3.INF)
+	_check("a mesma entrada, as mesmas paradas", Probe.print_of(center) == Probe.print_of(CenterStops.publish(plan)))
 
 
 # --- A vila montada -----------------------------------------------------------------
 
-func _check_villages(half: float) -> void:
+func _check_villages() -> void:
 	fake.install(root, 60, false)
 	var prints: Array[String] = []
-	for level: String in ["alta", "leve"] if half != 138.0 else ["alta", "media", "leve"]:
-		print("\n== a vila, com a cidade de %d m, na %s ==" % [half, level])
-		var village := _build(half, level)
+	for level: String in ["alta", "media", "leve"]:
+		print("\n== a vila, na %s ==" % level)
+		var village := _build(level)
 		await physics_frame
 		await physics_frame
 		_check_stops(village, level)
@@ -273,7 +327,7 @@ func _check_games() -> void:
 	var prints: Array[String] = []
 	for count: int in [1, 8, 200]:
 		_games(count)
-		var village := _build(62.0, "alta")
+		var village := _build("alta")
 		var place: FriendPlace = village.get_friend_place()
 		prints.append(Probe.print_of(place))
 		await physics_frame

@@ -10,7 +10,6 @@ extends SceneTree
 var failures: int = 0
 ## A mesma medida da cidade: a zona é o quarteirão com meia rua em volta.
 const PITCH: float = 38.0
-const HALF: float = 200.0
 
 
 func _initialize() -> void:
@@ -32,7 +31,7 @@ func _run() -> void:
 		for dir: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			if dir != missing:
 				zones.append(_zone_at(dir))
-		var rects: Array[Rect2] = builder.covered_rects(zones, HALF, true)
+		var rects: Array[Rect2] = builder.covered_rects(zones, true)
 		var uncovered := 0
 		var doubled := 0
 		# O cruzamento (10 × 10 m, em passos de 1 m, no meio de cada metro).
@@ -59,31 +58,25 @@ func _run() -> void:
 	var four: Array[Rect2] = []
 	for dir: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		four.append(_zone_at(dir))
-	var four_rects: Array[Rect2] = builder.covered_rects(four, HALF, true)
+	var four_rects: Array[Rect2] = builder.covered_rects(four, true)
 	_check("quatro zonas: um retângulo por zona (%d)" % four_rects.size(), four_rects.size() == 4)
 	_check("quatro zonas: o cruzamento no meio todo coberto",
 			_count(four_rects, Vector2(0.5, 0.5)) == 1 and _count(four_rects, Vector2(-0.5, 3.5)) == 1)
 	var row: Array[Rect2] = [_zone_at(Vector2(-1, -1)), _zone_at(Vector2(1, -1))]
-	var row_rects: Array[Rect2] = builder.covered_rects(row, HALF, true)
+	var row_rects: Array[Rect2] = builder.covered_rects(row, true)
 	_check("duas zonas lado a lado: dois retângulos", row_rects.size() == 2)
 	_check("duas zonas lado a lado: a rua entre elas é neve e a de fora, asfalto",
 			_count(row_rects, Vector2(0.0, -19.0)) == 1 and _count(row_rects, Vector2(0.0, 1.0)) == 0)
 	var diagonal: Array[Rect2] = [_zone_at(Vector2(-1, -1)), _zone_at(Vector2(1, 1))]
 	_check("duas zonas na diagonal: dois retângulos, sem cruzamento extra",
-			builder.covered_rects(diagonal, HALF, true).size() == 2)
+			builder.covered_rects(diagonal, true).size() == 2)
 	var single: Array[Rect2] = [_zone_at(Vector2(1, 1))]
-	var single_rects: Array[Rect2] = builder.covered_rects(single, HALF, true)
+	var single_rects: Array[Rect2] = builder.covered_rects(single, true)
 	_check("uma zona: só o quarteirão (zona menos a meia rua)",
 			single_rects.size() == 1 and single_rects[0].is_equal_approx(single[0].grow(-curb)))
 	var three: Array[Rect2] = [_zone_at(Vector2(-1, -1)), _zone_at(Vector2(1, -1)), _zone_at(Vector2(-1, 1))]
 	_check("sem cobrir as ruas, três zonas dão só os três quarteirões",
-			builder.covered_rects(three, HALF, false).size() == 3)
-	# Na borda (zonas que vão até a mureta) não há cruzamento côncavo de dentro.
-	var edge_list: Array[Rect2] = [Rect2(-HALF, -HALF, PITCH, PITCH)]
-	var edge_rects: Array[Rect2] = builder.covered_rects(edge_list, HALF, true)
-	_check("na borda a neve vai até a mureta, como antes",
-			edge_rects.size() == 1 and is_equal_approx(edge_rects[0].position.x, -HALF)
-			and is_equal_approx(edge_rects[0].position.y, -HALF))
+			builder.covered_rects(three, false).size() == 3)
 
 	print("\n== a torre de dia ==")
 	load("res://tests/quiet_friends.gd").install(root)

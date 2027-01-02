@@ -91,15 +91,6 @@ func set_night(night: float) -> void:
 		_apply_beacon()
 
 
-## Contrato dos enfeites que sobem acima dos telhados: a altura (y no mundo)
-## da peça mais alta. Aqui, o alto da lança com a luz de obstrução. A cidade
-## usa isto para pôr o letreiro do bairro por cima (0 = sem obra).
-func get_top_y() -> float:
-	if _crane == null:
-		return 0.0
-	return _crane.global_position.y + 0.3 + BEACON_RADIUS * 2.0
-
-
 ## O prédio mais alto do quarteirão (o de maior size.y; no empate, o de
 ## telhado mais alto, contando o recuo).
 func _tallest_building() -> CityBuilding:
@@ -139,19 +130,23 @@ func _build_crane(site: Node3D, yellow: Material) -> void:
 	_crane.rotation.y = deg_to_rad(float(_target.game.app_id % 360))
 	site.add_child(_crane)
 
-	_add_box(_crane, Vector3(0.0, -0.3, 0.0), Vector3(1.4, 0.5, 1.4), yellow)  # mesa giratória
-	_add_box(_crane, Vector3(JIB_LENGTH / 2.0, 0.0, 0.0), Vector3(JIB_LENGTH, 0.6, 0.6), yellow)  # lança
-	_add_box(_crane, Vector3(-COUNTER_ARM_LENGTH / 2.0, 0.0, 0.0), Vector3(COUNTER_ARM_LENGTH, 0.5, 0.5), yellow)
-	_add_box(_crane, Vector3(-COUNTER_ARM_LENGTH + 0.2, -0.5, 0.0), COUNTERWEIGHT_SIZE, yellow)  # contrapeso
-	_add_box(_crane, Vector3(1.3, -1.0, 0.0), Vector3(1.3, 1.3, 1.5), yellow)  # cabine
+	_add_merged_boxes(_crane, [
+		[Vector3(0.0, -0.3, 0.0), Vector3(1.4, 0.5, 1.4)],
+		[Vector3(JIB_LENGTH / 2.0, 0.0, 0.0), Vector3(JIB_LENGTH, 0.6, 0.6)],
+		[Vector3(-COUNTER_ARM_LENGTH / 2.0, 0.0, 0.0), Vector3(COUNTER_ARM_LENGTH, 0.5, 0.5)],
+		[Vector3(-COUNTER_ARM_LENGTH + 0.2, -0.5, 0.0), COUNTERWEIGHT_SIZE],
+		[Vector3(1.3, -1.0, 0.0), Vector3(1.3, 1.3, 1.5)],
+	], yellow, true)
 
 	# Cabo e gancho pendurados na lança.
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = DARK_METAL
 	dark.metallic = 0.8
 	dark.roughness = 0.35
-	_add_box(_crane, Vector3(JIB_LENGTH * 0.7, -3.3, 0.0), Vector3(0.05, 6.0, 0.05), dark)
-	_add_box(_crane, Vector3(JIB_LENGTH * 0.7, -6.4, 0.0), Vector3(0.5, 0.5, 0.4), dark)
+	_add_merged_boxes(_crane, [
+		[Vector3(JIB_LENGTH * 0.7, -3.3, 0.0), Vector3(0.05, 6.0, 0.05)],
+		[Vector3(JIB_LENGTH * 0.7, -6.4, 0.0), Vector3(0.5, 0.5, 0.4)],
+	], dark, false)
 
 	# Luz de obstrução no alto da ponta da lança: esfera emissiva que pisca.
 	_beacon_material = StandardMaterial3D.new()
@@ -179,6 +174,20 @@ func _build_crane(site: Node3D, yellow: Material) -> void:
 	_omni.shadow_enabled = false
 	_omni.position = beacon.position
 	_crane.add_child(_omni)
+
+
+func _add_merged_boxes(parent: Node3D, specs: Array, material: Material, casts_shadow: bool) -> void:
+	var tool := SurfaceTool.new()
+	for spec: Array in specs:
+		var mesh := BoxMesh.new()
+		mesh.size = spec[1]
+		tool.append_from(mesh, 0, Transform3D(Basis.IDENTITY, spec[0]))
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = material
+	if not casts_shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
 
 
 func _add_box(parent: Node3D, center: Vector3, box_size: Vector3, material: Material) -> void:
@@ -229,10 +238,12 @@ func _build_scaffold(site: Node3D, yellow: Material) -> void:
 	_net.position = Vector3(0.0, bottom + height / 2.0, z)
 	site.add_child(_net)
 
+	var bars: Array = []
 	for y in [bottom, bottom + height]:
-		_add_box(site, Vector3(0.0, y, z + 0.05), Vector3(width + 0.3, 0.08, 0.08), yellow)
+		bars.append([Vector3(0.0, y, z + 0.05), Vector3(width + 0.3, 0.08, 0.08)])
 	for x in [-width / 2.0 - 0.1, 0.0, width / 2.0 + 0.1]:
-		_add_box(site, Vector3(x, bottom + height / 2.0, z + 0.05), Vector3(0.08, height, 0.08), yellow)
+		bars.append([Vector3(x, bottom + height / 2.0, z + 0.05), Vector3(0.08, height, 0.08)])
+	_add_merged_boxes(site, bars, yellow, false)
 
 
 ## Listras diagonais escuras, com vãos quase transparentes (uma vez só).

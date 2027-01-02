@@ -82,7 +82,7 @@ func _run() -> void:
 	_player = _city.get_node("Player")
 	_day = _city.get("_day_night")
 	_player.call("teleport_to", _home.call("get_spawn_transform"))
-	_player.call("set_indoors", true, int(_home.get("outside_hidden_layers")))
+	_player.call("set_indoors", true)
 	# Um toque no mouse durante a medida não vira o jogador (o foco não passa por aqui).
 	_player.set_process_input(false)
 	_player.set_process_unhandled_input(false)

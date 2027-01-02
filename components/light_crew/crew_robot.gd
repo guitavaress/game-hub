@@ -19,8 +19,8 @@ extends Node3D
 ## act_as() e lead(delta) no lugar de tudo isso. Ele só acompanha, com a vassoura ou o espanador.
 
 ## Os três primeiros são os da equipe da luz; os outros, os que cuidam de um lugar (Caretakers).
-enum Role { CLIMBER, BULB, BOX, SWEEPER, DUSTER }
-enum Act { STAND, CARRY_LADDER, CARRY_BOX, HOLD_BULB, FIX, RUMMAGE, NAP, WAIT, SAD, SWEEP, DUST, ADMIRE }
+enum Role { CLIMBER, BULB, BOX, SWEEPER, DUSTER, FEEDER }
+enum Act { STAND, CARRY_LADDER, CARRY_BOX, HOLD_BULB, FIX, RUMMAGE, NAP, WAIT, SAD, SWEEP, DUST, FEED, ADMIRE }
 ## Gestos curtos, por cima da pose.
 enum Gesture { NONE, HOP, SPIN, WAVE, WOBBLE, DUCK, FLINCH, LOOK_BACK }
 
@@ -78,6 +78,7 @@ const BROOM_FROM: Vector2 = Vector2(-0.26, 0.36)
 const BROOM_TO: Vector2 = Vector2(0.14, 0.66)
 const BROOM_RATE: float = 0.75
 const DUSTER_RATE: float = 0.55
+const FEED_RATE: float = 0.42
 const DUSTER_CIRCLE: Vector2 = Vector2(0.13, 0.17)
 ## O braço e o antebraço, e quanto o ombro cede para a mão chegar ao cabo (m).
 const ARM: Vector2 = Vector2(0.130, 0.135)
@@ -153,6 +154,7 @@ var _blocked: float = 0.0
 ## O gorro no ar: de 0 a 1, ou -1 na cabeça.
 var _toss: float = -1.0
 var _hat: Node3D
+var _bag: Node3D
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## A vassoura ou o espanador: a origem é a ponta que limpa, e o +Y vai para a outra ponta do cabo.
 var _tool: Node3D
@@ -192,6 +194,9 @@ func _ready() -> void:
 			_tool = _make_tool()
 			_model.add_child(_tool)
 			_tool_at = _wanted_tool()
+		Role.FEEDER:
+			_bag = _make_bag()
+			body.add_child(_bag)
 	_pose.resize(JOINTS)
 	_pose[EYES] = 1.0
 	_apply_pose()
@@ -236,6 +241,45 @@ func _make_tool() -> Node3D:
 			tuft.radial_segments = 12
 			tuft.rings = 6
 			_add_piece(made, tuft, straw, [0.0, 0.055, 0.125, 0.185][i])
+	return made
+
+
+## O saquinho de milho preso à cintura esquerda, com a boca aberta e grãos dourados aparecendo.
+func _make_bag() -> Node3D:
+	var made := Node3D.new()
+	made.name = "Bag"
+	made.position = Vector3(0.16, 0.11, 0.16)
+	made.rotation = Vector3(0.10, 0.0, -0.12)
+	var sack_cloth := WOOL.duplicate() as StandardMaterial3D
+	sack_cloth.albedo_color = Color(0.74, 0.56, 0.34)
+	var pouch := SphereMesh.new()
+	pouch.radius = 0.068
+	pouch.height = 0.135
+	pouch.radial_segments = 12
+	pouch.rings = 6
+	_add_piece(made, pouch, sack_cloth, -0.02)
+	var collar := CylinderMesh.new()
+	collar.top_radius = 0.056
+	collar.bottom_radius = 0.048
+	collar.height = 0.028
+	collar.radial_segments = 12
+	collar.rings = 1
+	_add_piece(made, collar, sack_cloth, 0.045)
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.053
+	ring.bottom_radius = 0.053
+	ring.height = 0.012
+	ring.radial_segments = 12
+	ring.rings = 1
+	_add_piece(made, ring, BRASS, 0.033)
+	var corn_fill := WOOL.duplicate() as StandardMaterial3D
+	corn_fill.albedo_color = Color(0.96, 0.78, 0.16)
+	var grains := SphereMesh.new()
+	grains.radius = 0.044
+	grains.height = 0.032
+	grains.radial_segments = 10
+	grains.rings = 4
+	_add_piece(made, grains, corn_fill, 0.050)
 	return made
 
 
@@ -384,8 +428,12 @@ func set_bulb_visible(on: bool) -> void:
 
 
 func set_shadows(on: bool) -> void:
+	# Só as peças maiores da silhueta projetam sombra (corpo, cabeça, braços e pernas), evitando
+	# dezenas de desenhos de sombra por robô nos lampiões da praça (Fase 28.14).
+	const SHADOW_PARTS: Array[String] = ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
 	for node: Node in find_children("*", "GeometryInstance3D", true, false):
-		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
+		var cast := on and String(node.name) in SHADOW_PARTS
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -419,6 +467,8 @@ func lead(at: Vector3, yaw: float, sinks: bool, delta: float) -> void:
 	_advance_body(delta)
 	if _act in [Act.SWEEP, Act.DUST] and floori(strokes) != floori(_clock * _rate()):
 		brushed.emit(_tool.global_position)
+	elif _act == Act.FEED and floori(strokes + 0.35) != floori(_clock * _rate() + 0.35):
+		brushed.emit(_parts["hand_right"].global_position)
 
 
 ## A parte que não depende de quem decide aonde ele vai.
@@ -709,6 +759,23 @@ func _add_act(p: PackedFloat32Array, moving: float) -> void:
 			p[PITCH] = -0.08
 			p[ROLL] = 0.05 * sin(turn)
 			p[TWIST] = 0.06 * cos(turn)
+		Act.FEED:
+			# Pega um punhado no saquinho da cintura, prepara e espalha o milho à frente.
+			var cycle := fposmod(_clock * FEED_RATE, 1.0)
+			var scoop := smoothstep(0.0, 0.18, cycle) * (1.0 - smoothstep(0.28, 0.44, cycle))
+			var wind := smoothstep(0.32, 0.50, cycle) * (1.0 - smoothstep(0.52, 0.64, cycle))
+			var toss := smoothstep(0.50, 0.66, cycle) * (1.0 - smoothstep(0.76, 0.96, cycle))
+			p[ARM_LX] = -0.58 - 0.14 * scoop
+			p[ARM_LZ] = -0.18
+			p[ELBOW_L] = -0.68
+			p[ARM_RX] = -0.25 - 0.45 * scoop + 0.42 * wind - 1.15 * toss
+			p[ARM_RZ] = -0.16 + 0.64 * scoop - 0.24 * wind + 0.06 * toss
+			p[ELBOW_R] = -0.35 - 0.55 * scoop - 0.20 * wind + 0.18 * toss
+			p[BODY_Y] = -0.014 * (scoop + wind) + 0.020 * toss
+			p[PITCH] = 0.12 * scoop - 0.07 * wind + 0.14 * toss
+			p[TWIST] = 0.20 * scoop - 0.24 * wind + 0.18 * toss
+			p[HEAD_X] += 0.24 * scoop - 0.06 * toss
+			p[HEAD_Y] += 0.18 * scoop
 		Act.ADMIRE:
 			# Mão na cintura, a cabeça de um lado para o outro: ficou bom?
 			var look := sin(_clock * 2.4)
@@ -758,10 +825,12 @@ func _add_walk(p: PackedFloat32Array, moving: float) -> void:
 	p[ROLL] += 0.075 * cos(phase) * moving
 	p[TWIST] += 0.08 * sin(phase) * moving
 	p[PITCH] += 0.05 * moving
-	if _act == Act.STAND or _act == Act.ADMIRE or _act == Act.SWEEP or _act == Act.DUST or _act == Act.SAD or _act == Act.RUMMAGE or _act == Act.NAP or _act == Act.FIX:
-		p[ARM_LX] = -0.6 * sin(phase) * moving
+	if _act == Act.STAND or _act == Act.ADMIRE or _act == Act.SWEEP or _act == Act.DUST or _act == Act.FEED or _act == Act.SAD or _act == Act.RUMMAGE or _act == Act.NAP or _act == Act.FIX:
+		p[ARM_LX] = -0.52 if role == Role.FEEDER else -0.6 * sin(phase) * moving
+		if role == Role.FEEDER:
+			p[ARM_LZ] = -0.16
 		p[ARM_RX] = 0.6 * sin(phase) * moving
-		p[ELBOW_L] = -0.5
+		p[ELBOW_L] = -0.62 if role == Role.FEEDER else -0.5
 		p[ELBOW_R] = -0.5
 
 
@@ -819,7 +888,9 @@ func _add_gesture(p: PackedFloat32Array) -> void:
 # --- A vassoura e o espanador -------------------------------------------------
 
 func _rate() -> float:
-	return BROOM_RATE if role == Role.SWEEPER else DUSTER_RATE
+	if role == Role.SWEEPER:
+		return BROOM_RATE
+	return FEED_RATE if role == Role.FEEDER else DUSTER_RATE
 
 
 ## Onde a ferramenta deveria estar agora, no espaço do modelo. Trabalhando, a ponta vai aonde é
