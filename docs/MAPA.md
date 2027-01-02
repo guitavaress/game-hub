@@ -173,6 +173,7 @@
 - `worlds/city/center/center.gd` — O CENTRO DE PEDRA (Fase 28.5): a praça redonda com a fonte, as onze fachadas, os cinco arcos e
 - `worlds/city/center/center_arch.gd` — OS CINCO ARCOS do centro (Fase 28.5) e o que há atrás de cada um. O arco é sempre o mesmo e
 - `worlds/city/center/center_chores.gd` — A VIDA DA PRAÇA (Fase 28.11): onde os robozinhos varrem folhas e jogam milho, onde os pombos
+- `worlds/city/center/center_dressing.gd` — O ACABAMENTO DO CENTRO (Fase 28.13): toldos, mesas e cadeiras de café, floreiras nas sacadas e
 - `worlds/city/center/center_floor.gd` — O PISO DE PEDRA do centro (Fase 28.5): o círculo da praça e a faixa de cada rua curta. O
 - `worlds/city/center/center_fountain.gd` — A FONTE da praça (Fase 28.5): a pedra é do CenterKit; aqui ficam a água, a luz e o que é
 - `worlds/city/center/center_house.gd` — UMA CASA DE PEDRA, TIJOLO OU REBOCO do centro (Fase 28.5): as 11 fachadas da praça e as casas
