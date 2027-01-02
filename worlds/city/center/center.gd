@@ -55,6 +55,10 @@ var _plan: CenterPlan
 var _level: String = "alta"
 var _plaza: CenterPart
 var _fountain: CenterFountain
+var _pigeons: PigeonFlock
+var _dog: Dog
+var _caretakers: Caretakers
+var _life: CenterChores
 var _gates: Array[Gate] = []
 var _steps: Array[Callable] = []
 var _night: float = 0.0
@@ -76,7 +80,17 @@ func setup(plan: CenterPlan, level: String) -> void:
 		_steps.append(CenterHouse.build.bind(_plaza, plan.facades[i], tiles[i % tiles.size()]))
 	for exit: CenterPlan.Exit in plan.exits:
 		_steps.append(CenterArch.build.bind(_plaza, exit))
-	_steps.append_array([_build_furniture, _plaza.build_next] as Array[Callable])
+	_steps.append_array([
+		_build_furniture,
+		_plaza.build_next,
+		_plan_pigeons,
+		_plan_corn,
+		_plan_leaves,
+		_plan_dog,
+		_build_pigeons,
+		_build_dog,
+		_build_caretakers,
+	] as Array[Callable])
 	for exit: CenterPlan.Exit in plan.exits:
 		var gate := Gate.new()
 		gate.exit = exit
@@ -103,6 +117,22 @@ func build_next() -> bool:
 
 func get_plan() -> CenterPlan:
 	return _plan
+
+
+func get_fountain() -> CenterFountain:
+	return _fountain
+
+
+func get_pigeons() -> PigeonFlock:
+	return _pigeons
+
+
+func get_dog() -> Dog:
+	return _dog
+
+
+func get_caretakers() -> Caretakers:
+	return _caretakers
 
 
 ## O arco desta ponta está aberto, com a rua de pé?
@@ -149,6 +179,8 @@ func _apply_night() -> void:
 		var glow := LIT if i == 0 else DIM
 		CenterPart.panes()[i].set_shader_parameter("glow", lerpf(glow.x, glow.y, evening))
 	_fountain.set_evening(evening)
+	if _pigeons != null:
+		_pigeons.set_night(_night)
 	for part: CenterPart in _parts():
 		part.set_evening(evening)
 
@@ -207,6 +239,48 @@ func _build_furniture() -> void:
 		_plaza.batch.add_mesh(CenterMasonry.planter(), tree.place)
 		_plaza.add_round_solid(tree.place.origin, CenterPlan.PLANTER_RADIUS, CenterMasonry.PLANTER_HEIGHT)
 	_plaza.add_trees(_plan.trees, PLANTER_SOIL)
+
+
+## Os pombos, o cachorro e os dois robozinhos da praça (28.11), um pedaço por quadro.
+func _plan_pigeons() -> void:
+	_life = CenterChores.begin(_plan)
+	_life.plan_pigeons(_plan)
+
+
+func _plan_corn() -> bool:
+	return _life.plan_corn_next(_plan)
+
+
+func _plan_leaves() -> bool:
+	return _life.plan_leaves_next(_plan)
+
+
+func _plan_dog() -> void:
+	_life.plan_dog(_plan)
+
+
+func _build_pigeons() -> void:
+	_pigeons = PigeonFlock.new()
+	_pigeons.name = "Pigeons"
+	_pigeons.setup(_life.pigeon_points, _life.pigeon_ledges, CenterChores.is_floor_free.bind(_plan, CenterChores.PIGEON_ROOM))
+	add_child(_pigeons)
+	_pigeons.set_night(_night)
+
+
+func _build_dog() -> void:
+	_dog = Dog.new()
+	_dog.name = "Dog"
+	_dog.setup(_life.place, _life.dog_sniffs, _life.dog_rests, CenterChores.is_floor_free.bind(_plan, CenterChores.DOG_ROOM))
+	add_child(_dog)
+
+
+func _build_caretakers() -> void:
+	_caretakers = Caretakers.new()
+	_caretakers.name = "Caretakers"
+	_caretakers.setup(_life.place, _life.chores, CenterChores.leaf_pile())
+	_caretakers.fed.connect(_pigeons.feed_at)
+	add_child(_caretakers)
+	_life = null
 
 
 # --- Os arcos que abrem e fecham -----------------------------------------------------

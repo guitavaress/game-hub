@@ -140,6 +140,8 @@ var _dash: Vector3 = Vector3.ZERO
 var _dash_way: Vector3 = Vector3.ZERO
 var _choose_in: float = 0.0
 var _calm: float = 0.0
+var _must_move: bool = false
+var _wait_tries: int = 0
 var _is_seen: bool = false
 var _is_low: bool = false
 var _look_in: float = 0.0
@@ -376,7 +378,12 @@ func _think(delta: float) -> void:
 		Doing.WAIT:
 			_left -= delta
 			if _left <= 0.0 and not _set_out():
-				_left = TRY_AGAIN
+				_wait_tries += 1
+				if _wait_tries >= ROUND.size() and _is_blocked():
+					_wait_tries = 0
+					_start_dash(true)
+				else:
+					_left = TRY_AGAIN
 		Doing.WALK:
 			_walker.is_paused = _greeting > 0.0
 			_walker.pace = _curve_pace()
@@ -405,6 +412,7 @@ func _think(delta: float) -> void:
 func _wait(seconds: float) -> void:
 	doing = Doing.WAIT
 	_left = seconds
+	_wait_tries = 0
 	_walker.is_paused = true
 
 
@@ -685,11 +693,12 @@ func _escape() -> void:
 	_start_dash()
 
 
-func _start_dash() -> void:
+func _start_dash(must_move: bool = false) -> void:
 	if doing == Doing.WALK:
 		_bag.push_front(errand)  # passado o susto, ele vai fazer o que ia
 	_dash = _walker.velocity
 	doing = Doing.DODGE
+	_must_move = must_move
 	_choose_in = 0.0
 	_calm = 0.0
 
@@ -700,7 +709,7 @@ func _dodge(delta: float) -> void:
 	_choose_in -= delta
 	if _choose_in <= 0.0:
 		_choose_in = 0.1
-		_dash_way = _way_out() if _calm < 0.25 else Vector3.ZERO
+		_dash_way = _way_out(_must_move) if _calm < 0.25 else Vector3.ZERO
 	_dash = _dash.move_toward(_dash_way, DASH_PUSH * delta)
 	var yaw := _walker.yaw
 	if _dash.length() > 0.3:
@@ -712,13 +721,14 @@ func _dodge(delta: float) -> void:
 	_steps.put(_walker, Transform3D(Basis(Vector3.UP, yaw), to))
 	if _calm > 0.25 and _dash.length() < 0.05:
 		_dash = Vector3.ZERO
+		_must_move = false
 		_wait(0.3)
 
 
 ## Para que lado, e a que velocidade: o que mais o afasta de todos no próximo segundo.
-func _way_out() -> Vector3:
+func _way_out(must_move: bool = false) -> Vector3:
 	var best := Vector3.ZERO
-	var best_score := _room_along(Vector3.ZERO)
+	var best_score := -INF if must_move else _room_along(Vector3.ZERO)
 	var hurry := DASH.y
 	for person: Person in _people.values():
 		if person.is_you and FriendSteps._flat(person.spot, _walker.spot) < 7.0:

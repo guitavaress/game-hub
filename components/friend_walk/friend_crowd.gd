@@ -169,6 +169,7 @@ var _cast: Dictionary[String, String] = {}
 var _steps: FriendSteps = FriendSteps.new()
 var _you: FriendSteps.Someone = FriendSteps.Someone.new()
 var _crew: Dictionary[CrewRobot, FriendSteps.Someone] = {}
+var _dogs: Dictionary[Dog, FriendSteps.Someone] = {}
 var _next_rank: int = 0
 var _turns_in: float = 0.0
 ## Quanto falta (s) para as notícias voltarem a ser encenadas. O hub abre sem saber de ninguém: a
@@ -779,7 +780,7 @@ func advance(delta: float) -> void:
 	_play_steps()
 
 
-## Quem ocupa lugar agora: você, a equipe da luz e cada amigo que se vê.
+## Quem ocupa lugar agora: você, a equipe da luz, o cachorro e cada amigo que se vê.
 func _look_around(delta: float) -> void:
 	_steps.around.clear()
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
@@ -802,6 +803,18 @@ func _look_around(delta: float) -> void:
 		_crew[robot] = someone
 		someone.velocity = (robot.global_position - someone.spot) / delta if delta > 0.0 else Vector3.ZERO
 		someone.spot = robot.global_position
+		_steps.around.append(someone)
+	var dogs_before := _dogs
+	_dogs = {}
+	for dog: Dog in get_tree().get_nodes_in_group(Dog.GROUP):
+		if not dog.visible:
+			continue
+		var someone: FriendSteps.Someone = dogs_before.get(dog)
+		if someone == null:
+			someone = FriendSteps.Someone.new()
+		_dogs[dog] = someone
+		someone.spot = dog.global_position
+		someone.velocity = dog.get_velocity()
 		_steps.around.append(someone)
 	for person: Person in _people.values():
 		if person.npc.get_alpha() > 0.0:
